@@ -75,33 +75,35 @@ public final class Simulator {
     /** Where the bakery stands, over 120 days (DESIGN.md 4.6 and 4.7). */
     public static List<BankScenario> landScenarios() {
         return List.of(
-                new BankScenario("Puesto en la plaza (alquiler 5/semana)").days(120),
-                new BankScenario("Parcela 8x8 en el centro, al contado").days(120)
-                        .premises(BankScenario.Premises.CENTRE),
-                new BankScenario("Parcela 8x8 en el centro, con hipoteca").days(120)
-                        .premises(BankScenario.Premises.CENTRE).mortgage(),
-                new BankScenario("Parcela 8x8 en las afueras, 14 panes al día").days(120)
+                new BankScenario("Puesto en la plaza (alquiler 5/semana)").days(DAYS_LAND),
+                new BankScenario("Puesto, y compra el centro al contado cuando puede").days(DAYS_LAND)
+                        .buyCentreWhenAffordable(Money.emeralds(30)),
+                new BankScenario("Parcela 8x8 en las afueras desde el día 0").days(DAYS_LAND)
                         .premises(BankScenario.Premises.OUTSKIRTS),
-                new BankScenario("Parcela 8x8 en las afueras, 7 panes al día").days(120)
+                new BankScenario("Afueras, 7 panes al día").days(DAYS_LAND)
                         .premises(BankScenario.Premises.OUTSKIRTS).dailyDelivery(7),
-                new BankScenario("Centro, y deja de pagar desde el día 30").days(120)
-                        .premises(BankScenario.Premises.CENTRE).playerTakesEverythingFrom(30));
+                new BankScenario("Afueras, y deja de pagar desde el día 30").days(DAYS_LAND)
+                        .premises(BankScenario.Premises.OUTSKIRTS).playerTakesEverythingFrom(30));
     }
 
+    /** Land is a long game: these scenarios run for 180 days. */
+    static final int DAYS_LAND = 180;
+
     static void printLand(Catalog catalog, Tuning tuning) {
-        System.out.println("== TERRENO: la panadería de Banco 1 (x1.0), 120 días ==");
-        System.out.printf("%-46s %6s %8s %9s %9s %9s %10s  %s%n", "escenario", "vende", "suelo", "alq+imp",
+        System.out.println("== TERRENO: la panadería de Banco 1 (x1.0), " + DAYS_LAND + " días; 8x8 en el centro: 96, en las afueras: 28.80 ==");
+        System.out.printf("%-52s %6s %8s %9s %9s %9s %10s  %s%n", "escenario", "vende", "suelo", "alq+imp",
                 "saldo", "parcela", "patrimonio", "local");
         for (BankScenario s : landScenarios()) {
             var r = s.run(catalog, tuning, BankTuning.defaults());
             long plotValue = r.lostPremises() ? 0 : r.landPrice();
             long mortgageOwed = r.mortgage() == null || r.mortgage().status() != Loan.Status.ACTIVE ? 0
                     : r.mortgage().outstandingPrincipal();
-            System.out.printf("%-46s %6d %8s %9s %9s %9s %10s  %s%n", r.name(), r.totalSold(),
+            System.out.printf("%-52s %6d %8s %9s %9s %9s %10s  %s%n", r.name(), r.totalSold(),
                     Money.format(r.landPrice()), Money.format(r.landCosts() - r.landPrice()),
                     Money.format(r.finalBalance()), Money.format(plotValue),
                     Money.format(r.finalBalance() + plotValue - mortgageOwed),
-                    r.lostPremises() ? "PERDIDO el día " + r.premisesLostDay() : "sigue");
+                    r.lostPremises() ? "PERDIDO el día " + r.premisesLostDay()
+                            : r.boughtDay() > 0 ? "compra el día " + r.boughtDay() : "sigue");
         }
         System.out.println("(patrimonio: saldo más lo que vale la parcela, menos lo que se debe de la hipoteca)");
         System.out.println();

@@ -76,16 +76,16 @@ class TownHallTest {
         assertEquals(Zone.CENTRE, townHall.zoneOf(10, 10));
         assertEquals(Zone.QUARTER, townHall.zoneOf(40, 0));
         assertEquals(Zone.OUTSKIRTS, townHall.zoneOf(80, 80));
-        assertEquals(Money.emeralds(32), townHall.price(10, 10, 17, 17));
-        assertEquals(Money.emeralds(19.2), townHall.price(40, 0, 47, 7));
-        assertEquals(Money.emeralds(9.6), townHall.price(80, 80, 87, 87));
+        assertEquals(Money.emeralds(96), townHall.price(10, 10, 17, 17));
+        assertEquals(Money.emeralds(57.6), townHall.price(40, 0, 47, 7));
+        assertEquals(Money.emeralds(28.8), townHall.price(80, 80, 87, 87));
 
         Village big = villageOf(48);
         var bigHall = new TownHall(UUID.randomUUID(), big, bank, registry, new Location(0, 0), land);
-        assertEquals(Money.emeralds(96), bigHall.price(10, 10, 17, 17));
+        assertEquals(Money.emeralds(288), bigHall.price(10, 10, 17, 17));
         Village tiny = villageOf(2);
         var tinyHall = new TownHall(UUID.randomUUID(), tiny, bank, registry, new Location(0, 0), land);
-        assertEquals(Money.emeralds(16), tinyHall.price(10, 10, 17, 17), "never below half price");
+        assertEquals(Money.emeralds(48), tinyHall.price(10, 10, 17, 17), "never below half price");
     }
 
     @Test
@@ -102,8 +102,8 @@ class TownHallTest {
         bank.deposit(company, 0, Money.emeralds(50));
         long treasury = village.treasury();
         Plot plot = townHall.buy(company, 80, 80, 87, 87, 0);
-        assertEquals(Money.emeralds(50 - 9.6), balance());
-        assertEquals(treasury + Money.emeralds(9.6), village.treasury());
+        assertEquals(Money.emeralds(50 - 28.8), balance());
+        assertEquals(treasury + Money.emeralds(28.8), village.treasury());
         Shop shop = new Shop("bakery", DefaultCatalog.FOOD);
         townHall.placeShop(company, shop, plot);
         assertEquals(0.5, shop.reach());
@@ -133,13 +133,13 @@ class TownHallTest {
 
     @Test
     void theTownHallBuysBackAtThreeQuartersAndTheShopCloses() {
-        bank.deposit(company, 0, Money.emeralds(100));
+        bank.deposit(company, 0, Money.emeralds(200));
         Plot plot = townHall.buy(company, 10, 10, 17, 17, 0);
         Shop shop = new Shop("bakery", DefaultCatalog.FOOD);
         townHall.placeShop(company, shop, plot);
         long got = townHall.sellBack(company, plot, 0);
-        assertEquals(Money.emeralds(24), got);
-        assertEquals(Money.emeralds(92), balance());
+        assertEquals(Money.emeralds(72), got);
+        assertEquals(Money.emeralds(176), balance());
         assertFalse(shop.hasPremises());
         assertNull(plot.holder());
         // Land the town hall took back is for sale again.
@@ -150,13 +150,13 @@ class TownHallTest {
 
     @Test
     void stallRentAndLandTaxAreBilledWeeklyAndGoToTheTreasury() {
-        bank.deposit(company, 0, Money.emeralds(100));
+        bank.deposit(company, 0, Money.emeralds(200));
         townHall.rentStall(company, 0).orElseThrow();
         townHall.buy(company, 10, 10, 17, 17, 0);
         long treasury = village.treasury();
         for (int d = 1; d <= 8; d++) morning(d);
-        assertEquals(Money.emeralds(100 - 32 - 5) - Math.round(Money.emeralds(32) * 0.01), balance());
-        assertEquals(treasury + Money.emeralds(5) + Math.round(Money.emeralds(32) * 0.01), village.treasury());
+        assertEquals(Money.emeralds(200 - 96 - 5) - Math.round(Money.emeralds(96) * 0.01), balance());
+        assertEquals(treasury + Money.emeralds(5) + Math.round(Money.emeralds(96) * 0.01), village.treasury());
     }
 
     @Test
@@ -199,7 +199,7 @@ class TownHallTest {
 
     @Test
     void unpaidLandTaxGoesWarningRegisterAndThenTheTownHallTakesThePlot() {
-        bank.deposit(company, 0, Money.emeralds(32));
+        bank.deposit(company, 0, Money.emeralds(96));
         Plot plot = townHall.buy(company, 10, 10, 17, 17, 0);
         Shop shop = new Shop("bakery", DefaultCatalog.FOOD);
         townHall.placeShop(company, shop, plot);
@@ -224,7 +224,7 @@ class TownHallTest {
 
     @Test
     void whileOwingTheTownHallYouCannotBuyOrRent() {
-        bank.deposit(company, 0, Money.emeralds(32));
+        bank.deposit(company, 0, Money.emeralds(96));
         townHall.buy(company, 10, 10, 17, 17, 0);
         for (int d = 1; d <= 16; d++) morning(d);
         assertTrue(townHall.owes(company));
@@ -237,12 +237,12 @@ class TownHallTest {
 
     @Test
     void aPlotBacksAMortgageAndCannotBeSoldWhileItDoes() {
-        bank.deposit(company, 0, Money.emeralds(40));
+        bank.deposit(company, 0, Money.emeralds(100));
         Plot plot = townHall.buy(company, 10, 10, 17, 17, 0);
         var collateral = townHall.collateral(plot);
-        assertEquals(Money.emeralds(32), collateral.value());
+        assertEquals(Money.emeralds(96), collateral.value());
         var offer = bank.offer(company, 16, collateral, 0).orElseThrow();
-        assertEquals(Math.round(Money.emeralds(32) * 0.6), offer.maxAmount());
+        assertEquals(Math.round(Money.emeralds(96) * 0.6), offer.maxAmount());
         bank.takeLoan(company, offer.maxAmount(), 26, 16, collateral, 0);
         assertThrows(IllegalArgumentException.class, () -> townHall.sellBack(company, plot, 0));
         assertThrows(IllegalArgumentException.class,
@@ -251,7 +251,7 @@ class TownHallTest {
 
     @Test
     void whenTheBankSeizesAMortgageThePlotGoesBackToTheTownHall() {
-        bank.deposit(company, 0, Money.emeralds(32));
+        bank.deposit(company, 0, Money.emeralds(96));
         Plot plot = townHall.buy(company, 10, 10, 17, 17, 0);
         Shop shop = new Shop("bakery", DefaultCatalog.FOOD);
         townHall.placeShop(company, shop, plot);
@@ -284,8 +284,37 @@ class TownHallTest {
 
     @Test
     void aPlayerWhoStopsPayingLosesTheirPlot() {
-        var r = new BankScenario("defaulter").days(120).premises(BankScenario.Premises.CENTRE)
+        var r = new BankScenario("defaulter").days(120).premises(BankScenario.Premises.OUTSKIRTS)
                 .playerTakesEverythingFrom(30).run(catalog, tuning, BankTuning.defaults());
         assertTrue(r.lostPremises());
+    }
+
+    @Test
+    void atTheStartTheCentreIsOutOfReachButAStallLeadsThere() {
+        assertThrows(IllegalArgumentException.class, () -> new BankScenario("day 0").premises(BankScenario.Premises.CENTRE)
+                .run(catalog, tuning, BankTuning.defaults()), "the grant and the first loan do not cover 96");
+        var stall = new BankScenario("stall").days(180).run(catalog, tuning, BankTuning.defaults());
+        var grow = new BankScenario("grow").days(180).buyCentreWhenAffordable(Money.emeralds(30))
+                .run(catalog, tuning, BankTuning.defaults());
+        assertTrue(grow.boughtDay() > 0);
+        assertFalse(grow.lostPremises(), "moving out of the stall does not close the shop");
+        long buyBack = Math.round(grow.landPrice() * land.buyBackRate());
+        assertTrue(grow.finalBalance() + buyBack > stall.finalBalance(),
+                "even valued at what the town hall would pay, buying beats renting");
+    }
+
+    @Test
+    void movingAShopToItsNewPlotKeepsItOpenWhenTheStallIsLeft() {
+        bank.deposit(company, 0, Money.emeralds(200));
+        Plot stall = townHall.rentStall(company, 0).orElseThrow();
+        Shop shop = new Shop("bakery", DefaultCatalog.FOOD);
+        townHall.placeShop(company, shop, stall);
+        Plot plot = townHall.buy(company, 10, 10, 17, 17, 3);
+        townHall.placeShop(company, shop, plot);
+        townHall.leaveStall(stall, 3);
+        for (int d = 1; d <= 8; d++) morning(d);
+        assertNull(stall.holder());
+        assertTrue(shop.hasPremises());
+        assertEquals(1.0, shop.reach());
     }
 }

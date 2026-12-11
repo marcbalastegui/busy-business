@@ -37,7 +37,8 @@ public record LandTuning(int centreRadius, int quarterRadius, long centrePrice, 
                          int billingDays, int warnAt, int registerAt, int reclaimAt, int registerClearDays) {
 
     public static LandTuning defaults() {
-        return new LandTuning(24, 64, Money.emeralds(0.5), Money.emeralds(0.3), Money.emeralds(0.15),
+        // Prices tripled on 11 Dec (Marc): at 0.50 a block, buying on day 0 beat renting a stall by far.
+        return new LandTuning(24, 64, Money.emeralds(1.5), Money.emeralds(0.9), Money.emeralds(0.45),
                 1.0, 0.8, 0.5, 16, 0.5, 3.0, 5, 16, 8, 2, 3, Money.emeralds(5), 0.01, 0.75,
                 7, 1, 2, 3, 14);
     }

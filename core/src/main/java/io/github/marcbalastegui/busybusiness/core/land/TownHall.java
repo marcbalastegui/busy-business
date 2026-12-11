@@ -213,6 +213,10 @@ public final class TownHall {
     public void placeShop(UUID company, Shop shop, Plot plot) {
         if (!company.equals(plot.holder())) throw new IllegalArgumentException("Not the company's land");
         if (plot.shop() != null) throw new IllegalArgumentException("There is already a shop there");
+        // Moving: the shop leaves the land it stood on (a stall being left, for example).
+        for (Plot p : plots) {
+            if (p.shop() == shop) p.setShop(null);
+        }
         plot.setShop(shop);
         shop.setPremises(true);
         shop.setReach(tuning.reach(zoneOf(plot)));

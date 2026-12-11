@@ -60,7 +60,8 @@ public final class BankScenario {
     public record Result(String name, List<WeekResult> weeks, Loan loan, int seizedDay, int failedBills,
                          long finalBalance, int missedDeliveries, boolean canBorrowUnsecured, CashBook book,
                          long wagesPaid, int robberies, long robbed, long tillLeft, int totalSold,
-                         Loan mortgage, long landPrice, long landCosts, int premisesLostDay, long treasuryIn) {
+                         Loan mortgage, long landPrice, long landCosts, int premisesLostDay, long treasuryIn,
+                         int boughtDay) {
         /** Whether the bakery lost its stall or plot (to the town hall or the bank), whatever the reason. */
         public boolean lostPremises() { return premisesLostDay > 0; }
         public boolean seized() { return seizedDay > 0; }
@@ -95,6 +96,7 @@ public final class BankScenario {
     private Premises premises = Premises.STALL;
     private boolean mortgage;
     private int playerTakesEverythingFrom;
+    private long buyCentreCushion = -1;
 
     public BankScenario(String name) { this.name = name; }
 
@@ -122,6 +124,11 @@ public final class BankScenario {
     public BankScenario premises(Premises premises) { this.premises = premises; return this; }
     /** After buying the plot, borrow against it as much as the bank offers, over 26 weeks. */
     public BankScenario mortgage() { this.mortgage = true; return this; }
+    /**
+     * Start on the stall and buy the 8x8 centre plot, paying cash, as soon as the account holds its price plus
+     * this cushion (to keep paying the suppliers). The shop moves; the stall is left.
+     */
+    public BankScenario buyCentreWhenAffordable(long cushion) { this.buyCentreCushion = cushion; return this; }
     /** From this day on, every evening the player takes everything out of the bank (bills start failing). */
     public BankScenario playerTakesEverythingFrom(int day) { this.playerTakesEverythingFrom = day; return this; }
     public BankScenario loan(long cents, int weeks) { this.loanAmount = cents; this.loanWeeks = weeks; return this; }
@@ -161,6 +168,7 @@ public final class BankScenario {
         // The bakery's premises, from the town hall (the square is at 0,0, next to the bank).
         TownHall townHall = new TownHall(new UUID(0, 3), village, bank, registry, new Location(0, 0), landTuning);
         long treasuryBefore = village.treasury();
+        int boughtDay = -1;
         Plot premisesPlot = switch (premises) {
             case STALL -> townHall.rentStall(company, 0).orElseThrow();
             case CENTRE -> townHall.buy(company, 10, 10, 17, 17, 0);
@@ -275,6 +283,17 @@ public final class BankScenario {
                 long till = shop.emptyTill();
                 if (till > 0) bank.deposit(company, d, till);
             }
+            if (buyCentreCushion >= 0 && premisesPlot.kind() == Plot.Kind.STALL && shop.hasPremises()
+                    && bank.account(company).orElseThrow().balance()
+                    >= townHall.price(10, 10, 17, 17) + buyCentreCushion) {
+                Plot stall = premisesPlot;
+                premisesPlot = townHall.buy(company, 10, 10, 17, 17, d);
+                townHall.placeShop(company, shop, premisesPlot);
+                townHall.leaveStall(stall, d);
+                landPrice = premisesPlot.purchasePrice();
+                boughtDay = d;
+                weekEvents.add("ayto:BOUGHT");
+            }
             if (playerTakesEverythingFrom > 0 && d >= playerTakesEverythingFrom) {
                 long all = bank.account(company).orElseThrow().balance();
                 if (all > 0) bank.withdraw(company, d, all);
@@ -301,8 +320,9 @@ public final class BankScenario {
         return new Result(name, weeks, loan, seizedDay, failed, bank.account(company).orElseThrow().balance(),
                 missed, canBorrow, book, wages, robberies, robbed, shop.till(), totalSold, mortgageLoan, landPrice,
                 landPrice + landBills(bank, townHall, company), premisesLostDay,
-                landIn + townHall.plots().stream().flatMap(p -> p.bills().stream())
-                        .filter(b -> b.status() == Bill.Status.PAID).mapToLong(Bill::amountDue).sum());
+                landPrice + townHall.plots().stream().flatMap(p -> p.bills().stream())
+                        .filter(b -> b.status() == Bill.Status.PAID).mapToLong(Bill::amountDue).sum(),
+                boughtDay);
     }
 
     /** Rent and land tax the bank paid to the town hall. */
