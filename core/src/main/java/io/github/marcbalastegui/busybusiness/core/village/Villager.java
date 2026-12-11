@@ -21,6 +21,8 @@ public final class Villager {
     /** Opinion of each shop, -100..+100, keyed by shop id. Missing means 0 (never been there). */
     private final Map<UUID, Double> opinions = new LinkedHashMap<>();
     private int daysWithoutFood;
+    private UUID employer;
+    private boolean fullTime;
 
     public Villager(UUID id, Profession profession, long startingPurse) {
         this(id, profession, startingPurse, null);
@@ -51,6 +53,17 @@ public final class Villager {
 
     public Map<String, Double> pantry() {
         return Collections.unmodifiableMap(pantry);
+    }
+
+    /** The company they work for, or null (DESIGN.md 4.10). */
+    public UUID employer() { return employer; }
+
+    /** Whether they work full time for a company: then their wage replaces what their trade earned. */
+    public boolean worksFullTime() { return employer != null && fullTime; }
+
+    void setEmployer(UUID employer, boolean fullTime) {
+        this.employer = employer;
+        this.fullTime = employer != null && fullTime;
     }
 
     /** What this villager thinks of a shop, from -100 (will not set foot in it) to +100. */

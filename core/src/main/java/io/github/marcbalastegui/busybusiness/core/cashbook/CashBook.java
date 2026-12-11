@@ -33,7 +33,7 @@ public final class CashBook {
     /** Most serious first, when two comments are equally repeated. */
     private static final List<ShopDayLedger.Reaction> SEVERITY = List.of(
             ShopDayLedger.Reaction.ABUSIVE_DEAL, ShopDayLedger.Reaction.WONT_COME_BACK,
-            ShopDayLedger.Reaction.TOO_EXPENSIVE, ShopDayLedger.Reaction.DEAR_DEAL,
+            ShopDayLedger.Reaction.TOO_EXPENSIVE, ShopDayLedger.Reaction.FOUND_CLOSED, ShopDayLedger.Reaction.DEAR_DEAL,
             ShopDayLedger.Reaction.OUT_OF_STOCK, ShopDayLedger.Reaction.FAIR_DEAL);
 
     private final UUID company;
@@ -158,6 +158,22 @@ public final class CashBook {
             switch (n.kind()) {
                 case SUSPENDED, RESUMED, RESCINDED_UNPAID, REGISTER_CLEARED, ENDED ->
                         out.add(Concept.of("book.notice.supply." + n.kind().name().toLowerCase(java.util.Locale.ROOT),
+                                Long.toString(n.amount())));
+                default -> { }
+            }
+        }
+        for (var n : in.townNotices()) {
+            switch (n.kind()) {
+                case TAX_WARNING, REGISTERED, RECLAIMED, STALL_LOST, SEIZED_BY_BANK, STALL_LEFT, REGISTER_CLEARED ->
+                        out.add(Concept.of("book.notice.land." + n.kind().name().toLowerCase(java.util.Locale.ROOT),
+                                Long.toString(n.amount())));
+                default -> { }
+            }
+        }
+        for (var n : in.staffNotices()) {
+            switch (n.kind()) {
+                case ROBBED, QUIT_UNPAID, HIRED, FIRED ->
+                        out.add(Concept.of("book.notice.staff." + n.kind().name().toLowerCase(java.util.Locale.ROOT),
                                 Long.toString(n.amount())));
                 default -> { }
             }

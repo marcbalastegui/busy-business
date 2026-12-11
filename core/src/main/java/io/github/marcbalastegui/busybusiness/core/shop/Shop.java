@@ -31,6 +31,10 @@ public final class Shop {
     private final Map<String, Long> prices = new HashMap<>();
     private long till;
     private boolean closedForHolidays;
+    private double playerPresence = 1.0;
+    private boolean staffed;
+    private double reach = 1.0;
+    private boolean premises = true;
     private ShopDayLedger today = new ShopDayLedger();
 
     public Shop(UUID id, String name, String sector) {
@@ -52,6 +56,44 @@ public final class Shop {
 
     public boolean isClosedForHolidays() { return closedForHolidays; }
     public void setClosedForHolidays(boolean closed) { this.closedForHolidays = closed; }
+
+    /**
+     * Share of today the player spent at the counter, 0..1 (the Minecraft layer measures it). Without a
+     * shop assistant, each customer finds the shop open with this probability (DESIGN.md 4.10).
+     */
+    public void setPlayerPresence(double share) {
+        if (share < 0 || share > 1) throw new IllegalArgumentException("presence must be between 0 and 1");
+        this.playerPresence = share;
+    }
+
+    /** Whether a shop assistant is minding the counter (then the shop is open all day). */
+    public boolean isStaffed() { return staffed; }
+    public void setStaffed(boolean staffed) { this.staffed = staffed; }
+
+    /** Chance that a customer finds someone at the counter today (holidays aside). */
+    public double attendance() {
+        return staffed ? 1.0 : playerPresence;
+    }
+
+    /**
+     * Share of the village's customers who come this way, 0..1: depends on how far from the square the shop
+     * stands (DESIGN.md 4.7). The rest do not pass by today and do not notice the shop.
+     */
+    public double reach() { return reach; }
+    public void setReach(double reach) {
+        if (reach < 0 || reach > 1) throw new IllegalArgumentException("reach must be between 0 and 1");
+        this.reach = reach;
+    }
+
+    /**
+     * Whether the shop stands on land the company owns or rents (DESIGN.md 4.7). Without it, the counter does
+     * not open: the stall was lost, the plot reclaimed or seized.
+     */
+    public boolean hasPremises() { return premises; }
+    public void setPremises(boolean premises) { this.premises = premises; }
+
+    /** Open today, as far as the shop itself goes: not on holidays and with premises. */
+    public boolean isOpenForBusiness() { return premises && !closedForHolidays; }
 
     /** Puts goods into the storeroom (a supplier delivery or the player's own production). */
     public void stock(String goodId, int units) {
@@ -94,7 +136,7 @@ public final class Shop {
 
     /** The price if the good is on sale and in stock right now. */
     public Optional<Long> offer(String goodId) {
-        if (closedForHolidays) return Optional.empty();
+        if (!isOpenForBusiness()) return Optional.empty();
         Long price = prices.get(goodId);
         if (price == null || stockOf(goodId) <= 0) return Optional.empty();
         return Optional.of(price);

@@ -78,6 +78,22 @@ public final class Bank {
         return true;
     }
 
+    /**
+     * Pays someone from the account at the counter (buying land, for example). Returns false (and does
+     * nothing) if the balance is not enough.
+     */
+    public boolean pay(UUID owner, int day, Concept concept, long amount) {
+        Account a = requireAccount(owner);
+        if (amount <= 0 || amount > a.balance()) return false;
+        a.debit(day, concept, amount);
+        return true;
+    }
+
+    /** Money paid into the account by someone else (the town hall buying land back, for example). */
+    public void receive(UUID owner, int day, Concept concept, long amount) {
+        requireAccount(owner).credit(day, concept, amount);
+    }
+
     // ---------------------------------------------------------------- bills
 
     /** A direct-debit bill (rent, land tax, licence, supplier...) to be charged on {@code dueDay}. */
@@ -224,8 +240,13 @@ public final class Bank {
     }
 
     private boolean isPledged(Collateral collateral) {
+        return isPledged(collateral.id());
+    }
+
+    /** Whether something backs an active loan (then it cannot be sold or pledged again). */
+    public boolean isPledged(String collateralId) {
         return loans.stream().anyMatch(l -> l.status() == Loan.Status.ACTIVE && l.isSecured()
-                && l.collateral().id().equals(collateral.id()));
+                && l.collateral().id().equals(collateralId));
     }
 
     // ---------------------------------------------------------------- the day

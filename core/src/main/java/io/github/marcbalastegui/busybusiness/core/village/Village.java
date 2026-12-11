@@ -70,12 +70,40 @@ public final class Village {
      * A business pays a villager for what they supplied (DESIGN.md 4.8): the money goes to their purse,
      * minus the village tax, like any income.
      */
+    /** Money the town hall collects (land, rent, taxes): it goes into the treasury (DESIGN.md 4.6). */
+    public void addToTreasury(long cents) {
+        if (cents < 0) throw new IllegalArgumentException("cents must not be negative");
+        treasury += cents;
+    }
+
+    /** The town hall pays something out of the treasury. Returns false (and does nothing) if it is short. */
+    public boolean takeFromTreasury(long cents) {
+        if (cents < 0 || cents > treasury) return false;
+        treasury -= cents;
+        return true;
+    }
+
     public void payVillager(UUID villagerId, long cents) {
         if (cents <= 0) return;
         Villager v = villager(villagerId).orElseThrow(() -> new IllegalArgumentException("Unknown villager " + villagerId));
         long tax = Math.round(cents * tuning.taxRate());
         v.earn(cents - tax);
         treasury += tax;
+    }
+
+    /**
+     * A company takes this villager on (DESIGN.md 4.10). Full time, their wage replaces what their trade earned;
+     * part time, it comes on top.
+     */
+    public void employ(UUID villagerId, UUID employer, boolean fullTime) {
+        Villager v = villager(villagerId).orElseThrow(() -> new IllegalArgumentException("Unknown villager " + villagerId));
+        if (v.employer() != null) throw new IllegalArgumentException("This villager already works for someone");
+        v.setEmployer(employer, fullTime);
+    }
+
+    /** The villager stops working for their company and goes back to their trade. */
+    public void release(UUID villagerId) {
+        villager(villagerId).ifPresent(v -> v.setEmployer(null, false));
     }
 
     /**
@@ -96,6 +124,7 @@ public final class Village {
         Map<String, Integer> offered = countOffered();
 
         for (Villager v : villagers) {
+            if (v.worksFullTime()) continue; // paid a wage by their employer instead (DESIGN.md 4.10)
             double spread = 1 + (random.nextDouble() * 2 - 1) * tuning.incomeSpread();
             long income = Math.round(v.profession().dailyIncome() * spread);
             long tax = Math.round(income * tuning.taxRate());
@@ -105,7 +134,7 @@ public final class Village {
 
         List<Villager> order = new ArrayList<>(villagers);
         Collections.shuffle(order, new java.util.Random(random.nextLong()));
-        for (Villager v : order) goShopping(v, wanted, bought, unserved);
+        for (Villager v : order) goShopping(v, wanted, bought, unserved, random);
 
         int hungry = 0;
         for (Villager v : villagers) {
@@ -126,7 +155,17 @@ public final class Village {
     }
 
     private void goShopping(Villager v, Map<String, Double> wanted, Map<String, Integer> bought,
-                            Map<String, Double> unserved) {
+                            Map<String, Double> unserved, RandomGenerator random) {
+        // Each customer passes by each shop once a day: whether there is anyone at the counter is drawn
+        // once per shop (and only for shops not attended all day, so attended shops use no randomness).
+        // Likewise whether they pass by at all: shops far from the square see fewer customers (DESIGN.md 4.7).
+        Map<UUID, Boolean> openForMe = new HashMap<>();
+        Map<UUID, Boolean> passesBy = new HashMap<>();
+        java.util.function.Predicate<Shop> reaches = s -> s.reach() >= 1
+                || passesBy.computeIfAbsent(s.id(), k -> random.nextDouble() < s.reach());
+        java.util.function.Predicate<Shop> attended = s -> s.attendance() >= 1
+                || openForMe.computeIfAbsent(s.id(), k -> random.nextDouble() < s.attendance());
+        java.util.function.Predicate<Shop> isOpen = s -> reaches.test(s) && attended.test(s);
         List<Need> needs = new ArrayList<>(v.profession().needs());
         needs.sort(Comparator.comparingInt(Need::priority).reversed());
         for (Need need : needs) {
@@ -146,10 +185,17 @@ public final class Village {
             long reference = lonja.price(good);
             long fair = fairPrice(good);
 
-            Optional<Shop> chosen = chooseShop(v, good);
+            for (Shop s : shops) {
+                if (s.sells(good) && s.isOpenForBusiness() && reaches.test(s) && !attended.test(s)) {
+                    // Nobody at the counter: no change of opinion, as on holidays (DESIGN.md 4.10).
+                    s.today().recordMissed(good, ShopDayLedger.Missed.CLOSED);
+                    s.today().recordReaction(ShopDayLedger.Reaction.FOUND_CLOSED, good, v.profession().id());
+                }
+            }
+            Optional<Shop> chosen = chooseShop(v, good, isOpen);
             if (chosen.isEmpty()) {
                 unserved.merge(good, (double) want, Double::sum);
-                noteNobodyServed(v, good);
+                noteNobodyServed(v, good, isOpen);
                 continue;
             }
             Shop shop = chosen.get();
@@ -190,10 +236,11 @@ public final class Village {
      * Where a villager goes for a good. Shops they boycott are out. Among the rest they prefer shops
      * they do not distrust; only if none of those has it do they go to one they distrust. Cheapest wins.
      */
-    private Optional<Shop> chooseShop(Villager v, String good) {
+    private Optional<Shop> chooseShop(Villager v, String good, java.util.function.Predicate<Shop> isOpen) {
         Comparator<Shop> cheapest = Comparator.comparingLong(s -> s.offer(good).get());
         List<Shop> open = shops.stream()
                 .filter(s -> s.offer(good).isPresent())
+                .filter(isOpen)
                 .filter(s -> v.opinionOf(s.id()) > tuning.boycottOpinion())
                 .toList();
         Optional<Shop> trusted = open.stream()
@@ -203,10 +250,10 @@ public final class Village {
     }
 
     /** Nobody sold it to them: either nobody had it, or the only shops with it are boycotted. */
-    private void noteNobodyServed(Villager v, String good) {
+    private void noteNobodyServed(Villager v, String good, java.util.function.Predicate<Shop> isOpen) {
         String sector = catalog.good(good).sector();
         for (Shop s : shops) {
-            if (!s.sector().equals(sector) || s.isClosedForHolidays()) continue;
+            if (!s.sector().equals(sector) || !s.isOpenForBusiness() || !isOpen.test(s)) continue;
             if (s.offer(good).isPresent()) {
                 s.today().recordMissed(good, ShopDayLedger.Missed.DISTRUST);
                 s.today().recordReaction(ShopDayLedger.Reaction.WONT_COME_BACK, good, v.profession().id());
@@ -274,7 +321,7 @@ public final class Village {
     private void settleOpinions() {
         Map<UUID, Double> average = new LinkedHashMap<>();
         for (Shop s : shops) {
-            if (!s.isClosedForHolidays()) average.put(s.id(), reputationOf(s.id()));
+            if (s.isOpenForBusiness()) average.put(s.id(), reputationOf(s.id()));
         }
         for (Villager v : villagers) {
             for (var entry : average.entrySet()) {

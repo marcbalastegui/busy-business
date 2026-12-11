@@ -1,6 +1,7 @@
 package io.github.marcbalastegui.busybusiness.core.sim;
 
 import io.github.marcbalastegui.busybusiness.core.bank.BankTuning;
+import io.github.marcbalastegui.busybusiness.core.bank.Loan;
 import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
 import io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog;
 import io.github.marcbalastegui.busybusiness.core.econ.Money;
@@ -67,6 +68,72 @@ public final class Simulator {
             printBank(scenario.run(catalog, tuning, BankTuning.defaults()));
         }
         printCashBookWeek(catalog, tuning);
+        printStaff(catalog, tuning);
+        printLand(catalog, tuning);
+    }
+
+    /** Where the bakery stands, over 120 days (DESIGN.md 4.6 and 4.7). */
+    public static List<BankScenario> landScenarios() {
+        return List.of(
+                new BankScenario("Puesto en la plaza (alquiler 5/semana)").days(120),
+                new BankScenario("Parcela 8x8 en el centro, al contado").days(120)
+                        .premises(BankScenario.Premises.CENTRE),
+                new BankScenario("Parcela 8x8 en el centro, con hipoteca").days(120)
+                        .premises(BankScenario.Premises.CENTRE).mortgage(),
+                new BankScenario("Parcela 8x8 en las afueras, 14 panes al día").days(120)
+                        .premises(BankScenario.Premises.OUTSKIRTS),
+                new BankScenario("Parcela 8x8 en las afueras, 7 panes al día").days(120)
+                        .premises(BankScenario.Premises.OUTSKIRTS).dailyDelivery(7),
+                new BankScenario("Centro, y deja de pagar desde el día 30").days(120)
+                        .premises(BankScenario.Premises.CENTRE).playerTakesEverythingFrom(30));
+    }
+
+    static void printLand(Catalog catalog, Tuning tuning) {
+        System.out.println("== TERRENO: la panadería de Banco 1 (x1.0), 120 días ==");
+        System.out.printf("%-46s %6s %8s %9s %9s %9s %10s  %s%n", "escenario", "vende", "suelo", "alq+imp",
+                "saldo", "parcela", "patrimonio", "local");
+        for (BankScenario s : landScenarios()) {
+            var r = s.run(catalog, tuning, BankTuning.defaults());
+            long plotValue = r.lostPremises() ? 0 : r.landPrice();
+            long mortgageOwed = r.mortgage() == null || r.mortgage().status() != Loan.Status.ACTIVE ? 0
+                    : r.mortgage().outstandingPrincipal();
+            System.out.printf("%-46s %6d %8s %9s %9s %9s %10s  %s%n", r.name(), r.totalSold(),
+                    Money.format(r.landPrice()), Money.format(r.landCosts() - r.landPrice()),
+                    Money.format(r.finalBalance()), Money.format(plotValue),
+                    Money.format(r.finalBalance() + plotValue - mortgageOwed),
+                    r.lostPremises() ? "PERDIDO el día " + r.premisesLostDay() : "sigue");
+        }
+        System.out.println("(patrimonio: saldo más lo que vale la parcela, menos lo que se debe de la hipoteca)");
+        System.out.println();
+    }
+
+    /** The bakery of "Banco 1" with the player away, with and without employees (DESIGN.md 4.10). */
+    public static List<BankScenario> staffScenarios() {
+        return List.of(
+                new BankScenario("Referencia: tú en el mostrador todo el día, al banco cada tarde"),
+                new BankScenario("Medio día en el mostrador, al banco cada 3 días, sin empleados")
+                        .playerPresence(0.5).playerDepositsEvery(3),
+                new BankScenario("Fuera todo el día, sin empleados").playerPresence(0).playerDepositsEvery(0),
+                new BankScenario("Fuera, solo dependiente").playerPresence(0).playerDepositsEvery(0).withAssistant(),
+                new BankScenario("Fuera, los tres, banco al lado").playerPresence(0).playerDepositsEvery(0)
+                        .withAssistant().withCollector(3).withAccountant(),
+                new BankScenario("Fuera, los tres, banco a 600 bloques").playerPresence(0).playerDepositsEvery(0)
+                        .withAssistant().withCollector(3).withAccountant().bankDistance(600));
+    }
+
+    static void printStaff(Catalog catalog, Tuning tuning) {
+        System.out.println("== EMPLEADOS: la panadería de Banco 1 (x1.0, 14 panes al día), 60 días ==");
+        System.out.printf("%-66s %6s %8s %8s %7s %9s %8s  %s%n", "escenario", "vende", "sueldos", "asaltos",
+                "fallos", "en caja", "saldo", "préstamo");
+        for (BankScenario s : staffScenarios()) {
+            var r = s.run(catalog, tuning, BankTuning.defaults());
+            System.out.printf("%-66s %6d %8s %8s %7d %9s %8s  %s%n", r.name(), r.totalSold(),
+                    Money.format(r.wagesPaid()), r.robberies() + " (" + Money.format(r.robbed()) + ")",
+                    r.failedBills(), Money.format(r.tillLeft()), Money.format(r.finalBalance()),
+                    r.seized() ? "EMBARGO día " + r.seizedDay() : r.loan().status());
+        }
+        System.out.println("(fallos: recibos que el banco no pudo cobrar; en caja: dinero que nunca llegó al banco)");
+        System.out.println();
     }
 
     /** Week 2 of the fair bakery's cash book, with and without an accountant (DESIGN.md 4.9). */

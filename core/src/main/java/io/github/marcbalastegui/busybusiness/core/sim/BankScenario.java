@@ -15,6 +15,15 @@ import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
 import io.github.marcbalastegui.busybusiness.core.econ.Money;
 import io.github.marcbalastegui.busybusiness.core.econ.Tuning;
 import io.github.marcbalastegui.busybusiness.core.shop.Shop;
+import io.github.marcbalastegui.busybusiness.core.land.LandTuning;
+import io.github.marcbalastegui.busybusiness.core.land.Plot;
+import io.github.marcbalastegui.busybusiness.core.land.TownHall;
+import io.github.marcbalastegui.busybusiness.core.land.TownHallNotice;
+import io.github.marcbalastegui.busybusiness.core.staff.Employee;
+import io.github.marcbalastegui.busybusiness.core.staff.Role;
+import io.github.marcbalastegui.busybusiness.core.staff.Staff;
+import io.github.marcbalastegui.busybusiness.core.staff.StaffNotice;
+import io.github.marcbalastegui.busybusiness.core.staff.StaffTuning;
 import io.github.marcbalastegui.busybusiness.core.supply.SupplyContract;
 import io.github.marcbalastegui.busybusiness.core.supply.SupplyNotice;
 import io.github.marcbalastegui.busybusiness.core.supply.SupplyTuning;
@@ -29,7 +38,9 @@ import java.util.UUID;
 /**
  * A bakery that pays its way through the bank: it starts with a grant, takes an unsecured loan,
  * buys its bread from the village farmers on supply contracts (billed weekly by direct debit),
- * pays rent weekly, and the day's takings go to the bank every evening (as if it had a collector).
+ * stands on a stall rented from the town hall (or on a plot it bought), and pays rent or land tax weekly.
+ * By default the player minds the counter all day and takes the takings to the bank every
+ * evening; the staff options leave the player away and hire employees instead (DESIGN.md 4.10).
  * If the bank seizes the premises, the bakery closes.
  * ALL FIGURES PROVISIONAL (rent in particular has no decided value yet).
  */
@@ -40,10 +51,29 @@ public final class BankScenario {
 
     /**
      * @param canBorrowUnsecured whether the bank would still lend without collateral on the last day
+     * @param wagesPaid          wages the bank paid to employees
+     * @param robberies          trips on which the collector was robbed
+     * @param robbed             money lost to robberies
+     * @param tillLeft           money still in the till at the end (never taken to the bank)
+     * @param totalSold          units sold over the whole run
      */
     public record Result(String name, List<WeekResult> weeks, Loan loan, int seizedDay, int failedBills,
-                         long finalBalance, int missedDeliveries, boolean canBorrowUnsecured, CashBook book) {
+                         long finalBalance, int missedDeliveries, boolean canBorrowUnsecured, CashBook book,
+                         long wagesPaid, int robberies, long robbed, long tillLeft, int totalSold,
+                         Loan mortgage, long landPrice, long landCosts, int premisesLostDay, long treasuryIn) {
+        /** Whether the bakery lost its stall or plot (to the town hall or the bank), whatever the reason. */
+        public boolean lostPremises() { return premisesLostDay > 0; }
         public boolean seized() { return seizedDay > 0; }
+    }
+
+    /** Where the bakery stands. */
+    public enum Premises {
+        /** A stall in the square, rented from the town hall. */
+        STALL,
+        /** An 8x8 plot bought in the centre. */
+        CENTRE,
+        /** An 8x8 plot bought in the outskirts: cheaper, fewer customers. */
+        OUTSKIRTS
     }
 
     private final String name;
@@ -51,12 +81,20 @@ public final class BankScenario {
     private int days = 60;
     private long seed = 42;
     private int dailyDelivery = 14;
-    private long weeklyRent = Money.emeralds(5);
     private long grant = Money.emeralds(20);
     private long loanAmount = Money.emeralds(30);
     private int loanWeeks = 8;
     private Double farmerReliability = null;
     private boolean accountant = true;
+    private double playerPresence = 1.0;
+    private int playerDepositsEvery = 1;
+    private boolean hireAssistant;
+    private int collectorInterval;
+    private boolean hireAccountant;
+    private int bankDistance;
+    private Premises premises = Premises.STALL;
+    private boolean mortgage;
+    private int playerTakesEverythingFrom;
 
     public BankScenario(String name) { this.name = name; }
 
@@ -66,9 +104,26 @@ public final class BankScenario {
     public BankScenario dailyDelivery(int units) { this.dailyDelivery = units; return this; }
     /** Whether the company's cash book is kept by an accountant (default yes). */
     public BankScenario accountant(boolean accountant) { this.accountant = accountant; return this; }
+    /** Share of each day the player is at the counter (default 1: always). */
+    public BankScenario playerPresence(double share) { this.playerPresence = share; return this; }
+    /** The player takes the till to the bank every this many days (0: never; default 1). */
+    public BankScenario playerDepositsEvery(int days) { this.playerDepositsEvery = days; return this; }
+    /** Hire a shop assistant on day 0. */
+    public BankScenario withAssistant() { this.hireAssistant = true; return this; }
+    /** Hire a collector on day 0 who goes to the bank every this many days. */
+    public BankScenario withCollector(int intervalDays) { this.collectorInterval = intervalDays; return this; }
+    /** Hire an accountant on day 0 (the book starts plain and the accountant turns it to full). */
+    public BankScenario withAccountant() { this.hireAccountant = true; this.accountant = false; return this; }
+    /** Blocks between the bakery and the bank (default 0). */
+    public BankScenario bankDistance(int blocks) { this.bankDistance = blocks; return this; }
     /** Force every farmer's reliability (null keeps each one's own). */
     public BankScenario farmerReliability(double value) { this.farmerReliability = value; return this; }
-    public BankScenario weeklyRent(long cents) { this.weeklyRent = cents; return this; }
+    /** Where the bakery stands (default: a rented stall). */
+    public BankScenario premises(Premises premises) { this.premises = premises; return this; }
+    /** After buying the plot, borrow against it as much as the bank offers, over 26 weeks. */
+    public BankScenario mortgage() { this.mortgage = true; return this; }
+    /** From this day on, every evening the player takes everything out of the bank (bills start failing). */
+    public BankScenario playerTakesEverythingFrom(int day) { this.playerTakesEverythingFrom = day; return this; }
     public BankScenario loan(long cents, int weeks) { this.loanAmount = cents; this.loanWeeks = weeks; return this; }
 
     public Result run(Catalog catalog, Tuning tuning, BankTuning bankTuning) {
@@ -76,6 +131,16 @@ public final class BankScenario {
     }
 
     public Result run(Catalog catalog, Tuning tuning, BankTuning bankTuning, SupplyTuning supplyTuning) {
+        return run(catalog, tuning, bankTuning, supplyTuning, StaffTuning.defaults());
+    }
+
+    public Result run(Catalog catalog, Tuning tuning, BankTuning bankTuning, SupplyTuning supplyTuning,
+                      StaffTuning staffTuning) {
+        return run(catalog, tuning, bankTuning, supplyTuning, staffTuning, LandTuning.defaults());
+    }
+
+    public Result run(Catalog catalog, Tuning tuning, BankTuning bankTuning, SupplyTuning supplyTuning,
+                      StaffTuning staffTuning, LandTuning landTuning) {
         Random random = new Random(seed);
         Village village = Scenario.buildVillage(catalog, tuning, random, Scenario.defaultPopulation());
         int villagers = village.villagers().size();
@@ -93,6 +158,26 @@ public final class BankScenario {
         bank.deposit(company, 0, grant);
         Loan loan = bank.takeLoan(company, loanAmount, loanWeeks, villagers, null, 0);
 
+        // The bakery's premises, from the town hall (the square is at 0,0, next to the bank).
+        TownHall townHall = new TownHall(new UUID(0, 3), village, bank, registry, new Location(0, 0), landTuning);
+        long treasuryBefore = village.treasury();
+        Plot premisesPlot = switch (premises) {
+            case STALL -> townHall.rentStall(company, 0).orElseThrow();
+            case CENTRE -> townHall.buy(company, 10, 10, 17, 17, 0);
+            case OUTSKIRTS -> townHall.buy(company, 80, 80, 87, 87, 0);
+        };
+        townHall.placeShop(company, shop, premisesPlot);
+        long landPrice = premisesPlot.purchasePrice();
+        long landIn = village.treasury() - treasuryBefore;
+        Loan mortgageLoan = null;
+        if (mortgage) {
+            var collateral = townHall.collateral(premisesPlot);
+            var offer = bank.offer(company, villagers, collateral, 0).orElseThrow();
+            mortgageLoan = bank.takeLoan(company, offer.maxAmount(), Math.min(26, offer.maxWeeks()), villagers,
+                    collateral, 0);
+        }
+        int premisesLostDay = -1;
+
         // Supply contracts with the farmers, as many as needed for the daily delivery.
         Suppliers suppliers = new Suppliers(village, catalog, bank, registry, new Location(0, 0), supplyTuning);
         int contractWeeks = (days + 6) / 7;
@@ -109,6 +194,26 @@ public final class BankScenario {
         CashBook book = new CashBook(company, 1);
         book.setAccountant(accountant);
 
+        Staff staff = new Staff(village, bank, staffTuning);
+        staff.registerShop(company, shop, new Location(bankDistance, 0));
+        staff.registerBook(book);
+        shop.setPlayerPresence(playerPresence);
+        List<UUID> hirable = new ArrayList<>(staff.hirable());
+        if (hireAssistant) {
+            staff.hire(company, hirable.remove(0), Role.SHOP_ASSISTANT, shop, staffTuning.assistantWage(), 0);
+        }
+        if (collectorInterval > 0) {
+            Employee c = staff.hire(company, hirable.remove(0), Role.COLLECTOR, null,
+                    staffTuning.collectorWagePerTrip(), 0);
+            staff.setCollectorInterval(c, collectorInterval);
+        }
+        if (hireAccountant) {
+            staff.hire(company, hirable.remove(0), Role.ACCOUNTANT, null, staffTuning.accountantWage(), 0);
+        }
+        int robberies = 0;
+        long robbed = 0;
+        int totalSold = 0;
+
         List<WeekResult> weeks = new ArrayList<>();
         List<String> weekEvents = new ArrayList<>();
         int weekSold = 0;
@@ -117,16 +222,30 @@ public final class BankScenario {
         int seizedDay = -1;
 
         for (int d = 1; d <= days; d++) {
+            List<StaffNotice> staffNotices = new ArrayList<>(staff.collectorRounds(d, random));
             List<Notice> bankNotices = bank.startDay(d);
+            List<TownHallNotice> townNotices = new ArrayList<>();
             for (Notice n : bankNotices) {
                 weekEvents.add(n.kind().name());
                 if (n.kind() == Notice.Kind.SEIZURE && seizedDay < 0) {
                     seizedDay = d;
-                    for (SupplyContract c : suppliers.contracts()) suppliers.giveNotice(c, d);
+                    Loan seized = bank.loans().stream().filter(l -> l.id().equals(n.refId())).findFirst().orElseThrow();
+                    // A mortgage takes the plot; an unsecured loan takes the premises, whatever they are.
+                    if (townHall.onSeizure(seized, d, townNotices).isEmpty() && premisesPlot.holder() != null) {
+                        townHall.evict(premisesPlot, d);
+                    }
                 }
             }
-            boolean open = seizedDay < 0;
-            shop.setClosedForHolidays(!open); // seized premises: the bakery is closed for good
+            townNotices.addAll(townHall.morning(d));
+            for (TownHallNotice n : townNotices) {
+                if (n.kind() != TownHallNotice.Kind.BILLED && n.kind() != TownHallNotice.Kind.PAID) {
+                    weekEvents.add("ayto:" + n.kind().name());
+                }
+            }
+            if (!shop.hasPremises() && premisesLostDay < 0) {
+                premisesLostDay = d;
+                for (SupplyContract c : suppliers.contracts()) suppliers.giveNotice(c, d);
+            }
             int before = shop.stockOf(bread);
             List<SupplyNotice> supplyNotices = suppliers.morning(d, random);
             for (SupplyNotice n : supplyNotices) {
@@ -136,19 +255,32 @@ public final class BankScenario {
                 }
             }
             weekReceived += shop.stockOf(bread) - before;
+            staffNotices.addAll(staff.settle(d));
+            for (StaffNotice n : staffNotices) {
+                if (n.kind() == StaffNotice.Kind.ROBBED) {
+                    robberies++;
+                    robbed += n.amount();
+                }
+                if (n.kind() == StaffNotice.Kind.ROBBED || n.kind() == StaffNotice.Kind.QUIT_UNPAID) {
+                    weekEvents.add("empl:" + n.kind().name());
+                }
+            }
 
             village.simulateDay(random);
             var page = shop.closeDay();
             weekSold += page.totalUnitsSold();
+            totalSold += page.totalUnitsSold();
             weekTakings += page.totalRevenue();
-            long till = shop.emptyTill();
-            if (till > 0) bank.deposit(company, d, till);
-            book.writeDay(DayInputs.collect(d, village, java.util.Map.of(shop, page), bank, company, suppliers,
-                    bankNotices, supplyNotices));
-
-            if (open && d % 7 == 0) {
-                bank.addBill(company, "townhall", Concept.of("bank.entry.rent"), weeklyRent, d + 1);
+            if (playerDepositsEvery > 0 && d % playerDepositsEvery == 0) {
+                long till = shop.emptyTill();
+                if (till > 0) bank.deposit(company, d, till);
             }
+            if (playerTakesEverythingFrom > 0 && d >= playerTakesEverythingFrom) {
+                long all = bank.account(company).orElseThrow().balance();
+                if (all > 0) bank.withdraw(company, d, all);
+            }
+            book.writeDay(DayInputs.collect(d, village, java.util.Map.of(shop, page), bank, company, suppliers,
+                    bankNotices, supplyNotices, staffNotices, townNotices));
             if (d % 7 == 0 || d == days) {
                 int overdue = (int) bank.bills().stream().filter(b -> b.status() == Bill.Status.OVERDUE).count();
                 weeks.add(new WeekResult((d + 6) / 7, weekReceived, weekSold, weekTakings,
@@ -163,8 +295,22 @@ public final class BankScenario {
         int failed = (int) bank.bills().stream().filter(b -> b.status() == Bill.Status.FAILED).count();
         int missed = (int) Math.round(suppliers.contracts().stream().mapToDouble(SupplyContract::missed).sum());
         boolean canBorrow = bank.offer(company, villagers, null, days).isPresent();
+        long wages = bank.bills().stream()
+                .filter(b -> b.status() == Bill.Status.PAID && b.payee().startsWith("employee:"))
+                .mapToLong(Bill::amount).sum();
         return new Result(name, weeks, loan, seizedDay, failed, bank.account(company).orElseThrow().balance(),
-                missed, canBorrow, book);
+                missed, canBorrow, book, wages, robberies, robbed, shop.till(), totalSold, mortgageLoan, landPrice,
+                landPrice + landBills(bank, townHall, company), premisesLostDay,
+                landIn + townHall.plots().stream().flatMap(p -> p.bills().stream())
+                        .filter(b -> b.status() == Bill.Status.PAID).mapToLong(Bill::amountDue).sum());
+    }
+
+    /** Rent and land tax the bank paid to the town hall. */
+    private static long landBills(Bank bank, TownHall townHall, UUID company) {
+        return bank.bills().stream()
+                .filter(b -> b.payer().equals(company) && b.payee().equals(townHall.source())
+                        && b.status() == Bill.Status.PAID)
+                .mapToLong(Bill::amountDue).sum();
     }
 
     /** "A, A, B" becomes "2xA, B" so a week of events fits on one line. */

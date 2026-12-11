@@ -48,6 +48,8 @@ public final class DefaultCatalog {
                 new Need("minecraft:paper", 2.0, 5, 60),
                 new Need("minecraft:ink_sac", 0.5, 6, 55))));
         c.addProfession(new Profession("minecraft:nitwit", Money.emeralds(0.6), List.of(eat)));
+        // Villagers without a trade yet (vanilla "none"): odd jobs, like the nitwit. Both can be hired.
+        c.addProfession(new Profession("minecraft:none", Money.emeralds(0.6), List.of(eat)));
 
         // What villagers can supply to businesses (DESIGN.md 4.8). Coal, iron, paper and ink have no
         // producer in the village yet.

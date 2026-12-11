@@ -13,7 +13,7 @@ public final class ShopDayLedger {
      * Why a customer left without buying. DISTRUST: they would not buy here at all because of
      * how they were treated before (reputation, DESIGN.md 4.2b).
      */
-    public enum Missed { OUT_OF_STOCK, TOO_EXPENSIVE, DISTRUST }
+    public enum Missed { OUT_OF_STOCK, TOO_EXPENSIVE, DISTRUST, CLOSED }
 
     /**
      * How a customer reacted today, the raw material for the "customer comments" of the cash book
@@ -31,7 +31,9 @@ public final class ShopDayLedger {
         /** Wanted something the shop did not have. */
         OUT_OF_STOCK,
         /** Would not buy here at all because of how they were treated. */
-        WONT_COME_BACK
+        WONT_COME_BACK,
+        /** Came and found nobody at the counter. */
+        FOUND_CLOSED
     }
 
     /** Who reacted how to what: the reaction, the good and the customer's profession. */

@@ -38,6 +38,27 @@ final class BookPrinter {
             case "bank.entry.loan_granted" -> "Préstamo recibido";
             case "bank.entry.loan_repaid_early" -> "Devolución anticipada del préstamo";
             case "supply.entry.bill" -> "Proveedor (" + good(a.get(0)) + ")";
+            case "staff.entry.wage" -> "Sueldo: " + switch (a.get(0)) {
+                case "shop_assistant" -> "dependiente";
+                case "collector" -> "recaudador";
+                case "accountant" -> "contable";
+                default -> a.get(0);
+            };
+            case "land.entry.rent" -> "Alquiler del puesto";
+            case "land.entry.tax" -> "Impuesto del terreno";
+            case "land.entry.purchase" -> "Compra de terreno";
+            case "land.entry.sale" -> "Venta de terreno al ayuntamiento";
+            case "book.notice.land.tax_warning" -> "Ayuntamiento: impuesto del terreno impagado (aviso)";
+            case "book.notice.land.registered" -> "Ayuntamiento: al registro de morosos por el impuesto";
+            case "book.notice.land.reclaimed" -> "Ayuntamiento: SE QUEDA LA PARCELA por no pagar";
+            case "book.notice.land.stall_lost" -> "Ayuntamiento: PIERDES EL PUESTO por no pagar el alquiler";
+            case "book.notice.land.seized_by_bank" -> "Banco: EMBARGA LA PARCELA de la hipoteca";
+            case "book.notice.land.stall_left" -> "Ayuntamiento: dejas el puesto";
+            case "book.notice.land.register_cleared" -> "Ayuntamiento: fuera del registro de morosos";
+            case "book.notice.staff.robbed" -> "Asaltaron al recaudador: se perdieron " + Money.format(Long.parseLong(a.get(0)));
+            case "book.notice.staff.quit_unpaid" -> "Un empleado se ha ido: no le pagaste el sueldo";
+            case "book.notice.staff.hired" -> "Empleado contratado";
+            case "book.notice.staff.fired" -> "Empleado despedido";
             case "book.notice.bank.bill_late" -> "Banco: un recibo no se ha podido cobrar";
             case "book.notice.bank.bill_failed" -> "Banco: un recibo ha fallado del todo";
             case "book.notice.bank.installment_late" -> "Banco: cuota del préstamo impagada";
@@ -67,6 +88,7 @@ final class BookPrinter {
             case ABUSIVE_DEAL -> (one ? " se quejó" : " se quejaron") + " de que les cobraste un abuso por el " + g;
             case TOO_EXPENSIVE -> (one ? " se fue" : " se fueron") + " sin comprar " + g + " porque era caro";
             case OUT_OF_STOCK -> (one ? " no encontró " : " no encontraron ") + g;
+            case FOUND_CLOSED -> (one ? " encontró" : " encontraron") + " cerrado cuando iba" + (one ? "" : "n") + " a por " + g;
             case WONT_COME_BACK -> (one ? " dice" : " dicen") + " que no volver" + (one ? "á" : "án") + " a comprarte " + g;
         };
     }
@@ -102,6 +124,7 @@ final class BookPrinter {
                     case OUT_OF_STOCK -> "no lo tenías";
                     case TOO_EXPENSIVE -> "caro";
                     case DISTRUST -> "no se fían";
+                    case CLOSED -> "estaba cerrado";
                 };
                 System.out.printf("   Pidieron y no se llevaron: %s, %d (%s)%n", good(u.goodId()), u.customers(), why);
             }

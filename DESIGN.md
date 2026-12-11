@@ -111,7 +111,15 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 ### 4.7 Terreno
 - **Compra más impuesto periódico** pequeño.
 - Límites con **mojones**: un bloque en cada esquina.
-- *Propuestas sin validar*: el mostrador solo funciona en suelo propio o alquilado; el suelo junto a la plaza es más caro (más clientes) y el de las afueras más barato (menos clientes); tamaño máximo de parcela; no se puede comprar suelo con casas de aldeanos.
+- **Aprobado por Marc el 11 dic** (antes eran propuestas): el mostrador solo funciona en suelo propio o alquilado; el suelo junto a la plaza es más caro (más clientes) y el de las afueras más barato (menos clientes); hay tamaño máximo de parcela; no se puede comprar suelo con casas ni bloques de trabajo de aldeanos.
+- **Detalle** (aprobado por Marc el 11 dic; cifras provisionales, en `LandTuning`):
+  - **Parcela**: rectángulo entre los cuatro mojones, de 5×5 a 16×16. Dos parcelas no se pisan. El núcleo guarda el rectángulo; la capa de Minecraft pone los mojones y avisa de casas y bloques de trabajo.
+  - **Zonas** según la distancia del centro de la parcela a la plaza (la campana): centro hasta 24 bloques (0,50 por bloque, llegan todos los clientes), barrio hasta 64 (0,30, el 80 %), afueras (0,15, el 50 %). Los clientes que no se acercan ese día no pasan por la tienda y su opinión no cambia. El precio se multiplica por aldeanos/16, entre 0,5 y 3: un 8×8 en el centro de una aldea de 16 cuesta 32.
+  - **Puestos en la plaza**: uno por cada 8 aldeanos, como mínimo 2; cuadrados de 3×3 en el centro. Alquiler de 5 a la semana. Se pueden dejar: se conservan hasta el final de la semana empezada. Si no hay puesto libre, toca comprar.
+  - **Impuesto del terreno**: el 1 % del precio de compra a la semana. Alquiler e impuesto se cobran como recibos del banco y van a la tesorería. La compra también va a la tesorería.
+  - **Impago** (recibos que fallan del todo, tras los reintentos del banco): el puesto se pierde al primer fallo. La parcela va por escalones: al primero, aviso; al segundo, registro de morosos; al tercero, el ayuntamiento se la queda. Con deudas pendientes con el ayuntamiento no se puede comprar ni alquilar. Al perder la tierra la deuda se da por saldada, y se sale del registro 14 días después.
+  - **Hipoteca**: la parcela es la garantía, valorada a su precio de hoy. Si el banco embarga, la parcela vuelve al ayuntamiento para venderse otra vez y la tienda cierra. Un préstamo sin garantía embargado se lleva el local que tengas (puesto o parcela).
+  - **Revender** al ayuntamiento: al 75 % del precio de hoy, si la parcela no respalda un préstamo y la tesorería tiene con qué pagar.
 - A revisar más adelante: que los aldeanos vendan sus parcelas (por ejemplo, en crisis o al mudarse).
 
 ### 4.8 Proveedores
@@ -148,6 +156,14 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 
 ### 4.10 Empleados
 - **Fase 1, sencillos** (cumplen y ya): **dependiente** (atiende cuando no estás), **recaudador** (lleva la caja al banco cada pocos días; si el banco está lejos, lo pueden asaltar por el camino), **contable** (lleva el libro).
+- **Detalle de la fase 1** (aprobado por Marc el 11 dic; cifras provisionales):
+  - Solo se contrata a **aldeanos sin oficio** (sin trabajo o "tontos"); si no hay ninguno, no se puede contratar. Cada aldeano tiene un solo empleo.
+  - **Dependiente**: jornada completa, uno por tienda. Su sueldo sustituye lo que ganaba y no puede ser menor (0,6 al día). **Recaudador** (0,2 por viaje) y **contable** (0,3 al día): media jornada, uno por empresa; el sueldo se suma a lo que ya ganaban. Todos pagan el 10 % al ayuntamiento como cualquier ingreso.
+  - Los sueldos se cobran **cada semana como recibo del banco** y van a la bolsa del empleado. Despedir se puede cualquier día: se paga lo trabajado. Si un recibo de sueldo falla del todo, el empleado se va.
+  - **Sin dependiente, la tienda solo vende mientras estás**: la capa de Minecraft mide qué parte del día has estado junto al mostrador (0 a 1) y cada cliente encuentra la tienda abierta con esa probabilidad. Si la encuentra cerrada, no cambia su opinión (como en vacaciones) y el libro lo apunta como "estaba cerrado".
+  - **Recaudador**: va al banco cada 1 a 7 días (lo eliges; por defecto, 3) a primera hora, antes de que el banco cobre los recibos. Si la caja está vacía, no va ni cobra. Asalto por viaje: 0 hasta 100 bloques, +2 % por cada 100 bloques más, como mucho un 15 %. La bolsa asaltada se pierde; el libro lo apunta. Sin recaudador, la caja se queda en la tienda hasta que la lleves tú, y el banco cobra los recibos de la cuenta, no de la caja.
+  - **Contable**: hace que el libro salga completo.
+  - En el libro, los sueldos salen como gastos ("Sueldo: dependiente").
 - **Fase 2, con carácter**: honrado, vago, ladrón (roba de la caja si le pagas poco; el contable puede maquillar cuentas).
 
 ### 4.11 En el mundo

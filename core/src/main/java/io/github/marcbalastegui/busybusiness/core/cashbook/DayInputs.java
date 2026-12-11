@@ -5,6 +5,8 @@ import io.github.marcbalastegui.busybusiness.core.bank.Notice;
 import io.github.marcbalastegui.busybusiness.core.bank.PassbookEntry;
 import io.github.marcbalastegui.busybusiness.core.shop.Shop;
 import io.github.marcbalastegui.busybusiness.core.shop.ShopDayLedger;
+import io.github.marcbalastegui.busybusiness.core.staff.StaffNotice;
+import io.github.marcbalastegui.busybusiness.core.land.TownHallNotice;
 import io.github.marcbalastegui.busybusiness.core.supply.Suppliers;
 import io.github.marcbalastegui.busybusiness.core.supply.SupplyContract;
 import io.github.marcbalastegui.busybusiness.core.supply.SupplyNotice;
@@ -28,9 +30,12 @@ import java.util.UUID;
  * @param bankBalance   bank balance tonight
  * @param bankNotices   what the bank said today
  * @param supplyNotices what happened with the supply contracts today (only the company's)
+ * @param staffNotices  what happened with the company's employees today
+ * @param townNotices   what the town hall did about the company's land today
  */
 public record DayInputs(int day, List<ShopDay> shops, List<PassbookEntry> passbookToday, long tillCash,
-                        long bankBalance, List<Notice> bankNotices, List<SupplyNotice> supplyNotices) {
+                        long bankBalance, List<Notice> bankNotices, List<SupplyNotice> supplyNotices,
+                        List<StaffNotice> staffNotices, List<TownHallNotice> townNotices) {
 
     /**
      * One shop's day.
@@ -49,10 +54,12 @@ public record DayInputs(int day, List<ShopDay> shops, List<PassbookEntry> passbo
      * Gathers a page's inputs from the core objects.
      *
      * @param pages     today's closed ledger page of each of the company's shops
-     * @param suppliers may be null if the village has no supply contracts yet
+     * @param suppliers    may be null if the village has no supply contracts yet
+     * @param staffNotices the company's employee notices of the day (empty if it has none)
      */
     public static DayInputs collect(int day, Village village, Map<Shop, ShopDayLedger> pages, Bank bank, UUID company,
-                                    Suppliers suppliers, List<Notice> bankNotices, List<SupplyNotice> supplyNotices) {
+                                    Suppliers suppliers, List<Notice> bankNotices, List<SupplyNotice> supplyNotices,
+                                    List<StaffNotice> staffNotices, List<TownHallNotice> townNotices) {
         List<SupplyNotice> mine = new ArrayList<>();
         for (SupplyNotice n : supplyNotices) {
             if (n.contract() == null || suppliers == null) continue;
@@ -77,7 +84,8 @@ public record DayInputs(int day, List<ShopDay> shops, List<PassbookEntry> passbo
         var account = bank.account(company).orElseThrow(() -> new IllegalArgumentException("No bank account"));
         List<PassbookEntry> today = account.passbook().stream().filter(e -> e.day() == day).toList();
         List<Notice> bankMine = bankNotices.stream().filter(n -> n.client().equals(company)).toList();
-        return new DayInputs(day, shops, today, till, account.balance(), bankMine, mine);
+        return new DayInputs(day, shops, today, till, account.balance(), bankMine, mine, List.copyOf(staffNotices),
+                townNotices.stream().filter(n -> company.equals(n.company())).toList());
     }
 
     /** Goods that appear anywhere on the page (sold, left over, spoiled or asked for). */
