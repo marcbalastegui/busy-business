@@ -1,7 +1,9 @@
 package io.github.marcbalastegui.busybusiness.core.econ;
 
 import java.util.Collection;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -10,6 +12,7 @@ import java.util.Optional;
 public final class Catalog {
     private final Map<String, Good> goods = new LinkedHashMap<>();
     private final Map<String, Profession> professions = new LinkedHashMap<>();
+    private final List<Production> productions = new ArrayList<>();
 
     public Catalog addGood(Good good) {
         goods.put(good.id(), good);
@@ -24,6 +27,27 @@ public final class Catalog {
         }
         professions.put(profession.id(), profession);
         return this;
+    }
+
+    /** Declares that a profession can supply a good (both must already be in the catalogue). */
+    public Catalog addProduction(Production production) {
+        if (!professions.containsKey(production.professionId())) {
+            throw new IllegalArgumentException("Unknown profession " + production.professionId());
+        }
+        good(production.goodId());
+        productions.add(production);
+        return this;
+    }
+
+    /** How much one villager of this profession can supply of this good per day (0 if they do not make it). */
+    public double production(String professionId, String goodId) {
+        return productions.stream()
+                .filter(p -> p.professionId().equals(professionId) && p.goodId().equals(goodId))
+                .mapToDouble(Production::unitsPerDay).sum();
+    }
+
+    public List<Production> productions() {
+        return Collections.unmodifiableList(productions);
     }
 
     public Good good(String id) {

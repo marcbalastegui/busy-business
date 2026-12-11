@@ -7,7 +7,8 @@
 - **Capa NeoForge mínima en `neoforge/`** (NeoForge 21.1.268 para Minecraft 1.21.1, ModDevGradle 2.0.150): el mod `busybusiness` carga, lleva el núcleo dentro de su jar (jar-in-jar) y tiene el comando de depuración `/busybusiness simulate`, que pasa el simulador y resume cada escenario en el chat (textos en es, ca y en).
 - **Reputación y gasto de los aldeanos** (`DESIGN.md` 4.2b) en el núcleo: opinión de cada aldeano sobre cada tienda (habituales, desconfianza, boicot), impuesto vecinal con tesorería y obras, y colchón con caprichos. El simulador tiene ahora un **barrido de precios** (x0,8 a x3,0, 60 días, 5 semillas) y una tabla de estabilidad de la bolsa. 24 pruebas, todas en verde.
 - **Banco en el núcleo** (`core/bank`, `DESIGN.md` 4.5): cuenta con libreta, recibos domiciliados con recargo y reintentos, préstamos con y sin garantía (interés plano, cuota semanal, devolución anticipada), impago en tres escalones hasta el embargo, historial por banco y registro de morosos compartido con retraso por distancia. El simulador tiene 3 escenarios de una panadería que vive del banco. 46 pruebas, todas en verde.
-- Todas las cifras (`DefaultCatalog`, `Tuning`, `BankTuning`) son **provisionales**.
+- **Proveedores de la aldea en el núcleo** (`core/supply`, `DESIGN.md` 4.8): tabla de producción por profesión, contratos con un aldeano concreto, entrega diaria con fiabilidad e indemnización, recibo semanal por el banco que paga al productor, suspensión por impago, rescisión y registro de morosos. La panadería de los escenarios con banco compra ya el pan a los granjeros con contratos. 60 pruebas, todas en verde.
+- Todas las cifras (`DefaultCatalog`, `Tuning`, `BankTuning`, `SupplyTuning`) son **provisionales**.
 
 ## Comandos (PowerShell, en la carpeta del repo)
 - Pruebas: `.\gradlew.bat :core:test`
@@ -27,19 +28,24 @@
 4. **Arreglado (11 dic): el simulador no daba siempre lo mismo.** La población se guardaba en un `Map.of`, que cambia de orden cada vez que arranca Java. Ahora se recorre en orden alfabético y los resultados son idénticos en cada ejecución.
 
 ## Ojo con esto (visto en el simulador, sin decidir)
-- **El banco suele cobrar antes que el proveedor** (decidido el 11 dic: se cobra por orden de vencimiento, sin prioridades). Las cuotas son pequeñas, las ventas se ingresan cada día y los recibos se cobran del más antiguo al más nuevo, así que cuando falta dinero falla el recibo del proveedor, no la cuota. En los escenarios del simulador nunca se llega al embargo (sí en las pruebas). Mientras no exista el castigo del proveedor (4.8), un recibo fallido sale gratis: en el escenario 3 el saldo sube cuando falla el recibo.
+- **El banco suele cobrar antes que el proveedor** (decidido el 11 dic: se cobra por orden de vencimiento, sin prioridades). Desde que existen los proveedores, no pagarles ya tiene castigo: dejan de servir, te apuntan en el registro y el banco deja de prestarte sin garantía (escenario "Banco 3").
+- **El género nunca se estropea.** Comprar de más sale casi gratis y quedarse sin género cuesta ventas y reputación. Por eso, comprando de más, un proveedor poco fiable puede salir a cuenta (con 20 panes al día, fiabilidad 0,6 deja más saldo que 1,0). Comprando lo que se vende (16 al día), la fiabilidad sí cuesta: 183,70 con 1,0, 117,82 con 0,9 y 73,10 con 0,6. Hará falta que el género caduque o se estropee (por decidir).
+- **Las herramientas no se pueden contratar**: un herrero hace 0,5 azadas al día y el contrato pide unidades enteras al día. Habrá que permitir cantidades por semana o cambiar la cifra (por decidir).
+- **El pan de los granjeros no da de comer a los aldeanos**: solo comen lo que compran en las tiendas, así que sin tienda pasan hambre aunque haya granjeros (por decidir).
 - Los conceptos de la libreta son claves de traducción (`bank.entry.rent`...): faltan los textos en es, ca y en cuando el banco llegue al juego.
 - La tesorería llega a su reserva (50) en pocos días y a partir de ahí todo el impuesto se va en obras. Cuando las obras tengan efecto en el juego habrá que equilibrarlo.
 - En el escenario 1 la tienda recibe 20 panes al día y vende 16: el almacén se llena y la lonja baja a 0,28. Es cosa del escenario (entrega fija), no de la economía.
 
 ## Siguiente paso
-1. Proveedores de la aldea en el núcleo (contrato, entrega diaria, pago domiciliado, fiabilidad, impago y registro de morosos). Proponer diseño a Marc antes de programar.
+1. Marc confirma el ajuste del precio de los proveedores (60 % del precio justo, no de la lonja) y decide los tres puntos abiertos de "Ojo con esto".
+2. Lo que falta del núcleo de la fase 1: libro de caja, empleados (dependiente, recaudador, contable), terreno, ayuntamiento y gestoría. O empezar a llevar la tienda, el banco y los proveedores al juego. Decide Marc.
 
 ## Pendiente de Marc
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.2b (reputación y gasto, trato justo hasta x1,25).
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-11**: proveedores de la aldea en el núcleo (`core/supply`), 12 pruebas de proveedores y 2 más de escenarios (60 en total). Claude Code.
 - **2026-12-11**: Marc decide que, sin saldo para todo, los recibos se cobran por orden de vencimiento. Claude Code.
 - **2026-12-11**: banco en el núcleo (`core/bank`), 19 pruebas del banco y 3 del escenario con banco (46 en total). Claude Code.
 - **2026-12-11**: Marc confirma el trato justo hasta x1,25. Claude Code.

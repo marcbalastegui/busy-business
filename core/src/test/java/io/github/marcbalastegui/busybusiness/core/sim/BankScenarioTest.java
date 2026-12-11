@@ -27,9 +27,31 @@ class BankScenarioTest {
     }
 
     @Test
-    void bakeryThatBuysTooMuchFailsToPayItsSupplier() {
+    void bakeryThatBuysTooMuchEndsOnTheRegisterAndLosesCredit() {
         var r = new BankScenario("overstock").dailyDelivery(40).run(catalog, tuning, bankTuning);
         assertTrue(r.failedBills() > 0);
+        assertFalse(r.canBorrowUnsecured(), "the bank should have heard from the farmer");
+        var fair = new BankScenario("fair").run(catalog, tuning, bankTuning);
+        assertTrue(fair.canBorrowUnsecured());
+    }
+
+    @Test
+    void unreliableFarmersCostTheBakeryMoney() {
+        // Buying what it sells (16 a day): a missed delivery means empty shelves. (Buying more than it sells,
+        // a missed delivery can even help, because bread never goes bad yet.)
+        var reliable = new BankScenario("reliable").dailyDelivery(16).farmerReliability(1.0)
+                .run(catalog, tuning, bankTuning);
+        var unreliable = new BankScenario("unreliable").dailyDelivery(16).farmerReliability(0.6)
+                .run(catalog, tuning, bankTuning);
+        assertTrue(unreliable.missedDeliveries() > 0);
+        assertTrue(unreliable.finalBalance() < reliable.finalBalance());
+    }
+
+    @Test
+    void abusingThePriceLeavesTheBakeryBrokeInTheLongRun() {
+        var fair = new BankScenario("fair").days(120).run(catalog, tuning, bankTuning);
+        var abuse = new BankScenario("abuse").priceFactor(2.5).days(120).run(catalog, tuning, bankTuning);
+        assertTrue(abuse.finalBalance() < fair.finalBalance());
     }
 
     @Test

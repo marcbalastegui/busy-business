@@ -13,6 +13,10 @@ import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
 import io.github.marcbalastegui.busybusiness.core.econ.Money;
 import io.github.marcbalastegui.busybusiness.core.econ.Tuning;
 import io.github.marcbalastegui.busybusiness.core.shop.Shop;
+import io.github.marcbalastegui.busybusiness.core.supply.SupplyContract;
+import io.github.marcbalastegui.busybusiness.core.supply.SupplyNotice;
+import io.github.marcbalastegui.busybusiness.core.supply.SupplyTuning;
+import io.github.marcbalastegui.busybusiness.core.supply.Suppliers;
 import io.github.marcbalastegui.busybusiness.core.village.Village;
 
 import java.util.ArrayList;
@@ -22,17 +26,21 @@ import java.util.UUID;
 
 /**
  * A bakery that pays its way through the bank: it starts with a grant, takes an unsecured loan,
- * pays rent and its supplier by direct debit every week, and the day's takings go to the bank
- * every evening (as if it had a collector). If the bank seizes the premises, the bakery closes.
+ * buys its bread from the village farmers on supply contracts (billed weekly by direct debit),
+ * pays rent weekly, and the day's takings go to the bank every evening (as if it had a collector).
+ * If the bank seizes the premises, the bakery closes.
  * ALL FIGURES PROVISIONAL (rent in particular has no decided value yet).
  */
 public final class BankScenario {
     /** One week of the business. */
-    public record WeekResult(int week, int sold, long takings, long balance, int overdueBills,
-                             CreditRating rating, List<Notice.Kind> notices) {}
+    public record WeekResult(int week, int received, int sold, long takings, long balance, int overdueBills,
+                             CreditRating rating, List<String> events) {}
 
+    /**
+     * @param canBorrowUnsecured whether the bank would still lend without collateral on the last day
+     */
     public record Result(String name, List<WeekResult> weeks, Loan loan, int seizedDay, int failedBills,
-                         long finalBalance) {
+                         long finalBalance, int missedDeliveries, boolean canBorrowUnsecured) {
         public boolean seized() { return seizedDay > 0; }
     }
 
@@ -41,11 +49,11 @@ public final class BankScenario {
     private int days = 60;
     private long seed = 42;
     private int dailyDelivery = 20;
-    private double costFactor = 0.6;
     private long weeklyRent = Money.emeralds(5);
     private long grant = Money.emeralds(20);
     private long loanAmount = Money.emeralds(30);
     private int loanWeeks = 8;
+    private Double farmerReliability = null;
 
     public BankScenario(String name) { this.name = name; }
 
@@ -53,10 +61,16 @@ public final class BankScenario {
     public BankScenario days(int days) { this.days = days; return this; }
     public BankScenario seed(long seed) { this.seed = seed; return this; }
     public BankScenario dailyDelivery(int units) { this.dailyDelivery = units; return this; }
+    /** Force every farmer's reliability (null keeps each one's own). */
+    public BankScenario farmerReliability(double value) { this.farmerReliability = value; return this; }
     public BankScenario weeklyRent(long cents) { this.weeklyRent = cents; return this; }
     public BankScenario loan(long cents, int weeks) { this.loanAmount = cents; this.loanWeeks = weeks; return this; }
 
     public Result run(Catalog catalog, Tuning tuning, BankTuning bankTuning) {
+        return run(catalog, tuning, bankTuning, SupplyTuning.defaults());
+    }
+
+    public Result run(Catalog catalog, Tuning tuning, BankTuning bankTuning, SupplyTuning supplyTuning) {
         Random random = new Random(seed);
         Village village = Scenario.buildVillage(catalog, tuning, random, Scenario.defaultPopulation());
         int villagers = village.villagers().size();
@@ -74,21 +88,43 @@ public final class BankScenario {
         bank.deposit(company, 0, grant);
         Loan loan = bank.takeLoan(company, loanAmount, loanWeeks, villagers, null, 0);
 
-        long supplierWeek = Math.round(7L * dailyDelivery * base * costFactor);
+        // Supply contracts with the farmers, as many as needed for the daily delivery.
+        Suppliers suppliers = new Suppliers(village, catalog, bank, registry, new Location(0, 0), supplyTuning);
+        int contractWeeks = (days + 6) / 7;
+        int stillNeeded = dailyDelivery;
+        for (UUID farmer : suppliers.producersOf(bread)) {
+            if (stillNeeded <= 0) break;
+            if (farmerReliability != null) suppliers.setReliability(farmer, farmerReliability);
+            int units = Math.min(stillNeeded, suppliers.freeCapacity(farmer, bread));
+            suppliers.sign(company, shop, farmer, bread, units, contractWeeks, 0);
+            stillNeeded -= units;
+        }
+        if (stillNeeded > 0) throw new IllegalStateException("The farmers cannot supply " + dailyDelivery + " a day");
+
         List<WeekResult> weeks = new ArrayList<>();
-        List<Notice.Kind> weekNotices = new ArrayList<>();
+        List<String> weekEvents = new ArrayList<>();
         int weekSold = 0;
+        int weekReceived = 0;
         long weekTakings = 0;
         int seizedDay = -1;
 
         for (int d = 1; d <= days; d++) {
             for (Notice n : bank.startDay(d)) {
-                weekNotices.add(n.kind());
-                if (n.kind() == Notice.Kind.SEIZURE && seizedDay < 0) seizedDay = d;
+                weekEvents.add(n.kind().name());
+                if (n.kind() == Notice.Kind.SEIZURE && seizedDay < 0) {
+                    seizedDay = d;
+                    for (SupplyContract c : suppliers.contracts()) suppliers.giveNotice(c, d);
+                }
             }
             boolean open = seizedDay < 0;
             shop.setClosedForHolidays(!open); // seized premises: the bakery is closed for good
-            if (open) shop.stock(bread, dailyDelivery);
+            int before = shop.stockOf(bread);
+            for (SupplyNotice n : suppliers.morning(d, random)) {
+                if (n.kind() != SupplyNotice.Kind.BILLED && n.kind() != SupplyNotice.Kind.PAID) {
+                    weekEvents.add("prov:" + n.kind().name());
+                }
+            }
+            weekReceived += shop.stockOf(bread) - before;
 
             village.simulateDay(random);
             var page = shop.closeDay();
@@ -98,20 +134,32 @@ public final class BankScenario {
             if (till > 0) bank.deposit(company, d, till);
 
             if (open && d % 7 == 0) {
-                bank.addBill(company, "supplier:miller", Concept.of("bank.entry.supplier"), supplierWeek, d + 1);
                 bank.addBill(company, "townhall", Concept.of("bank.entry.rent"), weeklyRent, d + 1);
             }
             if (d % 7 == 0 || d == days) {
                 int overdue = (int) bank.bills().stream().filter(b -> b.status() == Bill.Status.OVERDUE).count();
-                weeks.add(new WeekResult((d + 6) / 7, weekSold, weekTakings,
+                weeks.add(new WeekResult((d + 6) / 7, weekReceived, weekSold, weekTakings,
                         bank.account(company).orElseThrow().balance(), overdue, bank.rating(company, d),
-                        List.copyOf(weekNotices)));
-                weekNotices.clear();
+                        summarize(weekEvents)));
+                weekEvents.clear();
                 weekSold = 0;
+                weekReceived = 0;
                 weekTakings = 0;
             }
         }
         int failed = (int) bank.bills().stream().filter(b -> b.status() == Bill.Status.FAILED).count();
-        return new Result(name, weeks, loan, seizedDay, failed, bank.account(company).orElseThrow().balance());
+        int missed = suppliers.contracts().stream().mapToInt(SupplyContract::missed).sum();
+        boolean canBorrow = bank.offer(company, villagers, null, days).isPresent();
+        return new Result(name, weeks, loan, seizedDay, failed, bank.account(company).orElseThrow().balance(),
+                missed, canBorrow);
+    }
+
+    /** "A, A, B" becomes "2xA, B" so a week of events fits on one line. */
+    private static List<String> summarize(List<String> events) {
+        var counts = new java.util.LinkedHashMap<String, Integer>();
+        for (String e : events) counts.merge(e, 1, Integer::sum);
+        List<String> out = new ArrayList<>();
+        counts.forEach((e, n) -> out.add(n > 1 ? n + "x" + e : e));
+        return out;
     }
 }

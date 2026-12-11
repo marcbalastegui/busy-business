@@ -120,6 +120,15 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 - Cada productor tiene **fiabilidad**; el contrato lleva **indemnización** si falla.
 - **Calidad** de los productos: más adelante.
 
+**Detalle de los proveedores** (propuesto por Claude y **aprobado por Marc el 11 dic**; cifras provisionales, en `SupplyTuning` y `DefaultCatalog`):
+- **Quién produce qué** (tabla de datos, pasará a JSON): granjero, 8 panes y 6 semillas al día; herrero de herramientas, 0,5 azadas y 0,5 tijeras al día. Carbón, hierro, papel y tinta no los produce nadie de la aldea por ahora.
+- **Contrato con un aldeano concreto**: producto, cantidad diaria y semanas. No se puede pedir más de lo que le queda libre ni productos fuera del sector de la tienda.
+- **Precio de mercado**: el 60 % del precio justo del día (el mayor entre la lonja y el valor base). *Ajuste de Claude al programarlo, pendiente de confirmar por Marc*: la propuesta decía "el 60 % de la lonja", pero el género que la tienda no vende hunde la lonja, y entonces comprar de más abarataba las compras.
+- **Entrega** cada mañana, después del cobro del banco. Cada productor tiene una fiabilidad fija entre el 85 % y el 99 %; si falla, ese día no entrega e **indemniza con el 50 %** de lo no entregado, descontado del siguiente recibo.
+- **Pago** con un recibo domiciliado cada 7 días (y el último día). El dinero va a la bolsa del productor, menos el impuesto vecinal.
+- **Impago**: recibo impagado, el productor deja de servir hasta que se pague. Recibo fallido, contrato rescindido, deuda apuntada y entrada en el registro de morosos (los bancos se enteran con el retraso por distancia). No firma otro contrato hasta cobrar. La deuda se paga desde el banco; se sale del registro 14 días después.
+- **Rescindir**: el comprador, con 7 días de preaviso y sin coste. El productor, solo por impago.
+
 ### 4.9 Libro de caja
 - Objeto: un libro de contabilidad con **una página por día** (al anochecer) y un **resumen semanal**.
 - **Sin contable**: solo ingresos y gastos del día.

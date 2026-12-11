@@ -1,0 +1,106 @@
+package io.github.marcbalastegui.busybusiness.core.supply;
+
+import io.github.marcbalastegui.busybusiness.core.bank.Bill;
+import io.github.marcbalastegui.busybusiness.core.shop.Shop;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * A supply contract on sealed paper (DESIGN.md 4.8): one producer, one good, a daily quantity, a term.
+ * Market price only, delivered every morning to the shop's storeroom, billed weekly by direct debit.
+ */
+public final class SupplyContract {
+    /**
+     * ACTIVE: delivering. SUSPENDED: a bill is unpaid, no deliveries until it is paid.
+     * ENDED: term (or notice) over. RESCINDED_UNPAID: a bill failed for good.
+     */
+    public enum Status { ACTIVE, SUSPENDED, ENDED, RESCINDED_UNPAID }
+
+    private final UUID id;
+    private final UUID buyer;
+    private final Shop shop;
+    private final UUID producer;
+    private final String goodId;
+    private final int dailyUnits;
+    private final int startDay;
+    private int endDay;
+    private Status status = Status.ACTIVE;
+    private boolean noticeGiven;
+    private long accruedValue;
+    private long accruedIndemnity;
+    private int delivered;
+    private int missed;
+    private final List<Bill> bills = new ArrayList<>();
+    private final List<Bill> paidToProducer = new ArrayList<>();
+
+    SupplyContract(UUID id, UUID buyer, Shop shop, UUID producer, String goodId, int dailyUnits, int startDay,
+                   int endDay) {
+        this.id = id;
+        this.buyer = buyer;
+        this.shop = shop;
+        this.producer = producer;
+        this.goodId = goodId;
+        this.dailyUnits = dailyUnits;
+        this.startDay = startDay;
+        this.endDay = endDay;
+    }
+
+    public UUID id() { return id; }
+    public UUID buyer() { return buyer; }
+    public Shop shop() { return shop; }
+    /** The producer villager's id. */
+    public UUID producer() { return producer; }
+    public String goodId() { return goodId; }
+    public int dailyUnits() { return dailyUnits; }
+    public int startDay() { return startDay; }
+    /** Last day with a delivery. */
+    public int endDay() { return endDay; }
+    public Status status() { return status; }
+    public boolean noticeGiven() { return noticeGiven; }
+    public int delivered() { return delivered; }
+    public int missed() { return missed; }
+    public List<Bill> bills() { return Collections.unmodifiableList(bills); }
+
+    /** Still binding the producer's capacity (delivering or waiting to be paid). */
+    public boolean isRunning() { return status == Status.ACTIVE || status == Status.SUSPENDED; }
+
+    void setStatus(Status status) { this.status = status; }
+
+    void giveNotice(int lastDay) {
+        noticeGiven = true;
+        endDay = Math.min(endDay, lastDay);
+    }
+
+    void recordDelivery(int units, long value) {
+        delivered += units;
+        accruedValue += value;
+    }
+
+    void recordMissed(int units, long indemnity) {
+        missed += units;
+        accruedIndemnity += indemnity;
+    }
+
+    /** What is owed for the period since the last bill: deliveries minus indemnities (never below 0). */
+    long takeAccrued() {
+        long due = Math.max(0, accruedValue - accruedIndemnity);
+        accruedValue = 0;
+        accruedIndemnity = 0;
+        return due;
+    }
+
+    void addBill(Bill bill) { bills.add(bill); }
+
+    /** Bills already paid but not yet passed on to the producer's purse. */
+    List<Bill> newlyPaidBills() {
+        List<Bill> fresh = new ArrayList<>();
+        for (Bill b : bills) {
+            if (b.status() == Bill.Status.PAID && !paidToProducer.contains(b)) fresh.add(b);
+        }
+        paidToProducer.addAll(fresh);
+        return fresh;
+    }
+}

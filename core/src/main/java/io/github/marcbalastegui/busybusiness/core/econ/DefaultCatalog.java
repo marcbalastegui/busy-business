@@ -48,6 +48,13 @@ public final class DefaultCatalog {
                 new Need("minecraft:paper", 2.0, 5, 60),
                 new Need("minecraft:ink_sac", 0.5, 6, 55))));
         c.addProfession(new Profession("minecraft:nitwit", Money.emeralds(0.6), List.of(eat)));
+
+        // What villagers can supply to businesses (DESIGN.md 4.8). Coal, iron, paper and ink have no
+        // producer in the village yet.
+        c.addProduction(new Production("minecraft:farmer", "minecraft:bread", 8));
+        c.addProduction(new Production("minecraft:farmer", "minecraft:wheat_seeds", 6));
+        c.addProduction(new Production("minecraft:toolsmith", "minecraft:iron_hoe", 0.5));
+        c.addProduction(new Production("minecraft:toolsmith", "minecraft:shears", 0.5));
         return c;
     }
 }

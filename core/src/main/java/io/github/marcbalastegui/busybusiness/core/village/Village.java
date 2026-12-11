@@ -61,6 +61,22 @@ public final class Village {
     public void addVillager(Villager villager) { villagers.add(villager); }
     public void addShop(Shop shop) { shops.add(shop); }
 
+    public Optional<Villager> villager(UUID id) {
+        return villagers.stream().filter(v -> v.id().equals(id)).findFirst();
+    }
+
+    /**
+     * A business pays a villager for what they supplied (DESIGN.md 4.8): the money goes to their purse,
+     * minus the village tax, like any income.
+     */
+    public void payVillager(UUID villagerId, long cents) {
+        if (cents <= 0) return;
+        Villager v = villager(villagerId).orElseThrow(() -> new IllegalArgumentException("Unknown villager " + villagerId));
+        long tax = Math.round(cents * tuning.taxRate());
+        v.earn(cents - tax);
+        treasury += tax;
+    }
+
     /** The shop's reputation: the average opinion of all villagers, -100..+100. */
     public double reputationOf(UUID shopId) {
         return villagers.stream().mapToDouble(v -> v.opinionOf(shopId)).average().orElse(0);

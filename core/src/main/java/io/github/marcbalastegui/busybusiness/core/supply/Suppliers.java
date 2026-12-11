@@ -1,0 +1,239 @@
+package io.github.marcbalastegui.busybusiness.core.supply;
+
+import io.github.marcbalastegui.busybusiness.core.bank.Bank;
+import io.github.marcbalastegui.busybusiness.core.bank.Bill;
+import io.github.marcbalastegui.busybusiness.core.bank.Concept;
+import io.github.marcbalastegui.busybusiness.core.bank.DefaulterRegistry;
+import io.github.marcbalastegui.busybusiness.core.bank.Location;
+import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
+import io.github.marcbalastegui.busybusiness.core.shop.Shop;
+import io.github.marcbalastegui.busybusiness.core.village.Village;
+import io.github.marcbalastegui.busybusiness.core.village.Villager;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.UUID;
+import java.util.random.RandomGenerator;
+
+/**
+ * The village's producers acting as suppliers for businesses (DESIGN.md 4.8).
+ *
+ * <p>Call {@link #morning(int, RandomGenerator)} once per game day, after the bank's dawn
+ * ({@link Bank#startDay(int)}) and before the village's day, so goods are in the storeroom when
+ * customers come.
+ */
+public final class Suppliers {
+    private final Village village;
+    private final Catalog catalog;
+    private final Bank bank;
+    private final DefaulterRegistry registry;
+    private final Location location;
+    private final SupplyTuning tuning;
+    private final List<SupplyContract> contracts = new ArrayList<>();
+    private final Map<UUID, Double> reliability = new HashMap<>();
+    /** (buyer, producer source) pairs on the register, and the day they last owed nothing (or -1). */
+    private final Map<String, Integer> listedSettledSince = new LinkedHashMap<>();
+    private final List<Bill> handledFailures = new ArrayList<>();
+
+    public Suppliers(Village village, Catalog catalog, Bank bank, DefaulterRegistry registry, Location location,
+                     SupplyTuning tuning) {
+        this.village = village;
+        this.catalog = catalog;
+        this.bank = bank;
+        this.registry = registry;
+        this.location = location;
+        this.tuning = tuning;
+    }
+
+    public List<SupplyContract> contracts() { return Collections.unmodifiableList(contracts); }
+
+    /** How a producer appears on bills and on the defaulters' register. */
+    public static String source(UUID producer) {
+        return "supplier:" + producer;
+    }
+
+    // ---------------------------------------------------------------- producers
+
+    /** Chance this producer delivers on a given day. Fixed per villager (derived from their id). */
+    public double reliability(UUID producer) {
+        return reliability.computeIfAbsent(producer, id -> {
+            Random r = new Random(id.getMostSignificantBits() ^ id.getLeastSignificantBits());
+            return tuning.minReliability() + r.nextDouble() * (tuning.maxReliability() - tuning.minReliability());
+        });
+    }
+
+    /** For tests and the simulator: force a producer's reliability. */
+    public void setReliability(UUID producer, double value) {
+        reliability.put(producer, value);
+    }
+
+    /** Units per day this producer can still promise (what they make, minus running contracts). */
+    public int freeCapacity(UUID producer, String goodId) {
+        Villager v = village.villager(producer).orElseThrow(() -> new IllegalArgumentException("Unknown villager"));
+        int capacity = (int) Math.floor(catalog.production(v.profession().id(), goodId));
+        int promised = contracts.stream()
+                .filter(c -> c.isRunning() && c.producer().equals(producer) && c.goodId().equals(goodId))
+                .mapToInt(SupplyContract::dailyUnits).sum();
+        return capacity - promised;
+    }
+
+    /** Villagers who could supply this good today, with their free capacity, most capacity first. */
+    public List<UUID> producersOf(String goodId) {
+        return village.villagers().stream()
+                .map(Villager::id)
+                .filter(id -> freeCapacity(id, goodId) > 0)
+                .sorted((a, b) -> Integer.compare(freeCapacity(b, goodId), freeCapacity(a, goodId)))
+                .toList();
+    }
+
+    /**
+     * Market price a business pays a producer today, per unit, in cents. Anchored like the villagers' fair
+     * price (the higher of the lonja and the base value): otherwise a shop's own unsold stock would drag the
+     * lonja down and make its supplies cheaper, so buying too much would pay off.
+     */
+    public long wholesalePrice(String goodId) {
+        long anchor = Math.max(village.lonja().price(goodId), catalog.good(goodId).baseValue());
+        return Math.max(1, Math.round(anchor * tuning.wholesaleFactor()));
+    }
+
+    // ---------------------------------------------------------------- contracts
+
+    /** Whether the buyer still owes this producer a bill that failed. */
+    public boolean owes(UUID buyer, UUID producer) {
+        return contracts.stream()
+                .filter(c -> c.buyer().equals(buyer) && c.producer().equals(producer))
+                .flatMap(c -> c.bills().stream())
+                .anyMatch(b -> b.status() == Bill.Status.FAILED);
+    }
+
+    /**
+     * Signs a contract. First delivery is tomorrow morning; the last one {@code weeks * 7} days after today.
+     *
+     * @throws IllegalArgumentException if the producer cannot take it (capacity, sector, unpaid debt...)
+     */
+    public SupplyContract sign(UUID buyer, Shop shop, UUID producer, String goodId, int dailyUnits, int weeks,
+                               int today) {
+        if (dailyUnits < 1) throw new IllegalArgumentException("dailyUnits must be at least 1");
+        if (weeks < 1) throw new IllegalArgumentException("weeks must be at least 1");
+        if (!catalog.good(goodId).sector().equals(shop.sector())) {
+            throw new IllegalArgumentException("The shop's licence does not cover " + goodId);
+        }
+        if (bank.account(buyer).isEmpty()) throw new IllegalArgumentException("The buyer has no bank account");
+        if (owes(buyer, producer)) throw new IllegalArgumentException("The buyer owes this producer money");
+        if (freeCapacity(producer, goodId) < dailyUnits) {
+            throw new IllegalArgumentException("The producer cannot supply that much");
+        }
+        SupplyContract c = new SupplyContract(UUID.randomUUID(), buyer, shop, producer, goodId, dailyUnits, today,
+                today + weeks * 7);
+        contracts.add(c);
+        return c;
+    }
+
+    /** The buyer ends the contract early, with notice: deliveries go on for {@code noticeDays} more days. */
+    public void giveNotice(SupplyContract contract, int today) {
+        if (!contract.isRunning()) return;
+        contract.giveNotice(today + tuning.noticeDays());
+    }
+
+    // ---------------------------------------------------------------- the morning
+
+    public List<SupplyNotice> morning(int today, RandomGenerator random) {
+        List<SupplyNotice> notices = new ArrayList<>();
+        for (SupplyContract c : contracts) {
+            payProducer(c, today, notices);
+            followBills(c, today, notices);
+            deliver(c, today, random, notices);
+            bill(c, today, notices);
+            if (c.isRunning() && today >= c.endDay()) {
+                c.setStatus(SupplyContract.Status.ENDED);
+                notices.add(new SupplyNotice(today, SupplyNotice.Kind.ENDED, c.id(), 0));
+            }
+        }
+        clearRegister(today, notices);
+        return notices;
+    }
+
+    /** Bills the bank has charged: the money goes to the producer (DESIGN.md 4.8: work and money for the village). */
+    private void payProducer(SupplyContract c, int today, List<SupplyNotice> notices) {
+        for (Bill b : c.newlyPaidBills()) {
+            village.payVillager(c.producer(), b.amountDue());
+            notices.add(new SupplyNotice(today, SupplyNotice.Kind.PAID, c.id(), b.amountDue()));
+        }
+    }
+
+    private void followBills(SupplyContract c, int today, List<SupplyNotice> notices) {
+        for (Bill b : c.bills()) {
+            if (b.status() == Bill.Status.FAILED && !handledFailures.contains(b)) {
+                handledFailures.add(b);
+                String source = source(c.producer());
+                if (!registry.isListedBy(c.buyer(), source)) registry.list(c.buyer(), source, location, today);
+                listedSettledSince.put(key(c.buyer(), c.producer()), -1);
+                if (c.isRunning()) c.setStatus(SupplyContract.Status.RESCINDED_UNPAID);
+                notices.add(new SupplyNotice(today, SupplyNotice.Kind.RESCINDED_UNPAID, c.id(), b.amountDue()));
+            }
+        }
+        if (!c.isRunning()) return;
+        boolean overdue = c.bills().stream().anyMatch(b -> b.status() == Bill.Status.OVERDUE);
+        if (overdue && c.status() == SupplyContract.Status.ACTIVE) {
+            c.setStatus(SupplyContract.Status.SUSPENDED);
+            notices.add(new SupplyNotice(today, SupplyNotice.Kind.SUSPENDED, c.id(), 0));
+        } else if (!overdue && c.status() == SupplyContract.Status.SUSPENDED) {
+            c.setStatus(SupplyContract.Status.ACTIVE);
+            notices.add(new SupplyNotice(today, SupplyNotice.Kind.RESUMED, c.id(), 0));
+        }
+    }
+
+    private void deliver(SupplyContract c, int today, RandomGenerator random, List<SupplyNotice> notices) {
+        if (c.status() != SupplyContract.Status.ACTIVE || today <= c.startDay() || today > c.endDay()) return;
+        long price = wholesalePrice(c.goodId());
+        if (random.nextDouble() < reliability(c.producer())) {
+            c.shop().stock(c.goodId(), c.dailyUnits());
+            c.recordDelivery(c.dailyUnits(), c.dailyUnits() * price);
+        } else {
+            c.recordMissed(c.dailyUnits(), Math.round(c.dailyUnits() * price * tuning.indemnityRate()));
+            notices.add(new SupplyNotice(today, SupplyNotice.Kind.DELIVERY_MISSED, c.id(), c.dailyUnits()));
+        }
+    }
+
+    /** Every billingDays days, and on the last day, a direct-debit bill for what was delivered. */
+    private void bill(SupplyContract c, int today, List<SupplyNotice> notices) {
+        if (!c.isRunning() || today <= c.startDay()) return;
+        boolean billingDay = (today - c.startDay()) % tuning.billingDays() == 0;
+        if (!billingDay && today < c.endDay()) return;
+        long due = c.takeAccrued();
+        if (due <= 0) return;
+        Bill bill = bank.addBill(c.buyer(), source(c.producer()), Concept.of("supply.entry.bill", c.goodId()), due,
+                today + 1);
+        c.addBill(bill);
+        notices.add(new SupplyNotice(today, SupplyNotice.Kind.BILLED, c.id(), due));
+    }
+
+    /** A buyer comes off a producer's listing some days after paying what they owed. */
+    private void clearRegister(int today, List<SupplyNotice> notices) {
+        for (var it = listedSettledSince.entrySet().iterator(); it.hasNext(); ) {
+            var entry = it.next();
+            String[] parts = entry.getKey().split("\\|");
+            UUID buyer = UUID.fromString(parts[0]);
+            UUID producer = UUID.fromString(parts[1]);
+            if (owes(buyer, producer)) {
+                entry.setValue(-1);
+                continue;
+            }
+            if (entry.getValue() < 0) entry.setValue(today);
+            if (today - entry.getValue() >= tuning.registerClearDays()) {
+                registry.clear(buyer, source(producer), location, today);
+                notices.add(new SupplyNotice(today, SupplyNotice.Kind.REGISTER_CLEARED, null, 0));
+                it.remove();
+            }
+        }
+    }
+
+    private static String key(UUID buyer, UUID producer) {
+        return buyer + "|" + producer;
+    }
+}

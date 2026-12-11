@@ -74,20 +74,24 @@ public final class Simulator {
                 new BankScenario("Banco 2. Abusa del precio (x2.5), mismo préstamo y alquiler, 120 días")
                         .priceFactor(2.5).days(120),
                 new BankScenario("Banco 3. Compra el doble de lo que vende (40 panes al día), precio justo")
-                        .dailyDelivery(40));
+                        .dailyDelivery(40),
+                new BankScenario("Banco 4. Granjeros poco fiables (cumplen el 60 % de los días), precio justo")
+                        .farmerReliability(0.6));
     }
 
     static void printBank(BankScenario.Result r) {
         System.out.println("== " + r.name() + " ==");
-        System.out.printf("%6s %6s %9s %8s %10s %10s  %s%n", "semana", "panes", "ventas", "saldo", "impagados",
-                "historial", "avisos del banco");
+        System.out.printf("%6s %8s %6s %9s %8s %10s %10s  %s%n", "semana", "recibe", "vende", "ventas", "saldo",
+                "impagados", "historial", "avisos (banco y prov:proveedores)");
         for (BankScenario.WeekResult w : r.weeks()) {
-            System.out.printf("%6d %6d %9s %8s %10d %10s  %s%n", w.week(), w.sold(), Money.format(w.takings()),
-                    Money.format(w.balance()), w.overdueBills(), w.rating(), w.notices());
+            System.out.printf("%6d %8d %6d %9s %8s %10d %10s  %s%n", w.week(), w.received(), w.sold(),
+                    Money.format(w.takings()), Money.format(w.balance()), w.overdueBills(), w.rating(), w.events());
         }
-        System.out.printf("Préstamo: %s. %s. Recibos fallidos: %d. Saldo final: %s%n%n",
+        System.out.printf("Préstamo: %s. %s. Recibos fallidos: %d. Entregas fallidas: %d. "
+                        + "Saldo final: %s. ¿Le prestaría sin garantía al final? %s%n%n",
                 r.loan().status(), r.seized() ? "Embargo el día " + r.seizedDay() : "Sin embargo",
-                r.failedBills(), Money.format(r.finalBalance()));
+                r.failedBills(), r.missedDeliveries(), Money.format(r.finalBalance()),
+                r.canBorrowUnsecured() ? "sí" : "no");
     }
 
     static void print(Scenario.Result r) {

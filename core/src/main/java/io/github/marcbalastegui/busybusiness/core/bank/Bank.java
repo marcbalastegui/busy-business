@@ -95,6 +95,19 @@ public final class Bank {
         return bills.stream().filter(b -> b.payer().equals(client) && b.isOpen()).toList();
     }
 
+    /**
+     * The client orders the bank to pay a bill that had failed (a debt with a supplier, for example).
+     * Returns false (and does nothing) if the balance is not enough.
+     */
+    public boolean payFailedBill(Bill bill, int today) {
+        if (bill.status() != Bill.Status.FAILED) return false;
+        Account account = requireAccount(bill.payer());
+        if (bill.amountDue() > account.balance()) return false;
+        account.debit(today, bill.concept(), bill.amountDue());
+        bill.markPaid(today);
+        return true;
+    }
+
     // ---------------------------------------------------------------- credit
 
     /** The client's rating as this bank sees it today (DEFAULTER if news of the register has arrived). */
