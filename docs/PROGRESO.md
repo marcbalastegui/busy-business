@@ -9,6 +9,7 @@
 - **Banco en el núcleo** (`core/bank`, `DESIGN.md` 4.5): cuenta con libreta, recibos domiciliados con recargo y reintentos, préstamos con y sin garantía (interés plano, cuota semanal, devolución anticipada), impago en tres escalones hasta el embargo, historial por banco y registro de morosos compartido con retraso por distancia. El simulador tiene 3 escenarios de una panadería que vive del banco. 46 pruebas, todas en verde.
 - **Proveedores de la aldea en el núcleo** (`core/supply`, `DESIGN.md` 4.8): tabla de producción por profesión, contratos con un aldeano concreto, entrega diaria con fiabilidad e indemnización, recibo semanal por el banco que paga al productor, suspensión por impago, rescisión y registro de morosos. La panadería de los escenarios con banco compra ya el pan a los granjeros con contratos. 60 pruebas, todas en verde.
 - **Caducidad, cantidades con decimales y autoconsumo** (decididos el 11 dic): el pan caduca a los 4 días y el almacén vende primero lo más viejo; los contratos admiten cantidades como 0,5 al día; los productores se abastecen solos. Los escenarios entregan ahora 14 panes al día (la aldea compra unos 11). 67 pruebas, todas en verde.
+- **Libro de caja en el núcleo** (`core/cashbook`, `DESIGN.md` 4.9): página diaria sin y con contable, comentarios de clientes agrupados, avisos del banco y de los proveedores, resumen semanal y límite de 28 páginas. El banco apunta ya los recargos en una línea aparte. El simulador imprime la semana 2 del libro de la panadería, con contable y sin él. 78 pruebas, todas en verde.
 - Todas las cifras (`DefaultCatalog`, `Tuning`, `BankTuning`, `SupplyTuning`) son **provisionales**.
 
 ## Comandos (PowerShell, en la carpeta del repo)
@@ -34,20 +35,22 @@
 - **Arreglado (11 dic): herramientas contratables** con cantidades decimales.
 - **Arreglado (11 dic): los granjeros comen su pan.** Sin tienda pasan hambre 11 de 16 aldeanos, no 16.
 - **Arreglado (11 dic): el boca a boca protegía al que abusa.** Con el autoconsumo, los granjeros (que no compran pan) diluían la reputación y x1,5 volvía a ser lo más rentable. Ahora la reputación y el boca a boca solo cuentan a los clientes de la tienda (confirmado por Marc el 11 dic, `DESIGN.md` 4.2b). El barrido vuelve a dar x1,25 como precio más rentable.
+- **La panadería del escenario justo compra más de lo que vende** (14 panes al día y vende 11): el libro lo muestra, el almacén crece 3 panes al día. Con el pan caducando, ese exceso acabará tirándose. Es una cifra del escenario, no de la economía.
 - **En 30 días, abusar empata con el precio justo** (39 contra 40 en el escenario 2). A 60 días el abuso pierde con claridad (barrido) y a 120 días la panadería que abusa se queda sin dinero (escenario "Banco 2").
 - Los conceptos de la libreta son claves de traducción (`bank.entry.rent`...): faltan los textos en es, ca y en cuando el banco llegue al juego.
 - La tesorería llega a su reserva (50) en pocos días y a partir de ahí todo el impuesto se va en obras. Cuando las obras tengan efecto en el juego habrá que equilibrarlo.
 - En el escenario 1 la tienda recibe 20 panes al día y vende 16: el almacén se llena y la lonja baja a 0,28. Es cosa del escenario (entrega fija), no de la economía.
 
 ## Siguiente paso
-1. Lo que falta del núcleo de la fase 1: libro de caja, empleados (dependiente, recaudador, contable), terreno, ayuntamiento y gestoría. O empezar a llevar la tienda, el banco y los proveedores al juego. Decide Marc.
+1. Lo que falta del núcleo de la fase 1: empleados (dependiente, recaudador, contable), terreno, ayuntamiento y gestoría. O empezar a llevar la tienda, el banco y los proveedores al juego. Decide Marc.
 
 ## Pendiente de Marc
-- Actualizar la nota de Obsidian con `DESIGN.md` 4.1 (autoconsumo), 4.2b, 4.4 (caducidad), 4.5 (banco) y 4.8 (proveedores).
+- Actualizar la nota de Obsidian con `DESIGN.md` 4.1 (autoconsumo), 4.2b, 4.4 (caducidad), 4.5 (banco), 4.8 (proveedores) y 4.9 (libro de caja).
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.2b (reputación y gasto, trato justo hasta x1,25).
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-11**: libro de caja en el núcleo (`core/cashbook`), recargos aparte en la libreta, reacciones de los clientes en la página del día, 11 pruebas nuevas (78 en total). Claude Code.
 - **2026-12-11**: Marc confirma que la reputación cuenta solo a los clientes de la tienda. Claude Code.
 - **2026-12-11**: caducidad del género por lotes, contratos con cantidades decimales y autoconsumo de los productores. La reputación pasa a contar solo a los clientes. Escenarios a 14 panes al día. 67 pruebas. Claude Code.
 - **2026-12-11**: Marc confirma que los proveedores cobran el 60 % del precio justo. Claude Code.

@@ -103,9 +103,17 @@ public final class Bank {
         if (bill.status() != Bill.Status.FAILED) return false;
         Account account = requireAccount(bill.payer());
         if (bill.amountDue() > account.balance()) return false;
-        account.debit(today, bill.concept(), bill.amountDue());
+        debitBill(account, bill, today);
         bill.markPaid(today);
         return true;
+    }
+
+    /** The bill and its late fee go on separate passbook lines, so the cash book can show fees apart. */
+    private static void debitBill(Account account, Bill bill, int today) {
+        account.debit(today, bill.concept(), bill.amount());
+        if (bill.lateFee() > 0) {
+            account.debit(today, Concept.of("bank.entry.late_fee", bill.concept().key()), bill.lateFee());
+        }
     }
 
     // ---------------------------------------------------------------- credit
@@ -242,7 +250,7 @@ public final class Bank {
         for (Bill bill : due) {
             Account account = requireAccount(bill.payer());
             if (account.balance() >= bill.amountDue()) {
-                account.debit(today, bill.concept(), bill.amountDue());
+                debitBill(account, bill, today);
                 bill.markPaid(today);
                 if (bill.kind() == Bill.Kind.LOAN_INSTALLMENT) onInstallmentPaid(bill, today, notices);
                 continue;

@@ -66,6 +66,22 @@ public final class Simulator {
         for (BankScenario scenario : bankScenarios()) {
             printBank(scenario.run(catalog, tuning, BankTuning.defaults()));
         }
+        printCashBookWeek(catalog, tuning);
+    }
+
+    /** Week 2 of the fair bakery's cash book, with and without an accountant (DESIGN.md 4.9). */
+    static void printCashBookWeek(Catalog catalog, Tuning tuning) {
+        System.out.println("== LIBRO DE CAJA: semana 2 de la panadería del escenario Banco 1, con contable ==");
+        var withAccountant = new BankScenario("libro").days(14).run(catalog, tuning, BankTuning.defaults()).book();
+        withAccountant.pages().stream().filter(p -> p.day() >= 8).forEach(BookPrinter::printPage);
+        BookPrinter.printSummary(withAccountant.summaries().get(1));
+        System.out.println();
+        System.out.println("== El mismo libro sin contable: solo el día 8 y el resumen ==");
+        var plain = new BankScenario("libro").days(14).accountant(false).run(catalog, tuning, BankTuning.defaults())
+                .book();
+        plain.pages().stream().filter(p -> p.day() == 8).forEach(BookPrinter::printPage);
+        BookPrinter.printSummary(plain.summaries().get(1));
+        System.out.println();
     }
 
     public static List<BankScenario> bankScenarios() {

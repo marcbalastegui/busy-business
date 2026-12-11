@@ -52,6 +52,10 @@ public final class Suppliers {
 
     public List<SupplyContract> contracts() { return Collections.unmodifiableList(contracts); }
 
+    public java.util.Optional<SupplyContract> contract(UUID id) {
+        return contracts.stream().filter(c -> c.id().equals(id)).findFirst();
+    }
+
     /** How a producer appears on bills and on the defaulters' register. */
     public static String source(UUID producer) {
         return "supplier:" + producer;
@@ -206,6 +210,7 @@ public final class Suppliers {
             if (units > 0) {
                 c.shop().stock(c.goodId(), units);
                 c.recordDelivery(units, units * price);
+                notices.add(new SupplyNotice(today, SupplyNotice.Kind.DELIVERED, c.id(), units));
             }
         } else {
             // The day's work is lost; the indemnity is on what was due that day.

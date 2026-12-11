@@ -12,6 +12,8 @@ import java.util.UUID;
  */
 public record SupplyNotice(int day, Kind kind, UUID contract, long amount) {
     public enum Kind {
+        /** Goods arrived in the storeroom this morning (amount: units). */
+        DELIVERED,
         /** The producer could not deliver today (amount: units missed). */
         DELIVERY_MISSED,
         /** A weekly bill was issued (amount: cents). */

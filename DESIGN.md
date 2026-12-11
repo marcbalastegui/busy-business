@@ -136,6 +136,15 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 - **Sin contable**: solo ingresos y gastos del día.
 - **Con contable**: completo. Ventas por producto, gastos, género sobrante, dinero en caja y en banco, **lo que pidieron los clientes y no tenías**, **comentarios de clientes** ("se quejó del precio del pan") y el resumen semanal.
 - Sin avisos en pantalla al anochecer: solo el libro.
+- **Detalle** (aprobado por Marc el 11 dic; cifras provisionales):
+  - **Un libro por empresa**, con un apartado por tienda. Los gastos del banco van en la página aunque no sean de una tienda.
+  - **Libro de caja de verdad**: apunta el dinero el día que se mueve. El recibo semanal del proveedor sale el día que el banco lo cobra, así que ese día la página puede salir en negativo en una semana buena; para eso está el resumen. Ingresar en el banco no es un ingreso: va aparte como "movimiento".
+  - **Sin contable**: ingresos (ventas), cada gasto con su concepto (alquiler, proveedor, cuota) y el resultado del día. Los **recargos por pagar tarde** salen en una línea aparte: el banco los apunta así en la libreta.
+  - **Con contable**, además: ventas por producto con precio medio y lonja; género recibido y entregas fallidas; sobrante en el almacén; lo que se echó a perder con su valor a precio de coste; dinero en caja y en el banco; lo que pidieron y no se llevaron (agotado, caro, no se fían); los **3 comentarios más repetidos** del día, agrupados y con la profesión si todos comparten la misma; la reputación; y los avisos del banco y de los proveedores.
+  - **Resumen cada 7 días**. Sin contable: ingresos, gastos y resultado. Con contable, además: ventas por producto, lo más y lo menos vendido, lo echado a perder, los pedidos sin atender, la reputación al empezar y al acabar la semana, y el resultado de la semana anterior.
+  - Guarda las **últimas 28 páginas** y todos los resúmenes.
+  - El contable es de momento un interruptor del libro; si se contrata a media semana, las páginas salen completas desde ese día.
+  - Todo se guarda como claves de traducción con sus datos (es, ca, en).
 
 ### 4.10 Empleados
 - **Fase 1, sencillos** (cumplen y ya): **dependiente** (atiende cuando no estás), **recaudador** (lleva la caja al banco cada pocos días; si el banco está lejos, lo pueden asaltar por el camino), **contable** (lleva el libro).

@@ -159,6 +159,7 @@ public final class Village {
             if (price > maxPrice) {
                 unserved.merge(good, (double) want, Double::sum);
                 shop.today().recordMissed(good, ShopDayLedger.Missed.TOO_EXPENSIVE);
+                shop.today().recordReaction(ShopDayLedger.Reaction.TOO_EXPENSIVE, good, v.profession().id());
                 v.changeOpinion(shop.id(), tuning.tooExpensiveOpinion());
                 continue;
             }
@@ -176,7 +177,7 @@ public final class Village {
             v.receive(good, sold);
             bought.merge(good, sold, Integer::sum);
             if (sold < want) unserved.merge(good, (double) (want - sold), Double::sum);
-            judgeDeal(v, shop, price, fair);
+            judgeDeal(v, shop, good, price, fair);
         }
     }
 
@@ -208,21 +209,26 @@ public final class Village {
             if (!s.sector().equals(sector) || s.isClosedForHolidays()) continue;
             if (s.offer(good).isPresent()) {
                 s.today().recordMissed(good, ShopDayLedger.Missed.DISTRUST);
+                s.today().recordReaction(ShopDayLedger.Reaction.WONT_COME_BACK, good, v.profession().id());
             } else {
                 // "What customers asked for and you did not have" (DESIGN.md 4.9).
                 s.today().recordMissed(good, ShopDayLedger.Missed.OUT_OF_STOCK);
+                s.today().recordReaction(ShopDayLedger.Reaction.OUT_OF_STOCK, good, v.profession().id());
                 if (s.sells(good)) v.changeOpinion(s.id(), tuning.outOfStockOpinion());
             }
         }
     }
 
     /** After buying: was it a fair deal, a dear one or an abuse? Hungry customers remember it more. */
-    private void judgeDeal(Villager v, Shop shop, long price, long fair) {
+    private void judgeDeal(Villager v, Shop shop, String good, long price, long fair) {
         // Compare against rounded limits, so a price board rounded to the cent is judged like its exact factor.
         boolean isFair = price <= Math.round(fair * tuning.fairPriceRatio());
         boolean isDear = !isFair && price <= Math.round(fair * tuning.dearPriceRatio());
         double delta = isFair ? tuning.fairDealOpinion()
                 : isDear ? tuning.dearDealOpinion() : tuning.abusiveDealOpinion();
+        shop.today().recordReaction(isFair ? ShopDayLedger.Reaction.FAIR_DEAL
+                        : isDear ? ShopDayLedger.Reaction.DEAR_DEAL : ShopDayLedger.Reaction.ABUSIVE_DEAL,
+                good, v.profession().id());
         if (!isFair && v.daysWithoutFood() > 0) delta += tuning.hungryDealOpinion();
         v.changeOpinion(shop.id(), delta);
     }
