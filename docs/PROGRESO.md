@@ -37,14 +37,16 @@
 - En el escenario 1 la tienda recibe 20 panes al día y vende 16: el almacén se llena y la lonja baja a 0,28. Es cosa del escenario (entrega fija), no de la economía.
 
 ## Siguiente paso
-1. Marc confirma el ajuste del precio de los proveedores (60 % del precio justo, no de la lonja) y decide los tres puntos abiertos de "Ojo con esto".
+1. Marc decide los tres puntos abiertos de "Ojo con esto" (género que caduca, herramientas por semana, pan de los granjeros para la aldea).
 2. Lo que falta del núcleo de la fase 1: libro de caja, empleados (dependiente, recaudador, contable), terreno, ayuntamiento y gestoría. O empezar a llevar la tienda, el banco y los proveedores al juego. Decide Marc.
 
 ## Pendiente de Marc
+- Actualizar la nota de Obsidian con `DESIGN.md` 4.5 (banco) y 4.8 (proveedores).
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.2b (reputación y gasto, trato justo hasta x1,25).
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-11**: Marc confirma que los proveedores cobran el 60 % del precio justo. Claude Code.
 - **2026-12-11**: proveedores de la aldea en el núcleo (`core/supply`), 12 pruebas de proveedores y 2 más de escenarios (60 en total). Claude Code.
 - **2026-12-11**: Marc decide que, sin saldo para todo, los recibos se cobran por orden de vencimiento. Claude Code.
 - **2026-12-11**: banco en el núcleo (`core/bank`), 19 pruebas del banco y 3 del escenario con banco (46 en total). Claude Code.
