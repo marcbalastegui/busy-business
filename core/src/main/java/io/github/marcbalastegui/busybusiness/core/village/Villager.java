@@ -5,6 +5,7 @@ import io.github.marcbalastegui.busybusiness.core.econ.Profession;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -17,6 +18,8 @@ public final class Villager {
     private final Profession profession;
     private long purse;
     private final Map<String, Double> pantry = new HashMap<>();
+    /** Opinion of each shop, -100..+100, keyed by shop id. Missing means 0 (never been there). */
+    private final Map<UUID, Double> opinions = new LinkedHashMap<>();
     private int daysWithoutFood;
 
     public Villager(UUID id, Profession profession, long startingPurse) {
@@ -48,6 +51,28 @@ public final class Villager {
 
     public Map<String, Double> pantry() {
         return Collections.unmodifiableMap(pantry);
+    }
+
+    /** What this villager thinks of a shop, from -100 (will not set foot in it) to +100. */
+    public double opinionOf(UUID shopId) {
+        return opinions.getOrDefault(shopId, 0.0);
+    }
+
+    public Map<UUID, Double> opinions() {
+        return Collections.unmodifiableMap(opinions);
+    }
+
+    void changeOpinion(UUID shopId, double delta) {
+        setOpinion(shopId, opinionOf(shopId) + delta);
+    }
+
+    void setOpinion(UUID shopId, double value) {
+        opinions.put(shopId, Math.max(-100, Math.min(100, value)));
+    }
+
+    /** Savings they like to keep before spending on anything that is not a need. */
+    public long cushion(double cushionDays) {
+        return Math.round(profession.dailyIncome() * cushionDays);
     }
 
     void earn(long cents) {

@@ -11,15 +11,19 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.random.RandomGenerator;
 
 /**
  * A village economy, simulated once per game day (DESIGN.md 4.1 to 4.3).
- * Order of a day: villagers earn, then shop (in random order), then use up what they have at home,
- * and at the end the lonja updates its reference prices.
+ * Order of a day: villagers earn and pay the village tax, then shop (in random order), then use up
+ * what they have at home, then spend part of their savings above the cushion on non-essentials.
+ * At the end opinions settle (forgetting and word of mouth), the treasury pays for public works
+ * and the lonja updates its reference prices.
  */
 public final class Village {
     public static final String FOOD = "minecraft:bread";
@@ -31,6 +35,9 @@ public final class Village {
     private final List<Villager> villagers = new ArrayList<>();
     private final List<Shop> shops = new ArrayList<>();
     private int day;
+    private long treasury;
+    private long publicWorksSpent;
+    private long luxurySpent;
 
     public Village(String name, Catalog catalog, Tuning tuning) {
         this.name = name;
@@ -44,9 +51,20 @@ public final class Village {
     public int day() { return day; }
     public List<Villager> villagers() { return Collections.unmodifiableList(villagers); }
     public List<Shop> shops() { return Collections.unmodifiableList(shops); }
+    /** Village treasury (the town hall's money), in cents. */
+    public long treasury() { return treasury; }
+    /** Everything the treasury has spent on public works so far, in cents. */
+    public long publicWorksSpent() { return publicWorksSpent; }
+    /** Everything villagers have spent on non-essentials so far, in cents. */
+    public long luxurySpent() { return luxurySpent; }
 
     public void addVillager(Villager villager) { villagers.add(villager); }
     public void addShop(Shop shop) { shops.add(shop); }
+
+    /** The shop's reputation: the average opinion of all villagers, -100..+100. */
+    public double reputationOf(UUID shopId) {
+        return villagers.stream().mapToDouble(v -> v.opinionOf(shopId)).average().orElse(0);
+    }
 
     /** Runs one game day. The random generator makes it reproducible: same seed, same result. */
     public VillageDayReport simulateDay(RandomGenerator random) {
@@ -58,7 +76,10 @@ public final class Village {
 
         for (Villager v : villagers) {
             double spread = 1 + (random.nextDouble() * 2 - 1) * tuning.incomeSpread();
-            v.earn(Math.round(v.profession().dailyIncome() * spread));
+            long income = Math.round(v.profession().dailyIncome() * spread);
+            long tax = Math.round(income * tuning.taxRate());
+            v.earn(income - tax);
+            treasury += tax;
         }
 
         List<Villager> order = new ArrayList<>(villagers);
@@ -69,8 +90,11 @@ public final class Village {
         for (Villager v : villagers) {
             v.consumeDay(FOOD);
             if (v.daysWithoutFood() > 0) hungry++;
+            spendOnLuxuries(v);
         }
 
+        settleOpinions();
+        payPublicWorks();
         lonja.update(wanted, offered);
         long avgPurse = villagers.isEmpty() ? 0
                 : Math.round(villagers.stream().mapToLong(Villager::purse).average().orElse(0));
@@ -91,26 +115,26 @@ public final class Village {
 
             boolean urgent = have < need.unitsPerDay();
             long reference = lonja.price(good);
-            long maxPrice = maxPriceFor(v, need, urgent, reference);
+            long fair = fairPrice(good);
 
-            Optional<Shop> cheapest = shops.stream()
-                    .filter(s -> s.offer(good).isPresent())
-                    .min(Comparator.comparingLong(s -> s.offer(good).get()));
-
-            if (cheapest.isEmpty()) {
+            Optional<Shop> chosen = chooseShop(v, good);
+            if (chosen.isEmpty()) {
                 unserved.merge(good, (double) want, Double::sum);
-                recordMissed(good, ShopDayLedger.Missed.OUT_OF_STOCK);
+                noteNobodyServed(v, good);
                 continue;
             }
-            Shop shop = cheapest.get();
+            Shop shop = chosen.get();
             long price = shop.offer(good).get();
+            boolean regular = v.opinionOf(shop.id()) >= tuning.regularOpinion();
+            long maxPrice = maxPriceFor(v, need, urgent, regular);
             if (price > maxPrice) {
                 unserved.merge(good, (double) want, Double::sum);
                 shop.today().recordMissed(good, ShopDayLedger.Missed.TOO_EXPENSIVE);
+                v.changeOpinion(shop.id(), tuning.tooExpensiveOpinion());
                 continue;
             }
-            // Paying above the reference price: only buy a couple of days' worth.
-            if (price > reference) {
+            // Paying above the reference price: only buy a couple of days' worth (regulars fill up anyway).
+            if (price > reference && !regular) {
                 want = Math.min(want, Math.max(1, (int) Math.ceil(need.unitsPerDay() * tuning.overpricedDays())));
             }
             int affordable = (int) Math.min(want, v.purse() / price);
@@ -123,29 +147,108 @@ public final class Village {
             v.receive(good, sold);
             bought.merge(good, sold, Integer::sum);
             if (sold < want) unserved.merge(good, (double) (want - sold), Double::sum);
+            judgeDeal(v, shop, price, fair);
         }
     }
 
     /**
-     * The most a villager will pay. Anchored to the higher of the reference price and the base value,
-     * so a lonja dragged down by unsold stock does not make a fair price look "too expensive".
-     * Someone who has gone hungry accepts more each day (capped by Tuning.hungerToleranceCap).
+     * Where a villager goes for a good. Shops they boycott are out. Among the rest they prefer shops
+     * they do not distrust; only if none of those has it do they go to one they distrust. Cheapest wins.
      */
-    private long maxPriceFor(Villager v, Need need, boolean urgent, long reference) {
-        long anchor = Math.max(reference, catalog.good(need.goodId()).baseValue());
+    private Optional<Shop> chooseShop(Villager v, String good) {
+        Comparator<Shop> cheapest = Comparator.comparingLong(s -> s.offer(good).get());
+        List<Shop> open = shops.stream()
+                .filter(s -> s.offer(good).isPresent())
+                .filter(s -> v.opinionOf(s.id()) > tuning.boycottOpinion())
+                .toList();
+        Optional<Shop> trusted = open.stream()
+                .filter(s -> v.opinionOf(s.id()) > tuning.distrustOpinion())
+                .min(cheapest);
+        return trusted.isPresent() ? trusted : open.stream().min(cheapest);
+    }
+
+    /** Nobody sold it to them: either nobody had it, or the only shops with it are boycotted. */
+    private void noteNobodyServed(Villager v, String good) {
+        String sector = catalog.good(good).sector();
+        for (Shop s : shops) {
+            if (!s.sector().equals(sector) || s.isClosedForHolidays()) continue;
+            if (s.offer(good).isPresent()) {
+                s.today().recordMissed(good, ShopDayLedger.Missed.DISTRUST);
+            } else {
+                // "What customers asked for and you did not have" (DESIGN.md 4.9).
+                s.today().recordMissed(good, ShopDayLedger.Missed.OUT_OF_STOCK);
+                if (s.sells(good)) v.changeOpinion(s.id(), tuning.outOfStockOpinion());
+            }
+        }
+    }
+
+    /** After buying: was it a fair deal, a dear one or an abuse? Hungry customers remember it more. */
+    private void judgeDeal(Villager v, Shop shop, long price, long fair) {
+        // Compare against rounded limits, so a price board rounded to the cent is judged like its exact factor.
+        boolean isFair = price <= Math.round(fair * tuning.fairPriceRatio());
+        boolean isDear = !isFair && price <= Math.round(fair * tuning.dearPriceRatio());
+        double delta = isFair ? tuning.fairDealOpinion()
+                : isDear ? tuning.dearDealOpinion() : tuning.abusiveDealOpinion();
+        if (!isFair && v.daysWithoutFood() > 0) delta += tuning.hungryDealOpinion();
+        v.changeOpinion(shop.id(), delta);
+    }
+
+    /**
+     * A fair price: the higher of the reference price and the base value, so a lonja dragged down
+     * by unsold stock does not make a normal price look abusive.
+     */
+    private long fairPrice(String good) {
+        return Math.max(lonja.price(good), catalog.good(good).baseValue());
+    }
+
+    /**
+     * The most a villager will pay. Anchored to the fair price. Someone who has gone hungry accepts
+     * more each day (capped by Tuning.hungerToleranceCap); regular customers accept a bit more.
+     */
+    private long maxPriceFor(Villager v, Need need, boolean urgent, boolean regular) {
+        long anchor = fairPrice(need.goodId());
         double tolerance = urgent ? tuning.urgentTolerance() : tuning.normalTolerance();
         if (need.goodId().equals(FOOD) && v.daysWithoutFood() > 0) {
             tolerance = Math.min(tuning.hungerToleranceCap(),
                     tolerance * (1 + tuning.hungerTolerancePerDay() * v.daysWithoutFood()));
         }
+        if (regular) tolerance *= tuning.regularTolerance();
         return Math.round(anchor * tolerance);
     }
 
-    /** "What customers asked for and you did not have": noted by shops of that sector that could not serve. */
-    private void recordMissed(String good, ShopDayLedger.Missed reason) {
-        String sector = catalog.good(good).sector();
+    /** Savings above the cushion are spent little by little on non-essentials (a money sink). */
+    private void spendOnLuxuries(Villager v) {
+        long excess = v.purse() - v.cushion(tuning.cushionDays());
+        if (excess <= 0) return;
+        long spend = Math.round(excess * tuning.luxuryRate());
+        if (spend <= 0) return;
+        v.pay(spend);
+        luxurySpent += spend;
+    }
+
+    /**
+     * Word of mouth pulls each opinion towards the village average; then everyone forgets a little.
+     * A shop closed for holidays is left alone: its reputation does not drop (DESIGN.md 4.4).
+     */
+    private void settleOpinions() {
+        Map<UUID, Double> average = new LinkedHashMap<>();
         for (Shop s : shops) {
-            if (s.sector().equals(sector) && !s.isClosedForHolidays()) s.today().recordMissed(good, reason);
+            if (!s.isClosedForHolidays()) average.put(s.id(), reputationOf(s.id()));
+        }
+        for (Villager v : villagers) {
+            for (var entry : average.entrySet()) {
+                double mine = v.opinionOf(entry.getKey());
+                double heard = mine + (entry.getValue() - mine) * tuning.wordOfMouth();
+                v.setOpinion(entry.getKey(), heard * (1 - tuning.opinionForgetting()));
+            }
+        }
+    }
+
+    /** The treasury keeps a reserve and spends the rest on the village (walls, lamps, festivals). */
+    private void payPublicWorks() {
+        if (treasury > tuning.treasuryReserve()) {
+            publicWorksSpent += treasury - tuning.treasuryReserve();
+            treasury = tuning.treasuryReserve();
         }
     }
 

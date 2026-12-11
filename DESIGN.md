@@ -55,8 +55,20 @@ Si la aldea no tiene gestoría, **el ayuntamiento hace de gestoría**, peor y m�
 - *Propuesta*: el valor base de cualquier objeto se calcula a partir de su receta (para soportar objetos de otros mods), con valores en datapack para lo que no tiene receta.
 
 ### 4.2b Reputación y gasto de los aldeanos (decidido el 11 dic, tras el simulador)
-- **Reputación en la fase 1**: el simulador demostró que cobrar precios abusivos daba más beneficio que vender a precio justo, aunque hubiera aldeanos con hambre. Si abusas con los precios, **los clientes dejan de venir** (y buscan otra tienda si la hay). Se adelanta a la fase 1 la idea aprobada de los clientes habituales. El detalle está por diseñar: Claude lo propone y Marc lo aprueba.
-- **Los aldeanos tienen que gastar más**: su bolsa crecía sin parar (de 5 a 25-40 esmeraldas en 30 días) y eso acaba en inflación. Necesitan sumideros: impuestos al ayuntamiento, otras tiendas, día de mercado, etc. El detalle está por diseñar: Claude lo propone y Marc lo aprueba.
+Problemas que encontró el simulador: cobrar precios abusivos daba más beneficio que vender a precio justo, y la bolsa de los aldeanos crecía sin parar (de 5 a 25-40 esmeraldas en 30 días), lo que acaba en inflación. Diseño propuesto por Claude y **aprobado por Marc el 11 dic**. Todas las cifras son provisionales (están en `Tuning`).
+
+**Reputación (fase 1, adelanta los clientes habituales)**
+- Cada aldeano tiene una **opinión de cada tienda**, de -100 a +100, y empieza en 0. La reputación de la tienda es la media de todas.
+- Precio justo: el mayor entre la lonja y el valor base. Comprar hasta x1,25 de ese precio es trato justo (+2); hasta x1,5, caro (-3); por encima, abuso (-10). Si el aldeano tenía hambre y pagó por encima de lo justo, -5 más. Irse sin comprar por caro, -3. Que la pizarra tenga el producto y no haya género, -1.
+- Cada día la opinión se olvida un 3 % hacia 0, y el boca a boca la acerca un 5 % a la media de la aldea.
+- **+30 o más, cliente habitual**: acepta un 10 % más de precio y llena la despensa entera. **-30 o menos, desconfía**: si otra tienda tiene lo mismo, va a la otra. **-60 o menos, no vuelve**, ni con hambre.
+- Con la tienda **cerrada por vacaciones**, la reputación queda congelada (ni olvido ni boca a boca).
+- Sin "mercado de la aldea" abstracto: si boicotean tu única tienda, pasan hambre. La aldea sufre tu abuso.
+- **Trato justo hasta x1,25** (confirmado por Marc el 11 dic): la propuesta inicial decía x1,1, pero con eso x1,25 era el precio más rentable y a la vez hundía la reputación. Se igualó a x1,25, que es lo que el aldeano acepta sin prisa.
+
+**Gasto de los aldeanos (sumideros de dinero)**
+- **Impuesto vecinal**: el 10 % del sueldo de cada día va a la tesorería del ayuntamiento. La tesorería guarda una reserva (50 esmeraldas) y gasta el resto en obras para la aldea.
+- **Colchón y caprichos**: cada aldeano quiere tener ahorrado el sueldo de 7 días. Cada día gasta el 15 % de lo que pase de ese colchón en cosas que no son necesidades. Por ahora ese dinero sale de la economía; más adelante, la tienda del jugador podría vender caprichos y llevárselo (por decidir). El día de mercado semanal (fase 3) podrá sustituirlo.
 
 ### 4.3 Compras de los aldeanos
 **Híbridas**: las cuentas siempre se simulan en el servidor. Si el jugador está cerca, los aldeanos hacen cola, miran y compran de verdad; si está lejos, la tienda vende igual en segundo plano.

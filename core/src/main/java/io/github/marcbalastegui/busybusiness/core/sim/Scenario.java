@@ -22,7 +22,8 @@ import java.util.function.IntPredicate;
  */
 public final class Scenario {
     public record DayResult(int day, int sold, long revenue, long cost, int stockLeft, long lonjaPrice,
-                            long averagePurse, int hungry, int missedOutOfStock, int missedTooExpensive) {}
+                            long averagePurse, int hungry, int missedOutOfStock, int missedTooExpensive,
+                            int missedDistrust, double reputation, long treasury) {}
 
     public record Result(String name, List<DayResult> days) {
         public int totalSold() { return days.stream().mapToInt(DayResult::sold).sum(); }
@@ -30,6 +31,12 @@ public final class Scenario {
         public long totalCost() { return days.stream().mapToLong(DayResult::cost).sum(); }
         public long profit() { return totalRevenue() - totalCost(); }
         public DayResult last() { return days.get(days.size() - 1); }
+
+        /** Average purse over days [from, to], both included (days count from 1). */
+        public double averagePurse(int from, int to) {
+            return days.stream().filter(d -> d.day() >= from && d.day() <= to)
+                    .mapToLong(DayResult::averagePurse).average().orElse(0);
+        }
     }
 
     public static final String BREAD = Village.FOOD;
@@ -48,6 +55,8 @@ public final class Scenario {
 
     public Scenario(String name) { this.name = name; }
 
+    public String name() { return name; }
+
     public Scenario days(int days) { this.days = days; return this; }
     public Scenario seed(long seed) { this.seed = seed; return this; }
     public Scenario population(Map<String, Integer> population) { this.population = population; return this; }
@@ -60,7 +69,9 @@ public final class Scenario {
     public Result run(Catalog catalog, Tuning tuning) {
         Random random = new Random(seed);
         Village village = new Village("Aldea de prueba", catalog, tuning);
-        population.forEach((professionId, count) -> {
+        // Sorted, so villagers are created in the same order every run (Map.of iterates in a random order
+        // that changes each time the JVM starts, which made results differ between runs).
+        new java.util.TreeMap<>(population).forEach((professionId, count) -> {
             var profession = catalog.profession(professionId)
                     .orElseThrow(() -> new IllegalArgumentException("Unknown profession " + professionId));
             for (int i = 0; i < count; i++) {
@@ -91,7 +102,9 @@ public final class Scenario {
             results.add(new DayResult(d, page.totalUnitsSold(), page.totalRevenue(), cost, shop.stockOf(BREAD),
                     village.lonja().price(BREAD), report.averagePurse(), report.hungry(),
                     page.missedCount(BREAD, ShopDayLedger.Missed.OUT_OF_STOCK),
-                    page.missedCount(BREAD, ShopDayLedger.Missed.TOO_EXPENSIVE)));
+                    page.missedCount(BREAD, ShopDayLedger.Missed.TOO_EXPENSIVE),
+                    page.missedCount(BREAD, ShopDayLedger.Missed.DISTRUST),
+                    hasShop ? village.reputationOf(shop.id()) : 0, village.treasury()));
         }
         return new Result(name, results);
     }

@@ -5,6 +5,7 @@
 - Repo `github.com/marcbalastegui/busy-business` creado (público, MIT).
 - **Primer núcleo en `core/`** (Java 21 puro): catálogo de productos y profesiones, aldeanos con bolsa y despensa, demanda por profesión con saturación, lonja, tienda (almacén, mostrador, caja, vacaciones, página del día) y **simulador** con 5 escenarios. 11 pruebas automáticas, todas en verde.
 - **Capa NeoForge mínima en `neoforge/`** (NeoForge 21.1.268 para Minecraft 1.21.1, ModDevGradle 2.0.150): el mod `busybusiness` carga, lleva el núcleo dentro de su jar (jar-in-jar) y tiene el comando de depuración `/busybusiness simulate`, que pasa el simulador y resume cada escenario en el chat (textos en es, ca y en).
+- **Reputación y gasto de los aldeanos** (`DESIGN.md` 4.2b) en el núcleo: opinión de cada aldeano sobre cada tienda (habituales, desconfianza, boicot), impuesto vecinal con tesorería y obras, y colchón con caprichos. El simulador tiene ahora un **barrido de precios** (x0,8 a x3,0, 60 días, 5 semillas) y una tabla de estabilidad de la bolsa. 24 pruebas, todas en verde.
 - Todas las cifras (`DefaultCatalog`, `Tuning`) son **provisionales**.
 
 ## Comandos (PowerShell, en la carpeta del repo)
@@ -18,19 +19,26 @@
 - JDK 21 (Temurin 21.0.13.1) descomprimido en `D:\Marc Data\02 Programas\JDK\...\jdk-21.0.13.1+2`, en el `PATH` y en `JAVA_HOME` (variable de usuario). Gradle 8.14.3 por el wrapper.
 - Si una terminal no ve `JAVA_HOME`, es que se abrió antes de configurarlo: ciérrala y abre otra.
 
-## Lo que ha encontrado el simulador (11 dic)
-1. **Arreglado**: con la lonja hundida por pan sin vender, los aldeanos morían de hambre con la bolsa llena porque el pan "les parecía caro". Ahora el precio máximo se ancla al mayor entre la lonja y el valor base, y el hambre sube lo que están dispuestos a pagar.
-2. **Decidido (11 dic): reputación en la fase 1** (ver `DESIGN.md` 4.2b). Era: **abusar del precio sale rentable**. Con el pan a x2,5 el beneficio es mayor que a precio justo, aunque haya aldeanos con hambre cada día. Hace falta un castigo en la fase 1 (reputación, clientes que dejan de venir).
-3. **Decidido (11 dic): los aldeanos gastarán más** (ver `DESIGN.md` 4.2b). Era: **la bolsa de los aldeanos crece sin parar** (de 5 a 25-40 esmeraldas en 30 días): ganan más de lo que gastan. Sin sumideros habrá inflación.
+## Lo que ha encontrado el simulador
+1. **Arreglado (11 dic)**: con la lonja hundida por pan sin vender, los aldeanos morían de hambre con la bolsa llena porque el pan "les parecía caro". Ahora el precio máximo se ancla al mayor entre la lonja y el valor base, y el hambre sube lo que están dispuestos a pagar.
+2. **Arreglado (11 dic): abusar del precio ya no sale rentable.** En 60 días, el precio más rentable es x1,25 (241 de beneficio, reputación +53). x1,5 da 177, x2,5 da 40 y x3,0 da 72, todos con la reputación hundida (-60) y aldeanos con hambre. En 30 días, x2,5 empata con el precio justo (60 contra 60,5): el castigo tarda unas dos semanas en notarse.
+3. **Arreglado (11 dic): la bolsa se estabiliza.** Sube los primeros 20-25 días y se queda entre 11 y 14 esmeraldas (antes llegaba a 25-40 en 30 días). Entre el día 30 y el 60 casi no se mueve.
+4. **Arreglado (11 dic): el simulador no daba siempre lo mismo.** La población se guardaba en un `Map.of`, que cambia de orden cada vez que arranca Java. Ahora se recorre en orden alfabético y los resultados son idénticos en cada ejecución.
+
+## Ojo con esto (visto en el simulador, sin decidir)
+- La tesorería llega a su reserva (50) en pocos días y a partir de ahí todo el impuesto se va en obras. Cuando las obras tengan efecto en el juego habrá que equilibrarlo.
+- En el escenario 1 la tienda recibe 20 panes al día y vende 16: el almacén se llena y la lonja baja a 0,28. Es cosa del escenario (entrega fija), no de la economía.
 
 ## Siguiente paso
-1. Reputación y gasto de los aldeanos en el núcleo (proponer diseño a Marc antes de programar).
-2. Banco (cuenta, domiciliaciones, préstamo) y proveedores de la aldea en el núcleo.
+1. Banco (cuenta, domiciliaciones, préstamo) y proveedores de la aldea en el núcleo.
 
 ## Pendiente de Marc
+- Actualizar la nota de Obsidian con `DESIGN.md` 4.2b (reputación y gasto, trato justo hasta x1,25).
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-11**: Marc confirma el trato justo hasta x1,25. Claude Code.
+- **2026-12-11**: paso 2, reputación y gasto de los aldeanos en el núcleo, barrido de precios en el simulador, 13 pruebas nuevas (24 en total). Arreglado el orden aleatorio de la población. Claude Code.
 - **2026-12-11**: paso 1, capa NeoForge mínima (`neoforge/`, jar-in-jar del núcleo, comando `/busybusiness simulate`). Compila y arranca. Marc ha probado `/busybusiness simulate` en el cliente de desarrollo: sale el resumen con las mismas cifras que `:core:simulate`. Falta probar el jar en un Minecraft normal. Claude Code.
 - **2026-12-11**: paso 0, entorno comprobado (Java 21, `JAVA_HOME`). `:core:test` 11/11 en verde y `:core:simulate` da los mismos resultados que antes. Claude Code.
 - **2026-12-11**: primer núcleo y simulador en `core/`, 11 pruebas. Daemon.

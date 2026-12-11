@@ -5,6 +5,7 @@ import io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog;
 import io.github.marcbalastegui.busybusiness.core.econ.Money;
 import io.github.marcbalastegui.busybusiness.core.econ.Tuning;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -13,6 +14,15 @@ import java.util.List;
  */
 public final class Simulator {
     private Simulator() {}
+
+    /** Price factors tried by the price sweep. */
+    public static final double[] SWEEP_FACTORS = {0.8, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0};
+    /** Seeds and days used by the price sweep (several seeds so one lucky run does not decide). */
+    public static final long[] SWEEP_SEEDS = {42, 7, 1234, 99, 2026};
+    public static final int SWEEP_DAYS = 60;
+
+    /** One row of the price sweep: average over the seeds. */
+    public record SweepRow(double priceFactor, double sold, double profit, double reputation, double hungry) {}
 
     public static List<Scenario> standardScenarios() {
         return List.of(
@@ -23,6 +33,25 @@ public final class Simulator {
                 new Scenario("5. Vacaciones del día 10 al 16").closedOnDay(d -> d >= 10 && d <= 16));
     }
 
+    /** Same bakery at different prices, SWEEP_DAYS days, averaged over SWEEP_SEEDS. */
+    public static List<SweepRow> priceSweep(Catalog catalog, Tuning tuning) {
+        List<SweepRow> rows = new ArrayList<>();
+        for (double factor : SWEEP_FACTORS) {
+            double sold = 0, profit = 0, reputation = 0, hungry = 0;
+            for (long seed : SWEEP_SEEDS) {
+                Scenario.Result r = new Scenario("x" + factor).priceFactor(factor).seed(seed).days(SWEEP_DAYS)
+                        .run(catalog, tuning);
+                sold += r.totalSold();
+                profit += r.profit();
+                reputation += r.last().reputation();
+                hungry += r.days().stream().mapToInt(Scenario.DayResult::hungry).average().orElse(0);
+            }
+            int n = SWEEP_SEEDS.length;
+            rows.add(new SweepRow(factor, sold / n, profit / n, reputation / n, hungry / n));
+        }
+        return rows;
+    }
+
     public static void main(String[] args) {
         Catalog catalog = DefaultCatalog.create();
         Tuning tuning = Tuning.defaults();
@@ -31,20 +60,48 @@ public final class Simulator {
         for (Scenario scenario : standardScenarios()) {
             print(scenario.run(catalog, tuning));
         }
+        printSweep(priceSweep(catalog, tuning));
+        printPurseStability(catalog, tuning);
     }
 
     static void print(Scenario.Result r) {
         System.out.println("== " + r.name() + " ==");
-        System.out.printf("%4s %6s %9s %7s %9s %8s %7s %9s %9s%n",
-                "día", "vende", "ingresos", "stock", "lonja", "bolsa", "hambre", "agotado", "caro");
+        System.out.printf("%4s %6s %9s %7s %7s %7s %7s %8s %6s %8s %8s%n",
+                "día", "vende", "ingresos", "stock", "lonja", "bolsa", "hambre", "agotado", "caro",
+                "no_viene", "reput.");
         for (Scenario.DayResult d : r.days()) {
             if (d.day() == 1 || d.day() % 5 == 0 || d.day() == 10 || d.day() == 16) {
-                System.out.printf("%4d %6d %9s %7d %9s %8s %7d %9d %9d%n",
+                System.out.printf("%4d %6d %9s %7d %7s %7s %7d %8d %6d %8d %8.1f%n",
                         d.day(), d.sold(), Money.format(d.revenue()), d.stockLeft(), Money.format(d.lonjaPrice()),
-                        Money.format(d.averagePurse()), d.hungry(), d.missedOutOfStock(), d.missedTooExpensive());
+                        Money.format(d.averagePurse()), d.hungry(), d.missedOutOfStock(), d.missedTooExpensive(),
+                        d.missedDistrust(), d.reputation());
             }
         }
-        System.out.printf("Total: %d panes, ingresos %s, coste %s, beneficio %s%n%n",
-                r.totalSold(), Money.format(r.totalRevenue()), Money.format(r.totalCost()), Money.format(r.profit()));
+        System.out.printf("Total: %d panes, ingresos %s, coste %s, beneficio %s, tesorería %s%n%n",
+                r.totalSold(), Money.format(r.totalRevenue()), Money.format(r.totalCost()), Money.format(r.profit()),
+                Money.format(r.last().treasury()));
+    }
+
+    static void printSweep(List<SweepRow> rows) {
+        System.out.printf("== Barrido de precios: %d días, media de %d semillas ==%n", SWEEP_DAYS, SWEEP_SEEDS.length);
+        System.out.printf("%7s %8s %11s %8s %13s%n", "precio", "panes", "beneficio", "reput.", "hambre/día");
+        SweepRow best = rows.get(0);
+        for (SweepRow row : rows) {
+            if (row.profit() > best.profit()) best = row;
+            System.out.printf("%7s %8.0f %11s %8.1f %13.1f%n", "x" + row.priceFactor(), row.sold(),
+                    Money.format(Math.round(row.profit())), row.reputation(), row.hungry());
+        }
+        System.out.printf("Precio más rentable: x%s%n%n", best.priceFactor());
+    }
+
+    static void printPurseStability(Catalog catalog, Tuning tuning) {
+        System.out.println("== Bolsa media de los aldeanos en 60 días (esmeraldas) ==");
+        System.out.printf("%-42s %8s %8s %8s%n", "escenario", "días 1-30", "31-60", "día 60");
+        for (Scenario s : standardScenarios()) {
+            Scenario.Result r = s.days(60).run(catalog, tuning);
+            System.out.printf("%-42s %8.2f %8.2f %8s%n", r.name(), r.averagePurse(1, 30) / Money.SCALE,
+                    r.averagePurse(31, 60) / Money.SCALE, Money.format(r.last().averagePurse()));
+        }
+        System.out.println();
     }
 }

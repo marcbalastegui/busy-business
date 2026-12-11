@@ -9,8 +9,11 @@ import java.util.Map;
  * what was sold, for how much, what was left, and what customers asked for but did not get.
  */
 public final class ShopDayLedger {
-    /** Why a customer left without buying. */
-    public enum Missed { OUT_OF_STOCK, TOO_EXPENSIVE }
+    /**
+     * Why a customer left without buying. DISTRUST: they would not buy here at all because of
+     * how they were treated before (reputation, DESIGN.md 4.2b).
+     */
+    public enum Missed { OUT_OF_STOCK, TOO_EXPENSIVE, DISTRUST }
 
     private final Map<String, Integer> unitsSold = new LinkedHashMap<>();
     private final Map<String, Long> revenue = new LinkedHashMap<>();

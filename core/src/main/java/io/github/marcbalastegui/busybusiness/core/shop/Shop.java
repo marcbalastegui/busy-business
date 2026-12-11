@@ -4,12 +4,14 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * A player's shop (DESIGN.md 4.4). The counter sells straight from the storeroom.
  * Customers pay into the till ("caja"), not into the bank account.
  */
 public final class Shop {
+    private final UUID id;
     private final String name;
     private final String sector;
     private final Map<String, Integer> storeroom = new LinkedHashMap<>();
@@ -18,11 +20,19 @@ public final class Shop {
     private boolean closedForHolidays;
     private ShopDayLedger today = new ShopDayLedger();
 
-    public Shop(String name, String sector) {
+    public Shop(UUID id, String name, String sector) {
+        this.id = id;
         this.name = name;
         this.sector = sector;
     }
 
+    /** Convenience for tests and the simulator: the id is derived from the name. */
+    public Shop(String name, String sector) {
+        this(UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8)), name, sector);
+    }
+
+    /** Stable id: villagers remember shops by it (their opinion of the shop). */
+    public UUID id() { return id; }
     public String name() { return name; }
     public String sector() { return sector; }
     public long till() { return till; }
