@@ -2,4 +2,5 @@ rootProject.name = 'busy-business'
 
 // Pure Java economy core (no Minecraft dependencies).
 include 'core'
-// The NeoForge layer will be added as its own module later.
+// Thin NeoForge 1.21.1 layer on top of the core.
+include 'neoforge'

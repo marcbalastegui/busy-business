@@ -1,0 +1,4 @@
+{
+  "commands.busybusiness.simulate.header": "Simulador de Busy Business: 16 aldeanos, una panadería, 30 días (cifras provisionales)",
+  "commands.busybusiness.simulate.line": "%s: %s vendidos, beneficio %s, bolsa media %s"
+}

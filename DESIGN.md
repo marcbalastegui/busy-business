@@ -54,6 +54,10 @@ Si la aldea no tiene gestoría, **el ayuntamiento hace de gestoría**, peor y m�
 - **Lonja**: tabla de precios de referencia de la aldea, en el ayuntamiento o la plaza, actualizada cada día.
 - *Propuesta*: el valor base de cualquier objeto se calcula a partir de su receta (para soportar objetos de otros mods), con valores en datapack para lo que no tiene receta.
 
+### 4.2b Reputación y gasto de los aldeanos (decidido el 11 dic, tras el simulador)
+- **Reputación en la fase 1**: el simulador demostró que cobrar precios abusivos daba más beneficio que vender a precio justo, aunque hubiera aldeanos con hambre. Si abusas con los precios, **los clientes dejan de venir** (y buscan otra tienda si la hay). Se adelanta a la fase 1 la idea aprobada de los clientes habituales. El detalle está por diseñar: Claude lo propone y Marc lo aprueba.
+- **Los aldeanos tienen que gastar más**: su bolsa crecía sin parar (de 5 a 25-40 esmeraldas en 30 días) y eso acaba en inflación. Necesitan sumideros: impuestos al ayuntamiento, otras tiendas, día de mercado, etc. El detalle está por diseñar: Claude lo propone y Marc lo aprueba.
+
 ### 4.3 Compras de los aldeanos
 **Híbridas**: las cuentas siempre se simulan en el servidor. Si el jugador está cerca, los aldeanos hacen cola, miran y compran de verdad; si está lejos, la tienda vende igual en segundo plano.
 

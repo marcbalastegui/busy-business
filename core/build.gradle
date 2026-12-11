@@ -21,6 +21,18 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+// Manifest entries so NeoForge loads this plain jar as a library, both in the
+// dev runs and when it is embedded (jar-in-jar) inside the mod. This is only
+// metadata: the core still has no Minecraft dependency.
+tasks.named('jar') {
+    manifest {
+        attributes(
+                'FMLModType': 'LIBRARY',
+                'Automatic-Module-Name': 'io.github.marcbalastegui.busybusiness.core'
+        )
+    }
+}
+
 tasks.named('test') {
     useJUnitPlatform()
 }

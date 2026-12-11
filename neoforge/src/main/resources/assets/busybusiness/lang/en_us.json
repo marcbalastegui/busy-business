@@ -1,0 +1,4 @@
+{
+  "commands.busybusiness.simulate.header": "Busy Business simulator: 16 villagers, one bakery, 30 days (provisional figures)",
+  "commands.busybusiness.simulate.line": "%s: %s sold, profit %s, average purse %s"
+}
