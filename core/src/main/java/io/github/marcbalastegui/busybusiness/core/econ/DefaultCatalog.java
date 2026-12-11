@@ -1,0 +1,53 @@
+package io.github.marcbalastegui.busybusiness.core.econ;
+
+import java.util.List;
+
+/**
+ * A starting catalogue so the simulator has something to run.
+ * EVERY NUMBER HERE IS A PLACEHOLDER: the real values are not decided and will be balanced with the simulator.
+ * Needs follow DESIGN.md 4.1: everybody eats; farmers need hoes and seeds; smiths need coal and iron;
+ * shepherds need shears; librarians need paper and ink.
+ */
+public final class DefaultCatalog {
+    private DefaultCatalog() {}
+
+    public static final String FOOD = "food";
+    public static final String TOOLS = "tools";
+    public static final String MATERIALS = "materials";
+
+    public static Catalog create() {
+        Catalog c = new Catalog()
+                .addGood(new Good("minecraft:bread", FOOD, Money.emeralds(0.5)))
+                .addGood(new Good("minecraft:wheat_seeds", MATERIALS, Money.emeralds(0.1)))
+                .addGood(new Good("minecraft:iron_hoe", TOOLS, Money.emeralds(3)))
+                .addGood(new Good("minecraft:shears", TOOLS, Money.emeralds(2.5)))
+                .addGood(new Good("minecraft:coal", MATERIALS, Money.emeralds(0.25)))
+                .addGood(new Good("minecraft:iron_ingot", MATERIALS, Money.emeralds(1)))
+                .addGood(new Good("minecraft:paper", MATERIALS, Money.emeralds(0.2)))
+                .addGood(new Good("minecraft:ink_sac", MATERIALS, Money.emeralds(0.3)));
+
+        Need eat = new Need("minecraft:bread", 1.0, 3, 100);
+
+        c.addProfession(new Profession("minecraft:farmer", Money.emeralds(1.2), List.of(
+                eat,
+                new Need("minecraft:iron_hoe", 0.05, 20, 60),
+                new Need("minecraft:wheat_seeds", 2.0, 3, 50))));
+        c.addProfession(new Profession("minecraft:toolsmith", Money.emeralds(1.8), List.of(
+                eat,
+                new Need("minecraft:coal", 3.0, 4, 60),
+                new Need("minecraft:iron_ingot", 1.0, 4, 55))));
+        c.addProfession(new Profession("minecraft:armorer", Money.emeralds(1.8), List.of(
+                eat,
+                new Need("minecraft:coal", 3.0, 4, 60),
+                new Need("minecraft:iron_ingot", 1.5, 4, 55))));
+        c.addProfession(new Profession("minecraft:shepherd", Money.emeralds(1.0), List.of(
+                eat,
+                new Need("minecraft:shears", 0.04, 25, 60))));
+        c.addProfession(new Profession("minecraft:librarian", Money.emeralds(1.5), List.of(
+                eat,
+                new Need("minecraft:paper", 2.0, 5, 60),
+                new Need("minecraft:ink_sac", 0.5, 6, 55))));
+        c.addProfession(new Profession("minecraft:nitwit", Money.emeralds(0.6), List.of(eat)));
+        return c;
+    }
+}

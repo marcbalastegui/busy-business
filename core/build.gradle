@@ -1,0 +1,34 @@
+plugins {
+    id 'java-library'
+}
+
+group = 'io.github.marcbalastegui'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+// Runs the economy simulator: gradlew :core:simulate
+tasks.register('simulate', JavaExec) {
+    group = 'busy business'
+    description = 'Runs the village economy simulator and prints a report.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'io.github.marcbalastegui.busybusiness.core.sim.Simulator'
+}
