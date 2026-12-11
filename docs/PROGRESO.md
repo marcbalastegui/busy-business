@@ -60,4 +60,4 @@
 - **2026-12-11**: paso 0, entorno comprobado (Java 21, `JAVA_HOME`). `:core:test` 11/11 en verde y `:core:simulate` da los mismos resultados que antes. Claude Code.
 - **2026-12-11**: primer núcleo y simulador en `core/`, 11 pruebas. Daemon.
 - **2026-12-11**: repo creado en GitHub (público, MIT). Daemon.
-- **2026-12-11**: creada la memoria del repo (`CLAUDE.md`, `DESIGN.md`, este archivo). Da
+- **2026-12-11**: creada la memoria del repo (`CLAUDE.md`, `DESIGN.md`, este archivo). Daemon.
