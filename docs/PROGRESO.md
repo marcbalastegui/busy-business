@@ -27,7 +27,7 @@
 4. **Arreglado (11 dic): el simulador no daba siempre lo mismo.** La población se guardaba en un `Map.of`, que cambia de orden cada vez que arranca Java. Ahora se recorre en orden alfabético y los resultados son idénticos en cada ejecución.
 
 ## Ojo con esto (visto en el simulador, sin decidir)
-- **El banco cobra siempre antes que el proveedor.** Las cuotas son pequeñas, las ventas se ingresan cada día y los recibos se cobran del más antiguo al más nuevo, así que cuando falta dinero falla el recibo del proveedor, no la cuota. En los escenarios del simulador nunca se llega al embargo (sí en las pruebas). Mientras no exista el castigo del proveedor (4.8), un recibo fallido sale gratis: en el escenario 3 el saldo sube cuando falla el recibo.
+- **El banco suele cobrar antes que el proveedor** (decidido el 11 dic: se cobra por orden de vencimiento, sin prioridades). Las cuotas son pequeñas, las ventas se ingresan cada día y los recibos se cobran del más antiguo al más nuevo, así que cuando falta dinero falla el recibo del proveedor, no la cuota. En los escenarios del simulador nunca se llega al embargo (sí en las pruebas). Mientras no exista el castigo del proveedor (4.8), un recibo fallido sale gratis: en el escenario 3 el saldo sube cuando falla el recibo.
 - Los conceptos de la libreta son claves de traducción (`bank.entry.rent`...): faltan los textos en es, ca y en cuando el banco llegue al juego.
 - La tesorería llega a su reserva (50) en pocos días y a partir de ahí todo el impuesto se va en obras. Cuando las obras tengan efecto en el juego habrá que equilibrarlo.
 - En el escenario 1 la tienda recibe 20 panes al día y vende 16: el almacén se llena y la lonja baja a 0,28. Es cosa del escenario (entrega fija), no de la economía.
@@ -40,6 +40,7 @@
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-11**: Marc decide que, sin saldo para todo, los recibos se cobran por orden de vencimiento. Claude Code.
 - **2026-12-11**: banco en el núcleo (`core/bank`), 19 pruebas del banco y 3 del escenario con banco (46 en total). Claude Code.
 - **2026-12-11**: Marc confirma el trato justo hasta x1,25. Claude Code.
 - **2026-12-11**: paso 2, reputación y gasto de los aldeanos en el núcleo, barrido de precios en el simulador, 13 pruebas nuevas (24 en total). Arreglado el orden aleatorio de la población. Claude Code.

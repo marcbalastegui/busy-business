@@ -92,7 +92,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 
 **Detalle del banco** (propuesto por Claude y **aprobado por Marc el 11 dic**; cifras provisionales, en `BankTuning`):
 - **Libreta** = extracto: cada movimiento con día, concepto, importe y saldo. Sin descubierto.
-- **Recibos domiciliados**: se cobran al amanecer, del más antiguo al más nuevo, enteros o nada. Sin saldo: recargo del 10 % (mínimo 0,5) y se reintenta cada día 7 días; después falla y se avisa al cobrador, que decide qué hace (por ejemplo, el proveedor, 4.8).
+- **Recibos domiciliados**: se cobran al amanecer, del más antiguo al más nuevo, enteros o nada. Si no hay saldo para todos, **manda el orden de vencimiento**: no hay prioridad para el banco ni para los proveedores (decidido por Marc el 11 dic). Sin saldo: recargo del 10 % (mínimo 0,5) y se reintenta cada día 7 días; después falla y se avisa al cobrador, que decide qué hace (por ejemplo, el proveedor, 4.8).
 - **Préstamo con interés plano** y cuota semanal fija (100 al 20 % en 8 semanas = 8 cuotas de 15). Cada cuota es un recibo más.
 - **Sin garantía**: hasta 2 esmeraldas por aldeano, al 25 %, 8 semanas como mucho; lo que ya debes sin garantía resta del límite. **Con garantía**: hasta el 60 % de su valor, al 10 %, 26 semanas como mucho; una garantía no puede respaldar dos préstamos. Por ahora la garantía es "un id y un valor"; será el terreno cuando exista.
 - **Devolver antes de tiempo**: lo que queda de principal más el interés de la semana en curso (y lo atrasado). Sin penalización.
