@@ -27,7 +27,7 @@ public final class Simulator {
 
     public static List<Scenario> standardScenarios() {
         return List.of(
-                new Scenario("1. Precio de lonja, 20 panes al día"),
+                new Scenario("1. Precio de lonja, 14 panes al día"),
                 new Scenario("2. Caro (x2.5)").priceFactor(2.5),
                 new Scenario("3. Inundar el mercado (200 al día, x0.8)").dailyDelivery(200).priceFactor(0.8),
                 new Scenario("4. Sin tienda").noShop(),
@@ -57,7 +57,7 @@ public final class Simulator {
         Catalog catalog = DefaultCatalog.create();
         Tuning tuning = Tuning.defaults();
         System.out.println("BUSY BUSINESS: simulador de economía (cifras provisionales)");
-        System.out.println("Aldea de 16 aldeanos, una panadería, 30 días.\n");
+        System.out.println("Aldea de 16 aldeanos (5 granjeros comen su propio pan), una panadería, 30 días.\n");
         for (Scenario scenario : standardScenarios()) {
             print(scenario.run(catalog, tuning));
         }
@@ -73,8 +73,8 @@ public final class Simulator {
                 new BankScenario("Banco 1. Precio justo (x1.0), préstamo 30 a 8 semanas, alquiler 5/semana"),
                 new BankScenario("Banco 2. Abusa del precio (x2.5), mismo préstamo y alquiler, 120 días")
                         .priceFactor(2.5).days(120),
-                new BankScenario("Banco 3. Compra el doble de lo que vende (40 panes al día), precio justo")
-                        .dailyDelivery(40),
+                new BankScenario("Banco 3. Compra el doble de lo que vende (28 panes al día), precio justo")
+                        .dailyDelivery(28),
                 new BankScenario("Banco 4. Granjeros poco fiables (cumplen el 60 % de los días), precio justo")
                         .farmerReliability(0.6));
     }

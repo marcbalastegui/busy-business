@@ -56,6 +56,12 @@ public final class Catalog {
         return good;
     }
 
+    /** Days a good keeps in a storeroom (0 = never goes bad). Unknown goods never go bad. */
+    public int shelfLife(String goodId) {
+        Good good = goods.get(goodId);
+        return good == null ? 0 : good.shelfLifeDays();
+    }
+
     public Optional<Profession> profession(String id) {
         return Optional.ofNullable(professions.get(id));
     }

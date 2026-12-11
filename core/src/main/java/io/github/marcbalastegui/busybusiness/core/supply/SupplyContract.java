@@ -11,6 +11,8 @@ import java.util.UUID;
 /**
  * A supply contract on sealed paper (DESIGN.md 4.8): one producer, one good, a daily quantity, a term.
  * Market price only, delivered every morning to the shop's storeroom, billed weekly by direct debit.
+ * The daily quantity may have decimals (0.5 hoes a day): the producer builds it up and delivers each
+ * whole unit as soon as it is complete (one hoe every two days).
  */
 public final class SupplyContract {
     /**
@@ -24,7 +26,8 @@ public final class SupplyContract {
     private final Shop shop;
     private final UUID producer;
     private final String goodId;
-    private final int dailyUnits;
+    private final double dailyUnits;
+    private double buildUp;
     private final int startDay;
     private int endDay;
     private Status status = Status.ACTIVE;
@@ -32,11 +35,11 @@ public final class SupplyContract {
     private long accruedValue;
     private long accruedIndemnity;
     private int delivered;
-    private int missed;
+    private double missed;
     private final List<Bill> bills = new ArrayList<>();
     private final List<Bill> paidToProducer = new ArrayList<>();
 
-    SupplyContract(UUID id, UUID buyer, Shop shop, UUID producer, String goodId, int dailyUnits, int startDay,
+    SupplyContract(UUID id, UUID buyer, Shop shop, UUID producer, String goodId, double dailyUnits, int startDay,
                    int endDay) {
         this.id = id;
         this.buyer = buyer;
@@ -54,14 +57,15 @@ public final class SupplyContract {
     /** The producer villager's id. */
     public UUID producer() { return producer; }
     public String goodId() { return goodId; }
-    public int dailyUnits() { return dailyUnits; }
+    public double dailyUnits() { return dailyUnits; }
     public int startDay() { return startDay; }
     /** Last day with a delivery. */
     public int endDay() { return endDay; }
     public Status status() { return status; }
     public boolean noticeGiven() { return noticeGiven; }
     public int delivered() { return delivered; }
-    public int missed() { return missed; }
+    /** Units the producer failed to make on the days they did not deliver. */
+    public double missed() { return missed; }
     public List<Bill> bills() { return Collections.unmodifiableList(bills); }
 
     /** Still binding the producer's capacity (delivering or waiting to be paid). */
@@ -74,12 +78,20 @@ public final class SupplyContract {
         endDay = Math.min(endDay, lastDay);
     }
 
+    /** A day of work: adds the daily quantity and returns the whole units ready to deliver. */
+    int produceDay() {
+        buildUp += dailyUnits;
+        int whole = (int) Math.floor(buildUp + 1e-9);
+        buildUp -= whole;
+        return whole;
+    }
+
     void recordDelivery(int units, long value) {
         delivered += units;
         accruedValue += value;
     }
 
-    void recordMissed(int units, long indemnity) {
+    void recordMissed(double units, long indemnity) {
         missed += units;
         accruedIndemnity += indemnity;
     }

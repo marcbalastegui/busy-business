@@ -28,7 +28,7 @@ class BankScenarioTest {
 
     @Test
     void bakeryThatBuysTooMuchEndsOnTheRegisterAndLosesCredit() {
-        var r = new BankScenario("overstock").dailyDelivery(40).run(catalog, tuning, bankTuning);
+        var r = new BankScenario("overstock").dailyDelivery(28).run(catalog, tuning, bankTuning);
         assertTrue(r.failedBills() > 0);
         assertFalse(r.canBorrowUnsecured(), "the bank should have heard from the farmer");
         var fair = new BankScenario("fair").run(catalog, tuning, bankTuning);
@@ -37,14 +37,37 @@ class BankScenarioTest {
 
     @Test
     void unreliableFarmersCostTheBakeryMoney() {
-        // Buying what it sells (16 a day): a missed delivery means empty shelves. (Buying more than it sells,
-        // a missed delivery can even help, because bread never goes bad yet.)
-        var reliable = new BankScenario("reliable").dailyDelivery(16).farmerReliability(1.0)
+        // Ordering what it sells (11 a day), missed deliveries mean empty shelves.
+        var reliable = new BankScenario("reliable").dailyDelivery(11).farmerReliability(1.0)
                 .run(catalog, tuning, bankTuning);
-        var unreliable = new BankScenario("unreliable").dailyDelivery(16).farmerReliability(0.6)
+        var unreliable = new BankScenario("unreliable").dailyDelivery(11).farmerReliability(0.6)
                 .run(catalog, tuning, bankTuning);
         assertTrue(unreliable.missedDeliveries() > 0);
         assertTrue(unreliable.finalBalance() < reliable.finalBalance());
+    }
+
+    @Test
+    void anUnreliableFarmerNeverBeatsOrderingWellFromAReliableOne() {
+        // Over-ordering, a farmer who fails can look good (he cuts the excess and pays an indemnity).
+        // What must hold: the best order with unreliable farmers is worse than the best with reliable ones.
+        assertTrue(bestBalance(0.6) < bestBalance(1.0));
+    }
+
+    private long bestBalance(double reliability) {
+        long best = Long.MIN_VALUE;
+        for (int delivery = 8; delivery <= 16; delivery++) {
+            var r = new BankScenario("d" + delivery).dailyDelivery(delivery).farmerReliability(reliability)
+                    .run(catalog, tuning, bankTuning);
+            best = Math.max(best, r.finalBalance());
+        }
+        return best;
+    }
+
+    @Test
+    void buyingTwiceWhatItSellsLosesMoneyEvenIfItCouldPay() {
+        var fair = new BankScenario("fair").run(catalog, tuning, bankTuning);
+        var overstock = new BankScenario("overstock").dailyDelivery(28).run(catalog, tuning, bankTuning);
+        assertTrue(overstock.finalBalance() < fair.finalBalance());
     }
 
     @Test

@@ -72,22 +72,30 @@ public final class Suppliers {
         reliability.put(producer, value);
     }
 
-    /** Units per day this producer can still promise (what they make, minus running contracts). */
-    public int freeCapacity(UUID producer, String goodId) {
+    /** Smallest daily quantity a contract can have. */
+    public static final double MIN_DAILY_UNITS = 0.1;
+
+    /**
+     * Units per day this producer can still promise: what they make, minus what they use themselves
+     * (DESIGN.md 4.1, producers feed their own needs first), minus running contracts.
+     */
+    public double freeCapacity(UUID producer, String goodId) {
         Villager v = village.villager(producer).orElseThrow(() -> new IllegalArgumentException("Unknown villager"));
-        int capacity = (int) Math.floor(catalog.production(v.profession().id(), goodId));
-        int promised = contracts.stream()
+        double capacity = catalog.production(v.profession().id(), goodId);
+        double ownUse = v.profession().needs().stream()
+                .filter(n -> n.goodId().equals(goodId)).mapToDouble(n -> n.unitsPerDay()).sum();
+        double promised = contracts.stream()
                 .filter(c -> c.isRunning() && c.producer().equals(producer) && c.goodId().equals(goodId))
-                .mapToInt(SupplyContract::dailyUnits).sum();
-        return capacity - promised;
+                .mapToDouble(SupplyContract::dailyUnits).sum();
+        return Math.max(0, capacity - ownUse - promised);
     }
 
     /** Villagers who could supply this good today, with their free capacity, most capacity first. */
     public List<UUID> producersOf(String goodId) {
         return village.villagers().stream()
                 .map(Villager::id)
-                .filter(id -> freeCapacity(id, goodId) > 0)
-                .sorted((a, b) -> Integer.compare(freeCapacity(b, goodId), freeCapacity(a, goodId)))
+                .filter(id -> freeCapacity(id, goodId) >= MIN_DAILY_UNITS)
+                .sorted((a, b) -> Double.compare(freeCapacity(b, goodId), freeCapacity(a, goodId)))
                 .toList();
     }
 
@@ -116,16 +124,18 @@ public final class Suppliers {
      *
      * @throws IllegalArgumentException if the producer cannot take it (capacity, sector, unpaid debt...)
      */
-    public SupplyContract sign(UUID buyer, Shop shop, UUID producer, String goodId, int dailyUnits, int weeks,
+    public SupplyContract sign(UUID buyer, Shop shop, UUID producer, String goodId, double dailyUnits, int weeks,
                                int today) {
-        if (dailyUnits < 1) throw new IllegalArgumentException("dailyUnits must be at least 1");
+        if (dailyUnits < MIN_DAILY_UNITS - 1e-9) {
+            throw new IllegalArgumentException("dailyUnits must be at least " + MIN_DAILY_UNITS);
+        }
         if (weeks < 1) throw new IllegalArgumentException("weeks must be at least 1");
         if (!catalog.good(goodId).sector().equals(shop.sector())) {
             throw new IllegalArgumentException("The shop's licence does not cover " + goodId);
         }
         if (bank.account(buyer).isEmpty()) throw new IllegalArgumentException("The buyer has no bank account");
         if (owes(buyer, producer)) throw new IllegalArgumentException("The buyer owes this producer money");
-        if (freeCapacity(producer, goodId) < dailyUnits) {
+        if (freeCapacity(producer, goodId) < dailyUnits - 1e-9) {
             throw new IllegalArgumentException("The producer cannot supply that much");
         }
         SupplyContract c = new SupplyContract(UUID.randomUUID(), buyer, shop, producer, goodId, dailyUnits, today,
@@ -192,11 +202,16 @@ public final class Suppliers {
         if (c.status() != SupplyContract.Status.ACTIVE || today <= c.startDay() || today > c.endDay()) return;
         long price = wholesalePrice(c.goodId());
         if (random.nextDouble() < reliability(c.producer())) {
-            c.shop().stock(c.goodId(), c.dailyUnits());
-            c.recordDelivery(c.dailyUnits(), c.dailyUnits() * price);
+            int units = c.produceDay();
+            if (units > 0) {
+                c.shop().stock(c.goodId(), units);
+                c.recordDelivery(units, units * price);
+            }
         } else {
+            // The day's work is lost; the indemnity is on what was due that day.
             c.recordMissed(c.dailyUnits(), Math.round(c.dailyUnits() * price * tuning.indemnityRate()));
-            notices.add(new SupplyNotice(today, SupplyNotice.Kind.DELIVERY_MISSED, c.id(), c.dailyUnits()));
+            notices.add(new SupplyNotice(today, SupplyNotice.Kind.DELIVERY_MISSED, c.id(),
+                    Math.round(c.dailyUnits())));
         }
     }
 

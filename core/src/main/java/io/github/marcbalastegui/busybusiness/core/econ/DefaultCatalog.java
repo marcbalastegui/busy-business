@@ -17,7 +17,7 @@ public final class DefaultCatalog {
 
     public static Catalog create() {
         Catalog c = new Catalog()
-                .addGood(new Good("minecraft:bread", FOOD, Money.emeralds(0.5)))
+                .addGood(new Good("minecraft:bread", FOOD, Money.emeralds(0.5), 4)) // goes bad after 4 days
                 .addGood(new Good("minecraft:wheat_seeds", MATERIALS, Money.emeralds(0.1)))
                 .addGood(new Good("minecraft:iron_hoe", TOOLS, Money.emeralds(3)))
                 .addGood(new Good("minecraft:shears", TOOLS, Money.emeralds(2.5)))

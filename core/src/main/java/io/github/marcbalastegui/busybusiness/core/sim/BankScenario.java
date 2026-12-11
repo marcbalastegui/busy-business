@@ -48,7 +48,7 @@ public final class BankScenario {
     private double priceFactor = 1.0;
     private int days = 60;
     private long seed = 42;
-    private int dailyDelivery = 20;
+    private int dailyDelivery = 14;
     private long weeklyRent = Money.emeralds(5);
     private long grant = Money.emeralds(20);
     private long loanAmount = Money.emeralds(30);
@@ -91,15 +91,15 @@ public final class BankScenario {
         // Supply contracts with the farmers, as many as needed for the daily delivery.
         Suppliers suppliers = new Suppliers(village, catalog, bank, registry, new Location(0, 0), supplyTuning);
         int contractWeeks = (days + 6) / 7;
-        int stillNeeded = dailyDelivery;
+        double stillNeeded = dailyDelivery;
         for (UUID farmer : suppliers.producersOf(bread)) {
-            if (stillNeeded <= 0) break;
+            if (stillNeeded < Suppliers.MIN_DAILY_UNITS) break;
             if (farmerReliability != null) suppliers.setReliability(farmer, farmerReliability);
-            int units = Math.min(stillNeeded, suppliers.freeCapacity(farmer, bread));
+            double units = Math.min(stillNeeded, suppliers.freeCapacity(farmer, bread));
             suppliers.sign(company, shop, farmer, bread, units, contractWeeks, 0);
             stillNeeded -= units;
         }
-        if (stillNeeded > 0) throw new IllegalStateException("The farmers cannot supply " + dailyDelivery + " a day");
+        if (stillNeeded >= Suppliers.MIN_DAILY_UNITS) throw new IllegalStateException("The farmers cannot supply " + dailyDelivery + " a day");
 
         List<WeekResult> weeks = new ArrayList<>();
         List<String> weekEvents = new ArrayList<>();
@@ -148,7 +148,7 @@ public final class BankScenario {
             }
         }
         int failed = (int) bank.bills().stream().filter(b -> b.status() == Bill.Status.FAILED).count();
-        int missed = suppliers.contracts().stream().mapToInt(SupplyContract::missed).sum();
+        int missed = (int) Math.round(suppliers.contracts().stream().mapToDouble(SupplyContract::missed).sum());
         boolean canBorrow = bank.offer(company, villagers, null, days).isPresent();
         return new Result(name, weeks, loan, seizedDay, failed, bank.account(company).orElseThrow().balance(),
                 missed, canBorrow);

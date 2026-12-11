@@ -1,20 +1,33 @@
 package io.github.marcbalastegui.busybusiness.core.shop;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.ToIntFunction;
 
 /**
  * A player's shop (DESIGN.md 4.4). The counter sells straight from the storeroom.
  * Customers pay into the till ("caja"), not into the bank account.
+ * The storeroom keeps each good in batches by arrival day: the counter sells the oldest first and
+ * perishable goods past their shelf life are thrown away at night.
  */
 public final class Shop {
     private final UUID id;
     private final String name;
     private final String sector;
-    private final Map<String, Integer> storeroom = new LinkedHashMap<>();
+    /** A batch of a good that arrived on the same day (days counted by the shop, one per closeDay). */
+    private static final class Batch {
+        final int arrivalDay;
+        int units;
+        Batch(int arrivalDay, int units) { this.arrivalDay = arrivalDay; this.units = units; }
+    }
+
+    private final Map<String, Deque<Batch>> storeroom = new LinkedHashMap<>();
+    private int shopDay;
     private final Map<String, Long> prices = new HashMap<>();
     private long till;
     private boolean closedForHolidays;
@@ -43,11 +56,34 @@ public final class Shop {
     /** Puts goods into the storeroom (a supplier delivery or the player's own production). */
     public void stock(String goodId, int units) {
         if (units < 0) throw new IllegalArgumentException("units must not be negative");
-        storeroom.merge(goodId, units, Integer::sum);
+        if (units == 0) return;
+        Deque<Batch> batches = storeroom.computeIfAbsent(goodId, k -> new ArrayDeque<>());
+        Batch last = batches.peekLast();
+        if (last != null && last.arrivalDay == shopDay) last.units += units;
+        else batches.addLast(new Batch(shopDay, units));
     }
 
     public int stockOf(String goodId) {
-        return storeroom.getOrDefault(goodId, 0);
+        Deque<Batch> batches = storeroom.get(goodId);
+        return batches == null ? 0 : batches.stream().mapToInt(b -> b.units).sum();
+    }
+
+    /**
+     * Night: throws away perishable goods that have been in the storeroom for their whole shelf life,
+     * and notes them in today's page. Bread with a 4-day life that arrived this morning can be sold
+     * today and the next 3 days.
+     *
+     * @param shelfLifeDays shelf life per good id (0 = never goes bad)
+     */
+    public void discardExpired(ToIntFunction<String> shelfLifeDays) {
+        for (var entry : storeroom.entrySet()) {
+            int life = shelfLifeDays.applyAsInt(entry.getKey());
+            if (life <= 0) continue;
+            Deque<Batch> batches = entry.getValue();
+            while (!batches.isEmpty() && shopDay - batches.peekFirst().arrivalDay >= life - 1) {
+                today.recordSpoiled(entry.getKey(), batches.pollFirst().units);
+            }
+        }
     }
 
     /** What the player wrote on the price board, in cents. */
@@ -74,7 +110,15 @@ public final class Shop {
         Optional<Long> price = offer(goodId);
         if (price.isEmpty() || units <= 0) return 0;
         int sold = Math.min(units, stockOf(goodId));
-        storeroom.put(goodId, stockOf(goodId) - sold);
+        int left = sold;
+        Deque<Batch> batches = storeroom.get(goodId);
+        while (left > 0) {
+            Batch oldest = batches.peekFirst();
+            int take = Math.min(left, oldest.units);
+            oldest.units -= take;
+            left -= take;
+            if (oldest.units == 0) batches.pollFirst();
+        }
         long revenue = sold * price.get();
         till += revenue;
         today.recordSale(goodId, sold, revenue);
@@ -93,8 +137,11 @@ public final class Shop {
     /** Closes the day: returns today's ledger page and starts a new one. */
     public ShopDayLedger closeDay() {
         ShopDayLedger page = today;
-        page.setLeftover(new LinkedHashMap<>(storeroom));
+        Map<String, Integer> leftover = new LinkedHashMap<>();
+        for (String goodId : storeroom.keySet()) leftover.put(goodId, stockOf(goodId));
+        page.setLeftover(leftover);
         today = new ShopDayLedger();
+        shopDay++;
         return page;
     }
 }

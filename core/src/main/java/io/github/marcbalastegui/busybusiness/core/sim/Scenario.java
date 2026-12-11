@@ -46,7 +46,7 @@ public final class Scenario {
     private long seed = 42;
     private Map<String, Integer> population = defaultPopulation();
     private boolean hasShop = true;
-    private int dailyDelivery = 20;
+    private int dailyDelivery = 14;
     private double priceFactor = 1.0;      // shop price = bread base value * this
     private double costFactor = 0.6;       // supplier cost = bread base value * this
     private IntPredicate closedOnDay = d -> false;

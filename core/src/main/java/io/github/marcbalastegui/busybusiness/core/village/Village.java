@@ -20,7 +20,8 @@ import java.util.random.RandomGenerator;
 
 /**
  * A village economy, simulated once per game day (DESIGN.md 4.1 to 4.3).
- * Order of a day: villagers earn and pay the village tax, then shop (in random order), then use up
+ * Order of a day: villagers earn and pay the village tax, then shop (in random order; producers cover
+ * their own needs first, so a farmer never buys bread), then use up
  * what they have at home, then spend part of their savings above the cushion on non-essentials.
  * At the end opinions settle (forgetting and word of mouth), the treasury pays for public works
  * and the lonja updates its reference prices.
@@ -77,9 +78,13 @@ public final class Village {
         treasury += tax;
     }
 
-    /** The shop's reputation: the average opinion of all villagers, -100..+100. */
+    /**
+     * The shop's reputation, -100..+100: the average opinion of the villagers who have dealt with it.
+     * Villagers who never set foot in it (a farmer who eats their own bread) do not count.
+     */
     public double reputationOf(UUID shopId) {
-        return villagers.stream().mapToDouble(v -> v.opinionOf(shopId)).average().orElse(0);
+        return villagers.stream().filter(v -> v.opinions().containsKey(shopId))
+                .mapToDouble(v -> v.opinionOf(shopId)).average().orElse(0);
     }
 
     /** Runs one game day. The random generator makes it reproducible: same seed, same result. */
@@ -109,6 +114,9 @@ public final class Village {
             spendOnLuxuries(v);
         }
 
+        // Night: perishable goods past their shelf life go out of the shops' storerooms.
+        for (Shop s : shops) s.discardExpired(catalog::shelfLife);
+
         settleOpinions();
         payPublicWorks();
         lonja.update(wanted, offered);
@@ -125,6 +133,11 @@ public final class Village {
             String good = need.goodId();
             double have = v.atHome(good);
             double missing = need.targetStock() - have;
+            if (selfSupplies(v, good)) {
+                // Producers cover their own needs first (the farmer eats their own bread): no shop involved.
+                if (missing > 0) v.receive(good, (int) Math.ceil(missing));
+                continue;
+            }
             if (missing < 1) continue;
             int want = (int) Math.floor(missing);
             wanted.merge(good, (double) want, Double::sum);
@@ -165,6 +178,11 @@ public final class Village {
             if (sold < want) unserved.merge(good, (double) (want - sold), Double::sum);
             judgeDeal(v, shop, price, fair);
         }
+    }
+
+    /** Whether this villager makes this good themselves (and so never buys it). */
+    private boolean selfSupplies(Villager v, String good) {
+        return catalog.production(v.profession().id(), good) > 0;
     }
 
     /**
@@ -243,7 +261,8 @@ public final class Village {
     }
 
     /**
-     * Word of mouth pulls each opinion towards the village average; then everyone forgets a little.
+     * Word of mouth pulls each opinion towards the average of the shop's customers; then everyone forgets a
+     * little.
      * A shop closed for holidays is left alone: its reputation does not drop (DESIGN.md 4.4).
      */
     private void settleOpinions() {
@@ -253,6 +272,8 @@ public final class Village {
         }
         for (Villager v : villagers) {
             for (var entry : average.entrySet()) {
+                // Only those who have dealt with the shop have an opinion to move.
+                if (!v.opinions().containsKey(entry.getKey())) continue;
                 double mine = v.opinionOf(entry.getKey());
                 double heard = mine + (entry.getValue() - mine) * tuning.wordOfMouth();
                 v.setOpinion(entry.getKey(), heard * (1 - tuning.opinionForgetting()));

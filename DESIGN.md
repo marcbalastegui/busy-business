@@ -45,6 +45,7 @@ Si la aldea no tiene gestoría, **el ayuntamiento hace de gestoría**, peor y m�
 ### 4.1 Aldea y aldeanos
 - La economía se simula **por aldea**, una vez por **día de juego**, con puesta al día al cargar la zona.
 - **Cada aldeano tiene su bolsa**: gana con su oficio (el granjero vende su cosecha) y gasta en las tiendas, la tuya incluida. **Fase 1.**
+- **Autoconsumo** (decidido por Marc el 11 dic): quien produce un bien que también necesita se abastece solo. El granjero come su propio pan y siembra sus semillas, y no los compra. Lo que ofrece a los negocios es lo que le sobra. El resto de aldeanos sigue necesitando tiendas: sin tienda, pasan hambre (sigue sin haber mercado abstracto, 4.2b).
 - **Necesidades según la profesión**: todos comen; el granjero necesita azadas y semillas, el herrero carbón y hierro, el pastor tijeras, el bibliotecario papel y tinta. Lo que compra una aldea depende de quién vive en ella.
 - La aldea tiene **tesorería** (la del ayuntamiento). Una aldea rica crece y tiene más clientes; una que empobreces se hunde contigo.
 
@@ -58,9 +59,9 @@ Si la aldea no tiene gestoría, **el ayuntamiento hace de gestoría**, peor y m�
 Problemas que encontró el simulador: cobrar precios abusivos daba más beneficio que vender a precio justo, y la bolsa de los aldeanos crecía sin parar (de 5 a 25-40 esmeraldas en 30 días), lo que acaba en inflación. Diseño propuesto por Claude y **aprobado por Marc el 11 dic**. Todas las cifras son provisionales (están en `Tuning`).
 
 **Reputación (fase 1, adelanta los clientes habituales)**
-- Cada aldeano tiene una **opinión de cada tienda**, de -100 a +100, y empieza en 0. La reputación de la tienda es la media de todas.
+- Cada aldeano tiene una **opinión de cada tienda**, de -100 a +100, y empieza en 0. La reputación de la tienda es la media de **quienes la han tratado**. *Ajuste de Claude, pendiente de confirmar por Marc*: antes era la media de todos, pero con el autoconsumo los granjeros no compran pan, su opinión se quedaba en 0 y el boca a boca protegía al que abusa (x1,5 volvía a ser más rentable que el precio justo).
 - Precio justo: el mayor entre la lonja y el valor base. Comprar hasta x1,25 de ese precio es trato justo (+2); hasta x1,5, caro (-3); por encima, abuso (-10). Si el aldeano tenía hambre y pagó por encima de lo justo, -5 más. Irse sin comprar por caro, -3. Que la pizarra tenga el producto y no haya género, -1.
-- Cada día la opinión se olvida un 3 % hacia 0, y el boca a boca la acerca un 5 % a la media de la aldea.
+- Cada día la opinión se olvida un 3 % hacia 0, y el boca a boca la acerca un 5 % a la media de los clientes de esa tienda.
 - **+30 o más, cliente habitual**: acepta un 10 % más de precio y llena la despensa entera. **-30 o menos, desconfía**: si otra tienda tiene lo mismo, va a la otra. **-60 o menos, no vuelve**, ni con hambre.
 - Con la tienda **cerrada por vacaciones**, la reputación queda congelada (ni olvido ni boca a boca).
 - Sin "mercado de la aldea" abstracto: si boicotean tu única tienda, pasan hambre. La aldea sufre tu abuso.
@@ -79,6 +80,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 - **Almacén**: donde llega el género. **Mostrador**: vende directamente de lo que hay en el almacén (sin reponer a mano).
 - **Pizarra de precios**: apuntas el precio de cada producto y al lado sale el de la lonja ("Pan: 3 · Lonja: 2").
 - **Caja**: los aldeanos pagan en esmeraldas que se quedan en la caja de la tienda. Hay que llevarlas al banco (o que las lleve el recaudador).
+- **Género que caduca** (decidido por Marc el 11 dic): cada producto tiene unos días de vida; el **pan, 4 días** (provisional). Las semillas, las herramientas, el carbón, el hierro, el papel y la tinta no caducan. El almacén guarda el género por lotes, el mostrador vende primero lo más viejo y lo caducado se tira al anochecer (el libro de caja lo apunta como "se echó a perder"). La despensa de los aldeanos no caduca.
 - **Cerrar por vacaciones**: los gastos fijos siguen, pero la reputación no cae por tener la tienda vacía.
 
 ### 4.5 Banco
@@ -122,7 +124,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 
 **Detalle de los proveedores** (propuesto por Claude y **aprobado por Marc el 11 dic**; cifras provisionales, en `SupplyTuning` y `DefaultCatalog`):
 - **Quién produce qué** (tabla de datos, pasará a JSON): granjero, 8 panes y 6 semillas al día; herrero de herramientas, 0,5 azadas y 0,5 tijeras al día. Carbón, hierro, papel y tinta no los produce nadie de la aldea por ahora.
-- **Contrato con un aldeano concreto**: producto, cantidad diaria y semanas. No se puede pedir más de lo que le queda libre ni productos fuera del sector de la tienda.
+- **Contrato con un aldeano concreto**: producto, cantidad diaria y semanas. La **cantidad diaria admite decimales** (como mínimo 0,1; decidido por Marc el 11 dic): "0,5 azadas al día" es una azada cada 2 días. El productor acumula y entrega cada unidad entera en cuanto la completa; si falla un día, ese trabajo se pierde y la indemnización se calcula sobre lo que tocaba ese día. Lo que puede ofrecer es lo que produce menos lo que se queda para él (autoconsumo, 4.1). No se puede pedir más de lo que le queda libre ni productos fuera del sector de la tienda.
 - **Precio de mercado**: el 60 % del precio justo del día (el mayor entre la lonja y el valor base), confirmado por Marc el 11 dic. La propuesta inicial decía "el 60 % de la lonja", pero el género que la tienda no vende hunde la lonja, y entonces comprar de más abarataba las compras.
 - **Entrega** cada mañana, después del cobro del banco. Cada productor tiene una fiabilidad fija entre el 85 % y el 99 %; si falla, ese día no entrega e **indemniza con el 50 %** de lo no entregado, descontado del siguiente recibo.
 - **Pago** con un recibo domiciliado cada 7 días (y el último día). El dinero va a la bolsa del productor, menos el impuesto vecinal.

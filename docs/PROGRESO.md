@@ -8,6 +8,7 @@
 - **Reputación y gasto de los aldeanos** (`DESIGN.md` 4.2b) en el núcleo: opinión de cada aldeano sobre cada tienda (habituales, desconfianza, boicot), impuesto vecinal con tesorería y obras, y colchón con caprichos. El simulador tiene ahora un **barrido de precios** (x0,8 a x3,0, 60 días, 5 semillas) y una tabla de estabilidad de la bolsa. 24 pruebas, todas en verde.
 - **Banco en el núcleo** (`core/bank`, `DESIGN.md` 4.5): cuenta con libreta, recibos domiciliados con recargo y reintentos, préstamos con y sin garantía (interés plano, cuota semanal, devolución anticipada), impago en tres escalones hasta el embargo, historial por banco y registro de morosos compartido con retraso por distancia. El simulador tiene 3 escenarios de una panadería que vive del banco. 46 pruebas, todas en verde.
 - **Proveedores de la aldea en el núcleo** (`core/supply`, `DESIGN.md` 4.8): tabla de producción por profesión, contratos con un aldeano concreto, entrega diaria con fiabilidad e indemnización, recibo semanal por el banco que paga al productor, suspensión por impago, rescisión y registro de morosos. La panadería de los escenarios con banco compra ya el pan a los granjeros con contratos. 60 pruebas, todas en verde.
+- **Caducidad, cantidades con decimales y autoconsumo** (decididos el 11 dic): el pan caduca a los 4 días y el almacén vende primero lo más viejo; los contratos admiten cantidades como 0,5 al día; los productores se abastecen solos. Los escenarios entregan ahora 14 panes al día (la aldea compra unos 11). 67 pruebas, todas en verde.
 - Todas las cifras (`DefaultCatalog`, `Tuning`, `BankTuning`, `SupplyTuning`) son **provisionales**.
 
 ## Comandos (PowerShell, en la carpeta del repo)
@@ -29,23 +30,26 @@
 
 ## Ojo con esto (visto en el simulador, sin decidir)
 - **El banco suele cobrar antes que el proveedor** (decidido el 11 dic: se cobra por orden de vencimiento, sin prioridades). Desde que existen los proveedores, no pagarles ya tiene castigo: dejan de servir, te apuntan en el registro y el banco deja de prestarte sin garantía (escenario "Banco 3").
-- **El género nunca se estropea.** Comprar de más sale casi gratis y quedarse sin género cuesta ventas y reputación. Por eso, comprando de más, un proveedor poco fiable puede salir a cuenta (con 20 panes al día, fiabilidad 0,6 deja más saldo que 1,0). Comprando lo que se vende (16 al día), la fiabilidad sí cuesta: 183,70 con 1,0, 117,82 con 0,9 y 73,10 con 0,6. Hará falta que el género caduque o se estropee (por decidir).
-- **Las herramientas no se pueden contratar**: un herrero hace 0,5 azadas al día y el contrato pide unidades enteras al día. Habrá que permitir cantidades por semana o cambiar la cifra (por decidir).
-- **El pan de los granjeros no da de comer a los aldeanos**: solo comen lo que compran en las tiendas, así que sin tienda pasan hambre aunque haya granjeros (por decidir).
+- **Arreglado (11 dic): el género ya caduca.** Comprar de más cuesta: comprando el doble, la panadería acaba con 9,19 y apuntada en el registro, frente a 84,05 a precio justo. Con granjeros poco fiables acaba con 77,71. Si te pasas pidiendo, un proveedor que falla sigue ayudando algo (te recorta el exceso), pero nunca se gana más que pidiendo bien a uno fiable (hay una prueba para eso).
+- **Arreglado (11 dic): herramientas contratables** con cantidades decimales.
+- **Arreglado (11 dic): los granjeros comen su pan.** Sin tienda pasan hambre 11 de 16 aldeanos, no 16.
+- **Arreglado (11 dic): el boca a boca protegía al que abusa.** Con el autoconsumo, los granjeros (que no compran pan) diluían la reputación y x1,5 volvía a ser lo más rentable. Ahora la reputación y el boca a boca solo cuentan a los clientes de la tienda (confirmado por Marc el 11 dic, `DESIGN.md` 4.2b). El barrido vuelve a dar x1,25 como precio más rentable.
+- **En 30 días, abusar empata con el precio justo** (39 contra 40 en el escenario 2). A 60 días el abuso pierde con claridad (barrido) y a 120 días la panadería que abusa se queda sin dinero (escenario "Banco 2").
 - Los conceptos de la libreta son claves de traducción (`bank.entry.rent`...): faltan los textos en es, ca y en cuando el banco llegue al juego.
 - La tesorería llega a su reserva (50) en pocos días y a partir de ahí todo el impuesto se va en obras. Cuando las obras tengan efecto en el juego habrá que equilibrarlo.
 - En el escenario 1 la tienda recibe 20 panes al día y vende 16: el almacén se llena y la lonja baja a 0,28. Es cosa del escenario (entrega fija), no de la economía.
 
 ## Siguiente paso
-1. Marc decide los tres puntos abiertos de "Ojo con esto" (género que caduca, herramientas por semana, pan de los granjeros para la aldea).
-2. Lo que falta del núcleo de la fase 1: libro de caja, empleados (dependiente, recaudador, contable), terreno, ayuntamiento y gestoría. O empezar a llevar la tienda, el banco y los proveedores al juego. Decide Marc.
+1. Lo que falta del núcleo de la fase 1: libro de caja, empleados (dependiente, recaudador, contable), terreno, ayuntamiento y gestoría. O empezar a llevar la tienda, el banco y los proveedores al juego. Decide Marc.
 
 ## Pendiente de Marc
-- Actualizar la nota de Obsidian con `DESIGN.md` 4.5 (banco) y 4.8 (proveedores).
+- Actualizar la nota de Obsidian con `DESIGN.md` 4.1 (autoconsumo), 4.2b, 4.4 (caducidad), 4.5 (banco) y 4.8 (proveedores).
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.2b (reputación y gasto, trato justo hasta x1,25).
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-11**: Marc confirma que la reputación cuenta solo a los clientes de la tienda. Claude Code.
+- **2026-12-11**: caducidad del género por lotes, contratos con cantidades decimales y autoconsumo de los productores. La reputación pasa a contar solo a los clientes. Escenarios a 14 panes al día. 67 pruebas. Claude Code.
 - **2026-12-11**: Marc confirma que los proveedores cobran el 60 % del precio justo. Claude Code.
 - **2026-12-11**: proveedores de la aldea en el núcleo (`core/supply`), 12 pruebas de proveedores y 2 más de escenarios (60 en total). Claude Code.
 - **2026-12-11**: Marc decide que, sin saldo para todo, los recibos se cobran por orden de vencimiento. Claude Code.
@@ -56,4 +60,4 @@
 - **2026-12-11**: paso 0, entorno comprobado (Java 21, `JAVA_HOME`). `:core:test` 11/11 en verde y `:core:simulate` da los mismos resultados que antes. Claude Code.
 - **2026-12-11**: primer núcleo y simulador en `core/`, 11 pruebas. Daemon.
 - **2026-12-11**: repo creado en GitHub (público, MIT). Daemon.
-- **2026-12-11**: creada la memoria del repo (`CLAUDE.md`, `DESIGN.md`, este archivo). Daemon.
+- **2026-12-11**: creada la memoria del repo (`CLAUDE.md`, `DESIGN.md`, este archivo). Da

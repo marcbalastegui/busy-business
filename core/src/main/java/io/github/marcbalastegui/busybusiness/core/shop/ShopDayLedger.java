@@ -6,7 +6,7 @@ import java.util.Map;
 
 /**
  * One day of a shop, the raw material for a page of the cash book (DESIGN.md 4.9):
- * what was sold, for how much, what was left, and what customers asked for but did not get.
+ * what was sold, for how much, what was left, what went bad, and what customers asked for but did not get.
  */
 public final class ShopDayLedger {
     /**
@@ -18,6 +18,7 @@ public final class ShopDayLedger {
     private final Map<String, Integer> unitsSold = new LinkedHashMap<>();
     private final Map<String, Long> revenue = new LinkedHashMap<>();
     private final Map<String, Map<Missed, Integer>> missed = new LinkedHashMap<>();
+    private final Map<String, Integer> spoiled = new LinkedHashMap<>();
     private Map<String, Integer> leftover = Map.of();
 
     void recordSale(String goodId, int units, long cents) {
@@ -29,6 +30,10 @@ public final class ShopDayLedger {
         missed.computeIfAbsent(goodId, k -> new LinkedHashMap<>()).merge(reason, 1, Integer::sum);
     }
 
+    void recordSpoiled(String goodId, int units) {
+        if (units > 0) spoiled.merge(goodId, units, Integer::sum);
+    }
+
     void setLeftover(Map<String, Integer> leftover) {
         this.leftover = Collections.unmodifiableMap(leftover);
     }
@@ -37,6 +42,12 @@ public final class ShopDayLedger {
     public Map<String, Long> revenueByGood() { return Collections.unmodifiableMap(revenue); }
     public Map<String, Map<Missed, Integer>> missed() { return Collections.unmodifiableMap(missed); }
     public Map<String, Integer> leftover() { return leftover; }
+    /** Units thrown away tonight because they went bad ("se echó a perder"). */
+    public Map<String, Integer> spoiled() { return Collections.unmodifiableMap(spoiled); }
+
+    public int spoiledCount(String goodId) {
+        return spoiled.getOrDefault(goodId, 0);
+    }
 
     public long totalRevenue() {
         return revenue.values().stream().mapToLong(Long::longValue).sum();

@@ -76,10 +76,11 @@ class SuppliersTest {
 
     @Test
     void cannotPromiseMoreThanTheProducerMakes() {
-        assertEquals(8, suppliers.freeCapacity(farmer, BREAD));
+        // Makes 8 a day and eats 1 himself.
+        assertEquals(7, suppliers.freeCapacity(farmer, BREAD), 1e-9);
         suppliers.sign(company, bakery, farmer, BREAD, 5, 2, 0);
-        assertEquals(3, suppliers.freeCapacity(farmer, BREAD));
-        assertThrows(IllegalArgumentException.class, () -> suppliers.sign(company, bakery, farmer, BREAD, 4, 2, 0));
+        assertEquals(2, suppliers.freeCapacity(farmer, BREAD), 1e-9);
+        assertThrows(IllegalArgumentException.class, () -> suppliers.sign(company, bakery, farmer, BREAD, 3, 2, 0));
     }
 
     @Test
@@ -128,7 +129,7 @@ class SuppliersTest {
         runDays(1, 10);
         assertEquals(SupplyContract.Status.ENDED, c.status());
         assertEquals(14, c.delivered());
-        assertEquals(8, suppliers.freeCapacity(farmer, BREAD));
+        assertEquals(7, suppliers.freeCapacity(farmer, BREAD), 1e-9);
     }
 
     @Test
@@ -168,6 +169,27 @@ class SuppliersTest {
         }
         long expected = 20 * price - Math.round(4 * price * supplyTuning.indemnityRate()) * 2;
         assertEquals(expected, c.bills().get(0).amount());
+    }
+
+    @Test
+    void halfAHoeADayMeansOneHoeEveryTwoDays() {
+        bank.deposit(company, 0, Money.emeralds(100));
+        suppliers.setReliability(toolsmith, 1.0);
+        Shop toolShop = new Shop("tools", DefaultCatalog.TOOLS);
+        SupplyContract c = suppliers.sign(company, toolShop, toolsmith, "minecraft:iron_hoe", 0.5, 1, 0);
+        assertEquals(0, suppliers.freeCapacity(toolsmith, "minecraft:iron_hoe"), 1e-9);
+        runDays(1, 1);
+        assertEquals(0, toolShop.stockOf("minecraft:iron_hoe"));
+        runDays(2, 2);
+        assertEquals(1, toolShop.stockOf("minecraft:iron_hoe"));
+        runDays(3, 7);
+        assertEquals(3, c.delivered()); // days 2, 4 and 6
+    }
+
+    @Test
+    void tooSmallAQuantityIsRejected() {
+        assertThrows(IllegalArgumentException.class,
+                () -> suppliers.sign(company, bakery, farmer, BREAD, 0.05, 1, 0));
     }
 
     // ---- not paying

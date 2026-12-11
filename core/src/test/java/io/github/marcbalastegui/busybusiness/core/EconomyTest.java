@@ -107,6 +107,42 @@ class EconomyTest {
     }
 
     @Test
+    void breadGoesBadAfterItsShelfLifeAndOldestIsSoldFirst() {
+        Shop shop = new Shop("test", DefaultCatalog.FOOD);
+        shop.setPrice(BREAD, Money.emeralds(1));
+        shop.stock(BREAD, 5);                      // day 0
+        for (int d = 0; d < 2; d++) {
+            shop.discardExpired(catalog::shelfLife);
+            shop.closeDay();
+        }
+        shop.stock(BREAD, 3);                      // day 2
+        assertEquals(2, shop.sell(BREAD, 2));      // from the day-0 batch
+        shop.discardExpired(catalog::shelfLife);
+        shop.closeDay();
+        shop.discardExpired(catalog::shelfLife);   // night of day 3: the day-0 bread is 4 days old
+        assertEquals(3, shop.today().spoiledCount(BREAD));
+        assertEquals(3, shop.stockOf(BREAD));
+    }
+
+    @Test
+    void goodsWithoutShelfLifeNeverGoBad() {
+        Shop shop = new Shop("tools", DefaultCatalog.TOOLS);
+        shop.stock("minecraft:iron_hoe", 2);
+        for (int d = 0; d < 100; d++) {
+            shop.discardExpired(catalog::shelfLife);
+            shop.closeDay();
+        }
+        assertEquals(2, shop.stockOf("minecraft:iron_hoe"));
+    }
+
+    @Test
+    void farmersEatTheirOwnBreadWithoutAShop() {
+        var none = new Scenario("none").noShop().run(catalog, tuning);
+        // 11 of the 16 villagers are not farmers: only they go hungry.
+        assertEquals(11, none.last().hungry());
+    }
+
+    @Test
     void professionWithUnknownGoodIsRejected() {
         Catalog c = new Catalog().addGood(new Good("minecraft:bread", "food", 50));
         assertThrows(IllegalArgumentException.class, () -> c.addProfession(
