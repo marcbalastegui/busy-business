@@ -44,9 +44,7 @@ public final class Scenario {
     private final String name;
     private int days = 30;
     private long seed = 42;
-    private Map<String, Integer> population = Map.of(
-            "minecraft:farmer", 5, "minecraft:toolsmith", 2, "minecraft:armorer", 1,
-            "minecraft:shepherd", 2, "minecraft:librarian", 2, "minecraft:nitwit", 4);
+    private Map<String, Integer> population = defaultPopulation();
     private boolean hasShop = true;
     private int dailyDelivery = 20;
     private double priceFactor = 1.0;      // shop price = bread base value * this
@@ -66,8 +64,8 @@ public final class Scenario {
     public Scenario costFactor(double factor) { this.costFactor = factor; return this; }
     public Scenario closedOnDay(IntPredicate closed) { this.closedOnDay = closed; return this; }
 
-    public Result run(Catalog catalog, Tuning tuning) {
-        Random random = new Random(seed);
+    /** The standard test village: villagers with 5 emeralds each and a random amount at home. */
+    static Village buildVillage(Catalog catalog, Tuning tuning, Random random, Map<String, Integer> population) {
         Village village = new Village("Aldea de prueba", catalog, tuning);
         // Sorted, so villagers are created in the same order every run (Map.of iterates in a random order
         // that changes each time the JVM starts, which made results differ between runs).
@@ -79,6 +77,19 @@ public final class Scenario {
                         profession, Money.emeralds(5), random));
             }
         });
+        return village;
+    }
+
+    /** The default population: 16 villagers. */
+    static Map<String, Integer> defaultPopulation() {
+        return Map.of(
+                "minecraft:farmer", 5, "minecraft:toolsmith", 2, "minecraft:armorer", 1,
+                "minecraft:shepherd", 2, "minecraft:librarian", 2, "minecraft:nitwit", 4);
+    }
+
+    public Result run(Catalog catalog, Tuning tuning) {
+        Random random = new Random(seed);
+        Village village = buildVillage(catalog, tuning, random, population);
 
         long base = catalog.good(BREAD).baseValue();
         Shop shop = new Shop("Panadería de prueba", "food");

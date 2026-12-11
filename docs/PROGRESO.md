@@ -6,7 +6,8 @@
 - **Primer núcleo en `core/`** (Java 21 puro): catálogo de productos y profesiones, aldeanos con bolsa y despensa, demanda por profesión con saturación, lonja, tienda (almacén, mostrador, caja, vacaciones, página del día) y **simulador** con 5 escenarios. 11 pruebas automáticas, todas en verde.
 - **Capa NeoForge mínima en `neoforge/`** (NeoForge 21.1.268 para Minecraft 1.21.1, ModDevGradle 2.0.150): el mod `busybusiness` carga, lleva el núcleo dentro de su jar (jar-in-jar) y tiene el comando de depuración `/busybusiness simulate`, que pasa el simulador y resume cada escenario en el chat (textos en es, ca y en).
 - **Reputación y gasto de los aldeanos** (`DESIGN.md` 4.2b) en el núcleo: opinión de cada aldeano sobre cada tienda (habituales, desconfianza, boicot), impuesto vecinal con tesorería y obras, y colchón con caprichos. El simulador tiene ahora un **barrido de precios** (x0,8 a x3,0, 60 días, 5 semillas) y una tabla de estabilidad de la bolsa. 24 pruebas, todas en verde.
-- Todas las cifras (`DefaultCatalog`, `Tuning`) son **provisionales**.
+- **Banco en el núcleo** (`core/bank`, `DESIGN.md` 4.5): cuenta con libreta, recibos domiciliados con recargo y reintentos, préstamos con y sin garantía (interés plano, cuota semanal, devolución anticipada), impago en tres escalones hasta el embargo, historial por banco y registro de morosos compartido con retraso por distancia. El simulador tiene 3 escenarios de una panadería que vive del banco. 46 pruebas, todas en verde.
+- Todas las cifras (`DefaultCatalog`, `Tuning`, `BankTuning`) son **provisionales**.
 
 ## Comandos (PowerShell, en la carpeta del repo)
 - Pruebas: `.\gradlew.bat :core:test`
@@ -26,17 +27,20 @@
 4. **Arreglado (11 dic): el simulador no daba siempre lo mismo.** La población se guardaba en un `Map.of`, que cambia de orden cada vez que arranca Java. Ahora se recorre en orden alfabético y los resultados son idénticos en cada ejecución.
 
 ## Ojo con esto (visto en el simulador, sin decidir)
+- **El banco cobra siempre antes que el proveedor.** Las cuotas son pequeñas, las ventas se ingresan cada día y los recibos se cobran del más antiguo al más nuevo, así que cuando falta dinero falla el recibo del proveedor, no la cuota. En los escenarios del simulador nunca se llega al embargo (sí en las pruebas). Mientras no exista el castigo del proveedor (4.8), un recibo fallido sale gratis: en el escenario 3 el saldo sube cuando falla el recibo.
+- Los conceptos de la libreta son claves de traducción (`bank.entry.rent`...): faltan los textos en es, ca y en cuando el banco llegue al juego.
 - La tesorería llega a su reserva (50) en pocos días y a partir de ahí todo el impuesto se va en obras. Cuando las obras tengan efecto en el juego habrá que equilibrarlo.
 - En el escenario 1 la tienda recibe 20 panes al día y vende 16: el almacén se llena y la lonja baja a 0,28. Es cosa del escenario (entrega fija), no de la economía.
 
 ## Siguiente paso
-1. Banco (cuenta, domiciliaciones, préstamo) y proveedores de la aldea en el núcleo.
+1. Proveedores de la aldea en el núcleo (contrato, entrega diaria, pago domiciliado, fiabilidad, impago y registro de morosos). Proponer diseño a Marc antes de programar.
 
 ## Pendiente de Marc
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.2b (reputación y gasto, trato justo hasta x1,25).
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-11**: banco en el núcleo (`core/bank`), 19 pruebas del banco y 3 del escenario con banco (46 en total). Claude Code.
 - **2026-12-11**: Marc confirma el trato justo hasta x1,25. Claude Code.
 - **2026-12-11**: paso 2, reputación y gasto de los aldeanos en el núcleo, barrido de precios en el simulador, 13 pruebas nuevas (24 en total). Arreglado el orden aleatorio de la población. Claude Code.
 - **2026-12-11**: paso 1, capa NeoForge mínima (`neoforge/`, jar-in-jar del núcleo, comando `/busybusiness simulate`). Compila y arranca. Marc ha probado `/busybusiness simulate` en el cliente de desarrollo: sale el resumen con las mismas cifras que `:core:simulate`. Falta probar el jar en un Minecraft normal. Claude Code.

@@ -90,6 +90,17 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 - **Registro de morosos compartido** entre todos los bancos. La información **viaja por mensajero con retraso según la distancia**: la aldea vecina se entera en días, una lejana en semanas.
 - Aldeas pequeñas: un banco con malas condiciones. Aldeas grandes: varios bancos con condiciones distintas (fase 2).
 
+**Detalle del banco** (propuesto por Claude y **aprobado por Marc el 11 dic**; cifras provisionales, en `BankTuning`):
+- **Libreta** = extracto: cada movimiento con día, concepto, importe y saldo. Sin descubierto.
+- **Recibos domiciliados**: se cobran al amanecer, del más antiguo al más nuevo, enteros o nada. Sin saldo: recargo del 10 % (mínimo 0,5) y se reintenta cada día 7 días; después falla y se avisa al cobrador, que decide qué hace (por ejemplo, el proveedor, 4.8).
+- **Préstamo con interés plano** y cuota semanal fija (100 al 20 % en 8 semanas = 8 cuotas de 15). Cada cuota es un recibo más.
+- **Sin garantía**: hasta 2 esmeraldas por aldeano, al 25 %, 8 semanas como mucho; lo que ya debes sin garantía resta del límite. **Con garantía**: hasta el 60 % de su valor, al 10 %, 26 semanas como mucho; una garantía no puede respaldar dos préstamos. Por ahora la garantía es "un id y un valor"; será el terreno cuando exista.
+- **Devolver antes de tiempo**: lo que queda de principal más el interés de la semana en curso (y lo atrasado). Sin penalización.
+- **Impago de cuotas** (cuenta las cuotas pendientes; pagarlas lo pone a 0): 1, aviso y recargo; 2, historial a "malo" y al registro de morosos; 3, embargo de la garantía, o del local si no había.
+- **Historial con cada banco**: bueno (límite x1,5 e interés -5 puntos), normal, malo (x0,5 y +10), moroso (sin préstamos sin garantía; hipoteca x0,5 y +15). Se sube un nivel cada 8 cuotas seguidas pagadas el día que tocan.
+- **Registro de morosos**: único, pero cada banco se entera con retraso, 1 día por cada 300 bloques (mínimo 1 día). Se sale 14 días después de no deber nada atrasado a quien te apuntó.
+- En la fase 1 el banco presta sin límite de caja. El interés hace de sumidero de dinero.
+
 ### 4.6 Ayuntamiento
 - **Vende el suelo** y cobra un **impuesto periódico** pequeño por él.
 - Cobra impuestos y licencias a la **tesorería de la aldea** y la **reinvierte** en la aldea (murallas, farolas, festivales).
