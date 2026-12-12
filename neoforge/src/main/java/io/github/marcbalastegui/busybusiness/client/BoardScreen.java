@@ -63,7 +63,7 @@ public final class BoardScreen extends Screen {
             if (!text.isEmpty() && !text.equals(".")) cents = Math.round(Double.parseDouble(text) * 100);
             prices.put(data.rows().get(i).goodId(), cents);
         }
-        PacketDistributor.sendToServer(new ActionPayload(ActionPayload.Action.SET_PRICES, data.pos(), "", prices));
+        PacketDistributor.sendToServer(new ActionPayload(ActionPayload.Action.SET_PRICES, data.pos(), prices));
         onClose();
     }
 

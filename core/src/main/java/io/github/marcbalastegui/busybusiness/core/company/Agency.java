@@ -74,6 +74,48 @@ public final class Agency {
     public List<Company> companies() { return Collections.unmodifiableList(companies); }
     public List<Paper> papers() { return Collections.unmodifiableList(papers); }
 
+    /** The companies registered here, to save. */
+    public List<io.github.marcbalastegui.busybusiness.core.save.CompanyState> snapshot() {
+        List<io.github.marcbalastegui.busybusiness.core.save.CompanyState> out = new ArrayList<>();
+        for (Company c : companies) {
+            out.add(new io.github.marcbalastegui.busybusiness.core.save.CompanyState(c.id(), c.name(), c.owner(),
+                    c.foundedDay(), c.hasLetter(), c.licences().values().stream()
+                    .map(l -> new io.github.marcbalastegui.busybusiness.core.save.CompanyState.LicenceState(
+                            l.sector(), l.sinceDay(), l.isSuspended())).toList(),
+                    c.shops().stream().map(Shop::id).toList(), c.grant(), c.grantStatus().name(), c.grantDay(),
+                    c.openDays()));
+        }
+        return out;
+    }
+
+    /**
+     * Puts back a saved company (the registry is restored apart). Its shops are found by id; one that no longer
+     * exists is left out.
+     */
+    public Company restore(io.github.marcbalastegui.busybusiness.core.save.CompanyState s,
+                           java.util.function.Function<UUID, Shop> shopById) {
+        Company c = new Company(s.id(), s.name(), s.owner(), s.foundedDay(), s.hasLetter());
+        for (var l : s.licences()) {
+            Licence licence = new Licence(l.sector(), l.sinceDay());
+            licence.setSuspended(l.suspended());
+            c.addLicence(licence);
+        }
+        c.setGrant(s.grant(), Company.GrantStatus.valueOf(s.grantStatus()));
+        c.setGrantDay(s.grantDay());
+        for (int i = 0; i < s.openDays(); i++) c.countOpenDay();
+        companies.add(c);
+        for (UUID id : s.shops()) {
+            Shop shop = shopById.apply(id);
+            if (shop != null) registerShop(c, shop);
+        }
+        return c;
+    }
+
+    /** The company a player owns here, if any. */
+    public Optional<Company> companyOf(UUID owner) {
+        return companies.stream().filter(c -> c.owner().equals(owner)).findFirst();
+    }
+
     public Optional<Company> company(UUID id) {
         return companies.stream().filter(c -> c.id().equals(id)).findFirst();
     }

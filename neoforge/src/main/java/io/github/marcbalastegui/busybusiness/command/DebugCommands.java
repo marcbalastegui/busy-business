@@ -59,10 +59,12 @@ public final class DebugCommands {
         long avg = Math.round(v.villagers().stream().mapToLong(Villager::purse).average().orElse(0));
         source.sendSuccess(() -> Component.translatable("commands.busybusiness.village.people", v.villagers().size(),
                 Money.format(avg), Money.format(v.treasury())), false);
-        Map<String, Long> trades = new TreeMap<>(v.villagers().stream()
-                .collect(Collectors.groupingBy(x -> x.profession().id(), Collectors.counting())));
-        trades.forEach((trade, count) -> source.sendSuccess(() -> Component.translatable(
-                "commands.busybusiness.village.trade", trade, count), false));
+        // The trades as Minecraft has them, of the villagers loaded right now.
+        Map<String, Long> trades = new TreeMap<>(ShopService.villagersInView(source.getLevel(), found.get().bell)
+                .values().stream().collect(Collectors.groupingBy(t -> t, Collectors.counting())));
+        trades.forEach((trade, count) -> source.sendSuccess(() -> BusyBusiness.CATALOG.profession(trade).isPresent()
+                ? Component.translatable("commands.busybusiness.village.trade", trade, count)
+                : Component.translatable("commands.busybusiness.village.trade_unknown", trade, count), false));
         for (Good g : BusyBusiness.CATALOG.goods()) {
             source.sendSuccess(() -> Component.translatable("commands.busybusiness.village.lonja",
                     BuiltInRegistries.ITEM.get(ResourceLocation.parse(g.id())).getDescription(),

@@ -28,6 +28,7 @@ public final class BusyBusiness {
         ModContent.register(modEventBus);
         modEventBus.addListener(io.github.marcbalastegui.busybusiness.network.Network::register);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.ShopService::onLevelTick);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.AgencyService::onEntityInteract);
         // Touch the core once at startup: if the core jar were missing, this fails loudly here.
         LOGGER.info("Busy Business loaded (core: {} goods, {} professions)",
                 CATALOG.goods().size(), CATALOG.professions().size());

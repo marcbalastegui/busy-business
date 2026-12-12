@@ -1,0 +1,194 @@
+package io.github.marcbalastegui.busybusiness.world;
+
+import io.github.marcbalastegui.busybusiness.BusyBusiness;
+import io.github.marcbalastegui.busybusiness.ModContent;
+import io.github.marcbalastegui.busybusiness.core.company.Agency;
+import io.github.marcbalastegui.busybusiness.core.company.ChecklistStep;
+import io.github.marcbalastegui.busybusiness.core.company.Company;
+import io.github.marcbalastegui.busybusiness.core.company.CompanyTuning;
+import io.github.marcbalastegui.busybusiness.core.company.Licence;
+import io.github.marcbalastegui.busybusiness.core.econ.Good;
+import io.github.marcbalastegui.busybusiness.core.econ.Money;
+import io.github.marcbalastegui.busybusiness.core.shop.Shop;
+import io.github.marcbalastegui.busybusiness.network.AgencyActionPayload;
+import io.github.marcbalastegui.busybusiness.network.AgencyPayload;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.npc.Villager;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * The agency in the world (DESIGN.md 3): talking to a clerk opens it. Registering a company, adding a sector and
+ * the checklist; the papers (stall, plot, contracts, hiring) come with their systems. Server side only.
+ */
+public final class AgencyService {
+    private AgencyService() {}
+
+    /** The answer to something done at the agency: whether it worked and what to tell the player. */
+    public record Result(boolean ok, Component message) {}
+
+    private static final CompanyTuning TUNING = CompanyTuning.defaults();
+
+    public static boolean isClerk(Villager v) {
+        return !v.isBaby() && v.getVillagerData().getProfession() == ModContent.CLERK.get();
+    }
+
+    /** Right-clicking a clerk opens the agency instead of the (empty) trading screen. */
+    public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        if (!(event.getTarget() instanceof Villager v) || !isClerk(v)) return;
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.sidedSuccess(event.getLevel().isClientSide));
+        if (event.getHand() == InteractionHand.MAIN_HAND && event.getEntity() instanceof ServerPlayer player
+                && v.level() instanceof ServerLevel level) {
+            open(level, v, player, Component.empty());
+        }
+    }
+
+    /** The village a clerk works for: the bell they meet at, or the nearest one. */
+    static Optional<ShopWorld.VillageEntry> villageOf(ServerLevel level, ShopWorld world, Villager clerk) {
+        Optional<GlobalPos> meeting = clerk.getBrain().getMemory(MemoryModuleType.MEETING_POINT);
+        Optional<BlockPos> bell = meeting.isPresent() && meeting.get().dimension() == level.dimension()
+                ? Optional.of(meeting.get().pos()) : ShopService.bellNear(level, clerk.blockPosition());
+        return bell.map(b -> ShopService.villageAt(level, world, b));
+    }
+
+    /** The village's agency, run by this clerk. If another clerk took over, the companies move to them. */
+    static Agency agencyAt(ShopWorld world, ShopWorld.VillageEntry v, UUID clerk) {
+        if (v.agency != null && clerk.equals(v.clerk)) return v.agency;
+        Agency fresh = world.newAgency(v, clerk);
+        if (v.agency != null) {
+            Map<UUID, Shop> shops = new HashMap<>();
+            world.shops.values().stream().filter(s -> s.shop != null).forEach(s -> shops.put(s.shop.id(), s.shop));
+            v.agency.snapshot().forEach(c -> fresh.restore(c, shops::get));
+        }
+        v.agency = fresh;
+        v.clerk = clerk;
+        world.setDirty();
+        return fresh;
+    }
+
+    public static void open(ServerLevel level, Villager clerk, ServerPlayer player, Component message) {
+        ShopWorld world = ShopWorld.get(level);
+        Optional<ShopWorld.VillageEntry> village = villageOf(level, world, clerk);
+        if (village.isEmpty()) {
+            player.displayClientMessage(Component.translatable("busybusiness.agency.no_village",
+                    ShopService.VILLAGE_RADIUS), true);
+            return;
+        }
+        ShopWorld.VillageEntry v = village.get();
+        Agency agency = agencyAt(world, v, clerk.getUUID());
+        Optional<Company> company = agency.companyOf(player.getUUID());
+        List<Component> lines = new ArrayList<>();
+        List<String> addable = new ArrayList<>();
+        if (company.isEmpty()) {
+            lines.add(Component.translatable("busybusiness.agency.intro",
+                    Money.format(Math.min(TUNING.grant(), v.village.treasury()))));
+            lines.add(Component.translatable("busybusiness.agency.name_rule", TUNING.minNameLength(),
+                    TUNING.maxNameLength()));
+        } else {
+            Company c = company.get();
+            lines.add(Component.translatable("busybusiness.agency.company", c.name()));
+            MutableComponent licences = Component.empty();
+            boolean first = true;
+            for (Licence l : c.licences().values()) {
+                if (!first) licences.append(", ");
+                licences.append(Component.translatable("busybusiness.sector." + l.sector()));
+                if (l.isSuspended()) licences.append(Component.translatable("busybusiness.agency.suspended"));
+                first = false;
+            }
+            lines.add(Component.translatable("busybusiness.agency.licences", licences,
+                    Money.format(TUNING.licenceWeeklyFee())));
+            lines.add(Component.translatable("busybusiness.grant." + c.grantStatus().name().toLowerCase(Locale.ROOT),
+                    Money.format(c.grant()), c.openDays(), TUNING.grantOpenDays(), TUNING.grantDays()));
+            lines.add(Component.empty());
+            lines.add(Component.translatable("busybusiness.agency.checklist"));
+            for (ChecklistStep step : agency.checklist(c)) {
+                Component name = Component.translatable(
+                        "busybusiness.checklist." + step.step().name().toLowerCase(Locale.ROOT));
+                lines.add(Component.translatable(step.optional() ? "busybusiness.checklist.optional_line"
+                        : "busybusiness.checklist.line", step.done() ? "[x]" : "[ ]", name));
+            }
+            BusyBusiness.CATALOG.goods().stream().map(Good::sector).distinct()
+                    .filter(sector -> !c.licences().containsKey(sector)).forEach(addable::add);
+        }
+        PacketDistributor.sendToPlayer(player, new AgencyPayload(clerk.getId(),
+                Component.translatable("busybusiness.agency.title", v.bell.toShortString()), company.isPresent(),
+                lines, addable, message));
+    }
+
+    /** What the player asked for on the agency screen. Everything is checked again here. */
+    public static void act(ServerPlayer player, AgencyActionPayload p) {
+        if (!(player.level() instanceof ServerLevel level)) return;
+        if (!(level.getEntity(p.clerk()) instanceof Villager clerk) || !isClerk(clerk)
+                || player.distanceToSqr(clerk) > 64) return;
+        Result r = switch (p.action()) {
+            case REGISTER -> register(level, clerk, player.getUUID(), p.name(), p.sector());
+            case ADD_SECTOR -> addSector(level, clerk, player.getUUID(), p.sector());
+        };
+        open(level, clerk, player, r.message());
+    }
+
+    /** Registers a company for {@code owner} at this clerk; the owner's counters in the village join it. */
+    public static Result register(ServerLevel level, Villager clerk, UUID owner, String name, String sector) {
+        ShopWorld world = ShopWorld.get(level);
+        Optional<ShopWorld.VillageEntry> village = villageOf(level, world, clerk);
+        if (village.isEmpty()) return fail("busybusiness.agency.no_village", ShopService.VILLAGE_RADIUS);
+        ShopWorld.VillageEntry v = village.get();
+        Agency agency = agencyAt(world, v, clerk.getUUID());
+        String clean = name == null ? "" : name.trim();
+        if (clean.length() < TUNING.minNameLength() || clean.length() > TUNING.maxNameLength()) {
+            return fail("busybusiness.agency.error.name_length", TUNING.minNameLength(), TUNING.maxNameLength());
+        }
+        if (world.registry().nameTaken(clean)) return fail("busybusiness.agency.error.name_taken", clean);
+        if (agency.companyOf(owner).isPresent()) return fail("busybusiness.agency.error.already");
+        try {
+            agency.register(owner, clean, sector, v.village.day());
+        } catch (IllegalArgumentException e) {
+            return fail("busybusiness.agency.error.other", e.getMessage());
+        }
+        for (ShopWorld.ShopEntry s : world.shops.values()) {
+            if (s.owner.equals(owner) && v.bell.equals(s.bell)) ShopService.refreshShop(level, world, s);
+        }
+        world.setDirty();
+        return new Result(true, Component.translatable("busybusiness.agency.registered", clean));
+    }
+
+    public static Result addSector(ServerLevel level, Villager clerk, UUID owner, String sector) {
+        ShopWorld world = ShopWorld.get(level);
+        Optional<ShopWorld.VillageEntry> village = villageOf(level, world, clerk);
+        if (village.isEmpty()) return fail("busybusiness.agency.no_village", ShopService.VILLAGE_RADIUS);
+        ShopWorld.VillageEntry v = village.get();
+        Agency agency = agencyAt(world, v, clerk.getUUID());
+        Optional<Company> c = agency.companyOf(owner);
+        if (c.isEmpty()) return fail("busybusiness.agency.error.no_company");
+        if (v.bank.account(c.get().id()).isEmpty()) return fail("busybusiness.agency.error.no_account");
+        try {
+            agency.addSector(c.get(), sector, v.village.day());
+        } catch (IllegalArgumentException e) {
+            return fail("busybusiness.agency.error.other", e.getMessage());
+        }
+        world.setDirty();
+        return new Result(true, Component.translatable("busybusiness.agency.sector_added",
+                Component.translatable("busybusiness.sector." + sector)));
+    }
+
+    private static Result fail(String key, Object... args) {
+        return new Result(false, Component.translatable(key, args));
+    }
+}

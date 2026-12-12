@@ -1,6 +1,15 @@
 package io.github.marcbalastegui.busybusiness.world;
 
 import io.github.marcbalastegui.busybusiness.BusyBusiness;
+import io.github.marcbalastegui.busybusiness.core.bank.Bank;
+import io.github.marcbalastegui.busybusiness.core.bank.BankTuning;
+import io.github.marcbalastegui.busybusiness.core.bank.DefaulterRegistry;
+import io.github.marcbalastegui.busybusiness.core.bank.Location;
+import io.github.marcbalastegui.busybusiness.core.company.Agency;
+import io.github.marcbalastegui.busybusiness.core.company.CompanyRegistry;
+import io.github.marcbalastegui.busybusiness.core.company.CompanyTuning;
+import io.github.marcbalastegui.busybusiness.core.land.LandTuning;
+import io.github.marcbalastegui.busybusiness.core.land.TownHall;
 import io.github.marcbalastegui.busybusiness.core.shop.Shop;
 import io.github.marcbalastegui.busybusiness.core.village.Village;
 import net.minecraft.core.BlockPos;
@@ -32,9 +41,23 @@ public final class ShopWorld extends SavedData {
         /** Villagers not seen when the village was last counted, and how many times in a row. */
         public final Map<UUID, Integer> unseen = new HashMap<>();
 
-        VillageEntry(BlockPos bell, Village village) {
+        /**
+         * The village's bank and town hall. Not saved yet and empty: they come into the game in later steps. The
+         * agency already needs them (no account yet, so the grant waits and no licence fee is billed).
+         */
+        public final Bank bank;
+        public final TownHall townHall;
+        /** The agency, once a company has been registered here; and the clerk it was opened with. */
+        public Agency agency;
+        public UUID clerk;
+
+        VillageEntry(BlockPos bell, Village village, DefaulterRegistry defaulters) {
             this.bell = bell;
             this.village = village;
+            UUID id = UUID.nameUUIDFromBytes(("village@" + bell.asLong()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            Location square = new Location(bell.getX(), bell.getZ());
+            this.bank = new Bank(id, village.name(), square, BankTuning.defaults(), defaulters);
+            this.townHall = new TownHall(id, village, bank, defaulters, square, LandTuning.defaults());
         }
     }
 
@@ -65,6 +88,24 @@ public final class ShopWorld extends SavedData {
 
     final Map<BlockPos, VillageEntry> villages = new LinkedHashMap<>();
     final Map<BlockPos, ShopEntry> shops = new LinkedHashMap<>();
+    /** Shared by all the banks of this dimension (DESIGN.md 4.5). */
+    final DefaulterRegistry defaulters = new DefaulterRegistry(BankTuning.defaults().registerBlocksPerDay());
+    /** Company names and who had a company or a grant where (DESIGN.md 3). */
+    CompanyRegistry registry = new CompanyRegistry();
+
+    /** A new village around this bell. */
+    VillageEntry newVillage(BlockPos bell) {
+        return new VillageEntry(bell, new Village(bell.toShortString(), BusyBusiness.CATALOG, BusyBusiness.TUNING),
+                defaulters);
+    }
+
+    public CompanyRegistry registry() { return registry; }
+
+    /** An agency for this village with this clerk (empty: put companies in with restore). */
+    Agency newAgency(VillageEntry v, UUID clerk) {
+        return new Agency(Agency.Kind.AGENCY, clerk, v.village, BusyBusiness.CATALOG, v.bank, v.townHall, null, null,
+                registry, CompanyTuning.defaults());
+    }
 
     public static ShopWorld get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(new Factory<>(ShopWorld::new, (tag, registries) -> load(tag)), NAME);
@@ -84,6 +125,12 @@ public final class ShopWorld extends SavedData {
             CompoundTag unseen = new CompoundTag();
             v.unseen.forEach((id, n) -> unseen.putInt(id.toString(), n));
             t.put("unseen", unseen);
+            if (v.agency != null) {
+                t.putUUID("clerk", v.clerk);
+                ListTag companies = new ListTag();
+                v.agency.snapshot().forEach(c -> companies.add(Nbt.company(c)));
+                t.put("companies", companies);
+            }
             vs.add(t);
         }
         tag.put("villages", vs);
@@ -101,16 +148,23 @@ public final class ShopWorld extends SavedData {
             ss.add(t);
         }
         tag.put("shops", ss);
+        tag.put("registry", Nbt.registry(registry.snapshot()));
         return tag;
     }
 
     private static ShopWorld load(CompoundTag tag) {
         ShopWorld w = new ShopWorld();
+        if (tag.contains("registry")) w.registry = CompanyRegistry.restore(Nbt.registry(tag.getCompound("registry")));
+        Map<BlockPos, ListTag> savedCompanies = new HashMap<>();
         for (Tag x : tag.getList("villages", Tag.TAG_COMPOUND)) {
             CompoundTag t = (CompoundTag) x;
             BlockPos bell = BlockPos.of(t.getLong("bell"));
             VillageEntry v = new VillageEntry(bell, Village.restore(Nbt.village(t.getCompound("state")),
-                    BusyBusiness.CATALOG, BusyBusiness.TUNING));
+                    BusyBusiness.CATALOG, BusyBusiness.TUNING), w.defaulters);
+            if (t.hasUUID("clerk")) {
+                v.clerk = t.getUUID("clerk");
+                savedCompanies.put(bell, t.getList("companies", Tag.TAG_COMPOUND));
+            }
             v.lastDay = t.getLong("lastDay");
             CompoundTag unseen = t.getCompound("unseen");
             for (String k : unseen.getAllKeys()) v.unseen.put(UUID.fromString(k), unseen.getInt(k));
@@ -128,6 +182,14 @@ public final class ShopWorld extends SavedData {
             VillageEntry v = s.bell == null ? null : w.villages.get(s.bell);
             if (v != null && s.shop != null) v.village.addShop(s.shop);
         }
+        // Companies last: they find their shops by id.
+        Map<UUID, Shop> shopsById = new HashMap<>();
+        w.shops.values().stream().filter(s -> s.shop != null).forEach(s -> shopsById.put(s.shop.id(), s.shop));
+        savedCompanies.forEach((bell, list) -> {
+            VillageEntry v = w.villages.get(bell);
+            v.agency = w.newAgency(v, v.clerk);
+            for (Tag x : list) v.agency.restore(Nbt.company((CompoundTag) x), shopsById::get);
+        });
         return w;
     }
 }

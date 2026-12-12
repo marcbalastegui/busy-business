@@ -1,5 +1,7 @@
 package io.github.marcbalastegui.busybusiness.world;
 
+import io.github.marcbalastegui.busybusiness.core.save.CompanyState;
+import io.github.marcbalastegui.busybusiness.core.save.RegistryState;
 import io.github.marcbalastegui.busybusiness.core.save.ShopState;
 import io.github.marcbalastegui.busybusiness.core.save.VillageState;
 import io.github.marcbalastegui.busybusiness.core.save.VillagerState;
@@ -99,6 +101,71 @@ final class Nbt {
         for (Tag x : t.getList("villagers", Tag.TAG_COMPOUND)) villagers.add(villager((CompoundTag) x));
         return new VillageState(t.getString("name"), t.getInt("day"), t.getLong("treasury"),
                 t.getLong("publicWorks"), t.getLong("luxury"), longs(t.getCompound("lonja")), villagers);
+    }
+
+    static ListTag strings(Set<String> set) {
+        ListTag l = new ListTag();
+        set.forEach(x -> l.add(StringTag.valueOf(x)));
+        return l;
+    }
+
+    static Set<String> strings(ListTag l) {
+        Set<String> out = new HashSet<>();
+        for (Tag x : l) out.add(x.getAsString());
+        return out;
+    }
+
+    static CompoundTag registry(RegistryState r) {
+        CompoundTag t = new CompoundTag();
+        t.put("names", strings(r.names()));
+        t.put("companies", strings(r.companiesByPlayerAndVillage()));
+        t.put("grants", strings(r.grants()));
+        return t;
+    }
+
+    static RegistryState registry(CompoundTag t) {
+        return new RegistryState(strings(t.getList("names", Tag.TAG_STRING)),
+                strings(t.getList("companies", Tag.TAG_STRING)), strings(t.getList("grants", Tag.TAG_STRING)));
+    }
+
+    static CompoundTag company(CompanyState c) {
+        CompoundTag t = new CompoundTag();
+        t.putUUID("id", c.id());
+        t.putString("name", c.name());
+        t.putUUID("owner", c.owner());
+        t.putInt("founded", c.foundedDay());
+        t.putBoolean("letter", c.hasLetter());
+        ListTag licences = new ListTag();
+        for (CompanyState.LicenceState l : c.licences()) {
+            CompoundTag lt = new CompoundTag();
+            lt.putString("sector", l.sector());
+            lt.putInt("since", l.sinceDay());
+            lt.putBoolean("suspended", l.suspended());
+            licences.add(lt);
+        }
+        t.put("licences", licences);
+        ListTag shops = new ListTag();
+        c.shops().forEach(id -> shops.add(StringTag.valueOf(id.toString())));
+        t.put("shops", shops);
+        t.putLong("grant", c.grant());
+        t.putString("grantStatus", c.grantStatus());
+        t.putInt("grantDay", c.grantDay());
+        t.putInt("openDays", c.openDays());
+        return t;
+    }
+
+    static CompanyState company(CompoundTag t) {
+        List<CompanyState.LicenceState> licences = new ArrayList<>();
+        for (Tag x : t.getList("licences", Tag.TAG_COMPOUND)) {
+            CompoundTag l = (CompoundTag) x;
+            licences.add(new CompanyState.LicenceState(l.getString("sector"), l.getInt("since"),
+                    l.getBoolean("suspended")));
+        }
+        List<UUID> shops = new ArrayList<>();
+        for (Tag x : t.getList("shops", Tag.TAG_STRING)) shops.add(UUID.fromString(x.getAsString()));
+        return new CompanyState(t.getUUID("id"), t.getString("name"), t.getUUID("owner"), t.getInt("founded"),
+                t.getBoolean("letter"), licences, shops, t.getLong("grant"), t.getString("grantStatus"),
+                t.getInt("grantDay"), t.getInt("openDays"));
     }
 
     static CompoundTag shop(ShopState s) {

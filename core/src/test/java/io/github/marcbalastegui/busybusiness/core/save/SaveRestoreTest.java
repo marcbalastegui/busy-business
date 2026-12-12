@@ -79,11 +79,46 @@ class SaveRestoreTest {
         VillageState s = v.snapshot();
         var odd = s.villagers().get(0);
         var changed = new java.util.ArrayList<>(s.villagers());
-        changed.set(0, new VillagerState(odd.id(), "minecraft:cleric", odd.purse(), odd.pantry(), odd.opinions(),
+        changed.set(0, new VillagerState(odd.id(), "othermod:alchemist", odd.purse(), odd.pantry(), odd.opinions(),
                 0, null, false));
         Village back = Village.restore(new VillageState(s.name(), s.day(), s.treasury(), s.publicWorksSpent(),
                 s.luxurySpent(), s.lonja(), changed), catalog, tuning);
         assertEquals(Village.JOBLESS, back.villagers().get(0).profession().id());
+    }
+
+    @Test
+    void companiesAndTheirNamesSurviveASave() {
+        Village v = village(new Random(2));
+        var defaulters = new io.github.marcbalastegui.busybusiness.core.bank.DefaulterRegistry(300);
+        var bank = new io.github.marcbalastegui.busybusiness.core.bank.Bank(UUID.randomUUID(), "Banco",
+                new io.github.marcbalastegui.busybusiness.core.bank.Location(0, 0),
+                io.github.marcbalastegui.busybusiness.core.bank.BankTuning.defaults(), defaulters);
+        var hall = new io.github.marcbalastegui.busybusiness.core.land.TownHall(UUID.randomUUID(), v, bank, defaulters,
+                new io.github.marcbalastegui.busybusiness.core.bank.Location(0, 0),
+                io.github.marcbalastegui.busybusiness.core.land.LandTuning.defaults());
+        var registry = new io.github.marcbalastegui.busybusiness.core.company.CompanyRegistry();
+        var ct = io.github.marcbalastegui.busybusiness.core.company.CompanyTuning.defaults();
+        UUID clerk = v.villagers().get(0).id();
+        var agency = new io.github.marcbalastegui.busybusiness.core.company.Agency(
+                io.github.marcbalastegui.busybusiness.core.company.Agency.Kind.AGENCY, clerk, v, catalog, bank, hall,
+                null, null, registry, ct);
+        UUID player = UUID.randomUUID();
+        Shop shop = new Shop("Tienda", DefaultCatalog.FOOD);
+        var company = agency.register(player, "Panadería Sol", DefaultCatalog.FOOD, 3);
+        agency.registerShop(company, shop);
+
+        var registryBack = io.github.marcbalastegui.busybusiness.core.company.CompanyRegistry.restore(registry.snapshot());
+        var agencyBack = new io.github.marcbalastegui.busybusiness.core.company.Agency(
+                io.github.marcbalastegui.busybusiness.core.company.Agency.Kind.AGENCY, clerk, v, catalog, bank, hall,
+                null, null, registryBack, ct);
+        Shop shopBack = Shop.restore(shop.snapshot());
+        agency.snapshot().forEach(s -> agencyBack.restore(s, id -> id.equals(shopBack.id()) ? shopBack : null));
+        assertEquals(agency.snapshot(), agencyBack.snapshot());
+        assertTrue(agencyBack.companyOf(player).isPresent());
+        assertTrue(shopBack.covers(DefaultCatalog.FOOD));
+        assertTrue(registryBack.nameTaken("panadería sol"));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> agencyBack.register(player, "Otra", DefaultCatalog.FOOD, 4));
     }
 
     @Test

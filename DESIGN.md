@@ -18,7 +18,7 @@ Un mod de Minecraft (**NeoForge 1.21.1**, port a 26.x más adelante) donde **las
 
 ### En qué se diferencia
 - **Hex's Businesses** (el competidor más cercano) va de tiendas con estética moderna (tarjetas, cajeros, ordenador, bolsa). Nosotros: época y recorrido completo de emprendedor dentro de una aldea que reacciona.
-- **MCA Reborn** cubre la vida *social* de los aldeanos (familias, personalidades). Nosotros cubrimos la vida **económica y diaria**. Queremos ser compatibles con MCA (por ver).
+- **MCA Reborn** cubre la vida *social* de los aldeanos (familias, personalidades). **Decidido por Marc el 12 dic: no buscamos compatibilidad con MCA, queremos ser su competencia** con un toque **vanilla+**: aldeas que se sienten vivas sin que los aldeanos dejen de ser aldeanos de Minecraft con sus oficios.
 
 ## 2. Fases
 
@@ -49,6 +49,13 @@ Si la aldea no tiene gestoría, **el ayuntamiento hace de gestoría**, peor y m�
 - **Carta de presentación**: sin ella, durante las primeras 4 semanas el banco presta sin garantía la mitad.
 - **Hoja de trámites**: alta, cuenta en el banco, local (puesto o parcela), tienda puesta en él, precios en la pizarra, género (contrato o producción propia) y empleados (opcional). Se marca sola según lo hecho.
 
+**La gestoría en el juego** (plan propuesto por Claude y aprobado por Marc el 12 dic; cifras provisionales):
+- **Mesa de gestoría**: bloque de trabajo con receta. Un aldeano sin oficio la coge y se hace **gestor** (oficio nuevo del mod; gana como un aldeano sin oficio y las comisiones van aparte). Hablar con el gestor abre la gestoría.
+- En la gestoría: **alta** (nombre y sector), licencias, estado de la subvención, **hoja de trámites** y **añadir sector**.
+- **El sector ya no se elige en el mostrador**: el mostrador de un jugador con empresa en esa aldea es una tienda de la empresa y vende lo que cubren sus licencias. Sin empresa, el mostrador pide darse de alta. Las tiendas de antes siguen vendiendo hasta que su dueño da de alta una empresa en esa aldea.
+- Hasta que el banco esté en el juego: la subvención espera a que haya cuenta, la tasa de licencia no se cobra y no se puede añadir sector.
+- Sin gestor en la aldea no hay alta hasta que llegue el ayuntamiento como gestoría (paso 3).
+
 ## 4. Sistemas
 
 ### 4.1 Aldea y aldeanos
@@ -56,6 +63,19 @@ Si la aldea no tiene gestoría, **el ayuntamiento hace de gestoría**, peor y m�
 - **Cada aldeano tiene su bolsa**: gana con su oficio (el granjero vende su cosecha) y gasta en las tiendas, la tuya incluida. **Fase 1.**
 - **Autoconsumo** (decidido por Marc el 11 dic): quien produce un bien que también necesita se abastece solo. El granjero come su propio pan y siembra sus semillas, y no los compra. Lo que ofrece a los negocios es lo que le sobra. El resto de aldeanos sigue necesitando tiendas: sin tienda, pasan hambre (sigue sin haber mercado abstracto, 4.2b).
 - **Necesidades según la profesión**: todos comen; el granjero necesita azadas y semillas, el herrero carbón y hierro, el pastor tijeras, el bibliotecario papel y tinta. Lo que compra una aldea depende de quién vive en ella.
+- **Los demás oficios de Minecraft** (aprobado por Marc el 12 dic; cifras provisionales, en `DefaultCatalog`). Todos comen pan; además, al día:
+  - Carnicero (gana 1,2): carbón 2. Produce **cuero** (2 al día) para el peletero.
+  - Cartógrafo (1,5): papel 3, tinta 0,5.
+  - Clérigo (1,5): papel 1, frascos de vidrio 1.
+  - Pescador (1,2): hilo 1, carbón 1.
+  - Flechero (1,5): hilo 1, pedernal 1.
+  - Peletero (1,5): cuero 2.
+  - Albañil (1,5): arcilla 4, carbón 1.
+  - Herrero de armas (1,8): carbón 2, hierro 0,5.
+  - **Herreros recortados** (aprobado por Marc el 12 dic): herrero de herramientas, armero y herrero de armas necesitan carbón 2 y hierro 0,5 al día. Con lo de antes gastaban 2,25 al día y ganaban 1,80.
+  - Productos nuevos, todos de **Materiales** y sin caducidad: hilo 0,15, pedernal 0,10, cuero 0,60, arcilla 0,10, frasco de vidrio 0,20.
+  - Los oficios de otros mods cuentan como aldeanos sin oficio.
+  - Otras comidas (pescado, carne) como alternativa al pan: por decidir.
 - La aldea tiene **tesorería** (la del ayuntamiento). Una aldea rica crece y tiene más clientes; una que empobreces se hunde contigo.
 
 ### 4.2 Demanda y precios
@@ -196,11 +216,15 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 - **Tipos de negocio** con mecánica propia: panadería, herrería, taberna, mayorista (fase 4).
 - **Vida de la aldea**: día de mercado semanal, rutinas con sentido (el granjero lleva el trigo al molino), la aldea mejora o se deteriora a la vista, migraciones de aldeas pobres a prósperas, oficios que nacen de la economía, clientes habituales.
 - Calendario, estaciones, festivales y crisis que **avisan antes y se pueden superar**.
+- **Aldea viva, ideas de Marc (12 dic)**, sin detallar todavía:
+  - **Periódico** con las noticias que pasan en la aldea.
+  - **Correo entre aldeanos y paquetería**, con tecnología antigua (o con Create, por ver).
+  - **Fiestas en la plaza**: en época de fiestas se monta un escenario de época, tocan músicos y los aldeanos bailan y beben.
 
 ## 6. Preguntas abiertas
 - Todas las **cifras**.
 - Duración del año en días de juego.
 - Interfaz de cada pantalla.
-- Compatibilidad con otros mods: valor de objetos sin receta, recetas de máquinas.
+- Compatibilidad con otros mods: valor de objetos sin receta, recetas de máquinas. ¿Create como dependencia opcional (correo y paquetería)?
 - Qué hacer con el dinero cuando la empresa ya va bien.
 - Otros loaders.

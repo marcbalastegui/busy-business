@@ -14,6 +14,19 @@ public final class CompanyRegistry {
     private final Set<String> companiesByPlayerAndVillage = new HashSet<>();
     private final Set<String> grants = new HashSet<>();
 
+    public io.github.marcbalastegui.busybusiness.core.save.RegistryState snapshot() {
+        return new io.github.marcbalastegui.busybusiness.core.save.RegistryState(Set.copyOf(names),
+                Set.copyOf(companiesByPlayerAndVillage), Set.copyOf(grants));
+    }
+
+    public static CompanyRegistry restore(io.github.marcbalastegui.busybusiness.core.save.RegistryState s) {
+        CompanyRegistry r = new CompanyRegistry();
+        r.names.addAll(s.names());
+        r.companiesByPlayerAndVillage.addAll(s.companiesByPlayerAndVillage());
+        r.grants.addAll(s.grants());
+        return r;
+    }
+
     public boolean nameTaken(String name) {
         return names.contains(normal(name));
     }

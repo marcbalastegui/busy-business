@@ -73,6 +73,30 @@ public final class Simulator {
         printStaff(catalog, tuning);
         printLand(catalog, tuning);
         printAgency(catalog, tuning);
+        printTrades(catalog, tuning);
+    }
+
+    /** A village like Minecraft's, with all the trades (DESIGN.md 4.1), 60 days. */
+    public static List<TradesScenario> tradesScenarios() {
+        return List.of(
+                new TradesScenario("Solo panadería"),
+                new TradesScenario("Panadería y materiales a precio base").materials(1.0),
+                new TradesScenario("Panadería y materiales a x1,25").materials(1.25));
+    }
+
+    static void printTrades(Catalog catalog, Tuning tuning) {
+        System.out.println("\n== OFICIOS: aldea como las de Minecraft (12 aldeanos de 11 oficios), 60 días ==");
+        System.out.printf("%-38s %6s %8s %10s %10s %7s %7s %7s %7s %9s%n", "escenario", "pan", "material",
+                "benef.pan", "benef.mat", "bolsa1", "bolsa30", "bolsa60", "hambre", "tesorería");
+        for (TradesScenario sc : tradesScenarios()) {
+            TradesScenario.Result r = sc.run(catalog, tuning);
+            System.out.printf("%-38s %6d %8d %10s %10s %7s %7s %7s %7d %9s%n", r.name(), r.breadSold(),
+                    r.materialsSold(), Money.format(r.bakeryProfit()), Money.format(r.materialsProfit()),
+                    Money.format(r.purseDay1()), Money.format(r.purseDay30()), Money.format(r.purseLast()),
+                    r.hungryLast(), Money.format(r.treasury()));
+            if (r.materialsSold() > 0) System.out.println("   materiales vendidos: " + r.materialsByGood());
+        }
+        System.out.println("(ambas tiendas rellenan cada mañana lo que la aldea usa en un día más un 20 %, comprado al 60 %)");
     }
 
     /** The bakery's start through the agency (DESIGN.md 3), 60 days. */

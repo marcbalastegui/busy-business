@@ -27,8 +27,7 @@ public final class TillScreen extends Screen {
     protected void init() {
         long emeralds = data.cents() / 100;
         Button take = Button.builder(Component.translatable("busybusiness.till.take", emeralds), b ->
-                PacketDistributor.sendToServer(new ActionPayload(ActionPayload.Action.TAKE_FROM_TILL, data.pos(), "",
-                        Map.of()))).bounds(width / 2 - 80, height / 2, 160, 20).build();
+                PacketDistributor.sendToServer(new ActionPayload(ActionPayload.Action.TAKE_FROM_TILL, data.pos(), Map.of()))).bounds(width / 2 - 80, height / 2, 160, 20).build();
         take.active = emeralds > 0;
         addRenderableWidget(take);
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose())

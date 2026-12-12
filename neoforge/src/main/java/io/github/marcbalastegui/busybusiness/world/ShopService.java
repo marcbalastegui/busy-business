@@ -3,6 +3,7 @@ package io.github.marcbalastegui.busybusiness.world;
 import io.github.marcbalastegui.busybusiness.BusyBusiness;
 import io.github.marcbalastegui.busybusiness.ModContent;
 import io.github.marcbalastegui.busybusiness.block.StoreroomBlockEntity;
+import io.github.marcbalastegui.busybusiness.core.company.Company;
 import io.github.marcbalastegui.busybusiness.core.econ.Good;
 import io.github.marcbalastegui.busybusiness.core.econ.Money;
 import io.github.marcbalastegui.busybusiness.core.shop.Shop;
@@ -73,24 +74,13 @@ public final class ShopService {
         player.sendSystemMessage(Component.translatable("busybusiness.counter.placed"));
     }
 
-    /** A counter now stands here: the shop exists, still without a sector. */
+    /** A counter now stands here: it joins the nearest village and, if its owner has a company there, opens. */
     public static void registerCounter(ServerLevel level, BlockPos pos, UUID owner, String ownerName, String customName) {
         ShopWorld world = ShopWorld.get(level);
         ShopWorld.ShopEntry entry = new ShopWorld.ShopEntry(pos.immutable(), owner, ownerName, customName);
         world.shops.put(entry.counter, entry);
+        refreshShop(level, world, entry);
         world.setDirty();
-    }
-
-    /** The owner chose the sector: the shop opens and joins the nearest village. Returns false if it could not. */
-    public static boolean startShop(ServerLevel level, BlockPos pos, String sector) {
-        ShopWorld world = ShopWorld.get(level);
-        ShopWorld.ShopEntry entry = world.shops.get(pos);
-        if (entry == null || entry.shop != null) return false;
-        if (BusyBusiness.CATALOG.goods().stream().noneMatch(g -> g.sector().equals(sector))) return false;
-        entry.shop = new Shop(UUID.randomUUID(), entry.displayName(), sector);
-        attachToVillage(level, world, entry);
-        world.setDirty();
-        return true;
     }
 
     public static void counterRemoved(ServerLevel level, BlockPos pos) {
@@ -134,21 +124,53 @@ public final class ShopService {
                 PoiManager.Occupancy.ANY);
     }
 
-    /** Joins the shop to the village of the nearest bell, creating that village the first time. */
-    private static void attachToVillage(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry entry) {
-        if (entry.bell != null || entry.shop == null) return;
-        Optional<BlockPos> bell = bellNear(level, entry.counter);
-        if (bell.isEmpty()) return;
-        ShopWorld.VillageEntry v = world.villages.computeIfAbsent(bell.get().immutable(), b -> {
-            ShopWorld.VillageEntry created = new ShopWorld.VillageEntry(b,
-                    new Village(b.toShortString(), BusyBusiness.CATALOG, BusyBusiness.TUNING));
-            created.lastDay = level.getDayTime() / 24000L;
-            return created;
-        });
+    /** The village around this bell, created (and its villagers counted) the first time. */
+    static ShopWorld.VillageEntry villageAt(ServerLevel level, ShopWorld world, BlockPos bell) {
+        ShopWorld.VillageEntry v = world.villages.get(bell);
+        if (v != null) return v;
+        v = world.newVillage(bell.immutable());
+        v.lastDay = level.getDayTime() / 24000L;
+        world.villages.put(v.bell, v);
         countVillagers(level, v);
-        v.village.addShop(entry.shop);
-        entry.bell = v.bell;
         world.setDirty();
+        return v;
+    }
+
+    /**
+     * Joins the counter to the village of the nearest bell and, if its owner has a company there, makes it one of
+     * the company's shops: it sells what the company's licences cover (DESIGN.md 3). A shop from before the agency
+     * (sector chosen at the counter) keeps selling until its owner registers a company in that village.
+     */
+    static void refreshShop(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry entry) {
+        if (entry.bell == null) {
+            Optional<BlockPos> bell = bellNear(level, entry.counter);
+            if (bell.isEmpty()) return;
+            ShopWorld.VillageEntry v = villageAt(level, world, bell.get());
+            entry.bell = v.bell;
+            if (entry.shop != null) v.village.addShop(entry.shop);
+            world.setDirty();
+        }
+        ShopWorld.VillageEntry v = world.villages.get(entry.bell);
+        if (v == null || v.agency == null) return;
+        Optional<Company> company = v.agency.companyOf(entry.owner);
+        if (company.isEmpty()) return;
+        if (entry.shop == null) {
+            String sector = company.get().licences().keySet().iterator().next();
+            entry.shop = new Shop(UUID.randomUUID(), company.get().name(), sector);
+            v.village.addShop(entry.shop);
+            v.agency.registerShop(company.get(), entry.shop);
+            world.setDirty();
+        } else if (!company.get().shops().contains(entry.shop)) {
+            v.agency.registerShop(company.get(), entry.shop);
+            world.setDirty();
+        }
+    }
+
+    /** The company that owns this shop, if it has one. */
+    static Optional<Company> companyOf(ShopWorld world, ShopWorld.ShopEntry entry) {
+        ShopWorld.VillageEntry v = entry.bell == null ? null : world.villages.get(entry.bell);
+        if (v == null || v.agency == null || entry.shop == null) return Optional.empty();
+        return v.agency.companyOf(entry.owner).filter(c -> c.shops().contains(entry.shop));
     }
 
     private static boolean ownerOrTell(ShopWorld.ShopEntry entry, ServerPlayer player) {
@@ -167,34 +189,43 @@ public final class ShopService {
         ShopWorld world = ShopWorld.get(level);
         ShopWorld.ShopEntry entry = world.shops.get(pos);
         if (entry == null || !ownerOrTell(entry, player)) return;
+        refreshShop(level, world, entry);
+        ShopWorld.VillageEntry v = entry.bell == null ? null : world.villages.get(entry.bell);
         List<Component> lines = new ArrayList<>();
-        if (entry.shop != null) {
-            attachToVillage(level, world, entry);
-            ShopWorld.VillageEntry v = entry.bell == null ? null : world.villages.get(entry.bell);
-            lines.add(Component.translatable("busybusiness.sector." + entry.shop.sector()));
-            if (v == null) {
-                lines.add(Component.translatable("busybusiness.counter.no_village", VILLAGE_RADIUS));
-            } else {
-                lines.add(Component.translatable("busybusiness.counter.village", v.bell.toShortString(),
-                        v.village.villagers().size()));
-            }
+        if (v == null) {
+            lines.add(Component.translatable("busybusiness.counter.no_village", VILLAGE_RADIUS));
+        } else {
+            lines.add(Component.translatable("busybusiness.counter.village", v.bell.toShortString(),
+                    v.village.villagers().size()));
+        }
+        if (entry.shop == null) {
+            if (v != null) lines.add(Component.translatable("busybusiness.counter.register_first"));
+        } else {
+            lines.add(sectorList(entry.shop.sectors()));
             lines.add(Component.translatable("busybusiness.counter.presence_today",
                     Math.round(Math.min(1.0, entry.presenceTicks / (double) DAYTIME_TICKS) * 100)));
             lines.add(Component.empty());
             if (entry.lastPage == null) lines.add(Component.translatable("busybusiness.counter.no_page"));
             else lines.addAll(entry.lastPage.lines());
         }
+        Optional<Company> company = companyOf(world, entry);
         Component title = entry.customName != null ? Component.literal(entry.customName)
+                : company.isPresent() ? Component.literal(company.get().name())
                 : Component.translatable("busybusiness.shop.name", entry.ownerName);
-        PacketDistributor.sendToPlayer(player, new CounterPayload(pos, title, entry.shop == null, lines));
+        PacketDistributor.sendToPlayer(player, new CounterPayload(pos, title, lines));
     }
 
-    public static void chooseSector(ServerPlayer player, BlockPos pos, String sector) {
-        if (!(player.level() instanceof ServerLevel level) || !closeEnough(player, pos)) return;
-        ShopWorld world = ShopWorld.get(level);
-        ShopWorld.ShopEntry entry = world.shops.get(pos);
-        if (entry == null || entry.shop != null || !ownerOrTell(entry, player)) return;
-        if (startShop(level, pos, sector)) openCounter(level, pos, player);
+    /** "Sells: Food, Tools", in the player's language. */
+    static Component sectorList(java.util.Collection<String> sectors) {
+        net.minecraft.network.chat.MutableComponent list = Component.empty();
+        boolean first = true;
+        for (String sector : sectors) {
+            if (!first) list.append(", ");
+            list.append(Component.translatable("busybusiness.sector." + sector));
+            first = false;
+        }
+        if (first) list.append(Component.translatable("busybusiness.sector.none"));
+        return Component.translatable("busybusiness.counter.sells", list);
     }
 
     public static void openTill(ServerLevel level, BlockPos pos, ServerPlayer player) {
@@ -237,7 +268,7 @@ public final class ShopService {
         }
         if (!ownerOrTell(entry.get(), player)) return;
         Shop shop = entry.get().shop;
-        attachToVillage(level, world, entry.get());
+        refreshShop(level, world, entry.get());
         ShopWorld.VillageEntry v = entry.get().bell == null ? null : world.villages.get(entry.get().bell);
         Map<String, Integer> stock = countStorerooms(level, world, entry.get());
         List<BoardPayload.Row> rows = new ArrayList<>();
@@ -345,19 +376,29 @@ public final class ShopService {
 
     // ---- villagers
 
-    /** Counts the village's villagers: new ones join, trades are updated, the long unseen are forgotten. */
-    static void countVillagers(ServerLevel level, ShopWorld.VillageEntry v) {
-        AABB area = new AABB(v.bell).inflate(VILLAGE_RADIUS);
+    /**
+     * The adult villagers of this village that are loaded now, with their Minecraft trade as it is (a trade from
+     * another mod included). Those whose meeting point is another village's bell are left out.
+     */
+    public static Map<UUID, String> villagersInView(ServerLevel level, BlockPos bell) {
+        AABB area = new AABB(bell).inflate(VILLAGE_RADIUS);
         Map<UUID, String> seen = new LinkedHashMap<>();
         for (var mc : level.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, area,
                 e -> !e.isBaby() && e.isAlive())) {
             Optional<GlobalPos> meeting = mc.getBrain().getMemory(MemoryModuleType.MEETING_POINT);
-            if (meeting.isPresent() && !meeting.get().pos().equals(v.bell)) continue; // another village's
-            String trade = BuiltInRegistries.VILLAGER_PROFESSION.getKey(mc.getVillagerData().getProfession()).toString();
-            // Trades the economy does not know yet count as jobless for now (provisional).
-            if (BusyBusiness.CATALOG.profession(trade).isEmpty()) trade = Village.JOBLESS;
-            seen.put(mc.getUUID(), trade);
+            if (meeting.isPresent() && !meeting.get().pos().equals(bell)) continue; // another village's
+            seen.put(mc.getUUID(),
+                    BuiltInRegistries.VILLAGER_PROFESSION.getKey(mc.getVillagerData().getProfession()).toString());
         }
+        return seen;
+    }
+
+    /** Counts the village's villagers: new ones join, trades are updated, the long unseen are forgotten. */
+    static void countVillagers(ServerLevel level, ShopWorld.VillageEntry v) {
+        Map<UUID, String> seen = new LinkedHashMap<>();
+        // Trades the economy does not know (from other mods) count as jobless.
+        villagersInView(level, v.bell).forEach((id, trade) ->
+                seen.put(id, BusyBusiness.CATALOG.profession(trade).isPresent() ? trade : Village.JOBLESS));
         Random random = new Random(level.getSeed() ^ v.bell.asLong());
         for (var e : seen.entrySet()) {
             v.unseen.remove(e.getKey());
@@ -432,6 +473,7 @@ public final class ShopService {
                         : d == 0 ? Math.min(1.0, s.presenceTicks / (double) DAYTIME_TICKS) : 0;
                 s.shop.setPlayerPresence(loaded ? presence : 0);
             }
+            if (v.agency != null) v.agency.morning(v.village.day() + 1); // licences and grant (DESIGN.md 3)
             v.village.simulateDay(new Random(level.getSeed() ^ v.bell.asLong() * 31 ^ v.village.day()));
             for (ShopWorld.ShopEntry s : shops) {
                 double presence = s.shop.attendance();
@@ -449,7 +491,7 @@ public final class ShopService {
     /** Debug: lives one day in every village of this dimension, as if the owners had minded their counters. */
     public static int liveOneDayEverywhere(ServerLevel level) {
         ShopWorld world = ShopWorld.get(level);
-        for (ShopWorld.ShopEntry s : world.shops.values()) attachToVillage(level, world, s);
+        for (ShopWorld.ShopEntry s : world.shops.values()) refreshShop(level, world, s);
         for (ShopWorld.VillageEntry v : world.villages.values()) liveDays(level, world, v, 1, 1.0);
         return world.villages.size();
     }
