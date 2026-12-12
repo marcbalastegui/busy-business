@@ -38,6 +38,8 @@ public final class TownHall {
     /** Villagers' houses and workstations: no plot may cover them (the Minecraft layer reports them). */
     private final List<int[]> buildings = new ArrayList<>();
     private final Set<Bill> seenBills = new HashSet<>();
+    /** Other bills the town hall collects: licence fees, grants to give back (DESIGN.md 3). */
+    private final List<Bill> otherBills = new ArrayList<>();
     /** Companies on the town hall's listing, and the day they last owed nothing (or -1). */
     private final Map<UUID, Integer> listedSettledSince = new LinkedHashMap<>();
 
@@ -266,14 +268,31 @@ public final class TownHall {
                 p.release();
             }
         }
+        for (Bill b : otherBills) {
+            if (b.status() == Bill.Status.PAID && seenBills.add(b)) village.addToTreasury(b.amountDue());
+        }
         clearRegister(today, notices);
         return notices;
     }
 
-    /** Whether the company has a failed rent or tax bill on land it still holds. */
+    /**
+     * Whether the company owes the town hall money: a failed rent or tax bill on land it still holds, or a failed
+     * licence fee or grant repayment.
+     */
     public boolean owes(UUID company) {
         return heldBy(company).stream().flatMap(p -> p.bills().stream())
-                .anyMatch(b -> b.status() == Bill.Status.FAILED);
+                .anyMatch(b -> b.status() == Bill.Status.FAILED)
+                || otherBills.stream().anyMatch(b -> b.payer().equals(company) && b.status() == Bill.Status.FAILED);
+    }
+
+    /**
+     * A bill the town hall collects for something else than land (a licence, a grant given back): when the bank
+     * pays it the money goes to the treasury, and while it is failed the company owes the town hall.
+     */
+    public Bill billFor(UUID company, Concept concept, long amount, int dueDay) {
+        Bill bill = bank.addBill(company, source(), concept, amount, dueDay);
+        otherBills.add(bill);
+        return bill;
     }
 
     private void failed(Plot p, Bill b, int today, List<TownHallNotice> notices) {

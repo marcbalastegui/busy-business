@@ -44,6 +44,25 @@ final class BookPrinter {
                 case "accountant" -> "contable";
                 default -> a.get(0);
             };
+            case "company.entry.licence" -> "Licencia (" + sector(a.get(0)) + ")";
+            case "company.entry.new_sector" -> "Alta de un sector nuevo (" + sector(a.get(0)) + ")";
+            case "company.entry.grant" -> "Subvención";
+            case "company.entry.grant_return" -> "Devolución de la subvención";
+            case "company.entry.commission" -> "Comisión de la gestoría (" + switch (a.get(0)) {
+                case "stall" -> "puesto";
+                case "plot" -> "parcela";
+                case "contract" -> "contrato";
+                case "hire" -> "contratación";
+                default -> a.get(0);
+            } + ")";
+            case "book.notice.agency.grant_paid" -> "Gestoría: subvención ingresada (" + money(a.get(1)) + ")";
+            case "book.notice.agency.grant_kept" -> "Gestoría: la subvención ya es tuya";
+            case "book.notice.agency.grant_to_return" -> "Gestoría: hay que DEVOLVER la subvención (abierta " + a.get(0) + " días de 30)";
+            case "book.notice.agency.licence_suspended" -> "Gestoría: licencia SUSPENDIDA por impago (" + sector(a.get(0)) + ")";
+            case "book.notice.agency.licence_restored" -> "Gestoría: licencia en vigor otra vez (" + sector(a.get(0)) + ")";
+            case "book.notice.agency.sector_added" -> "Gestoría: nuevo sector (" + sector(a.get(0)) + ")";
+            case "book.notice.agency.paper_done" -> "Gestoría: trámite hecho (" + a.get(0) + ")";
+            case "book.notice.agency.paper_failed" -> "Gestoría: trámite FALLIDO (" + a.get(0) + ")";
             case "land.entry.rent" -> "Alquiler del puesto";
             case "land.entry.tax" -> "Impuesto del terreno";
             case "land.entry.purchase" -> "Compra de terreno";
@@ -91,6 +110,19 @@ final class BookPrinter {
             case FOUND_CLOSED -> (one ? " encontró" : " encontraron") + " cerrado cuando iba" + (one ? "" : "n") + " a por " + g;
             case WONT_COME_BACK -> (one ? " dice" : " dicen") + " que no volver" + (one ? "á" : "án") + " a comprarte " + g;
         };
+    }
+
+    static String sector(String id) {
+        return switch (id) {
+            case "food" -> "comida";
+            case "tools" -> "herramientas";
+            case "materials" -> "materiales";
+            default -> id;
+        };
+    }
+
+    static String money(String cents) {
+        return Money.format(Long.parseLong(cents));
     }
 
     static void printPage(DayPage p) {

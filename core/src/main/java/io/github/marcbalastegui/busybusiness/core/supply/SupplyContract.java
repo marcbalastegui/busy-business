@@ -66,6 +66,8 @@ public final class SupplyContract {
     public int delivered() { return delivered; }
     /** Units the producer failed to make on the days they did not deliver. */
     public double missed() { return missed; }
+    /** Delivered and not billed yet, minus the indemnities owed back: what the next bill will ask. */
+    public long owedSoFar() { return Math.max(0, accruedValue - accruedIndemnity); }
     public List<Bill> bills() { return Collections.unmodifiableList(bills); }
 
     /** Still binding the producer's capacity (delivering or waiting to be paid). */

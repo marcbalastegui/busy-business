@@ -134,7 +134,7 @@ public final class Suppliers {
             throw new IllegalArgumentException("dailyUnits must be at least " + MIN_DAILY_UNITS);
         }
         if (weeks < 1) throw new IllegalArgumentException("weeks must be at least 1");
-        if (!catalog.good(goodId).sector().equals(shop.sector())) {
+        if (!shop.covers(catalog.good(goodId).sector())) {
             throw new IllegalArgumentException("The shop's licence does not cover " + goodId);
         }
         if (bank.account(buyer).isEmpty()) throw new IllegalArgumentException("The buyer has no bank account");

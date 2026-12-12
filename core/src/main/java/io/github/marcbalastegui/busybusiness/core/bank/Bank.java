@@ -94,6 +94,22 @@ public final class Bank {
         requireAccount(owner).credit(day, concept, amount);
     }
 
+    /** Clients the bank does not know yet: until the given day their unsecured limit is cut by the factor. */
+    private final java.util.Map<UUID, double[]> strangers = new java.util.HashMap<>();
+
+    /**
+     * A new company that came without a letter of introduction (DESIGN.md 3): until {@code untilDay} the bank
+     * lends it unsecured only {@code factor} of the usual limit.
+     */
+    public void treatAsStranger(UUID client, int untilDay, double factor) {
+        strangers.put(client, new double[]{untilDay, factor});
+    }
+
+    private double strangerFactor(UUID client, int today) {
+        double[] s = strangers.get(client);
+        return s == null || today >= s[0] ? 1.0 : s[1];
+    }
+
     // ---------------------------------------------------------------- bills
 
     /** A direct-debit bill (rent, land tax, licence, supplier...) to be charged on {@code dueDay}. */
@@ -158,7 +174,8 @@ public final class Bank {
         int maxWeeks;
         if (collateral == null) {
             if (rating == CreditRating.DEFAULTER) return Optional.empty();
-            limit = Math.round(tuning.unsecuredPerVillager() * villagers * factor) - outstandingUnsecured(client);
+            limit = Math.round(tuning.unsecuredPerVillager() * villagers * factor * strangerFactor(client, today))
+                    - outstandingUnsecured(client);
             rate += tuning.unsecuredRate();
             maxWeeks = tuning.unsecuredMaxWeeks();
         } else {

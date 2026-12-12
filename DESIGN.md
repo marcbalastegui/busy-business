@@ -40,6 +40,15 @@ Un mod de Minecraft (**NeoForge 1.21.1**, port a 26.x más adelante) donde **las
 
 Si la aldea no tiene gestoría, **el ayuntamiento hace de gestoría**, peor y más lento.
 
+**Detalle de la gestoría** (aprobado por Marc el 11 dic; cifras provisionales, en `CompanyTuning`):
+- **Alta**: nombre de 3 a 32 letras, único en el mundo (sin distinguir mayúsculas). Una empresa por jugador en cada aldea; en la fase 1, un solo dueño. El alta es gratis e incluye la licencia del primer sector, y se hace en el momento (también en el ayuntamiento).
+- **Licencias**: 1 esmeralda a la semana por sector, como recibo del banco que va a la tesorería. Cada sector nuevo cuesta 15 de alta. Una tienda vende cualquier producto de los sectores con licencia de su empresa, y los contratos con proveedores siguen la misma regla. Si un recibo de la tasa falla del todo, ese sector queda suspendido (no se vende nada de él) hasta pagar la deuda.
+- **Subvención**: 20 esmeraldas que salen de la tesorería; si tiene menos, se da lo que haya. Cada aldea empieza con la tesorería en su reserva (50). Se ingresa cuando la empresa tiene cuenta en el banco. Condición: tienda abierta (con local; las vacaciones cuentan) al menos 24 de los 30 días siguientes. Si no se cumple, llega un recibo para devolverla; si falla, es deuda con el ayuntamiento y no se puede comprar ni alquilar. Una subvención por jugador y aldea.
+- **Trámites con comisión** (para el gestor, que es un aldeano: el dinero vuelve a la aldea): alquilar puesto, 1; comprar parcela, 2 % del precio; contrato con un proveedor, 5 % de su primera semana; contratar a un empleado, 1. Si no hay dinero para el trámite y la comisión, el trámite falla y no cuesta nada.
+- **El ayuntamiento como gestoría**: cada trámite tarda 2 días, la comisión es un 50 % más alta (va a la tesorería) y no da carta de presentación.
+- **Carta de presentación**: sin ella, durante las primeras 4 semanas el banco presta sin garantía la mitad.
+- **Hoja de trámites**: alta, cuenta en el banco, local (puesto o parcela), tienda puesta en él, precios en la pizarra, género (contrato o producción propia) y empleados (opcional). Se marca sola según lo hecho.
+
 ## 4. Sistemas
 
 ### 4.1 Aldea y aldeanos

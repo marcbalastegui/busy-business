@@ -35,18 +35,30 @@ public final class Shop {
     private boolean staffed;
     private double reach = 1.0;
     private boolean premises = true;
+    /** Sectors the shop may sell today: its company's licences that are not suspended (DESIGN.md 4.4). */
+    private java.util.Set<String> sectors;
     private ShopDayLedger today = new ShopDayLedger();
 
     public Shop(UUID id, String name, String sector) {
         this.id = id;
         this.name = name;
         this.sector = sector;
+        this.sectors = java.util.Set.of(sector);
     }
 
     /** Convenience for tests and the simulator: the id is derived from the name. */
     public Shop(String name, String sector) {
         this(UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8)), name, sector);
     }
+
+    /** Whether the shop may sell goods of this sector (it has a licence for it and it is not suspended). */
+    public boolean covers(String sector) { return sectors.contains(sector); }
+    public java.util.Set<String> sectors() { return sectors; }
+    /** The company's licences in force: called by the agency when a licence is added, suspended or restored. */
+    public void setSectors(java.util.Set<String> sectors) { this.sectors = java.util.Set.copyOf(sectors); }
+
+    /** Whether anything is on the price board. */
+    public boolean hasPrices() { return !prices.isEmpty(); }
 
     /** Stable id: villagers remember shops by it (their opinion of the shop). */
     public UUID id() { return id; }

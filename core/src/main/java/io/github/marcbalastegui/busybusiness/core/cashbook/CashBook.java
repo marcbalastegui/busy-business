@@ -162,6 +162,7 @@ public final class CashBook {
                 default -> { }
             }
         }
+        out.addAll(in.otherNotices());
         for (var n : in.townNotices()) {
             switch (n.kind()) {
                 case TAX_WARNING, REGISTERED, RECLAIMED, STALL_LOST, SEIZED_BY_BANK, STALL_LEFT, REGISTER_CLEARED ->

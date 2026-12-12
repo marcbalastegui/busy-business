@@ -33,7 +33,7 @@ class CashBookTest {
     }
 
     private static DayInputs emptyDay(int day) {
-        return new DayInputs(day, List.of(), List.of(), 0, 0, List.of(), List.of(), List.of(), List.of());
+        return new DayInputs(day, List.of(), List.of(), 0, 0, List.of(), List.of(), List.of(), List.of(), List.of());
     }
 
     // ---- what a page has
@@ -138,7 +138,7 @@ class CashBookTest {
         bank.deposit(company, 2, Money.emeralds(20));
         bank.startDay(2);
         var today = bank.account(company).orElseThrow().passbook().stream().filter(e -> e.day() == 2).toList();
-        var inputs = new DayInputs(2, List.of(), today, 0, 0, List.of(), List.of(), List.of(), List.of());
+        var inputs = new DayInputs(2, List.of(), today, 0, 0, List.of(), List.of(), List.of(), List.of(), List.of());
         DayPage page = new CashBook(company, 2).writeDay(inputs);
         assertEquals(2, page.expenses().size());
         assertEquals(Money.emeralds(10), page.expenses().get(0).amount());

@@ -12,6 +12,7 @@
 - **Libro de caja en el núcleo** (`core/cashbook`, `DESIGN.md` 4.9): página diaria sin y con contable, comentarios de clientes agrupados, avisos del banco y de los proveedores, resumen semanal y límite de 28 páginas. El banco apunta ya los recargos en una línea aparte. El simulador imprime la semana 2 del libro de la panadería, con contable y sin él. 78 pruebas, todas en verde.
 - **Empleados en el núcleo** (`core/staff`, `DESIGN.md` 4.10): contratación de aldeanos sin oficio, sueldos semanales por el banco, despido, el empleado que se va si no cobra, dependiente (asistencia al mostrador), recaudador con viajes y asaltos por distancia, y contable. Nueva profesión `minecraft:none` (aldeano sin trabajo). El simulador tiene 6 escenarios de empleados. 94 pruebas, todas en verde.
 - **Terreno y ayuntamiento en el núcleo** (`core/land`, `DESIGN.md` 4.6 y 4.7): parcelas con zonas y precio por tamaño de aldea, puestos de alquiler en la plaza, impuesto semanal, impago por escalones, hipoteca con la parcela, embargo y reventa. Lo cobrado va a la tesorería. La panadería de los escenarios está ahora en un puesto alquilado al ayuntamiento. El simulador tiene 6 escenarios de terreno a 120 días. 112 pruebas, todas en verde.
+- **Gestoría en el núcleo** (`core/company`, `DESIGN.md` 3): alta de empresas con nombre único, licencias por sector con tasa semanal y suspensión por impago, subvención desde la tesorería con su condición, trámites con comisión (al instante en la gestoría, 2 días en el ayuntamiento), carta de presentación y hoja de trámites. Las tiendas venden ahora todos los sectores con licencia de su empresa, y la tesorería empieza en 50. El simulador tiene 5 escenarios de gestoría. 125 pruebas, todas en verde.
 - Todas las cifras (`DefaultCatalog`, `Tuning`, `BankTuning`, `SupplyTuning`) son **provisionales**.
 
 ## Comandos (PowerShell, en la carpeta del repo)
@@ -41,6 +42,10 @@
 - **Suelo al triple (decidido el 11 dic): ahora el puesto es el primer paso.** Un 8×8 en el centro cuesta 96 y no se puede pagar al empezar (subvención y préstamo suman 50). En 180 días: quedarse en el puesto, patrimonio 197,05; empezar en el puesto y comprar el centro en cuanto se puede (día 91, dejando 30 de colchón), 252,46. Incluso valorando la parcela a lo que pagaría el ayuntamiento (72), comprar gana. Antes, a 0,50 por bloque, comprar el primer día ganaba de calle.
 - **Las afueras no compensan para una panadería**: 148,75 de patrimonio con 14 panes al día y 33,08 con 7, frente a 197,05 en el puesto.
 - **Dejar de pagar sale caro**: quien vacía la cuenta desde el día 30 pierde la parcela de las afueras el día 49.
+- **La gestoría cuesta unas 10,50 en 60 días** (8 de licencia, el resto comisiones). Neto al acabar (saldo menos lo que se debe): sin gestoría 67,25; con gestoría 56,77.
+- **Cerrar pronto sale muy caro**: quien deja el puesto el día 15 devuelve la subvención y acaba en -0,94.
+- **Sin gestoría (el ayuntamiento)**, neto 43,97. Con granjeros perfectamente fiables la diferencia con la gestoría es de 6,50 y se explica por los 2 días sin vender, la comisión más alta y el préstamo más pequeño (que ahorra intereses); el resto era suerte con las entregas.
+- **Un segundo sector no compensa en 60 días** para una panadería que vende azadas: neto 39,18 frente a 56,77. El alta de 15 y la segunda tasa pesan más que el margen de unas pocas azadas.
 - **Los empleados se comen buena parte del margen de la panadería.** En 60 días: con el jugador en el mostrador, saldo final 84,05; fuera y con los tres empleados, 27,70 (sueldos pagados: 54,00). Sale a cuenta, pero justo: con una tienda de un solo producto en una aldea de 16, contratar a los tres es casi el límite.
 - **Sin recaudador no hay negocio sin el jugador.** Con solo dependiente, la caja acumula 92,50 que nunca llegan al banco, fallan los recibos, los granjeros dejan de servir y el banco embarga el día 35. Fuera y sin nadie, lo mismo sin vender un pan.
 - **El banco lejos sale caro.** A 600 bloques (10 % de asalto por viaje), en 60 días asaltaron 3 veces al recaudador (49,50 perdidos), fallaron 9 recibos y el saldo acabó en 0,09.
@@ -51,14 +56,15 @@
 - En el escenario 1 la tienda recibe 20 panes al día y vende 16: el almacén se llena y la lonja baja a 0,28. Es cosa del escenario (entrega fija), no de la economía.
 
 ## Siguiente paso
-1. Lo que falta del núcleo de la fase 1: la gestoría (alta de la empresa, licencia, subvención, trámites). O empezar a llevar la tienda, el banco y los proveedores al juego. Decide Marc.
+1. El núcleo de la fase 1 está completo. Lo siguiente es llevarlo al juego (bloques, pantallas, aldeanos, guardado), por partes. Decide Marc por dónde empezar.
 
 ## Pendiente de Marc
-- Actualizar la nota de Obsidian con `DESIGN.md` 4.1 (autoconsumo), 4.2b, 4.4 (caducidad), 4.5 (banco), 4.8 (proveedores), 4.9 (libro de caja), 4.10 (empleados), 4.6 y 4.7 (ayuntamiento y terreno).
+- Actualizar la nota de Obsidian con `DESIGN.md` 4.1 (autoconsumo), 4.2b, 4.4 (caducidad), 4.5 (banco), 4.8 (proveedores), 4.9 (libro de caja), 4.10 (empleados), 4.6 y 4.7 (ayuntamiento y terreno) y 3 (gestoría).
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.2b (reputación y gasto, trato justo hasta x1,25).
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-12**: gestoría en el núcleo (`core/company`), tiendas con varios sectores, tesorería inicial en 50, límite del banco sin carta, 13 pruebas nuevas (125 en total). Claude Code.
 - **2026-12-11**: Marc decide triplicar el precio del suelo. Escenario nuevo: empezar en el puesto y comprar el centro cuando se puede. 112 pruebas. Claude Code.
 - **2026-12-11**: terreno y ayuntamiento en el núcleo (`core/land`), alcance de la tienda por zona, local perdido, la panadería en un puesto alquilado, 16 pruebas nuevas (110 en total). Claude Code.
 - **2026-12-11**: empleados en el núcleo (`core/staff`), asistencia al mostrador, recaudador con asaltos, 16 pruebas nuevas (94 en total). Claude Code.

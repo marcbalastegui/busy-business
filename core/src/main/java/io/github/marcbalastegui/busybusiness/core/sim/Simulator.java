@@ -1,6 +1,8 @@
 package io.github.marcbalastegui.busybusiness.core.sim;
 
 import io.github.marcbalastegui.busybusiness.core.bank.BankTuning;
+import io.github.marcbalastegui.busybusiness.core.company.Agency;
+import io.github.marcbalastegui.busybusiness.core.company.Company;
 import io.github.marcbalastegui.busybusiness.core.bank.Loan;
 import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
 import io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog;
@@ -70,6 +72,35 @@ public final class Simulator {
         printCashBookWeek(catalog, tuning);
         printStaff(catalog, tuning);
         printLand(catalog, tuning);
+        printAgency(catalog, tuning);
+    }
+
+    /** The bakery's start through the agency (DESIGN.md 3), 60 days. */
+    public static List<BankScenario> agencyScenarios() {
+        return List.of(
+                new BankScenario("Sin pasar por la gestoría (como Banco 1)"),
+                new BankScenario("Por la gestoría").agency(Agency.Kind.AGENCY),
+                new BankScenario("Por la gestoría, y deja el puesto el día 15").agency(Agency.Kind.AGENCY)
+                        .closesOnDay(15),
+                new BankScenario("Aldea sin gestoría: lo hace el ayuntamiento").agency(Agency.Kind.TOWN_HALL),
+                new BankScenario("Por la gestoría, pan y también azadas").agency(Agency.Kind.AGENCY).toolsToo());
+    }
+
+    static void printAgency(Catalog catalog, Tuning tuning) {
+        System.out.println("== GESTORÍA: la panadería de Banco 1 (x1.0), 60 días ==");
+        System.out.printf("%-46s %6s %9s %10s %9s %9s %8s %8s%n", "escenario", "vende", "préstamo", "gestoría",
+                "subvenc.", "devuelta", "saldo", "neto");
+        for (BankScenario s : agencyScenarios()) {
+            var r = s.run(catalog, tuning, BankTuning.defaults());
+            String grant = r.company() == null ? "20.00" : Money.format(r.company().grant())
+                    + (r.company().grantStatus() == Company.GrantStatus.KEPT ? "" : "*");
+            System.out.printf("%-46s %6d %9s %10s %9s %9s %8s %8s%n", r.name(), r.totalSold(),
+                    Money.format(r.loan().principal()), Money.format(r.agencyCosts()), grant,
+                    Money.format(r.grantReturned()), Money.format(r.finalBalance()), Money.format(r.netAtEnd()));
+        }
+        System.out.println("(gestoría: comisiones, tasas de licencia y altas de sector; * subvención no consolidada;");
+        System.out.println(" neto: saldo menos lo que se debe el último día, para comparar recibos que caen en días distintos)");
+        System.out.println();
     }
 
     /** Where the bakery stands, over 120 days (DESIGN.md 4.6 and 4.7). */

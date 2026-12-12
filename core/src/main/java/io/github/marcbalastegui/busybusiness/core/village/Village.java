@@ -45,6 +45,8 @@ public final class Village {
         this.catalog = catalog;
         this.tuning = tuning;
         this.lonja = new Lonja(catalog, tuning);
+        // A village starts with its treasury at the reserve: grants come out of it (DESIGN.md 3).
+        this.treasury = tuning.treasuryReserve();
     }
 
     public String name() { return name; }
@@ -186,7 +188,7 @@ public final class Village {
             long fair = fairPrice(good);
 
             for (Shop s : shops) {
-                if (s.sells(good) && s.isOpenForBusiness() && reaches.test(s) && !attended.test(s)) {
+                if (s.sells(good) && s.covers(catalog.good(good).sector()) && s.isOpenForBusiness() && reaches.test(s) && !attended.test(s)) {
                     // Nobody at the counter: no change of opinion, as on holidays (DESIGN.md 4.10).
                     s.today().recordMissed(good, ShopDayLedger.Missed.CLOSED);
                     s.today().recordReaction(ShopDayLedger.Reaction.FOUND_CLOSED, good, v.profession().id());
@@ -199,7 +201,7 @@ public final class Village {
                 continue;
             }
             Shop shop = chosen.get();
-            long price = shop.offer(good).get();
+            long price = offerOf(shop, good).get();
             boolean regular = v.opinionOf(shop.id()) >= tuning.regularOpinion();
             long maxPrice = maxPriceFor(v, need, urgent, regular);
             if (price > maxPrice) {
@@ -227,6 +229,12 @@ public final class Village {
         }
     }
 
+    /** A shop's price for a good, if it is on sale today and its licence covers the good's sector. */
+    private Optional<Long> offerOf(Shop shop, String good) {
+        if (!shop.covers(catalog.good(good).sector())) return Optional.empty();
+        return shop.offer(good);
+    }
+
     /** Whether this villager makes this good themselves (and so never buys it). */
     private boolean selfSupplies(Villager v, String good) {
         return catalog.production(v.profession().id(), good) > 0;
@@ -237,9 +245,9 @@ public final class Village {
      * they do not distrust; only if none of those has it do they go to one they distrust. Cheapest wins.
      */
     private Optional<Shop> chooseShop(Villager v, String good, java.util.function.Predicate<Shop> isOpen) {
-        Comparator<Shop> cheapest = Comparator.comparingLong(s -> s.offer(good).get());
+        Comparator<Shop> cheapest = Comparator.comparingLong(s -> offerOf(s, good).get());
         List<Shop> open = shops.stream()
-                .filter(s -> s.offer(good).isPresent())
+                .filter(s -> offerOf(s, good).isPresent())
                 .filter(isOpen)
                 .filter(s -> v.opinionOf(s.id()) > tuning.boycottOpinion())
                 .toList();
@@ -253,8 +261,8 @@ public final class Village {
     private void noteNobodyServed(Villager v, String good, java.util.function.Predicate<Shop> isOpen) {
         String sector = catalog.good(good).sector();
         for (Shop s : shops) {
-            if (!s.sector().equals(sector) || !s.isOpenForBusiness() || !isOpen.test(s)) continue;
-            if (s.offer(good).isPresent()) {
+            if (!s.covers(sector) || !s.isOpenForBusiness() || !isOpen.test(s)) continue;
+            if (offerOf(s, good).isPresent()) {
                 s.today().recordMissed(good, ShopDayLedger.Missed.DISTRUST);
                 s.today().recordReaction(ShopDayLedger.Reaction.WONT_COME_BACK, good, v.profession().id());
             } else {
@@ -346,7 +354,7 @@ public final class Village {
         Map<String, Integer> offered = new HashMap<>();
         for (Shop s : shops) {
             for (var good : catalog.goods()) {
-                if (s.offer(good.id()).isPresent()) offered.merge(good.id(), s.stockOf(good.id()), Integer::sum);
+                if (offerOf(s, good.id()).isPresent()) offered.merge(good.id(), s.stockOf(good.id()), Integer::sum);
             }
         }
         return offered;
