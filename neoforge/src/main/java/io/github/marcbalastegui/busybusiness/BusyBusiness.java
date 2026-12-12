@@ -17,13 +17,19 @@ import com.mojang.logging.LogUtils;
 public final class BusyBusiness {
     public static final String MOD_ID = "busybusiness";
     public static final Logger LOGGER = LogUtils.getLogger();
+    /** The goods and trades of the economy, and its figures (provisional; JSON/datapack later). */
+    public static final io.github.marcbalastegui.busybusiness.core.econ.Catalog CATALOG = DefaultCatalog.create();
+    public static final io.github.marcbalastegui.busybusiness.core.econ.Tuning TUNING =
+            io.github.marcbalastegui.busybusiness.core.econ.Tuning.defaults();
 
     public BusyBusiness(IEventBus modEventBus, ModContainer modContainer) {
         // Game events (commands, ticks, players) go through NeoForge.EVENT_BUS.
         NeoForge.EVENT_BUS.addListener(DebugCommands::register);
+        ModContent.register(modEventBus);
+        modEventBus.addListener(io.github.marcbalastegui.busybusiness.network.Network::register);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.ShopService::onLevelTick);
         // Touch the core once at startup: if the core jar were missing, this fails loudly here.
-        var catalog = DefaultCatalog.create();
         LOGGER.info("Busy Business loaded (core: {} goods, {} professions)",
-                catalog.goods().size(), catalog.professions().size());
+                CATALOG.goods().size(), CATALOG.professions().size());
     }
 }

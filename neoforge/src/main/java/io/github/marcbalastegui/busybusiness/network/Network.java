@@ -1,0 +1,28 @@
+package io.github.marcbalastegui.busybusiness.network;
+
+import io.github.marcbalastegui.busybusiness.client.ClientScreens;
+import io.github.marcbalastegui.busybusiness.world.ShopService;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+/** The messages between the shop screens (player) and the shop (server). */
+public final class Network {
+    private Network() {}
+
+    public static void register(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar r = event.registrar("1");
+        // Client handlers are lambdas, so the screen classes are only loaded on the player's side.
+        r.playToClient(CounterPayload.TYPE, CounterPayload.CODEC, (p, ctx) -> ClientScreens.counter(p));
+        r.playToClient(TillPayload.TYPE, TillPayload.CODEC, (p, ctx) -> ClientScreens.till(p));
+        r.playToClient(BoardPayload.TYPE, BoardPayload.CODEC, (p, ctx) -> ClientScreens.board(p));
+        r.playToServer(ActionPayload.TYPE, ActionPayload.CODEC, (p, ctx) -> {
+            if (!(ctx.player() instanceof ServerPlayer player)) return;
+            switch (p.action()) {
+                case CHOOSE_SECTOR -> ShopService.chooseSector(player, p.pos(), p.sector());
+                case SET_PRICES -> ShopService.setPrices(player, p.pos(), p.prices());
+                case TAKE_FROM_TILL -> ShopService.takeFromTill(player, p.pos());
+            }
+        });
+    }
+}

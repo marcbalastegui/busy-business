@@ -42,6 +42,25 @@ public final class Villager {
         }
     }
 
+    /** What to save. */
+    public io.github.marcbalastegui.busybusiness.core.save.VillagerState snapshot() {
+        return new io.github.marcbalastegui.busybusiness.core.save.VillagerState(id, profession.id(), purse,
+                Map.copyOf(pantry), Map.copyOf(opinions), daysWithoutFood, employer, fullTime);
+    }
+
+    /**
+     * Rebuilds a saved villager. The profession is given apart because it may have changed meanwhile (a jobless
+     * villager took a workstation): then the pantry keeps only the goods the new trade needs.
+     */
+    public static Villager restore(io.github.marcbalastegui.busybusiness.core.save.VillagerState s, Profession profession) {
+        Villager v = new Villager(s.id(), profession, s.purse());
+        v.pantry.replaceAll((good, amount) -> s.pantry().getOrDefault(good, amount));
+        v.opinions.putAll(s.opinions());
+        v.daysWithoutFood = s.daysWithoutFood();
+        v.setEmployer(s.employer(), s.fullTime());
+        return v;
+    }
+
     public UUID id() { return id; }
     public Profession profession() { return profession; }
     public long purse() { return purse; }

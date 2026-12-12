@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "busybusiness:block/price_board"
+    }
+  }
+}

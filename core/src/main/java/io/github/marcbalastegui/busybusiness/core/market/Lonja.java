@@ -22,6 +22,14 @@ public final class Lonja {
         for (Good good : catalog.goods()) reference.put(good.id(), good.baseValue());
     }
 
+    /** Every reference price, in cents (to save them). */
+    public Map<String, Long> prices() { return Map.copyOf(reference); }
+
+    /** Puts back saved reference prices; goods missing from the save keep their base value. */
+    public void restore(Map<String, Long> saved) {
+        saved.forEach((good, price) -> { if (reference.containsKey(good)) reference.put(good, price); });
+    }
+
     /** Reference price in cents. */
     public long price(String goodId) {
         Long price = reference.get(goodId);

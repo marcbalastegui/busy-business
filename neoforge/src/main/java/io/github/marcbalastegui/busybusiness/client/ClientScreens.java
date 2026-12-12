@@ -1,0 +1,23 @@
+package io.github.marcbalastegui.busybusiness.client;
+
+import io.github.marcbalastegui.busybusiness.network.BoardPayload;
+import io.github.marcbalastegui.busybusiness.network.CounterPayload;
+import io.github.marcbalastegui.busybusiness.network.TillPayload;
+import net.minecraft.client.Minecraft;
+
+/** Opens the shop screens when the server says so. Only ever called on the player's side. */
+public final class ClientScreens {
+    private ClientScreens() {}
+
+    public static void counter(CounterPayload p) {
+        Minecraft.getInstance().setScreen(new CounterScreen(p));
+    }
+
+    public static void till(TillPayload p) {
+        Minecraft.getInstance().setScreen(new TillScreen(p));
+    }
+
+    public static void board(BoardPayload p) {
+        Minecraft.getInstance().setScreen(new BoardScreen(p));
+    }
+}

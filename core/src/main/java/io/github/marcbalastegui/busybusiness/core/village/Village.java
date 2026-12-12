@@ -28,6 +28,8 @@ import java.util.random.RandomGenerator;
  */
 public final class Village {
     public static final String FOOD = "minecraft:bread";
+    /** The profession of a villager without a trade (and of any trade the catalog does not know yet). */
+    public static final String JOBLESS = "minecraft:none";
 
     private final String name;
     private final Catalog catalog;
@@ -63,6 +65,36 @@ public final class Village {
 
     public void addVillager(Villager villager) { villagers.add(villager); }
     public void addShop(Shop shop) { shops.add(shop); }
+    /** A villager died or moved away. */
+    public void removeVillager(UUID id) { villagers.removeIf(v -> v.id().equals(id)); }
+    /** A shop closed for good (its counter was broken). */
+    public void removeShop(UUID id) { shops.removeIf(s -> s.id().equals(id)); }
+
+    /** What to save: everything but the shops, which are saved on their own. */
+    public io.github.marcbalastegui.busybusiness.core.save.VillageState snapshot() {
+        return new io.github.marcbalastegui.busybusiness.core.save.VillageState(name, day, treasury, publicWorksSpent,
+                luxurySpent, lonja.prices(), villagers.stream().map(Villager::snapshot).toList());
+    }
+
+    /**
+     * Rebuilds a saved village (without shops: add them back with {@link #addShop}). A villager whose profession
+     * is not in the catalog comes back jobless ({@code minecraft:none}).
+     */
+    public static Village restore(io.github.marcbalastegui.busybusiness.core.save.VillageState s, Catalog catalog,
+                                  Tuning tuning) {
+        Village v = new Village(s.name(), catalog, tuning);
+        v.day = s.day();
+        v.treasury = s.treasury();
+        v.publicWorksSpent = s.publicWorksSpent();
+        v.luxurySpent = s.luxurySpent();
+        v.lonja.restore(s.lonja());
+        for (var vs : s.villagers()) {
+            var profession = catalog.profession(vs.professionId())
+                    .or(() -> catalog.profession(JOBLESS)).orElseThrow();
+            v.villagers.add(Villager.restore(vs, profession));
+        }
+        return v;
+    }
 
     public Optional<Villager> villager(UUID id) {
         return villagers.stream().filter(v -> v.id().equals(id)).findFirst();

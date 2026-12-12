@@ -57,6 +57,72 @@ public final class Shop {
     /** The company's licences in force: called by the agency when a licence is added, suspended or restored. */
     public void setSectors(java.util.Set<String> sectors) { this.sectors = java.util.Set.copyOf(sectors); }
 
+    /** What is written on the price board, in cents. */
+    public Map<String, Long> prices() { return java.util.Collections.unmodifiableMap(prices); }
+
+    /** Rubs a good off the price board: the counter stops selling it. */
+    public void removePrice(String goodId) { prices.remove(goodId); }
+
+    /** Goods with anything in the storeroom. */
+    public java.util.Set<String> storedGoods() {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        storeroom.forEach((good, batches) -> { if (!batches.isEmpty()) out.add(good); });
+        return out;
+    }
+
+    /**
+     * Takes goods out of the storeroom without selling them (the player took them out of the chest). The newest
+     * go first, as a player would grab what they just put in. Returns how many were taken.
+     */
+    public int remove(String goodId, int units) {
+        Deque<Batch> batches = storeroom.get(goodId);
+        int left = units;
+        while (batches != null && left > 0 && !batches.isEmpty()) {
+            Batch newest = batches.peekLast();
+            int take = Math.min(left, newest.units);
+            newest.units -= take;
+            left -= take;
+            if (newest.units == 0) batches.pollLast();
+        }
+        return units - left;
+    }
+
+    /**
+     * Takes some money out of the till (whole emeralds, in the Minecraft layer). Returns false and takes nothing
+     * if there is not that much.
+     */
+    public boolean takeFromTill(long cents) {
+        if (cents < 0 || cents > till) return false;
+        till -= cents;
+        return true;
+    }
+
+    /** What to save. The day's ledger is not saved: the game saves between days. */
+    public io.github.marcbalastegui.busybusiness.core.save.ShopState snapshot() {
+        java.util.List<io.github.marcbalastegui.busybusiness.core.save.ShopState.Batch> out = new java.util.ArrayList<>();
+        storeroom.forEach((good, batches) -> batches.forEach(b -> out.add(
+                new io.github.marcbalastegui.busybusiness.core.save.ShopState.Batch(good, b.arrivalDay, b.units))));
+        return new io.github.marcbalastegui.busybusiness.core.save.ShopState(id, name, sector, sectors, shopDay,
+                Map.copyOf(prices), till, out, closedForHolidays, staffed, reach, premises);
+    }
+
+    /** Rebuilds a saved shop. */
+    public static Shop restore(io.github.marcbalastegui.busybusiness.core.save.ShopState s) {
+        Shop shop = new Shop(s.id(), s.name(), s.sector());
+        shop.sectors = java.util.Set.copyOf(s.sectors());
+        shop.shopDay = s.shopDay();
+        shop.prices.putAll(s.prices());
+        shop.till = s.till();
+        for (var b : s.batches()) {
+            shop.storeroom.computeIfAbsent(b.goodId(), k -> new ArrayDeque<>()).addLast(new Batch(b.arrivalDay(), b.units()));
+        }
+        shop.closedForHolidays = s.closedForHolidays();
+        shop.staffed = s.staffed();
+        shop.reach = s.reach();
+        shop.premises = s.premises();
+        return shop;
+    }
+
     /** Whether anything is on the price board. */
     public boolean hasPrices() { return !prices.isEmpty(); }
 

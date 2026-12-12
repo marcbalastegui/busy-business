@@ -92,6 +92,15 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 - **Género que caduca** (decidido por Marc el 11 dic): cada producto tiene unos días de vida; el **pan, 4 días** (provisional). Las semillas, las herramientas, el carbón, el hierro, el papel y la tinta no caducan. El almacén guarda el género por lotes, el mostrador vende primero lo más viejo y lo caducado se tira al anochecer (el libro de caja lo apunta como "se echó a perder"). La despensa de los aldeanos no caduca.
 - **Cerrar por vacaciones**: los gastos fijos siguen, pero la reputación no cae por tener la tienda vacía.
 
+**La tienda en el juego, fase 1** (plan propuesto por Claude y aprobado por Marc el 12 dic; cifras provisionales):
+- **Fracciones de esmeralda** (decisión de Marc): **la caja lleva la cuenta por escrito**, con céntimos. Se sacan esmeraldas enteras; lo que no llega a una esmeralda queda apuntado. No hay moneda pequeña.
+- Cuatro bloques con receta: **mostrador** (al colocarlo nace la tienda; en él se elige el sector, que no se puede cambiar, y se lee la página de ayer), **almacén** (como un cofre: lo que hay dentro es el género), **caja** y **pizarra de precios**. Almacén, caja y pizarra pertenecen al mostrador más cercano a 8 bloques o menos. Solo el dueño los usa.
+- **La aldea** es la de la campana más cercana a 64 bloques del mostrador. Cuenta a los aldeanos adultos cerca de esa campana (los que tienen otra campana como punto de reunión no). Un aldeano que no se ve 3 días seguidos se da por muerto o ido.
+- **El día**: al amanecer se vive el día anterior de cada aldea con un mostrador cargado. Si la zona estuvo descargada, al volver se viven los días perdidos, hasta 7. El primero usa la presencia medida; en los demás no había nadie en el mostrador.
+- **Presencia**: el rato que el dueño pasa a 8 bloques del mostrador de día, sobre el total del día.
+- Los aldeanos **compran "por detrás"**: no caminan al mostrador. Eso vendrá después, encima de esto.
+- Provisional hasta llevar el resto al juego: no hay gestoría, terreno, proveedores, banco ni empleados en el juego. El mostrador funciona en cualquier sitio, no hay tasas ni alquiler y el género se mete a mano.
+
 ### 4.5 Banco
 - **Cuenta**: ingresas y sacas esmeraldas en el mostrador del banquero; el saldo queda apuntado en tu libreta.
 - **Domiciliaciones**: el banco paga solo los recibos (alquiler, impuesto del terreno, licencias, proveedores). Sin saldo: recibo impagado y recargo.

@@ -13,6 +13,7 @@
 - **Empleados en el núcleo** (`core/staff`, `DESIGN.md` 4.10): contratación de aldeanos sin oficio, sueldos semanales por el banco, despido, el empleado que se va si no cobra, dependiente (asistencia al mostrador), recaudador con viajes y asaltos por distancia, y contable. Nueva profesión `minecraft:none` (aldeano sin trabajo). El simulador tiene 6 escenarios de empleados. 94 pruebas, todas en verde.
 - **Terreno y ayuntamiento en el núcleo** (`core/land`, `DESIGN.md` 4.6 y 4.7): parcelas con zonas y precio por tamaño de aldea, puestos de alquiler en la plaza, impuesto semanal, impago por escalones, hipoteca con la parcela, embargo y reventa. Lo cobrado va a la tesorería. La panadería de los escenarios está ahora en un puesto alquilado al ayuntamiento. El simulador tiene 6 escenarios de terreno a 120 días. 112 pruebas, todas en verde.
 - **Gestoría en el núcleo** (`core/company`, `DESIGN.md` 3): alta de empresas con nombre único, licencias por sector con tasa semanal y suspensión por impago, subvención desde la tesorería con su condición, trámites con comisión (al instante en la gestoría, 2 días en el ayuntamiento), carta de presentación y hoja de trámites. Las tiendas venden ahora todos los sectores con licencia de su empresa, y la tesorería empieza en 50. El simulador tiene 5 escenarios de gestoría. 125 pruebas, todas en verde.
+- **La tienda en el juego** (`neoforge/`, `DESIGN.md` 4.4): mostrador, almacén, caja y pizarra de precios con receta y texturas de Minecraft prestadas; la aldea de la campana más cercana con sus aldeanos de verdad; el día al amanecer con hasta 7 días de recuperación; la presencia del dueño; la caja que lleva la cuenta por escrito; la página de ayer en el mostrador; todo guardado con el mundo. Comandos `/busybusiness day` y `/busybusiness village`. En el núcleo, guardar y cargar aldea y tienda (`core/save`). 129 pruebas del núcleo y 1 prueba de juego, todas en verde.
 - Todas las cifras (`DefaultCatalog`, `Tuning`, `BankTuning`, `SupplyTuning`) son **provisionales**.
 
 ## Comandos (PowerShell, en la carpeta del repo)
@@ -20,7 +21,7 @@
 - Simulador: `.\gradlew.bat :core:simulate`
 - Compilar el mod: `.\gradlew.bat :neoforge:build` (el jar sale en `neoforge/build/libs/`)
 - Abrir el juego de desarrollo: `.\gradlew.bat :neoforge:runClient`
-- Comprobar que el mod arranca sin abrir ventana: `.\gradlew.bat :neoforge:runGameTestServer`. Acaba con el error "No test functions were given!" porque todavía no hay pruebas de juego: es normal. Lo que importa es la línea `Busy Business loaded (core: ...)`.
+- Pruebas de juego sin abrir ventana: `.\gradlew.bat :neoforge:runGameTestServer`. Monta un mundo, pone una campana, 6 aldeanos, un mostrador y un almacén con pan, y pasa días. Debe acabar con `All 1 required tests passed :)`.
 
 ## Entorno (comprobado el 11 dic)
 - JDK 21 (Temurin 21.0.13.1) descomprimido en `D:\Marc Data\02 Programas\JDK\...\jdk-21.0.13.1+2`, en el `PATH` y en `JAVA_HOME` (variable de usuario). Gradle 8.14.3 por el wrapper.
@@ -33,6 +34,10 @@
 4. **Arreglado (11 dic): el simulador no daba siempre lo mismo.** La población se guardaba en un `Map.of`, que cambia de orden cada vez que arranca Java. Ahora se recorre en orden alfabético y los resultados son idénticos en cada ejecución.
 
 ## Ojo con esto (visto en el simulador, sin decidir)
+- **Oficios que el núcleo no conoce** (clérigo, flechero, pescador, carnicero, cartógrafo, peletero, albañil, armero de armas): de momento cuentan como aldeanos sin oficio (solo comen pan). Propuesta de Claude, pendiente de que Marc decida sus necesidades.
+- **Probado por Marc en el juego el 12 dic**: mostrador, almacén, pizarra, caja, página del día con presencia y comentarios, y guardar y volver a entrar. Todo bien.
+- En la aldea de prueba de Marc, 7 de 8 aldeanos salieron como `minecraft:none`: las aldeas reales están llenas de oficios que el núcleo aún no conoce, así que casi toda la aldea solo compra pan.
+- Si al volver a una aldea los aldeanos tardan en cargar, el recuento puede no verlos ese día. Hacen falta 3 días seguidos sin verlos para olvidarlos.
 - **El banco suele cobrar antes que el proveedor** (decidido el 11 dic: se cobra por orden de vencimiento, sin prioridades). Desde que existen los proveedores, no pagarles ya tiene castigo: dejan de servir, te apuntan en el registro y el banco deja de prestarte sin garantía (escenario "Banco 3").
 - **Arreglado (11 dic): el género ya caduca.** Comprar de más cuesta: comprando el doble, la panadería acaba con 9,19 y apuntada en el registro, frente a 84,05 a precio justo. Con granjeros poco fiables acaba con 77,71. Si te pasas pidiendo, un proveedor que falla sigue ayudando algo (te recorta el exceso), pero nunca se gana más que pidiendo bien a uno fiable (hay una prueba para eso).
 - **Arreglado (11 dic): herramientas contratables** con cantidades decimales.
@@ -56,14 +61,17 @@
 - En el escenario 1 la tienda recibe 20 panes al día y vende 16: el almacén se llena y la lonja baja a 0,28. Es cosa del escenario (entrega fija), no de la economía.
 
 ## Siguiente paso
-1. El núcleo de la fase 1 está completo. Lo siguiente es llevarlo al juego (bloques, pantallas, aldeanos, guardado), por partes. Decide Marc por dónde empezar.
+1. Decidir las necesidades de los oficios que faltan (ver "Ojo con esto").
+2. Llevar al juego el siguiente sistema: la gestoría (alta y licencia), el banco (cuenta y libreta) o los proveedores. Decide Marc.
 
 ## Pendiente de Marc
-- Actualizar la nota de Obsidian con `DESIGN.md` 4.1 (autoconsumo), 4.2b, 4.4 (caducidad), 4.5 (banco), 4.8 (proveedores), 4.9 (libro de caja), 4.10 (empleados), 4.6 y 4.7 (ayuntamiento y terreno) y 3 (gestoría).
+- Actualizar la nota de Obsidian con `DESIGN.md` 4.1 (autoconsumo), 4.2b, 4.4 (caducidad), 4.5 (banco), 4.8 (proveedores), 4.9 (libro de caja), 4.10 (empleados), 4.6 y 4.7 (ayuntamiento y terreno), 3 (gestoría) y 4.4 (la tienda en el juego, caja por escrito).
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.2b (reputación y gasto, trato justo hasta x1,25).
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-12**: la tienda en el juego: cuatro bloques, aldea por campana, día al amanecer, pantallas, guardado y una prueba de juego. Claude Code.
+- **2026-12-12**: 8 texturas de ítems en borrador (`art/borradores/`) hechas con el skill `pixelart-minecraft`. Marc las retocará en Aseprite antes de pasarlas al mod. Daemon.
 - **2026-12-12**: gestoría en el núcleo (`core/company`), tiendas con varios sectores, tesorería inicial en 50, límite del banco sin carta, 13 pruebas nuevas (125 en total). Claude Code.
 - **2026-12-11**: Marc decide triplicar el precio del suelo. Escenario nuevo: empezar en el puesto y comprar el centro cuando se puede. 112 pruebas. Claude Code.
 - **2026-12-11**: terreno y ayuntamiento en el núcleo (`core/land`), alcance de la tienda por zona, local perdido, la panadería en un puesto alquilado, 16 pruebas nuevas (110 en total). Claude Code.

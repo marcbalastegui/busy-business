@@ -40,6 +40,8 @@ neoForge {
         gameTestServer {
             type = "gameTestServer"
             gameDirectory = project.file('run-gametest')
+            // Run this mod's game tests (ShopGameTests).
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
         }
         configureEach {
             logLevel = org.slf4j.event.Level.INFO
