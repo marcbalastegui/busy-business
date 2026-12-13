@@ -3,10 +3,13 @@ package io.github.marcbalastegui.busybusiness;
 import io.github.marcbalastegui.busybusiness.block.StoreroomBlockEntity;
 import io.github.marcbalastegui.busybusiness.core.econ.Money;
 import io.github.marcbalastegui.busybusiness.core.land.Plot;
+import io.github.marcbalastegui.busybusiness.core.staff.Employee;
+import io.github.marcbalastegui.busybusiness.core.staff.Role;
 import io.github.marcbalastegui.busybusiness.world.AgencyService;
 import io.github.marcbalastegui.busybusiness.world.BankService;
 import io.github.marcbalastegui.busybusiness.world.ShopService;
 import io.github.marcbalastegui.busybusiness.world.ShopWorld;
+import io.github.marcbalastegui.busybusiness.world.StaffService;
 import io.github.marcbalastegui.busybusiness.world.SupplyService;
 import io.github.marcbalastegui.busybusiness.world.TownHallService;
 import net.minecraft.core.BlockPos;
@@ -291,6 +294,158 @@ public final class ShopGameTests {
                 "the contracts survive a save");
         helper.assertTrue(SupplyService.giveNotice(level, clerk, player, contract.id().toString()).ok(), "notice");
         helper.assertTrue(contract.noticeGiven(), "with notice");
+        helper.succeed();
+    }
+
+    /**
+     * A company with an account and a counter on a rented stall, selling bread at 0.5: the setting of the staff
+     * tests. Returns the counter's position.
+     */
+    private static BlockPos breadShopOnAStall(GameTestHelper helper, ServerPlayer player, Villager clerk,
+                                              Villager banker, Villager mayor, String company) {
+        var level = helper.getLevel();
+        BlockPos counter = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.setBlock(1, 1, 1, ModContent.COUNTER.get());
+        helper.setBlock(2, 1, 1, ModContent.STOREROOM.get());
+        StoreroomBlockEntity room = helper.getBlockEntity(new BlockPos(2, 1, 1));
+        room.setItem(0, new ItemStack(Items.BREAD, 64));
+        ShopService.registerCounter(level, counter, player.getUUID(), "Tester", null);
+        helper.assertTrue(AgencyService.register(level, clerk, player.getUUID(), name(company), "food").ok(), "company");
+        helper.assertTrue(BankService.openAccount(level, banker, player).ok(), "account");
+        TownHallService.Result stall = TownHallService.rentStall(level, mayor, player, counter);
+        helper.assertTrue(stall.ok(), "a stall at the counter: " + stall.message().getString());
+        ShopWorld.get(level).shops().get(counter).shop.setPrice("minecraft:bread", Money.emeralds(0.5));
+        return counter;
+    }
+
+    private static Employee onlyEmployee(ShopWorld.VillageEntry v, java.util.UUID company, Role role) {
+        return v.staff.activeEmployees(company).stream().filter(e -> e.role() == role).findFirst().orElseThrow();
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_7")
+    public static void aShopAssistantSellsWhileThePlayerIsAwayAndCanBeFired(GameTestHelper helper) {
+        var level = helper.getLevel();
+        freshVillage(helper, 4, 4);
+        for (int i = 0; i < 6; i++) villager(helper, 5 + i % 3, 6 + i / 3, null);
+        Villager worker = villager(helper, 8, 8, null);
+        Villager clerk = villager(helper, 7, 2, ModContent.CLERK.get());
+        Villager banker = villager(helper, 1, 7, ModContent.BANKER.get());
+        Villager mayor = villager(helper, 3, 7, ModContent.MAYOR.get());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos counter = breadShopOnAStall(helper, player, clerk, banker, mayor, "Mostrador");
+        ShopWorld world = ShopWorld.get(level);
+        var v = villageOf(world, player);
+        var company = v.agency.companyOf(player.getUUID()).orElseThrow();
+        var shop = world.shops().get(counter).shop;
+
+        ShopService.liveDays(level, world, v, 3, 0.0);
+        helper.assertTrue(shop.till() == 0, "nobody at the counter, nothing sold");
+
+        helper.assertTrue(v.staff.hirable().contains(worker.getUUID()), "a villager without a trade can be hired");
+        helper.assertTrue(!StaffService.hire(level, clerk, player, "shop_assistant", clerk.getUUID().toString(), counter)
+                .ok(), "the clerk has a trade");
+        long before = v.bank.account(company.id()).orElseThrow().balance();
+        var hired = StaffService.hire(level, clerk, player, "shop_assistant", worker.getUUID().toString(), counter);
+        helper.assertTrue(hired.ok(), "hired: " + hired.message().getString());
+        helper.assertTrue(v.bank.account(company.id()).orElseThrow().balance()
+                == before - io.github.marcbalastegui.busybusiness.core.company.CompanyTuning.defaults().hireCommission(),
+                "the clerk's commission is paid");
+        helper.assertTrue(shop.isStaffed(), "the shop has an assistant");
+        helper.assertTrue(!v.staff.hirable().contains(worker.getUUID()), "one job each");
+        helper.assertTrue(!StaffService.hire(level, clerk, player, "shop_assistant",
+                v.staff.hirable().get(0).toString(), counter).ok(), "one assistant per shop");
+
+        ShopService.liveDays(level, world, v, 5, 0.0);
+        helper.assertTrue(shop.till() > 0, "with an assistant the shop sells while the player is away");
+        Employee assistant = onlyEmployee(v, company.id(), Role.SHOP_ASSISTANT);
+        helper.assertTrue(assistant.accrued() > 0, "the assistant is owed the days worked");
+
+        helper.assertTrue(StaffService.fire(level, clerk, player, assistant.id().toString()).ok(), "fired");
+        helper.assertTrue(!assistant.isActive() && !shop.isStaffed(), "the job is over");
+        helper.assertTrue(!assistant.bills().isEmpty(), "what was worked is billed");
+        helper.assertTrue(v.staff.hirable().contains(worker.getUUID()), "the villager is free again");
+        long till = shop.till();
+        ShopService.liveDays(level, world, v, 2, 0.0);
+        helper.assertTrue(shop.till() == till, "without the assistant nothing is sold again");
+        helper.succeed();
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_8")
+    public static void aCollectorTakesTheTillToTheBankersDesk(GameTestHelper helper) {
+        var level = helper.getLevel();
+        freshVillage(helper, 4, 4);
+        for (int i = 0; i < 6; i++) villager(helper, 5 + i % 3, 6 + i / 3, null);
+        Villager worker = villager(helper, 8, 8, null);
+        Villager clerk = villager(helper, 7, 2, ModContent.CLERK.get());
+        Villager banker = villager(helper, 1, 7, ModContent.BANKER.get());
+        Villager mayor = villager(helper, 3, 7, ModContent.MAYOR.get());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos counter = breadShopOnAStall(helper, player, clerk, banker, mayor, "Caja");
+        ShopWorld world = ShopWorld.get(level);
+        var v = villageOf(world, player);
+        var company = v.agency.companyOf(player.getUUID()).orElseThrow();
+        var shop = world.shops().get(counter).shop;
+
+        var hired = StaffService.hire(level, clerk, player, "collector", worker.getUUID().toString(), counter);
+        helper.assertTrue(hired.ok(), "hired: " + hired.message().getString());
+        Employee collector = onlyEmployee(v, company.id(), Role.COLLECTOR);
+        helper.assertTrue(StaffService.interval(level, clerk, player, collector.id().toString(), 1).ok(), "every day");
+
+        ShopService.liveDays(level, world, v, 4, 1.0);
+        helper.assertTrue(shop.till() > 0, "the shop sold");
+        helper.assertTrue(collector.trips() == 0, "without a banker's desk the collector does not go");
+
+        helper.setBlock(1, 1, 8, ModContent.BANK_DESK.get());
+        long till = shop.till();
+        long balance = v.bank.account(company.id()).orElseThrow().balance();
+        ShopService.liveDays(level, world, v, 1, 0.0);
+        helper.assertTrue(collector.trips() == 1, "with the desk the collector goes: " + collector.trips());
+        helper.assertTrue(shop.till() == 0, "the till is empty");
+        helper.assertTrue(v.bank.account(company.id()).orElseThrow().passbook().stream()
+                .anyMatch(e -> e.day() == ShopService.today(v) - 1 && e.amount() == till),
+                "the till (" + Money.format(till) + ") went into the account (balance was " + Money.format(balance) + ")");
+        helper.succeed();
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_9")
+    public static void anUnpaidAccountantLeavesAndTheBookIsSaved(GameTestHelper helper) {
+        var level = helper.getLevel();
+        freshVillage(helper, 4, 4);
+        for (int i = 0; i < 6; i++) villager(helper, 5 + i % 3, 6 + i / 3, null);
+        Villager worker = villager(helper, 8, 8, null);
+        Villager clerk = villager(helper, 7, 2, ModContent.CLERK.get());
+        Villager banker = villager(helper, 1, 7, ModContent.BANKER.get());
+        Villager mayor = villager(helper, 3, 7, ModContent.MAYOR.get());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        breadShopOnAStall(helper, player, clerk, banker, mayor, "Libro");
+        ShopWorld world = ShopWorld.get(level);
+        var v = villageOf(world, player);
+        var company = v.agency.companyOf(player.getUUID()).orElseThrow();
+
+        helper.assertTrue(StaffService.hire(level, clerk, player, "accountant", worker.getUUID().toString(), null).ok(),
+                "an accountant");
+        Employee accountant = onlyEmployee(v, company.id(), Role.ACCOUNTANT);
+        ShopService.liveDays(level, world, v, 2, 1.0);
+        var book = world.books().get(company.id());
+        helper.assertTrue(book != null && book.pages().size() == 2, "a page each dusk");
+        helper.assertTrue(book.hasAccountant() && book.pages().get(0).detailed(), "with the accountant, full pages");
+
+        // Everything out of the bank: the wage bill cannot be paid.
+        int whole = (int) (v.bank.account(company.id()).orElseThrow().balance() / Money.emeralds(1));
+        helper.assertTrue(BankService.withdraw(level, banker, player, whole).ok(), "money out");
+        ShopService.liveDays(level, world, v, 20, 0.0);
+        helper.assertTrue(!accountant.isActive(), "the accountant walked out unpaid");
+        helper.assertTrue(!book.hasAccountant(), "and the book is short again");
+        helper.assertTrue(book.pages().stream().flatMap(p -> p.notices().stream())
+                .anyMatch(n -> n.key().equals("book.notice.staff.quit_unpaid")), "the book tells why: "
+                + book.pages().stream().map(p -> p.day() + ":" + p.notices().stream().map(n -> n.key()).toList()).toList());
+        helper.assertTrue(!book.summaries().isEmpty(), "a weekly summary");
+        helper.assertTrue(v.staff.hirable().contains(worker.getUUID()), "the villager is free again");
+
+        ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+        helper.assertTrue(back.books().get(company.id()).snapshot().equals(book.snapshot()), "the book survives a save");
+        helper.assertTrue(back.villages().get(v.bell).staff.snapshot().equals(v.staff.snapshot()),
+                "and the staff too");
         helper.succeed();
     }
 

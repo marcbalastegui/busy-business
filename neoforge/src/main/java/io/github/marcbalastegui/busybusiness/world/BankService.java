@@ -378,6 +378,9 @@ public final class BankService {
         if (BusyBusiness.CATALOG.goods().stream().map(Good::sector).anyMatch(arg::equals)) {
             return Component.translatable("busybusiness.sector." + arg);
         }
+        for (var role : io.github.marcbalastegui.busybusiness.core.staff.Role.values()) {
+            if (role.key().equals(arg)) return StaffService.roleName(role); // a wage: "Sueldo: dependiente"
+        }
         if (arg.matches("[a-z_]+")) return Component.translatable("busybusiness.paper." + arg);
         return arg;
     }

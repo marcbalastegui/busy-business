@@ -307,4 +307,21 @@ class AgencyTest {
     private static List<Boolean> ticks(Agency agency, Company c) {
         return agency.checklist(c).stream().map(ChecklistStep::done).toList();
     }
+
+    @Test
+    void aHiringPaperWaitingAtTheTownHallSurvivesSavingTheWorld() {
+        Agency hall = new Agency(Agency.Kind.TOWN_HALL, null, village, catalog, bank, townHall, suppliers, staff,
+                registry, ct);
+        Company c = withAccount(hall, Money.emeralds(50));
+        hall.hire(c, nitwit, io.github.marcbalastegui.busybusiness.core.staff.Role.ACCOUNTANT, null,
+                StaffTuning.defaults().accountantWage(), 0);
+        var companies = hall.snapshot();
+        var pending = hall.pendingSnapshot();
+        Agency again = new Agency(Agency.Kind.TOWN_HALL, null, village, catalog, bank, townHall, suppliers, staff,
+                new CompanyRegistry(), ct);
+        companies.forEach(cs -> again.restore(cs, id -> null));
+        again.restorePending(pending, id -> null);
+        for (int d = 1; d <= ct.townHallDelayDays(); d++) morning(again, d);
+        assertEquals(1, staff.activeEmployees(c.id()).size(), "the town hall finished the paper after loading");
+    }
 }

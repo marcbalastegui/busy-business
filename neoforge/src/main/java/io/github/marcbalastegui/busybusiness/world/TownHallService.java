@@ -267,6 +267,12 @@ public final class TownHallService {
     /** The core's reasons (English, for the logs) as translation keys. */
     static String reason(String failure) {
         String f = failure == null ? "" : failure;
+        if (f.contains("without a trade") || f.contains("works for someone") || f.contains("Unknown villager")) {
+            return "busybusiness.staff.error.not_hirable";
+        }
+        if (f.contains("already has an assistant")) return "busybusiness.staff.error.staffed";
+        if (f.contains("already has a")) return "busybusiness.staff.error.role_taken";
+        if (f.contains("needs one of the company's shops")) return "busybusiness.town_hall.error.not_your_counter";
         if (f.contains("No free stall")) return "busybusiness.town_hall.error.no_stall";
         if (f.contains("centre")) return "busybusiness.town_hall.error.centre";
         if (f.contains("already taken")) return "busybusiness.town_hall.why.taken";

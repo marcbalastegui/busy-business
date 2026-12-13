@@ -8,6 +8,9 @@ import io.github.marcbalastegui.busybusiness.core.econ.Good;
 import io.github.marcbalastegui.busybusiness.core.econ.Money;
 import io.github.marcbalastegui.busybusiness.core.shop.Shop;
 import io.github.marcbalastegui.busybusiness.core.shop.ShopDayLedger;
+import io.github.marcbalastegui.busybusiness.core.staff.StaffNotice;
+import io.github.marcbalastegui.busybusiness.core.company.AgencyNotice;
+import io.github.marcbalastegui.busybusiness.core.land.TownHallNotice;
 import io.github.marcbalastegui.busybusiness.core.village.Village;
 import io.github.marcbalastegui.busybusiness.core.village.Villager;
 import io.github.marcbalastegui.busybusiness.network.BoardPayload;
@@ -248,6 +251,10 @@ public final class ShopService {
         Component title = entry.customName != null ? Component.literal(entry.customName)
                 : company.isPresent() ? Component.literal(company.get().name())
                 : Component.translatable("busybusiness.shop.name", entry.ownerName);
+        // The cash book is kept at the counter: its owner gets it here if they do not carry it (proposal, 13 Dec).
+        if (company.isPresent() && player.getUUID().equals(entry.owner) && world.books.containsKey(company.get().id())) {
+            CashBookService.handOver(player, company.get());
+        }
         PacketDistributor.sendToPlayer(player, new CounterPayload(pos, title, lines));
     }
 
@@ -515,6 +522,7 @@ public final class ShopService {
         if (!(event.getLevel() instanceof ServerLevel level) || level.getGameTime() % CHECK_EVERY_TICKS != 0) return;
         ShopWorld world = ShopWorld.get(level);
         if (world.shops.isEmpty()) return;
+        StaffService.tick(level, world);
         boolean daytime = level.getDayTime() % 24000L < DAYTIME_TICKS;
         for (ShopWorld.ShopEntry s : world.shops.values()) {
             if (!daytime || s.shop == null || !level.isLoaded(s.counter)) continue;
@@ -573,6 +581,19 @@ public final class ShopService {
             return slots == null ? 0 : fit(slots, new ItemStack(item(contract.goodId())), units);
         });
         for (int d = 0; d < days; d++) {
+            int today = today(v);
+            // The employees first (DESIGN.md 4.10): who lost the job overnight, then the collector, who reaches the
+            // bank before it charges the bills. Without a banker's desk the collector does not go.
+            List<StaffNotice> staffNotices = new ArrayList<>(v.staffNotes);
+            v.staffNotes.clear();
+            if (d == 0) staffNotices.addAll(v.staff.villagersGone(today));
+            StaffService.syncShops(level, world, v);
+            staffNotices.addAll(v.staffNotes);
+            v.staffNotes.clear();
+            if (StaffService.bankDesk(level, v.bell).isPresent()) {
+                staffNotices.addAll(v.staff.collectorRounds(today,
+                        new Random(level.getSeed() ^ v.bell.asLong() * 13 ^ today * 7919L)));
+            }
             for (ShopWorld.ShopEntry s : shops) {
                 boolean loaded = level.isLoaded(s.counter);
                 double presence = forcedPresence != null ? forcedPresence
@@ -581,21 +602,26 @@ public final class ShopService {
             }
             // Dawn, in the core's order: the bank charges the bills, then the agency (grant, licences) and the
             // town hall (what was paid goes to the treasury).
-            int today = today(v);
             List<Notice> bankNotices = v.bank.startDay(today);
             seizures(v, bankNotices, today);
-            if (v.agency != null) v.agency.morning(today);
-            v.townHall.morning(today);
+            List<AgencyNotice> agencyNotices = v.agency != null ? v.agency.morning(today) : List.of();
+            List<TownHallNotice> townNotices = v.townHall.morning(today);
             refreshVillageShops(level, world, v); // papers done and land lost overnight
             List<SupplyNotice> supply = v.suppliers.morning(today,
                     new Random(level.getSeed() ^ v.bell.asLong() * 17 ^ today * 101L));
             SupplyService.notes(v, byShop, supply);
+            staffNotices.addAll(v.staff.settle(today));
             v.village.simulateDay(new Random(level.getSeed() ^ v.bell.asLong() * 31 ^ v.village.day()));
+            Map<Shop, ShopDayLedger> pages = new LinkedHashMap<>();
             for (ShopWorld.ShopEntry s : shops) {
                 double presence = s.shop.attendance();
                 ShopDayLedger page = s.shop.closeDay();
+                pages.put(s.shop, page);
                 s.lastPage = PageData.of(v.village.day(), page, presence, v.village.reputationOf(s.shop.id()));
             }
+            // Dusk: each company's cash book gets its page (DESIGN.md 4.9).
+            CashBookService.writeBooks(world, v, today, pages, bankNotices, supply, staffNotices, townNotices,
+                    agencyNotices);
         }
         for (ShopWorld.ShopEntry s : shops) {
             s.presenceTicks = 0;

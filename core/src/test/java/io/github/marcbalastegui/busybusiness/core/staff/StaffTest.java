@@ -276,4 +276,61 @@ class StaffTest {
         assertTrue(far.robberies() > 0);
         assertTrue(far.finalBalance() < near.finalBalance());
     }
+
+    // ---- in the game (13 Dec)
+
+    @Test
+    void savingAndRestoringKeepsEveryEmployeeAndTheirWages() {
+        Employee a = staff.hire(company, nitwit, Role.SHOP_ASSISTANT, shop, staffTuning.assistantWage(), 0);
+        Employee c = staff.hire(company, nitwit2, Role.COLLECTOR, null, staffTuning.collectorWagePerTrip(), 0);
+        staff.setCollectorInterval(c, 5);
+        for (int d = 1; d <= 8; d++) morning(d);
+        var saved = staff.snapshot();
+        Shop again = Shop.restore(shop.snapshot());
+        again.setStaffed(false);
+        Staff restored = new Staff(village, bank, staffTuning);
+        restored.restore(saved, id -> id.equals(shop.id()) ? again : null);
+        assertEquals(2, restored.activeEmployees(company).size());
+        Employee ra = restored.employee(a.id()).orElseThrow();
+        assertEquals(a.accrued(), ra.accrued());
+        assertEquals(a.bills().size(), ra.bills().size());
+        assertEquals(5, restored.employee(c.id()).orElseThrow().intervalDays());
+        assertTrue(again.isStaffed(), "the restored assistant minds the restored shop");
+        // Bills already handed to the employee are not paid to them twice.
+        long before = purse(nitwit);
+        restored.settle(9);
+        assertEquals(before, purse(nitwit));
+    }
+
+    @Test
+    void anEmployeeWhoseVillagerIsGoneLosesTheJobAndTheWageGoesToTheTreasury() {
+        staff.hire(company, nitwit, Role.ACCOUNTANT, null, staffTuning.accountantWage(), 0);
+        bank.deposit(company, 0, Money.emeralds(50));
+        morning(1);
+        morning(2);
+        village.removeVillager(nitwit);
+        List<StaffNotice> gone = staff.villagersGone(2);
+        assertEquals(StaffNotice.Kind.GONE, gone.get(0).kind());
+        assertTrue(staff.activeEmployees(company).isEmpty());
+        long treasury = village.treasury();
+        morning(3);
+        assertTrue(village.treasury() > treasury, "what was earned is paid, into the treasury");
+    }
+
+    @Test
+    void anAssistantWhoseShopClosesLosesTheJob() {
+        staff.hire(company, nitwit, Role.SHOP_ASSISTANT, shop, staffTuning.assistantWage(), 0);
+        List<StaffNotice> n = staff.setShops(java.util.Map.of(company, java.util.Map.of()), 1);
+        assertEquals(StaffNotice.Kind.SHOP_CLOSED, n.get(0).kind());
+        assertFalse(shop.isStaffed());
+        assertTrue(staff.hirable().contains(nitwit));
+    }
+
+    @Test
+    void aBookRegisteredLaterKnowsThereIsAnAccountant() {
+        staff.hire(company, nitwit, Role.ACCOUNTANT, null, staffTuning.accountantWage(), 0);
+        CashBook book = new CashBook(company, 1);
+        staff.registerBook(book);
+        assertTrue(book.hasAccountant());
+    }
 }

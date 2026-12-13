@@ -241,7 +241,7 @@ final class OfficeUi {
      */
     static java.util.List<Tab> agencyTabs(int px, int py, int office, boolean townHall, int selected) {
         java.util.List<Tab> tabs = new java.util.ArrayList<>();
-        int n = townHall ? 3 : 2;
+        int n = townHall ? 4 : 3;
         int x = px + PANEL_W - 12 - 24 * n;
         tabs.add(new Tab(x, py + 16, "tab_leather_r",
                 new ItemStack(io.github.marcbalastegui.busybusiness.ModContent.INTRODUCTION_LETTER.get()),
@@ -252,8 +252,11 @@ final class OfficeUi {
                 new ItemStack(io.github.marcbalastegui.busybusiness.ModContent.SUPPLY_CONTRACT.get()),
                 Component.translatable("busybusiness.supply.open"), () -> net.neoforged.neoforge.network.PacketDistributor
                 .sendToServer(io.github.marcbalastegui.busybusiness.network.SupplyActionPayload.open(office))));
+        tabs.add(new Tab(x + 48, py + 16, "tab_leather_r", new ItemStack(net.minecraft.world.item.Items.NAME_TAG),
+                Component.translatable("busybusiness.staff.tab"), () -> net.neoforged.neoforge.network.PacketDistributor
+                .sendToServer(io.github.marcbalastegui.busybusiness.network.StaffActionPayload.open(office))));
         if (townHall) {
-            tabs.add(new Tab(x + 48, py + 16, "tab_cloth_b",
+            tabs.add(new Tab(x + 72, py + 16, "tab_cloth_b",
                     new ItemStack(io.github.marcbalastegui.busybusiness.ModContent.TOWN_HALL_DESK.get()),
                     Component.translatable("busybusiness.town_hall.banner"), () -> net.neoforged.neoforge.network.PacketDistributor
                     .sendToServer(new io.github.marcbalastegui.busybusiness.network.TownHallActionPayload(

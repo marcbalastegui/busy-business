@@ -21,6 +21,11 @@ public final class Network {
         r.playToClient(TillPayload.TYPE, TillPayload.CODEC, (p, ctx) -> ClientScreens.till(p));
         r.playToClient(BoardPayload.TYPE, BoardPayload.CODEC, (p, ctx) -> ClientScreens.board(p));
         r.playToClient(SupplyPayload.TYPE, SupplyPayload.CODEC, (p, ctx) -> ClientScreens.supply(p));
+        r.playToClient(StaffPayload.TYPE, StaffPayload.CODEC, (p, ctx) -> ClientScreens.staff(p));
+        r.playToClient(CashBookPayload.TYPE, CashBookPayload.CODEC, (p, ctx) -> ClientScreens.cashBook(p));
+        r.playToServer(StaffActionPayload.TYPE, StaffActionPayload.CODEC, (p, ctx) -> {
+            if (ctx.player() instanceof ServerPlayer player) io.github.marcbalastegui.busybusiness.world.StaffService.act(player, p);
+        });
         r.playToServer(SupplyActionPayload.TYPE, SupplyActionPayload.CODEC, (p, ctx) -> {
             if (ctx.player() instanceof ServerPlayer player) SupplyService.act(player, p);
         });

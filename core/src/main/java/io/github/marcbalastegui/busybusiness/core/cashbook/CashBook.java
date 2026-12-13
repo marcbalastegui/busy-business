@@ -39,6 +39,11 @@ public final class CashBook {
     private final UUID company;
     private final int startDay;
     private boolean accountant;
+    /**
+     * The accountant left today (quit, fired or gone): tonight's page is still written in full, so the book says
+     * why, and from tomorrow the pages are short. Mirrors hiring, where the page is full from that day.
+     */
+    private boolean leftToday;
     private final Deque<DayPage> pages = new ArrayDeque<>();
     private final List<WeekSummary> summaries = new ArrayList<>();
     private int pagesWritten;
@@ -53,8 +58,11 @@ public final class CashBook {
     public int startDay() { return startDay; }
     public boolean hasAccountant() { return accountant; }
 
-    /** For now a switch; the accountant (an employee) will turn it on and off. */
-    public void setAccountant(boolean accountant) { this.accountant = accountant; }
+    /** Turned on and off by the accountant (an employee). Turned off, today's page is still full. */
+    public void setAccountant(boolean accountant) {
+        leftToday = this.accountant && !accountant || leftToday && !accountant;
+        this.accountant = accountant;
+    }
 
     /** The pages kept, oldest first. */
     public List<DayPage> pages() { return List.copyOf(pages); }
@@ -63,11 +71,13 @@ public final class CashBook {
 
     /** Writes today's page at dusk, and the weekly summary if a week has just ended. */
     public DayPage writeDay(DayInputs in) {
-        DayPage page = accountant ? detailedPage(in) : plainPage(in);
+        boolean full = accountant || leftToday;
+        DayPage page = full ? detailedPage(in) : plainPage(in);
         pages.addLast(page);
         while (pages.size() > MAX_PAGES) pages.removeFirst();
         pagesWritten++;
-        if (pagesWritten % 7 == 0) summaries.add(summarizeWeek());
+        if (pagesWritten % 7 == 0) summaries.add(summarizeWeek(full));
+        leftToday = false;
         return page;
     }
 
@@ -173,7 +183,7 @@ public final class CashBook {
         }
         for (var n : in.staffNotices()) {
             switch (n.kind()) {
-                case ROBBED, QUIT_UNPAID, HIRED, FIRED ->
+                case ROBBED, QUIT_UNPAID, HIRED, FIRED, GONE, SHOP_CLOSED ->
                         out.add(Concept.of("book.notice.staff." + n.kind().name().toLowerCase(java.util.Locale.ROOT),
                                 Long.toString(n.amount())));
                 default -> { }
@@ -182,9 +192,26 @@ public final class CashBook {
         return out;
     }
 
+    // ---------------------------------------------------------------- saving
+
+    public io.github.marcbalastegui.busybusiness.core.save.CashBookState snapshot() {
+        return new io.github.marcbalastegui.busybusiness.core.save.CashBookState(company, startDay, accountant,
+                List.copyOf(pages), List.copyOf(summaries), pagesWritten, leftToday);
+    }
+
+    public static CashBook restore(io.github.marcbalastegui.busybusiness.core.save.CashBookState s) {
+        CashBook book = new CashBook(s.company(), s.startDay());
+        book.accountant = s.accountant();
+        book.pages.addAll(s.pages());
+        book.summaries.addAll(s.summaries());
+        book.pagesWritten = s.pagesWritten();
+        book.leftToday = s.leftToday();
+        return book;
+    }
+
     // ---------------------------------------------------------------- weekly summary
 
-    private WeekSummary summarizeWeek() {
+    private WeekSummary summarizeWeek(boolean full) {
         List<DayPage> week = new ArrayList<>(pages).subList(pages.size() - 7, pages.size());
         long income = week.stream().mapToLong(DayPage::income).sum();
         long expenses = week.stream().mapToLong(DayPage::totalExpenses).sum();
@@ -192,7 +219,7 @@ public final class CashBook {
         int number = summaries.size() + 1;
         int first = week.get(0).day();
         int last = week.get(week.size() - 1).day();
-        if (!accountant) {
+        if (!full) {
             return new WeekSummary(number, first, last, false, income, expenses, Map.of(), "", "", 0, 0, 0, 0,
                     previous);
         }

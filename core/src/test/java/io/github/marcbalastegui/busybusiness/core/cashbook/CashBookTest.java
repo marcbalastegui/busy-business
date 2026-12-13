@@ -125,6 +125,23 @@ class CashBookTest {
         assertTrue(book.summaries().get(0).detailed());
     }
 
+    @Test
+    void theDayTheAccountantLeavesThePageIsStillFull() {
+        CashBook book = new CashBook(UUID.randomUUID(), 1);
+        book.setAccountant(true);
+        book.writeDay(emptyDay(1));
+        book.setAccountant(false); // quits, is fired or is gone before tonight's page
+        assertFalse(book.hasAccountant());
+        assertTrue(book.writeDay(emptyDay(2)).detailed(), "tonight's page says why");
+        assertFalse(book.writeDay(emptyDay(3)).detailed(), "from tomorrow the pages are short");
+
+        book.setAccountant(true);
+        book.writeDay(emptyDay(4));
+        book.setAccountant(false);
+        CashBook back = CashBook.restore(book.snapshot());
+        assertTrue(back.writeDay(emptyDay(5)).detailed(), "a save in between does not lose it");
+    }
+
     // ---- expenses and stock
 
     @Test
@@ -195,5 +212,21 @@ class CashBookTest {
                 .flatMap(p -> p.shops().stream())
                 .flatMap(s -> s.comments().stream())
                 .anyMatch(c -> c.reaction() == Reaction.FAIR_DEAL));
+    }
+
+    @Test
+    void savingAndRestoringKeepsPagesSummariesAndTheAccountant() {
+        CashBook book = new CashBook(UUID.randomUUID(), 1);
+        book.setAccountant(true);
+        for (int d = 1; d <= 9; d++) book.writeDay(emptyDay(d));
+        CashBook again = CashBook.restore(book.snapshot());
+        assertEquals(book.pages(), again.pages());
+        assertEquals(book.summaries(), again.summaries());
+        assertTrue(again.hasAccountant());
+        for (int d = 10; d <= 14; d++) {
+            book.writeDay(emptyDay(d));
+            again.writeDay(emptyDay(d));
+        }
+        assertEquals(book.summaries().size(), again.summaries().size(), "the week goes on counting");
     }
 }

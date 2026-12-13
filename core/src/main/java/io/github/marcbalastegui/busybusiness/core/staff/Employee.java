@@ -62,6 +62,25 @@ public final class Employee {
     void addBill(Bill bill) { bills.add(bill); }
     void leave() { active = false; }
 
+    io.github.marcbalastegui.busybusiness.core.save.StaffState.EmployeeState snapshot() {
+        return new io.github.marcbalastegui.busybusiness.core.save.StaffState.EmployeeState(id, company, villager,
+                role.name(), shop == null ? null : shop.id(), wage, hiredDay, intervalDays, lastTripDay, accrued, active,
+                trips, bills.stream().map(Bill::id).toList(), billsPaidSeen.stream().map(Bill::id).toList());
+    }
+
+    static Employee restore(io.github.marcbalastegui.busybusiness.core.save.StaffState.EmployeeState s, Shop shop,
+                            java.util.function.Function<UUID, java.util.Optional<Bill>> bill) {
+        Employee e = new Employee(s.id(), s.company(), s.villager(), Role.valueOf(s.role()), shop, s.wage(),
+                s.hiredDay(), s.intervalDays());
+        e.lastTripDay = s.lastTripDay();
+        e.accrued = s.accrued();
+        e.active = s.active();
+        e.trips = s.trips();
+        s.bills().forEach(id -> bill.apply(id).ifPresent(e.bills::add));
+        s.paidSeen().forEach(id -> bill.apply(id).ifPresent(e.billsPaidSeen::add));
+        return e;
+    }
+
     /** Bills paid since the last call. */
     List<Bill> newlyPaidBills() {
         List<Bill> fresh = bills.stream()

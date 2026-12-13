@@ -53,6 +53,45 @@ public final class Staff {
         return employees.stream().filter(e -> e.id().equals(id)).findFirst();
     }
 
+    /**
+     * Replaces the shops the staff knows with these, per company, and where each stands. A shop assistant whose
+     * shop is no longer among them loses the job (what was earned is billed).
+     */
+    public List<StaffNotice> setShops(Map<UUID, Map<Shop, Location>> byCompany, int today) {
+        shops.clear();
+        byCompany.forEach((company, map) -> shops.put(company, new LinkedHashMap<>(map)));
+        List<StaffNotice> notices = new ArrayList<>();
+        for (Employee e : employees) {
+            if (e.isActive() && e.role() == Role.SHOP_ASSISTANT && !shopsOf(e.company()).containsKey(e.shop())) {
+                billAccrued(e, today);
+                leave(e);
+                notices.add(new StaffNotice(today, StaffNotice.Kind.SHOP_CLOSED, e.id(), 0));
+            }
+        }
+        return notices;
+    }
+
+    /**
+     * Employees whose villager the village no longer has (dead, or moved away) lose the job; what they earned
+     * is billed and, once paid, goes to the treasury, as there is nobody to give it to.
+     */
+    public List<StaffNotice> villagersGone(int today) {
+        List<StaffNotice> notices = new ArrayList<>();
+        for (Employee e : employees) {
+            if (e.isActive() && village.villager(e.villager()).isEmpty()) {
+                billAccrued(e, today);
+                leave(e);
+                notices.add(new StaffNotice(today, StaffNotice.Kind.GONE, e.id(), 0));
+            }
+        }
+        return notices;
+    }
+
+    /** The company's cash book, if it has one registered. */
+    public java.util.Optional<CashBook> book(UUID company) {
+        return java.util.Optional.ofNullable(books.get(company));
+    }
+
     /** Tells the staff about one of a company's shops and where it stands. */
     public void registerShop(UUID company, Shop shop, Location where) {
         shops.computeIfAbsent(company, k -> new LinkedHashMap<>()).put(shop, where);
@@ -61,6 +100,8 @@ public final class Staff {
     /** The company's cash book: hiring an accountant turns its full pages on. */
     public void registerBook(CashBook book) {
         books.put(book.company(), book);
+        // A book made after the accountant was hired (the game makes it at the first dusk) starts complete.
+        if (activeEmployees(book.company()).stream().anyMatch(e -> e.role() == Role.ACCOUNTANT)) book.setAccountant(true);
     }
 
     /** Villagers who could be hired today: without a trade and not working for anyone. */
@@ -172,7 +213,8 @@ public final class Staff {
         List<StaffNotice> notices = new ArrayList<>();
         for (Employee e : employees) {
             for (Bill b : e.newlyPaidBills()) {
-                village.payVillager(e.villager(), b.amount());
+                if (village.villager(e.villager()).isPresent()) village.payVillager(e.villager(), b.amount());
+                else village.addToTreasury(b.amount());
                 notices.add(new StaffNotice(today, StaffNotice.Kind.PAID, e.id(), b.amount()));
             }
             for (Bill b : e.bills()) {
@@ -192,6 +234,28 @@ public final class Staff {
             }
         }
         return notices;
+    }
+
+    // ---------------------------------------------------------------- saving
+
+    public io.github.marcbalastegui.busybusiness.core.save.StaffState snapshot() {
+        return new io.github.marcbalastegui.busybusiness.core.save.StaffState(
+                employees.stream().map(Employee::snapshot).toList(), handledFailures.stream().map(Bill::id).toList());
+    }
+
+    /** Puts saved employees back; shop assistants find their shop with {@code shopById} (the bank first). */
+    public void restore(io.github.marcbalastegui.busybusiness.core.save.StaffState s,
+                        java.util.function.Function<UUID, Shop> shopById) {
+        employees.clear();
+        handledFailures.clear();
+        for (var es : s.employees()) {
+            Shop shop = es.shop() == null ? null : shopById.apply(es.shop());
+            Employee e = Employee.restore(es, shop, bank::bill);
+            if (e.role() == Role.SHOP_ASSISTANT && shop == null && e.isActive()) e.leave();
+            employees.add(e);
+            if (e.isActive() && e.role() == Role.SHOP_ASSISTANT) shop.setStaffed(true);
+        }
+        s.handledFailures().forEach(id -> bank.bill(id).ifPresent(handledFailures::add));
     }
 
     // ---------------------------------------------------------------- internals

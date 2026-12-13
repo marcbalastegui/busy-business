@@ -2,6 +2,8 @@ package io.github.marcbalastegui.busybusiness.client;
 
 import io.github.marcbalastegui.busybusiness.network.AgencyPayload;
 import io.github.marcbalastegui.busybusiness.network.BankPayload;
+import io.github.marcbalastegui.busybusiness.network.CashBookPayload;
+import io.github.marcbalastegui.busybusiness.network.StaffPayload;
 import io.github.marcbalastegui.busybusiness.network.SupplyPayload;
 import io.github.marcbalastegui.busybusiness.network.TownHallPayload;
 import net.minecraft.client.Minecraft;
@@ -116,6 +118,10 @@ public final class GuiPreview {
         out.add(new Shot("agency_checklist", () -> new AgencyScreen(agency(true))));
         out.add(new Shot("agency_form", () -> new AgencyScreen(agency(false))));
         out.add(new Shot("supply", () -> new SupplyScreen(supply())));
+        out.add(new Shot("staff", () -> new StaffScreen(staff(true))));
+        out.add(new Shot("staff_town_hall", () -> new StaffScreen(staff(false))));
+        out.add(new Shot("book_accountant", () -> new CashBookScreen(book(true))));
+        out.add(new Shot("book_plain", () -> new CashBookScreen(book(false))));
         out.add(new Shot("town_hall_land", () -> {
             TownHallScreen.lastSection = TownHallScreen.Section.LAND;
             return new TownHallScreen(townHall());
@@ -183,6 +189,75 @@ public final class GuiPreview {
                         new SupplyPayload.ContractOption("b", "minecraft:wheat_seeds", "2,5", farmer, 31, "suspended", true, farmer),
                         new SupplyPayload.ContractOption("c", "minecraft:shears", "0,5", smith, 9, "ended", false, smith)),
                 t("busybusiness.supply.notice_given", 31));
+    }
+
+    private static StaffPayload staff(boolean withStaff) {
+        Component none = t("entity.minecraft.villager.none");
+        Component nitwit = t("entity.minecraft.villager.nitwit");
+        List<StaffPayload.Hired> hired = withStaff ? List.of(
+                new StaffPayload.Hired("00000000-0000-0000-0000-00000000000a", "shop_assistant", -1,
+                        t("busybusiness.staff.at_counter", "102, 64, 198"), 60, 0, 240),
+                new StaffPayload.Hired("00000000-0000-0000-0000-00000000000b", "collector", -1,
+                        t("busybusiness.staff.every_days", 3), 20, 3, 40)) : List.of();
+        List<StaffPayload.Candidate> candidates = List.of(
+                new StaffPayload.Candidate("00000000-0000-0000-0000-000000000011", -1, none, 6),
+                new StaffPayload.Candidate("00000000-0000-0000-0000-000000000012", -1, nitwit, 23),
+                new StaffPayload.Candidate("00000000-0000-0000-0000-000000000013", -1, none, -1));
+        List<StaffPayload.Counter> counters = List.of(
+                new StaffPayload.Counter(0, t("busybusiness.supply.shop", "102, 64, 198"), withStaff),
+                new StaffPayload.Counter(1, t("busybusiness.supply.shop", "120, 64, 210"), false));
+        List<StaffPayload.Job> jobs = List.of(new StaffPayload.Job("shop_assistant", 60, true),
+                new StaffPayload.Job("collector", 20, !withStaff), new StaffPayload.Job("accountant", 30, true));
+        List<Component> hints = withStaff ? List.of(t("busybusiness.staff.intro"))
+                : List.of(t("busybusiness.staff.intro"), t("busybusiness.staff.town_hall", 2),
+                t("busybusiness.staff.no_bank_desk"));
+        return new StaffPayload(-1, t("busybusiness.staff.title", "Panadería Sol"), !withStaff, hints, hired,
+                candidates, counters, jobs, withStaff ? 100 : 150, withStaff ? -1 : 14, 7,
+                withStaff ? t("busybusiness.staff.fired", t("busybusiness.staff.role.accountant"), "2.10")
+                        : Component.empty());
+    }
+
+    private static CashBookPayload book(boolean accountant) {
+        Component bread = t("item.minecraft.bread");
+        Component wage = t("busybusiness.concept.staff.entry.wage", t("busybusiness.staff.role.shop_assistant"));
+        List<CashBookPayload.Page> pages = new ArrayList<>();
+        for (int day = 12; day <= 14; day++) {
+            List<Component> lines = new ArrayList<>();
+            lines.add(t("busybusiness.book.income", "6.50"));
+            lines.add(t("busybusiness.book.expense", t("busybusiness.concept.land.entry.rent"), "5.00"));
+            if (day == 14) lines.add(t("busybusiness.book.expense", wage, "4.20"));
+            lines.add(t("busybusiness.book.result", day == 14 ? "-2.70" : "1.50"));
+            if (accountant) {
+                lines.add(t("busybusiness.book.cash", "3.50", "41.20"));
+                lines.add(Component.empty());
+                lines.add(t("busybusiness.book.shop", "102, 64, 198"));
+                lines.add(t("busybusiness.book.sale", 13, bread, "6.50", "0.50", "0.45"));
+                lines.add(t("busybusiness.book.received_missed", 11, bread, "3"));
+                lines.add(t("busybusiness.book.spoiled", 2, bread, "0.54"));
+                lines.add(t("busybusiness.page.missed.out_of_stock", 2, bread));
+                lines.add(t("busybusiness.page.comment", t("busybusiness.comment.fair_deal", bread), 5));
+                lines.add(t("busybusiness.page.comment", t("busybusiness.comment.dear_deal", bread), 2));
+                lines.add(t("busybusiness.page.leftover", 9, bread));
+                lines.add(t("busybusiness.page.reputation", 34));
+                lines.add(Component.empty());
+                lines.add(t("busybusiness.book.notice.bank.bill_late", "4.20", ""));
+                lines.add(t("busybusiness.book.notice.staff.robbed", "12.00", ""));
+            }
+            pages.add(new CashBookPayload.Page(t("busybusiness.book.day", day), false, lines));
+        }
+        List<Component> week = new ArrayList<>(List.of(t("busybusiness.book.income", "44.00"),
+                t("busybusiness.book.expenses", "33.40"), t("busybusiness.book.week_result", "10.60"),
+                t("busybusiness.book.previous", "7.95")));
+        if (accountant) {
+            week.add(Component.empty());
+            week.add(t("busybusiness.book.week_sold", 88, bread));
+            week.add(t("busybusiness.book.best", bread));
+            week.add(t("busybusiness.book.week_spoiled", 6));
+            week.add(t("busybusiness.book.week_unmet", 11));
+            week.add(t("busybusiness.book.week_reputation", 28, 34));
+        }
+        pages.add(new CashBookPayload.Page(t("busybusiness.book.week", 2, 8, 14), true, week));
+        return new CashBookPayload(t("busybusiness.book.title", "Panadería Sol"), accountant, pages);
     }
 
     private static TownHallPayload townHall() {

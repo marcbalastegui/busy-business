@@ -19,6 +19,11 @@ import io.github.marcbalastegui.busybusiness.core.save.SupplyState;
 import io.github.marcbalastegui.busybusiness.core.supply.Suppliers;
 import io.github.marcbalastegui.busybusiness.core.supply.SupplyTuning;
 import io.github.marcbalastegui.busybusiness.core.save.TownHallState;
+import io.github.marcbalastegui.busybusiness.core.save.CashBookState;
+import io.github.marcbalastegui.busybusiness.core.save.StaffState;
+import io.github.marcbalastegui.busybusiness.core.cashbook.CashBook;
+import io.github.marcbalastegui.busybusiness.core.staff.Staff;
+import io.github.marcbalastegui.busybusiness.core.staff.StaffTuning;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.HolderLookup;
@@ -59,6 +64,11 @@ public final class ShopWorld extends SavedData {
         public final TownHall townHall;
         /** The village's producers as suppliers (DESIGN.md 4.8). */
         public final Suppliers suppliers;
+        /** The village's employees (DESIGN.md 4.10). */
+        public final Staff staff;
+        /** What happened with employees between dawns (fired at the agency, a shop closed), for the books. */
+        public final List<io.github.marcbalastegui.busybusiness.core.staff.StaffNotice> staffNotes =
+                new java.util.ArrayList<>();
         /**
          * The agency, once a company has been registered here; and the clerk it was opened with, or null if the
          * town hall acts as agency (no clerk in the village, DESIGN.md 3).
@@ -76,6 +86,7 @@ public final class ShopWorld extends SavedData {
             townHall.useStallsWhereWanted(); // in the game a stall goes where the counter is
             this.suppliers = new Suppliers(village, BusyBusiness.CATALOG, bank, defaulters, square,
                     SupplyTuning.defaults());
+            this.staff = new Staff(village, bank, StaffTuning.defaults());
         }
     }
 
@@ -124,6 +135,11 @@ public final class ShopWorld extends SavedData {
     /** Supply contracts whose paper copy was already given to the player. */
     final Set<UUID> handedContracts = new java.util.HashSet<>();
 
+    /** Each company's cash book (DESIGN.md 4.9), made at its first dusk with a bank account. */
+    final Map<UUID, CashBook> books = new LinkedHashMap<>();
+
+    public Map<UUID, CashBook> books() { return books; }
+
     /** Boundary stones and who put them (DESIGN.md 4.7). */
     final Map<BlockPos, UUID> stones = new LinkedHashMap<>();
 
@@ -132,7 +148,7 @@ public final class ShopWorld extends SavedData {
      * companies in with restore).
      */
     Agency newAgency(VillageEntry v, UUID clerk) {
-        return new Agency(clerk == null ? Agency.Kind.TOWN_HALL : Agency.Kind.AGENCY, clerk, v.village, BusyBusiness.CATALOG, v.bank, v.townHall, v.suppliers, null,
+        return new Agency(clerk == null ? Agency.Kind.TOWN_HALL : Agency.Kind.AGENCY, clerk, v.village, BusyBusiness.CATALOG, v.bank, v.townHall, v.suppliers, v.staff,
                 registry, CompanyTuning.defaults());
     }
 
@@ -165,6 +181,7 @@ public final class ShopWorld extends SavedData {
             t.putString("bank", Nbt.json(v.bank.snapshot()));
             t.putString("townHall", Nbt.json(v.townHall.snapshot()));
             t.putString("supply", Nbt.json(v.suppliers.snapshot()));
+            t.putString("staff", Nbt.json(v.staff.snapshot()));
             if (v.agency != null) {
                 if (v.clerk != null) t.putUUID("clerk", v.clerk);
                 t.putBoolean("hasAgency", true);
@@ -203,6 +220,7 @@ public final class ShopWorld extends SavedData {
         ListTag handed = new ListTag();
         handedContracts.forEach(id -> handed.add(net.minecraft.nbt.StringTag.valueOf(id.toString())));
         tag.put("handedContracts", handed);
+        tag.putString("books", Nbt.json(books.values().stream().map(CashBook::snapshot).toArray(CashBookState[]::new)));
         return tag;
     }
 
@@ -217,6 +235,12 @@ public final class ShopWorld extends SavedData {
         Map<BlockPos, String> savedTownHalls = new HashMap<>();
         Map<BlockPos, String> savedPending = new HashMap<>();
         Map<BlockPos, String> savedSupply = new HashMap<>();
+        Map<BlockPos, String> savedStaff = new HashMap<>();
+        if (tag.contains("books")) {
+            for (CashBookState b : Nbt.json(tag.getString("books"), CashBookState[].class)) {
+                w.books.put(b.company(), CashBook.restore(b));
+            }
+        }
         for (Tag x : tag.getList("handedContracts", Tag.TAG_STRING)) w.handedContracts.add(UUID.fromString(x.getAsString()));
         for (Tag x : tag.getList("stones", Tag.TAG_COMPOUND)) {
             CompoundTag t = (CompoundTag) x;
@@ -231,6 +255,7 @@ public final class ShopWorld extends SavedData {
             if (t.contains("bank")) v.bank.restore(Nbt.json(t.getString("bank"), BankState.class));
             if (t.contains("townHall")) savedTownHalls.put(bell, t.getString("townHall"));
             if (t.contains("supply")) savedSupply.put(bell, t.getString("supply"));
+            if (t.contains("staff")) savedStaff.put(bell, t.getString("staff"));
             if (t.hasUUID("clerk")) v.clerk = t.getUUID("clerk");
             if (t.hasUUID("clerk") || t.getBoolean("hasAgency")) {
                 savedCompanies.put(bell, t.getList("companies", Tag.TAG_COMPOUND));
@@ -260,6 +285,9 @@ public final class ShopWorld extends SavedData {
                 Nbt.json(json, TownHallState.class), shopsById::get));
         savedSupply.forEach((bell, json) -> w.villages.get(bell).suppliers.restore(
                 Nbt.json(json, SupplyState.class), shopsById::get));
+        // The staff before the companies: a hiring paper waiting at the town hall finds who is already hired.
+        savedStaff.forEach((bell, json) -> w.villages.get(bell).staff.restore(
+                Nbt.json(json, StaffState.class), shopsById::get));
         savedCompanies.forEach((bell, list) -> {
             VillageEntry v = w.villages.get(bell);
             v.agency = w.newAgency(v, v.clerk);

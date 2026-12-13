@@ -246,6 +246,12 @@ public final class Agency {
                     if (shop != null) signContract(c.get(), shop, UUID.fromString(t.get(1)), t.get(2),
                             a.get(1) / 100.0, a.get(0), s.submittedDay());
                 }
+                case HIRE -> {
+                    List<String> t = s.text();
+                    if (t == null || t.size() < 3 || a.isEmpty() || staff == null) continue;
+                    Shop shop = t.get(2).isEmpty() ? null : shopById.apply(UUID.fromString(t.get(2)));
+                    hire(c.get(), UUID.fromString(t.get(0)), Role.valueOf(t.get(1)), shop, a.get(0), s.submittedDay());
+                }
                 default -> { }
             }
         }
@@ -271,8 +277,12 @@ public final class Agency {
     public Paper hire(Company c, UUID villagerId, Role role, Shop shop, long wage, int today) {
         if (staff == null) throw new IllegalStateException("Nobody can be hired here yet");
         return submit(c, Paper.Kind.HIRE, today, () -> commission(tuning.hireCommission()), () -> 0L,
-                () -> staff.hire(c.id(), villagerId, role, shop, wage, dayOf(c)));
+                () -> staff.hire(c.id(), villagerId, role, shop, wage, dayOf(c)),
+                List.of((int) wage), List.of(villagerId.toString(), role.name(), shop == null ? "" : shop.id().toString()));
     }
+
+    /** The village's employees, or null if nobody can be hired here. */
+    public Staff staff() { return staff; }
 
     /** The commission as this office charges it: the town hall's is dearer. */
     private long commission(long agencyCommission) {

@@ -20,6 +20,10 @@ public record StaffNotice(int day, Kind kind, UUID employee, long amount) {
         ROBBED,
         /** A wage bill failed for good: the employee walked out. */
         QUIT_UNPAID,
-        FIRED
+        FIRED,
+        /** The employee's villager is gone (dead, or moved away): the job ends. */
+        GONE,
+        /** The shop a shop assistant minded closed for good: the job ends. */
+        SHOP_CLOSED
     }
 }

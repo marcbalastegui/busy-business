@@ -230,6 +230,15 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
   - **Recaudador**: va al banco cada 1 a 7 días (lo eliges; por defecto, 3) a primera hora, antes de que el banco cobre los recibos. Si la caja está vacía, no va ni cobra. Asalto por viaje: 0 hasta 100 bloques, +2 % por cada 100 bloques más, como mucho un 15 %. La bolsa asaltada se pierde; el libro lo apunta. Sin recaudador, la caja se queda en la tienda hasta que la lleves tú, y el banco cobra los recibos de la cuenta, no de la caja.
   - **Contable**: hace que el libro salga completo.
   - En el libro, los sueldos salen como gastos ("Sueldo: dependiente").
+- **Los empleados en el juego** (aprobado por Marc el 13 dic):
+  - Se contrata en la gestoría (o en el alcalde que hace de gestoría), en un marcapáginas **"Personal"**: tus empleados a la izquierda (despedir, días del recaudador) y a la derecha el puesto, el aldeano y, para el dependiente, el mostrador. Es el trámite de contratar, con su comisión.
+  - El contratado **no coge oficio** mientras trabaje para ti, y lleva encima un nombre visible ("Dependiente · Panadería Sol").
+  - **Versión sencilla**: el dependiente no va andando al mostrador; con dependiente, la tienda abre todo el día. Que ande hasta el mostrador va con la IA de aldeanos, al final.
+  - **Sueldos fijos** en la fase 1 (los de la tabla, provisionales): pagar más no cambia nada hasta que haya carácter.
+  - El riesgo de asalto del recaudador se mide del mostrador a la **mesa del banquero**. Sin mesa del banquero en la aldea, el recaudador no va ni cobra.
+  - El **libro de caja** llega al juego en el mismo paso, como objeto.
+  - *Propuesta de Claude (13 dic), pendiente de Marc*: **el mostrador da el libro** al dueño al abrirlo, si no lo lleva encima. El libro de verdad se guarda en el servidor; el objeto solo lo abre, como la libreta.
+  - *Propuesta de Claude (13 dic), pendiente de Marc*: **el día que el contable se va** (sin cobrar, despedido o porque ya no está), esa noche la página aún sale completa, para que el libro cuente por qué; desde el día siguiente sale corta. Es lo simétrico a contratar a media semana. Sin esto, el libro nunca decía que el contable se había ido sin cobrar.
 - **Fase 2, con carácter**: honrado, vago, ladrón (roba de la caja si le pagas poco; el contable puede maquillar cuentas).
 
 ### 4.11 En el mundo

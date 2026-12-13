@@ -54,9 +54,9 @@ public final class AgencyScreen extends Screen {
         else if (data.townHall()) {
             // Without a company there are no suppliers yet; only the way back to the town hall.
             List<Tab> tabs = agencyTabs(px, py, data.clerk(), true, 0);
-            tabs.get(0).setX(tabs.get(1).getX());
+            tabs.get(0).setX(tabs.get(2).getX());
             addRenderableWidget(tabs.get(0));
-            addRenderableWidget(tabs.get(2));
+            addRenderableWidget(tabs.get(3));
         }
         int y = py + 50;
         for (AgencyPayload.Sector s : data.sectors()) {
