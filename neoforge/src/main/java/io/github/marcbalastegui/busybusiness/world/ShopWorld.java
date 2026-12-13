@@ -13,6 +13,7 @@ import io.github.marcbalastegui.busybusiness.core.land.TownHall;
 import io.github.marcbalastegui.busybusiness.core.shop.Shop;
 import io.github.marcbalastegui.busybusiness.core.village.Village;
 import io.github.marcbalastegui.busybusiness.core.save.BankState;
+import io.github.marcbalastegui.busybusiness.core.save.PendingPaperState;
 import io.github.marcbalastegui.busybusiness.core.save.RegisterState;
 import io.github.marcbalastegui.busybusiness.core.save.TownHallState;
 import net.minecraft.core.BlockPos;
@@ -25,6 +26,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -50,7 +52,10 @@ public final class ShopWorld extends SavedData {
          */
         public final Bank bank;
         public final TownHall townHall;
-        /** The agency, once a company has been registered here; and the clerk it was opened with. */
+        /**
+         * The agency, once a company has been registered here; and the clerk it was opened with, or null if the
+         * town hall acts as agency (no clerk in the village, DESIGN.md 3).
+         */
         public Agency agency;
         public UUID clerk;
 
@@ -61,6 +66,7 @@ public final class ShopWorld extends SavedData {
             Location square = new Location(bell.getX(), bell.getZ());
             this.bank = new Bank(id, village.name(), square, BankTuning.defaults(), defaulters);
             this.townHall = new TownHall(id, village, bank, defaulters, square, LandTuning.defaults());
+            townHall.useStallsWhereWanted(); // in the game a stall goes where the counter is
         }
     }
 
@@ -104,9 +110,15 @@ public final class ShopWorld extends SavedData {
 
     public CompanyRegistry registry() { return registry; }
 
-    /** An agency for this village with this clerk (empty: put companies in with restore). */
+    /** Boundary stones and who put them (DESIGN.md 4.7). */
+    final Map<BlockPos, UUID> stones = new LinkedHashMap<>();
+
+    /**
+     * An agency for this village run by this clerk, or by the town hall if {@code clerk} is null (empty: put
+     * companies in with restore).
+     */
     Agency newAgency(VillageEntry v, UUID clerk) {
-        return new Agency(Agency.Kind.AGENCY, clerk, v.village, BusyBusiness.CATALOG, v.bank, v.townHall, null, null,
+        return new Agency(clerk == null ? Agency.Kind.TOWN_HALL : Agency.Kind.AGENCY, clerk, v.village, BusyBusiness.CATALOG, v.bank, v.townHall, null, null,
                 registry, CompanyTuning.defaults());
     }
 
@@ -115,6 +127,14 @@ public final class ShopWorld extends SavedData {
     }
 
     public Map<BlockPos, VillageEntry> villages() { return villages; }
+
+    /** Forgets a village and its shops and stones (the game tests start each run on a clean village). */
+    public void forgetVillage(BlockPos bell) {
+        villages.remove(bell);
+        shops.values().removeIf(s -> bell.equals(s.bell));
+        stones.keySet().removeIf(p -> p.closerThan(bell, 128));
+        setDirty();
+    }
     public Map<BlockPos, ShopEntry> shops() { return shops; }
 
     @Override
@@ -131,10 +151,12 @@ public final class ShopWorld extends SavedData {
             t.putString("bank", Nbt.json(v.bank.snapshot()));
             t.putString("townHall", Nbt.json(v.townHall.snapshot()));
             if (v.agency != null) {
-                t.putUUID("clerk", v.clerk);
+                if (v.clerk != null) t.putUUID("clerk", v.clerk);
+                t.putBoolean("hasAgency", true);
                 ListTag companies = new ListTag();
                 v.agency.snapshot().forEach(c -> companies.add(Nbt.company(c)));
                 t.put("companies", companies);
+                t.putString("pending", Nbt.json(v.agency.pendingSnapshot().toArray(new PendingPaperState[0])));
             }
             vs.add(t);
         }
@@ -155,6 +177,14 @@ public final class ShopWorld extends SavedData {
         tag.put("shops", ss);
         tag.put("registry", Nbt.registry(registry.snapshot()));
         tag.putString("defaulters", Nbt.json(defaulters.snapshot()));
+        ListTag st = new ListTag();
+        stones.forEach((pos, owner) -> {
+            CompoundTag t = new CompoundTag();
+            t.putLong("pos", pos.asLong());
+            t.putUUID("owner", owner);
+            st.add(t);
+        });
+        tag.put("stones", st);
         return tag;
     }
 
@@ -166,6 +196,12 @@ public final class ShopWorld extends SavedData {
             w.defaulters.restore(Nbt.json(tag.getString("defaulters"), RegisterState.class));
         }
         Map<BlockPos, ListTag> savedCompanies = new HashMap<>();
+        Map<BlockPos, String> savedTownHalls = new HashMap<>();
+        Map<BlockPos, String> savedPending = new HashMap<>();
+        for (Tag x : tag.getList("stones", Tag.TAG_COMPOUND)) {
+            CompoundTag t = (CompoundTag) x;
+            w.stones.put(BlockPos.of(t.getLong("pos")), t.getUUID("owner"));
+        }
         for (Tag x : tag.getList("villages", Tag.TAG_COMPOUND)) {
             CompoundTag t = (CompoundTag) x;
             BlockPos bell = BlockPos.of(t.getLong("bell"));
@@ -173,10 +209,11 @@ public final class ShopWorld extends SavedData {
                     BusyBusiness.CATALOG, BusyBusiness.TUNING), w.defaulters);
             // The bank first: the town hall and the companies find their bills in it.
             if (t.contains("bank")) v.bank.restore(Nbt.json(t.getString("bank"), BankState.class));
-            if (t.contains("townHall")) v.townHall.restore(Nbt.json(t.getString("townHall"), TownHallState.class));
-            if (t.hasUUID("clerk")) {
-                v.clerk = t.getUUID("clerk");
+            if (t.contains("townHall")) savedTownHalls.put(bell, t.getString("townHall"));
+            if (t.hasUUID("clerk")) v.clerk = t.getUUID("clerk");
+            if (t.hasUUID("clerk") || t.getBoolean("hasAgency")) {
                 savedCompanies.put(bell, t.getList("companies", Tag.TAG_COMPOUND));
+                if (t.contains("pending")) savedPending.put(bell, t.getString("pending"));
             }
             v.lastDay = t.getLong("lastDay");
             CompoundTag unseen = t.getCompound("unseen");
@@ -198,10 +235,14 @@ public final class ShopWorld extends SavedData {
         // Companies last: they find their shops by id.
         Map<UUID, Shop> shopsById = new HashMap<>();
         w.shops.values().stream().filter(s -> s.shop != null).forEach(s -> shopsById.put(s.shop.id(), s.shop));
+        savedTownHalls.forEach((bell, json) -> w.villages.get(bell).townHall.restore(
+                Nbt.json(json, TownHallState.class), shopsById::get));
         savedCompanies.forEach((bell, list) -> {
             VillageEntry v = w.villages.get(bell);
             v.agency = w.newAgency(v, v.clerk);
             for (Tag x : list) v.agency.restore(Nbt.company((CompoundTag) x), shopsById::get);
+            String pending = savedPending.get(bell);
+            if (pending != null) v.agency.restorePending(List.of(Nbt.json(pending, PendingPaperState[].class)));
         });
         return w;
     }

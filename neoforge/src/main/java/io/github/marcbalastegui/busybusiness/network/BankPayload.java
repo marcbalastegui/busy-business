@@ -19,9 +19,11 @@ import java.util.List;
  * @param offerWeeks   longest term on offer
  * @param repayCost    what repaying the active loan costs today, in cents (0: no active loan)
  * @param message      the answer to what the player just did (empty if nothing)
+ * @param mortgages    plots that can back a mortgage: their ids and button labels
  */
 public record BankPayload(int banker, Component title, Stage stage, List<Component> lines, long offerMax,
-                          int offerWeeks, long repayCost, Component message) implements CustomPacketPayload {
+                          int offerWeeks, long repayCost, Component message, List<String> mortgagePlots,
+                          List<Component> mortgageLabels) implements CustomPacketPayload {
     public enum Stage { NO_COMPANY, NO_ACCOUNT, ACCOUNT }
 
     public static final Type<BankPayload> TYPE =
@@ -39,6 +41,11 @@ public record BankPayload(int banker, Component title, Stage stage, List<Compone
         buf.writeVarInt(offerWeeks);
         buf.writeVarLong(repayCost);
         ComponentSerialization.STREAM_CODEC.encode(buf, message);
+        buf.writeVarInt(mortgagePlots.size());
+        for (int i = 0; i < mortgagePlots.size(); i++) {
+            buf.writeUtf(mortgagePlots.get(i));
+            ComponentSerialization.STREAM_CODEC.encode(buf, mortgageLabels.get(i));
+        }
     }
 
     private static BankPayload read(RegistryFriendlyByteBuf buf) {
@@ -48,8 +55,18 @@ public record BankPayload(int banker, Component title, Stage stage, List<Compone
         int n = buf.readVarInt();
         List<Component> lines = new ArrayList<>(n);
         for (int i = 0; i < n; i++) lines.add(ComponentSerialization.STREAM_CODEC.decode(buf));
-        return new BankPayload(banker, title, stage, lines, buf.readVarLong(), buf.readVarInt(), buf.readVarLong(),
-                ComponentSerialization.STREAM_CODEC.decode(buf));
+        long offerMax = buf.readVarLong();
+        int offerWeeks = buf.readVarInt();
+        long repayCost = buf.readVarLong();
+        Component message = ComponentSerialization.STREAM_CODEC.decode(buf);
+        int m = buf.readVarInt();
+        List<String> plots = new ArrayList<>(m);
+        List<Component> labels = new ArrayList<>(m);
+        for (int i = 0; i < m; i++) {
+            plots.add(buf.readUtf());
+            labels.add(ComponentSerialization.STREAM_CODEC.decode(buf));
+        }
+        return new BankPayload(banker, title, stage, lines, offerMax, offerWeeks, repayCost, message, plots, labels);
     }
 
     @Override

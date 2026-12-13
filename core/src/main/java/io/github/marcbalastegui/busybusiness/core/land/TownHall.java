@@ -139,9 +139,7 @@ public final class TownHall {
             throw new IllegalArgumentException("A plot's sides must be between " + tuning.minSide() + " and "
                     + tuning.maxSide() + " blocks");
         }
-        // Plots the town hall has taken back are for sale again: only land someone holds, and stalls, block it.
-        if (plots.stream().anyMatch(p -> (p.holder() != null || p.kind() == Plot.Kind.STALL)
-                && p.overlaps(xa, za, xb, zb))) {
+        if (landTaken(xa, za, xb, zb)) {
             throw new IllegalArgumentException("That land is already taken");
         }
         for (int[] b : buildings) {
@@ -185,6 +183,56 @@ public final class TownHall {
 
     // ---------------------------------------------------------------- stalls
 
+    /**
+     * Whether land there is taken. Plots the town hall has taken back are for sale again. The square's fixed stalls
+     * block land too, unless stalls go where they are wanted (the game), where only land someone holds counts.
+     */
+    public boolean landTaken(int xa, int za, int xb, int zb) {
+        return plots.stream().anyMatch(p -> (p.holder() != null || (!stallsWhereWanted && p.kind() == Plot.Kind.STALL))
+                && p.overlaps(xa, za, xb, zb));
+    }
+
+    /** In the game stalls are set up where the counter is: the fixed row of stalls of the square is not used. */
+    private boolean stallsWhereWanted;
+
+    /**
+     * Switches to stalls set up where they are wanted ({@link #rentStallAt}): the square's fixed stalls nobody
+     * rents are taken away and a stall nobody rents no longer blocks land. The simulator keeps the fixed row.
+     */
+    public void useStallsWhereWanted() {
+        stallsWhereWanted = true;
+        plots.removeIf(p -> p.kind() == Plot.Kind.STALL && p.holder() == null && p.bills().isEmpty());
+    }
+
+    /** Stalls the square has room for today: one for every {@code villagersPerStall} villagers, at least the minimum. */
+    public int stallCount() {
+        return Math.max(tuning.minStalls(), village.villagers().size() / tuning.villagersPerStall());
+    }
+
+    /** Stalls nobody rents today. */
+    public int freeStalls() {
+        return (int) Math.max(0, stallCount() - stalls().stream().filter(p -> p.holder() != null).count());
+    }
+
+    /**
+     * Rents a stall set up where the company wants it (in the game: around its counter). It must be in the centre
+     * and on land nobody holds, and the square must have a stall free. Rent is billed weekly from today.
+     *
+     * @throws IllegalArgumentException if any of that fails or the company owes the town hall
+     */
+    public Plot rentStallAt(UUID company, int xa, int za, int xb, int zb, int today) {
+        if (owes(company)) throw new IllegalArgumentException("The company owes the town hall money");
+        if (freeStalls() <= 0) throw new IllegalArgumentException("No free stall");
+        if (zoneOf((xa + xb) / 2.0, (za + zb) / 2.0) != Zone.CENTRE) {
+            throw new IllegalArgumentException("Stalls are in the centre");
+        }
+        if (landTaken(xa, za, xb, zb)) throw new IllegalArgumentException("That land is already taken");
+        Plot stall = new Plot("stall:" + UUID.randomUUID(), Plot.Kind.STALL, xa, za, xb, zb);
+        stall.take(company, 0, today);
+        plots.add(stall);
+        return stall;
+    }
+
     /** Rents the first free stall of the square, if there is one. Rent is billed weekly from today. */
     public Optional<Plot> rentStall(UUID company, int today) {
         if (owes(company)) throw new IllegalArgumentException("The company owes the town hall money");
@@ -222,6 +270,19 @@ public final class TownHall {
         plot.setShop(shop);
         shop.setPremises(true);
         shop.setReach(tuning.reach(zoneOf(plot)));
+    }
+
+    /** The shop no longer stands on any of the town hall's land (its counter was moved or broken). */
+    public void removeShop(Shop shop) {
+        for (Plot p : plots) {
+            if (p.shop() == shop) p.setShop(null);
+        }
+        shop.setPremises(false);
+    }
+
+    /** The land a company holds that covers this block, if any. */
+    public Optional<Plot> heldAt(UUID company, int x, int z) {
+        return plots.stream().filter(p -> company.equals(p.holder()) && p.overlaps(x, z, x, z)).findFirst();
     }
 
     // ---------------------------------------------------------------- the bank's seizures
@@ -275,22 +336,45 @@ public final class TownHall {
         return notices;
     }
 
-    /** What the town hall collects besides land, to save (plots come with the land in the game). */
+    /** Everything the town hall keeps, to save: its land, the other bills it collects, its register listings. */
     public io.github.marcbalastegui.busybusiness.core.save.TownHallState snapshot() {
         return new io.github.marcbalastegui.busybusiness.core.save.TownHallState(
                 otherBills.stream().map(Bill::id).toList(),
-                otherBills.stream().filter(seenBills::contains).map(Bill::id).toList(),
+                seenBills.stream().map(Bill::id).sorted().toList(),
                 listedSettledSince.entrySet().stream().map(e -> new io.github.marcbalastegui.busybusiness.core.save
-                        .BankState.ListedState(e.getKey(), e.getValue())).toList());
+                        .BankState.ListedState(e.getKey(), e.getValue())).toList(),
+                plots.stream().map(p -> new io.github.marcbalastegui.busybusiness.core.save.TownHallState.PlotState(
+                        p.id(), p.kind().name(), p.x1(), p.z1(), p.x2(), p.z2(), p.holder(), p.purchasePrice(),
+                        p.heldSince(), p.leavingDay(), p.failedTaxBills(), p.shop() == null ? null : p.shop().id(),
+                        p.bills().stream().map(Bill::id).toList())).toList());
     }
 
-    /** Puts back what {@link #snapshot()} saved; the bills are found in the bank (restore the bank first). */
-    public void restore(io.github.marcbalastegui.busybusiness.core.save.TownHallState s) {
+    /**
+     * Puts back what {@link #snapshot()} saved, replacing the town hall's land. The bills are found in the bank
+     * (restore the bank first) and the shops by id.
+     */
+    public void restore(io.github.marcbalastegui.busybusiness.core.save.TownHallState s,
+                        java.util.function.Function<UUID, Shop> shopById) {
         otherBills.clear();
         listedSettledSince.clear();
+        seenBills.clear();
         for (UUID id : s.otherBills()) bank.bill(id).ifPresent(otherBills::add);
         for (UUID id : s.collectedBills()) bank.bill(id).ifPresent(seenBills::add);
         s.listed().forEach(l -> listedSettledSince.put(l.client(), l.settledSince()));
+        if (s.plots() == null) return; // saved before the land came into the game: keep the default stalls
+        plots.clear();
+        for (var ps : s.plots()) {
+            Plot p = new Plot(ps.id(), Plot.Kind.valueOf(ps.kind()), ps.x1(), ps.z1(), ps.x2(), ps.z2());
+            if (ps.holder() != null) p.take(ps.holder(), ps.purchasePrice(), ps.heldSince());
+            p.setLeavingDay(ps.leavingDay());
+            p.restoreFailedTax(ps.failedTaxBills());
+            ps.bills().forEach(id -> bank.bill(id).ifPresent(p::addBill));
+            if (ps.shop() != null) {
+                Shop shop = shopById.apply(ps.shop());
+                if (shop != null) p.setShop(shop);
+            }
+            plots.add(p);
+        }
     }
 
     /**

@@ -170,6 +170,16 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
   - **Revender** al ayuntamiento: al 75 % del precio de hoy, si la parcela no respalda un préstamo y la tesorería tiene con qué pagar.
 - A revisar más adelante: que los aldeanos vendan sus parcelas (por ejemplo, en crisis o al mudarse).
 
+**El ayuntamiento y el terreno en el juego** (plan propuesto por Claude y aprobado por Marc el 13 dic; cifras provisionales):
+- **Mesa del ayuntamiento**: bloque de trabajo con receta. Un aldeano sin oficio la coge y se hace **alcalde** (nombre decidido por Marc). Hablar con él enseña la tesorería, los precios del suelo, los puestos libres y el terreno de tu empresa, con botones para alquilar o dejar un puesto y comprar o revender una parcela.
+- **El puesto se monta donde pones el mostrador** (decidido por Marc): un 3×3 con el mostrador en medio, a 24 bloques o menos de la campana y sin pisar terreno de nadie. Sigue habiendo un puesto por cada 8 aldeanos (mínimo 2).
+- **Mojón**: bloque con receta. Uno en cada esquina; el alcalde encuentra el rectángulo y dice zona, precio e impuesto. No se puede comprar si un lado mide menos de 5 o más de 16, si pisa terreno de otro o si dentro hay una cama, un bloque de trabajo o la campana. Los mojones son solo marcas: romper uno no quita la parcela.
+- **Sin protección en la fase 1** (decidido por Marc): cualquiera puede construir y romper en tu terreno.
+- **El mostrador solo vende en suelo propio o alquilado**: fuera de él, la pantalla lo dice y no vende. Las tiendas de antes de la gestoría dejan de vender.
+- **Los trámites del terreno van por la gestoría de la aldea** (propuesta de Claude, a confirmar por Marc): se piden desde el alcalde, pero los hace el gestor (al momento y con su comisión) o, si no hay gestor, el propio ayuntamiento (2 días y comisión un 50 % más cara). Todo se paga desde la cuenta del banco.
+- **El ayuntamiento como gestoría**: donde no hay gestor, el alcalde da de alta empresas y licencias, sin carta de presentación.
+- **Hipoteca** en el banco sobre cada parcela comprada que no respalde ya un préstamo. Si el banco embarga, la parcela vuelve al ayuntamiento y la tienda cierra; un préstamo sin garantía embargado se lleva el terreno donde están tus tiendas.
+
 ### 4.8 Proveedores
 - En la fase 1, **los productores de la propia aldea**. Lo que pueden vender depende de la aldea (cuántos productores, estación, malas cosechas). Comprarles da trabajo y dinero a la aldea.
 - **Contrato** en papel y con sello (objeto): producto, cantidad diaria, duración. **Solo precio de mercado.** Se puede **rescindir con preaviso**.

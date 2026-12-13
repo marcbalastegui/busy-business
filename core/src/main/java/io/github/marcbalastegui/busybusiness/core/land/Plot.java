@@ -90,4 +90,5 @@ public final class Plot {
     void setLeavingDay(int day) { this.leavingDay = day; }
     void addBill(Bill bill) { bills.add(bill); }
     int countFailedTax() { return ++failedTaxBills; }
+    void restoreFailedTax(int n) { failedTaxBills = n; }
 }

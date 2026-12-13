@@ -53,12 +53,14 @@ public final class AgencyService {
     public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
         if (!(event.getTarget() instanceof Villager v)) return;
         boolean clerk = isClerk(v);
-        if (!clerk && !BankService.isBanker(v)) return;
+        boolean mayor = TownHallService.isMayor(v);
+        if (!clerk && !mayor && !BankService.isBanker(v)) return;
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.sidedSuccess(event.getLevel().isClientSide));
         if (event.getHand() == InteractionHand.MAIN_HAND && event.getEntity() instanceof ServerPlayer player
                 && v.level() instanceof ServerLevel level) {
             if (clerk) open(level, v, player, Component.empty());
+            else if (mayor) TownHallService.open(level, v, player, Component.empty());
             else BankService.open(level, v, player, Component.empty());
         }
     }
@@ -72,6 +74,25 @@ public final class AgencyService {
     }
 
     /** The village's agency, run by this clerk. If another clerk took over, the companies move to them. */
+    /**
+     * The agency this villager serves: a clerk runs the village's agency; the mayor acts as agency only where there
+     * is no clerk (DESIGN.md 3). Null if the mayor is asked in a village that has a clerk.
+     */
+    static Agency agencyFor(ShopWorld world, ShopWorld.VillageEntry v, Villager office) {
+        if (isClerk(office)) return agencyAt(world, v, office.getUUID());
+        if (v.agency == null) {
+            v.agency = world.newAgency(v, null);
+            v.clerk = null;
+            world.setDirty();
+        }
+        return v.agency.kind() == Agency.Kind.TOWN_HALL ? v.agency : null;
+    }
+
+    /** Whether this villager can open the agency screen: a clerk, or the mayor. */
+    static boolean isOffice(Villager v) {
+        return isClerk(v) || TownHallService.isMayor(v);
+    }
+
     static Agency agencyAt(ShopWorld world, ShopWorld.VillageEntry v, UUID clerk) {
         if (v.agency != null && clerk.equals(v.clerk)) return v.agency;
         Agency fresh = world.newAgency(v, clerk);
@@ -79,6 +100,7 @@ public final class AgencyService {
             Map<UUID, Shop> shops = new HashMap<>();
             world.shops.values().stream().filter(s -> s.shop != null).forEach(s -> shops.put(s.shop.id(), s.shop));
             v.agency.snapshot().forEach(c -> fresh.restore(c, shops::get));
+            fresh.restorePending(v.agency.pendingSnapshot());
         }
         v.agency = fresh;
         v.clerk = clerk;
@@ -95,7 +117,11 @@ public final class AgencyService {
             return;
         }
         ShopWorld.VillageEntry v = village.get();
-        Agency agency = agencyAt(world, v, clerk.getUUID());
+        Agency agency = agencyFor(world, v, clerk);
+        if (agency == null) {
+            player.displayClientMessage(Component.translatable("busybusiness.agency.error.has_clerk"), true);
+            return;
+        }
         Optional<Company> company = agency.companyOf(player.getUUID());
         List<Component> lines = new ArrayList<>();
         List<String> addable = new ArrayList<>();
@@ -104,6 +130,9 @@ public final class AgencyService {
                     Money.format(Math.min(TUNING.grant(), v.village.treasury()))));
             lines.add(Component.translatable("busybusiness.agency.name_rule", TUNING.minNameLength(),
                     TUNING.maxNameLength()));
+            if (agency.kind() == Agency.Kind.TOWN_HALL) {
+                lines.add(Component.translatable("busybusiness.agency.town_hall_note", TUNING.townHallDelayDays()));
+            }
         } else {
             Company c = company.get();
             lines.add(Component.translatable("busybusiness.agency.company", c.name()));
@@ -131,14 +160,15 @@ public final class AgencyService {
                     .filter(sector -> !c.licences().containsKey(sector)).forEach(addable::add);
         }
         PacketDistributor.sendToPlayer(player, new AgencyPayload(clerk.getId(),
-                Component.translatable("busybusiness.agency.title", v.bell.toShortString()), company.isPresent(),
+                Component.translatable(agency.kind() == Agency.Kind.TOWN_HALL ? "busybusiness.agency.title_town_hall"
+                        : "busybusiness.agency.title", v.bell.toShortString()), company.isPresent(),
                 lines, addable, message));
     }
 
     /** What the player asked for on the agency screen. Everything is checked again here. */
     public static void act(ServerPlayer player, AgencyActionPayload p) {
         if (!(player.level() instanceof ServerLevel level)) return;
-        if (!(level.getEntity(p.clerk()) instanceof Villager clerk) || !isClerk(clerk)
+        if (!(level.getEntity(p.clerk()) instanceof Villager clerk) || !isOffice(clerk)
                 || player.distanceToSqr(clerk) > 64) return;
         Result r = switch (p.action()) {
             case REGISTER -> {
@@ -157,7 +187,8 @@ public final class AgencyService {
         Optional<ShopWorld.VillageEntry> village = villageOf(level, world, clerk);
         if (village.isEmpty()) return fail("busybusiness.agency.no_village", ShopService.VILLAGE_RADIUS);
         ShopWorld.VillageEntry v = village.get();
-        Agency agency = agencyAt(world, v, clerk.getUUID());
+        Agency agency = agencyFor(world, v, clerk);
+        if (agency == null) return fail("busybusiness.agency.error.has_clerk");
         String clean = name == null ? "" : name.trim();
         if (clean.length() < TUNING.minNameLength() || clean.length() > TUNING.maxNameLength()) {
             return fail("busybusiness.agency.error.name_length", TUNING.minNameLength(), TUNING.maxNameLength());
@@ -181,7 +212,8 @@ public final class AgencyService {
         Optional<ShopWorld.VillageEntry> village = villageOf(level, world, clerk);
         if (village.isEmpty()) return fail("busybusiness.agency.no_village", ShopService.VILLAGE_RADIUS);
         ShopWorld.VillageEntry v = village.get();
-        Agency agency = agencyAt(world, v, clerk.getUUID());
+        Agency agency = agencyFor(world, v, clerk);
+        if (agency == null) return fail("busybusiness.agency.error.has_clerk");
         Optional<Company> c = agency.companyOf(owner);
         if (c.isEmpty()) return fail("busybusiness.agency.error.no_company");
         if (v.bank.account(c.get().id()).isEmpty()) return fail("busybusiness.agency.error.no_account");
@@ -198,7 +230,8 @@ public final class AgencyService {
     /** The clerk hands over the letter of introduction for the bank (DESIGN.md 3). */
     private static void giveLetter(ServerLevel level, Villager clerk, ServerPlayer player) {
         ShopWorld world = ShopWorld.get(level);
-        villageOf(level, world, clerk).flatMap(v -> v.agency.companyOf(player.getUUID())).ifPresent(c ->
+        villageOf(level, world, clerk).flatMap(v -> v.agency.companyOf(player.getUUID())).filter(Company::hasLetter)
+                .ifPresent(c ->
                 BankService.give(player, ModContent.INTRODUCTION_LETTER.get().forCompany(c.id(), c.name(), t -> {})));
     }
 

@@ -4,7 +4,9 @@ import io.github.marcbalastegui.busybusiness.BusyBusiness;
 import io.github.marcbalastegui.busybusiness.ModContent;
 import io.github.marcbalastegui.busybusiness.core.bank.Account;
 import io.github.marcbalastegui.busybusiness.core.bank.Bill;
+import io.github.marcbalastegui.busybusiness.core.bank.Collateral;
 import io.github.marcbalastegui.busybusiness.core.bank.Concept;
+import io.github.marcbalastegui.busybusiness.core.land.Plot;
 import io.github.marcbalastegui.busybusiness.core.bank.Loan;
 import io.github.marcbalastegui.busybusiness.core.bank.LoanOffer;
 import io.github.marcbalastegui.busybusiness.core.bank.PassbookEntry;
@@ -75,7 +77,7 @@ public final class BankService {
         List<Component> lines = new ArrayList<>();
         if (d.company().isEmpty()) {
             lines.add(Component.translatable("busybusiness.bank.register_first"));
-            send(player, banker, title, BankPayload.Stage.NO_COMPANY, lines, null, 0, message);
+            send(player, banker, title, BankPayload.Stage.NO_COMPANY, lines, null, 0, message, List.of(), List.of());
             return;
         }
         Company c = d.company().get();
@@ -86,7 +88,7 @@ public final class BankService {
             lines.add(Component.translatable(letterIn(player, c).isPresent() ? "busybusiness.bank.letter_yes"
                     : c.hasLetter() ? "busybusiness.bank.letter_no" : "busybusiness.bank.letter_none",
                     COMPANY.strangerWeeks()));
-            send(player, banker, title, BankPayload.Stage.NO_ACCOUNT, lines, null, 0, message);
+            send(player, banker, title, BankPayload.Stage.NO_ACCOUNT, lines, null, 0, message, List.of(), List.of());
             return;
         }
         Account a = account.get();
@@ -111,22 +113,39 @@ public final class BankService {
                     b.status() == Bill.Status.OVERDUE ? "busybusiness.bank.bill_overdue" : "busybusiness.bank.bill",
                     concept(b.concept()), Money.format(b.amountDue()), b.dueDay())));
         }
+        // Mortgages: each plot the company owns that backs no loan yet (DESIGN.md 4.7).
+        List<String> mortgagePlots = new ArrayList<>();
+        List<Component> mortgageLabels = new ArrayList<>();
+        for (Plot p : d.v().townHall.heldBy(c.id())) {
+            if (p.kind() != Plot.Kind.PLOT || d.v().bank.isPledged(p.id())) continue;
+            d.v().bank.offer(c.id(), d.v().village.villagers().size(), d.v().townHall.collateral(p), today)
+                    .ifPresent(o -> {
+                        mortgagePlots.add(p.id());
+                        mortgageLabels.add(Component.translatable("busybusiness.bank.mortgage", p.x1() + ", " + p.z1(),
+                                Money.format(o.maxAmount()), percent(o.rate()), o.maxWeeks()));
+                    });
+        }
         lines.add(Component.empty());
         lines.add(Component.translatable("busybusiness.bank.recent"));
         lines.addAll(passbook(a, SCREEN_PASSBOOK_LINES));
         send(player, banker, title, BankPayload.Stage.ACCOUNT, lines, offer.orElse(null),
-                loan.map(l -> d.v().bank.earlyRepaymentCost(l, today)).orElse(0L), message);
+                loan.map(l -> d.v().bank.earlyRepaymentCost(l, today)).orElse(0L), message, mortgagePlots,
+                mortgageLabels);
     }
 
     private static void send(ServerPlayer player, Villager banker, Component title, BankPayload.Stage stage,
-                             List<Component> lines, LoanOffer offer, long repayCost, Component message) {
+                             List<Component> lines, LoanOffer offer, long repayCost, Component message,
+                             List<String> mortgagePlots, List<Component> mortgageLabels) {
         PacketDistributor.sendToPlayer(player, new BankPayload(banker.getId(), title, stage, lines,
-                offer == null ? 0 : offer.maxAmount(), offer == null ? 0 : offer.maxWeeks(), repayCost, message));
+                offer == null ? 0 : offer.maxAmount(), offer == null ? 0 : offer.maxWeeks(), repayCost, message,
+                mortgagePlots, mortgageLabels));
     }
 
+    /** The loan the repay button pays off: the unsecured one first, then the oldest mortgage. */
     private static Optional<Loan> activeLoan(Desk d, Company c) {
         return d.v().bank.loans().stream()
-                .filter(l -> l.borrower().equals(c.id()) && l.status() == Loan.Status.ACTIVE).findFirst();
+                .filter(l -> l.borrower().equals(c.id()) && l.status() == Loan.Status.ACTIVE)
+                .min(java.util.Comparator.comparing(Loan::isSecured));
     }
 
     private static String percent(double rate) {
@@ -142,7 +161,7 @@ public final class BankService {
             case OPEN_ACCOUNT -> openAccount(level, banker, player);
             case DEPOSIT -> deposit(level, banker, player, (int) (p.amount() / 100));
             case WITHDRAW -> withdraw(level, banker, player, (int) (p.amount() / 100));
-            case LOAN -> loan(level, banker, player, p.amount(), p.weeks());
+            case LOAN -> loan(level, banker, player, p.amount(), p.weeks(), p.plot());
             case REPAY -> repay(level, banker, player);
             case NEW_BANKBOOK -> newBankbook(level, banker, player);
         };
@@ -215,10 +234,20 @@ public final class BankService {
         });
     }
 
-    public static Result loan(ServerLevel level, Villager banker, ServerPlayer player, long amount, int weeks) {
+    /** A loan: unsecured if {@code plotId} is empty, else a mortgage on that plot of the company. */
+    public static Result loan(ServerLevel level, Villager banker, ServerPlayer player, long amount, int weeks,
+                              String plotId) {
         return withAccount(level, banker, player, (d, c) -> {
             try {
-                Loan l = d.v().bank.takeLoan(c.id(), amount, weeks, d.v().village.villagers().size(), null, d.today());
+                Collateral collateral = null;
+                if (plotId != null && !plotId.isEmpty()) {
+                    Optional<Plot> plot = d.v().townHall.plot(plotId)
+                            .filter(p -> c.id().equals(p.holder()) && p.kind() == Plot.Kind.PLOT);
+                    if (plot.isEmpty()) return fail("busybusiness.town_hall.error.not_yours");
+                    collateral = d.v().townHall.collateral(plot.get());
+                }
+                Loan l = d.v().bank.takeLoan(c.id(), amount, weeks, d.v().village.villagers().size(), collateral,
+                        d.today());
                 return new Result(true, Component.translatable("busybusiness.bank.loan_granted",
                         Money.format(l.principal()), weeks, Money.format(l.totalToRepay() / weeks)));
             } catch (IllegalArgumentException e) {

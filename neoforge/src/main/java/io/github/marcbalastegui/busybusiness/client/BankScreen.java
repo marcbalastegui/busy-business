@@ -38,7 +38,7 @@ public final class BankScreen extends Screen {
         int rows = switch (data.stage()) {
             case NO_COMPANY -> 0;
             case NO_ACCOUNT -> 1;
-            case ACCOUNT -> 3;
+            case ACCOUNT -> 3 + Math.min(2, data.mortgagePlots().size());
         };
         controlsTop = height - 52 - rows * 24;
         int y = controlsTop;
@@ -75,6 +75,22 @@ public final class BankScreen extends Screen {
                                     weeks(loanWeeks.getValue()))).bounds(cx - 52, y, 212, 20).build());
                 }
                 y += 24;
+                for (int i = 0; i < Math.min(2, data.mortgagePlots().size()); i++) {
+                    String plot = data.mortgagePlots().get(i);
+                    if (loanAmount == null) {
+                        // No unsecured offer: the fields for amount and weeks go on the first mortgage's row.
+                        loanAmount = new EditBox(font, cx - 160, y, 60, 20, Component.translatable("busybusiness.bank.emeralds"));
+                        loanAmount.setFilter(s -> s.matches("\\d{0,4}([.,]\\d{0,2})?"));
+                        addRenderableWidget(loanAmount);
+                        loanWeeks = new EditBox(font, cx - 96, y, 40, 20, Component.translatable("busybusiness.bank.weeks"));
+                        loanWeeks.setFilter(s -> s.matches("\\d{0,2}"));
+                        addRenderableWidget(loanWeeks);
+                    }
+                    addRenderableWidget(Button.builder(data.mortgageLabels().get(i),
+                            b -> send(BankActionPayload.Action.LOAN, cents(loanAmount.getValue(), false),
+                                    weeks(loanWeeks.getValue()), plot)).bounds(cx - 52, y, 212, 20).build());
+                    y += 24;
+                }
                 if (data.repayCost() > 0) {
                     addRenderableWidget(Button.builder(Component.translatable("busybusiness.bank.repay",
                                     Money.format(data.repayCost())),
@@ -87,7 +103,11 @@ public final class BankScreen extends Screen {
     }
 
     private void send(BankActionPayload.Action action, long amount, int weeks) {
-        PacketDistributor.sendToServer(new BankActionPayload(action, data.banker(), amount, weeks));
+        send(action, amount, weeks, "");
+    }
+
+    private void send(BankActionPayload.Action action, long amount, int weeks, String plot) {
+        PacketDistributor.sendToServer(new BankActionPayload(action, data.banker(), amount, weeks, plot));
     }
 
     /** Emeralds typed in, in cents (0 if nothing valid). Deposits and withdrawals are whole emeralds. */
@@ -104,7 +124,7 @@ public final class BankScreen extends Screen {
         try {
             return Integer.parseInt(typed);
         } catch (NumberFormatException e) {
-            return data.offerWeeks();
+            return data.offerWeeks() > 0 ? data.offerWeeks() : 8;
         }
     }
 

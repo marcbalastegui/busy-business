@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "busybusiness:agency_desk",
-    "busybusiness:bank_desk"
+    "busybusiness:bank_desk",
+    "busybusiness:town_hall_desk"
   ]
 }

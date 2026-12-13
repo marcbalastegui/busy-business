@@ -34,6 +34,9 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import io.github.marcbalastegui.busybusiness.core.bank.Loan;
+import io.github.marcbalastegui.busybusiness.core.bank.Notice;
+import io.github.marcbalastegui.busybusiness.core.land.Plot;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -90,6 +93,7 @@ public final class ShopService {
         if (entry.shop != null) {
             if (entry.bell != null && world.villages.containsKey(entry.bell)) {
                 world.villages.get(entry.bell).village.removeShop(entry.shop.id());
+                world.villages.get(entry.bell).townHall.removeShop(entry.shop);
             }
             // The whole emeralds in the till drop; the fraction written down is lost with the book.
             int emeralds = (int) (entry.shop.till() / 100);
@@ -151,9 +155,12 @@ public final class ShopService {
             world.setDirty();
         }
         ShopWorld.VillageEntry v = world.villages.get(entry.bell);
-        if (v == null || v.agency == null) return;
-        Optional<Company> company = v.agency.companyOf(entry.owner);
-        if (company.isEmpty()) return;
+        Optional<Company> company = v == null || v.agency == null ? Optional.empty() : v.agency.companyOf(entry.owner);
+        if (company.isEmpty()) {
+            // An old shop from before the agency: without a company it has no land, so it does not sell.
+            if (entry.shop != null && entry.shop.hasPremises()) entry.shop.setPremises(false);
+            return;
+        }
         if (entry.shop == null) {
             String sector = company.get().licences().keySet().iterator().next();
             entry.shop = new Shop(UUID.randomUUID(), company.get().name(), sector);
@@ -164,6 +171,28 @@ public final class ShopService {
             v.agency.registerShop(company.get(), entry.shop);
             world.setDirty();
         }
+        refreshPremises(v, entry, company.get());
+    }
+
+    /**
+     * A counter only sells on land its company rents or owns (DESIGN.md 4.7): the stall or plot under it becomes
+     * the shop's premises, and the zone sets how many customers come by.
+     */
+    static void refreshPremises(ShopWorld.VillageEntry v, ShopWorld.ShopEntry entry, Company company) {
+        if (entry.shop == null) return;
+        Optional<Plot> plot = v.townHall.heldAt(company.id(), entry.counter.getX(), entry.counter.getZ());
+        if (plot.isPresent() && plot.get().shop() == entry.shop) return;
+        if (plot.isPresent() && plot.get().shop() == null) {
+            v.townHall.placeShop(company.id(), entry.shop, plot.get());
+        } else if (entry.shop.hasPremises() || plot.isPresent()) {
+            v.townHall.removeShop(entry.shop); // off its land, or another counter already stands on that land
+        }
+    }
+
+    /** The shops of a village, refreshed: they join their company and find their premises. */
+    static void refreshVillageShops(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {
+        world.shops.values().stream().filter(s -> v.bell.equals(s.bell)).toList()
+                .forEach(s -> refreshShop(level, world, s));
     }
 
     /** The company that owns this shop, if it has one. */
@@ -202,6 +231,7 @@ public final class ShopService {
             if (v != null) lines.add(Component.translatable("busybusiness.counter.register_first"));
         } else {
             lines.add(sectorList(entry.shop.sectors()));
+            lines.add(premisesLine(v, entry));
             lines.add(Component.translatable("busybusiness.counter.presence_today",
                     Math.round(Math.min(1.0, entry.presenceTicks / (double) DAYTIME_TICKS) * 100)));
             lines.add(Component.empty());
@@ -216,6 +246,17 @@ public final class ShopService {
     }
 
     /** "Sells: Food, Tools", in the player's language. */
+    /** Where the shop stands: its stall or plot and zone, or why it does not sell. */
+    static Component premisesLine(ShopWorld.VillageEntry v, ShopWorld.ShopEntry entry) {
+        if (!entry.shop.hasPremises()) return Component.translatable("busybusiness.counter.no_premises");
+        Optional<Plot> plot = v.townHall.plots().stream().filter(p -> p.shop() == entry.shop).findFirst();
+        if (plot.isEmpty()) return Component.translatable("busybusiness.counter.no_premises");
+        return Component.translatable(plot.get().kind() == Plot.Kind.STALL ? "busybusiness.counter.on_stall"
+                        : "busybusiness.counter.on_plot",
+                Component.translatable("busybusiness.zone." + v.townHall.zoneOf(plot.get()).name().toLowerCase(java.util.Locale.ROOT)),
+                Math.round(entry.shop.reach() * 100));
+    }
+
     static Component sectorList(java.util.Collection<String> sectors) {
         net.minecraft.network.chat.MutableComponent list = Component.empty();
         boolean first = true;
@@ -476,9 +517,11 @@ public final class ShopService {
             // Dawn, in the core's order: the bank charges the bills, then the agency (grant, licences) and the
             // town hall (what was paid goes to the treasury).
             int today = today(v);
-            v.bank.startDay(today);
+            List<Notice> bankNotices = v.bank.startDay(today);
+            seizures(v, bankNotices, today);
             if (v.agency != null) v.agency.morning(today);
             v.townHall.morning(today);
+            refreshVillageShops(level, world, v); // papers done and land lost overnight
             v.village.simulateDay(new Random(level.getSeed() ^ v.bell.asLong() * 31 ^ v.village.day()));
             for (ShopWorld.ShopEntry s : shops) {
                 double presence = s.shop.attendance();
@@ -491,6 +534,22 @@ public final class ShopService {
             if (level.isLoaded(s.counter)) writeStorerooms(level, world, s);
         }
         world.setDirty();
+    }
+
+    /**
+     * The bank seized a loan (DESIGN.md 4.7): a mortgage takes its plot back to the town hall; an unsecured loan
+     * takes the premises, that is, the land the company's shops stand on.
+     */
+    private static void seizures(ShopWorld.VillageEntry v, List<Notice> notices, int today) {
+        for (Notice n : notices) {
+            if (n.kind() != Notice.Kind.SEIZURE) continue;
+            Optional<Loan> loan = v.bank.loans().stream().filter(l -> l.id().equals(n.refId())).findFirst();
+            if (loan.isEmpty()) continue;
+            if (v.townHall.onSeizure(loan.get(), today, new ArrayList<>()).isEmpty()) {
+                v.townHall.heldBy(loan.get().borrower()).stream().filter(p -> p.shop() != null).toList()
+                        .forEach(p -> v.townHall.evict(p, today));
+            }
+        }
     }
 
     /**

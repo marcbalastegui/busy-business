@@ -19,6 +19,8 @@ public final class Paper {
     private Object result;
     private String failure = "";
     private long commission;
+    /** What it was asked with (a rectangle for land), to submit it again after loading. */
+    private java.util.List<Integer> args = java.util.List.of();
 
     Paper(Kind kind, UUID company, int submittedDay, int dueDay) {
         this.kind = kind;
@@ -39,6 +41,9 @@ public final class Paper {
     /** Why it failed, for the logs (the player sees a translated notice). */
     public String failure() { return failure; }
     public long commission() { return commission; }
+    public java.util.List<Integer> args() { return args; }
+
+    void setArgs(java.util.List<Integer> args) { this.args = java.util.List.copyOf(args); }
 
     void done(Object result, long commission) {
         this.status = Status.DONE;

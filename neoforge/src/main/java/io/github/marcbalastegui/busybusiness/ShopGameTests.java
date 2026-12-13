@@ -2,68 +2,99 @@ package io.github.marcbalastegui.busybusiness;
 
 import io.github.marcbalastegui.busybusiness.block.StoreroomBlockEntity;
 import io.github.marcbalastegui.busybusiness.core.econ.Money;
+import io.github.marcbalastegui.busybusiness.core.land.Plot;
 import io.github.marcbalastegui.busybusiness.world.AgencyService;
 import io.github.marcbalastegui.busybusiness.world.BankService;
 import io.github.marcbalastegui.busybusiness.world.ShopService;
 import io.github.marcbalastegui.busybusiness.world.ShopWorld;
+import io.github.marcbalastegui.busybusiness.world.TownHallService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.PoiTypeTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-import java.util.UUID;
-
 /**
- * Checks the shop and the agency inside a real (headless) world: Claude cannot play, so this runs on the game
- * test server. Only loaded in development, never in a player's game.
+ * Checks the shop, the agency, the bank and the town hall inside a real (headless) world: Claude cannot play, so
+ * this runs on the game test server. Only loaded in development, never in a player's game.
  */
 @GameTestHolder(BusyBusiness.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class ShopGameTests {
     private ShopGameTests() {}
 
+    /**
+     * The test world is kept between runs: the village around this bell starts clean, and a bell is put there.
+     */
+    private static void freshVillage(GameTestHelper helper, int x, int z) {
+        ShopWorld.get(helper.getLevel()).forgetVillage(helper.absolutePos(new BlockPos(x, 1, z)));
+        helper.setBlock(x, 1, z, Blocks.BELL);
+    }
+
+    private static Villager villager(GameTestHelper helper, int x, int z, VillagerProfession profession) {
+        Villager v = helper.spawn(EntityType.VILLAGER, x, 1, z);
+        if (profession != null) v.setVillagerData(v.getVillagerData().setProfession(profession));
+        return v;
+    }
+
+    /** Company names are unique in the world, which is kept between runs: one name per run. */
+    private static String name(String base) {
+        return base + " " + Long.toString(System.nanoTime() % 1_000_000_000L, 36);
+    }
+
+    private static ShopWorld.VillageEntry villageOf(ShopWorld world, ServerPlayer player) {
+        return world.villages().values().stream().filter(e -> e.agency != null
+                && e.agency.companyOf(player.getUUID()).isPresent()).findFirst().orElseThrow();
+    }
+
     @GameTest(template = "floor")
-    public static void aCompanyRegisteredWithTheClerkSellsBread(GameTestHelper helper) {
+    public static void aCompanyOnAStallSellsBread(GameTestHelper helper) {
         var level = helper.getLevel();
-        helper.setBlock(4, 1, 4, Blocks.BELL);
-        for (int i = 0; i < 6; i++) helper.spawn(EntityType.VILLAGER, 5 + i % 3, 1, 6 + i / 3);
-        helper.setBlock(7, 1, 1, ModContent.AGENCY_DESK.get());
-        Villager clerk = helper.spawn(EntityType.VILLAGER, 7, 1, 2);
-        clerk.setVillagerData(clerk.getVillagerData().setProfession(ModContent.CLERK.get()));
+        freshVillage(helper, 4, 4);
+        for (int i = 0; i < 6; i++) villager(helper, 5 + i % 3, 6 + i / 3, null);
+        Villager clerk = villager(helper, 7, 2, ModContent.CLERK.get());
+        Villager banker = villager(helper, 1, 7, ModContent.BANKER.get());
+        Villager mayor = villager(helper, 3, 7, ModContent.MAYOR.get());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
 
         BlockPos counter = helper.absolutePos(new BlockPos(1, 1, 1));
         helper.setBlock(1, 1, 1, ModContent.COUNTER.get());
         helper.setBlock(2, 1, 1, ModContent.STOREROOM.get());
         StoreroomBlockEntity room = helper.getBlockEntity(new BlockPos(2, 1, 1));
         room.setItem(0, new ItemStack(Items.BREAD, 40));
-
-        UUID owner = UUID.randomUUID();
-        ShopService.registerCounter(level, counter, owner, "Tester", null);
+        ShopService.registerCounter(level, counter, player.getUUID(), "Tester", null);
         ShopWorld world = ShopWorld.get(level);
         ShopWorld.ShopEntry shop = world.shops().get(counter);
         helper.assertTrue(shop.bell != null && shop.shop == null, "without a company the counter should wait");
 
-        helper.assertTrue(!AgencyService.register(level, clerk, owner, "AB", "food").ok(), "too short a name");
-        // The test world is kept between runs, and company names are unique in the world: one name per run.
-        String name = "Sol " + Long.toString(System.nanoTime() % 1_000_000_000L, 36);
-        AgencyService.Result r = AgencyService.register(level, clerk, owner, name, "food");
+        String name = name("Sol");
+        helper.assertTrue(!AgencyService.register(level, clerk, player.getUUID(), "AB", "food").ok(), "too short");
+        AgencyService.Result r = AgencyService.register(level, clerk, player.getUUID(), name, "food");
         helper.assertTrue(r.ok(), "the company should register: " + r.message().getString());
-        helper.assertTrue(!AgencyService.register(level, clerk, new UUID(3, 4), name.toUpperCase(), "food").ok(),
+        helper.assertTrue(!AgencyService.register(level, clerk, new java.util.UUID(3, 4), name.toUpperCase(), "food").ok(),
                 "names are unique");
-        helper.assertTrue(shop.shop != null && shop.shop.covers("food"), "the counter should open for the company");
-        var village = world.villages().get(shop.bell).village;
-        helper.assertTrue(village.villagers().size() == 7, "6 villagers and the clerk: " + village.villagers().size());
-        helper.assertTrue(village.treasury() == 30_00, "the grant leaves the treasury");
-        helper.assertTrue(!AgencyService.addSector(level, clerk, owner, "tools").ok(), "no bank account yet");
+        helper.assertTrue(shop.shop != null && shop.shop.covers("food"), "the counter joins the company");
+        helper.assertTrue(!shop.shop.hasPremises(), "but off its land it does not sell");
+        helper.assertTrue(!AgencyService.addSector(level, clerk, player.getUUID(), "tools").ok(), "no account yet");
+        var village = world.villages().get(shop.bell);
+        helper.assertTrue(village.village.villagers().size() == 9, "6 villagers, clerk, banker, mayor: "
+                + village.village.villagers().size());
+
+        helper.assertTrue(BankService.openAccount(level, banker, player).ok(), "account");
+        TownHallService.Result stall = TownHallService.rentStall(level, mayor, player, counter);
+        helper.assertTrue(stall.ok(), "a stall at the counter: " + stall.message().getString());
+        helper.assertTrue(shop.shop.hasPremises(), "on its stall the shop opens");
 
         shop.shop.setPrice("minecraft:bread", Money.emeralds(0.5));
         for (int day = 0; day < 10 && shop.shop.till() == 0; day++) ShopService.liveOneDayEverywhere(level);
@@ -72,16 +103,13 @@ public final class ShopGameTests {
         helper.assertTrue(inRoom == shop.shop.stockOf("minecraft:bread"),
                 "the storeroom (" + inRoom + ") should hold what the books say (" + shop.shop.stockOf("minecraft:bread") + ")");
         helper.assertTrue(shop.lastPage != null && !shop.lastPage.lines().isEmpty(), "the counter should have a page");
-
-        CompoundTag saved = world.save(new CompoundTag(), level.registryAccess());
-        helper.assertTrue(saved.getCompound("registry").getList("names", 8).size() >= 1, "the name is saved");
         helper.succeed();
     }
 
     @GameTest(template = "floor")
     public static void theBankOpensAnAccountTakesMoneyLendsAndSavesIt(GameTestHelper helper) {
         var level = helper.getLevel();
-        helper.setBlock(4, 1, 4, Blocks.BELL);
+        freshVillage(helper, 4, 4);
         for (int i = 0; i < 8; i++) helper.spawn(EntityType.VILLAGER, 5 + i % 3, 1, 6 + i / 3);
         Villager clerk = helper.spawn(EntityType.VILLAGER, 7, 1, 2);
         clerk.setVillagerData(clerk.getVillagerData().setProfession(ModContent.CLERK.get()));
@@ -111,7 +139,7 @@ public final class ShopGameTests {
         helper.assertTrue(BankService.withdraw(level, banker, player, 3).ok(), "withdraw");
         helper.assertTrue(player.getInventory().countItem(Items.EMERALD) == 3, "3 emeralds came out");
         helper.assertTrue(!BankService.withdraw(level, banker, player, 1000).ok(), "no overdraft");
-        helper.assertTrue(BankService.loan(level, banker, player, Money.emeralds(10), 4).ok(), "a loan with the letter");
+        helper.assertTrue(BankService.loan(level, banker, player, Money.emeralds(10), 4, "").ok(), "a loan with the letter");
         helper.assertTrue(AgencyService.addSector(level, clerk, player.getUUID(), "tools").ok(), "a sector, now paid");
         helper.assertTrue(v.village.treasury() == treasury + io.github.marcbalastegui.busybusiness.core.company.CompanyTuning.defaults().newSectorFee(), "the sector fee goes to the treasury");
         long before = account.balance();
@@ -132,12 +160,100 @@ public final class ShopGameTests {
         helper.succeed();
     }
 
+
     @GameTest(template = "floor")
-    public static void theAgencyDeskIsAJobSite(GameTestHelper helper) {
-        var desk = PoiTypes.forState(ModContent.AGENCY_DESK.get().defaultBlockState());
-        helper.assertTrue(desk.isPresent(), "the desk should be a point of interest");
-        helper.assertTrue(desk.get().is(PoiTypeTags.ACQUIRABLE_JOB_SITE), "jobless villagers should be able to take it");
-        helper.assertTrue(ModContent.CLERK.get().heldJobSite().test(desk.get()), "it is the clerk's job site");
+    public static void landIsBoughtBetweenBoundaryStonesAndBacksAMortgage(GameTestHelper helper) {
+        var level = helper.getLevel();
+        freshVillage(helper, 8, 8);
+        for (int i = 0; i < 8; i++) villager(helper, 6 + i % 3, 5 + i / 3, null);
+        Villager clerk = villager(helper, 8, 1, ModContent.CLERK.get());
+        Villager banker = villager(helper, 7, 1, ModContent.BANKER.get());
+        Villager mayor = villager(helper, 6, 1, ModContent.MAYOR.get());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        helper.assertTrue(AgencyService.register(level, clerk, player.getUUID(), name("Tierras"), "food").ok(), "company");
+        helper.assertTrue(BankService.openAccount(level, banker, player).ok(), "account");
+        player.getInventory().add(new ItemStack(Items.EMERALD, 30));
+        helper.assertTrue(BankService.deposit(level, banker, player, 30).ok(), "money in");
+
+        for (int[] c : new int[][]{{0, 0}, {4, 0}, {0, 4}, {4, 4}}) {
+            helper.setBlock(c[0], 1, c[1], ModContent.BOUNDARY_STONE.get());
+            TownHallService.stonePlaced(level, helper.absolutePos(new BlockPos(c[0], 1, c[1])), player.getUUID());
+        }
+        BlockPos a = helper.absolutePos(new BlockPos(0, 1, 0));
+        BlockPos b = helper.absolutePos(new BlockPos(4, 1, 4));
+        int x1 = Math.min(a.getX(), b.getX()), z1 = Math.min(a.getZ(), b.getZ());
+        int x2 = Math.max(a.getX(), b.getX()), z2 = Math.max(a.getZ(), b.getZ());
+        TownHallService.Result bought = TownHallService.buy(level, mayor, player, x1, z1, x2, z2);
+        helper.assertTrue(bought.ok(), "the land between the stones: " + bought.message().getString());
+
+        ShopWorld world = ShopWorld.get(level);
+        var v = villageOf(world, player);
+        var company = v.agency.companyOf(player.getUUID()).orElseThrow();
+        Plot plot = v.townHall.heldBy(company.id()).stream().filter(p -> p.kind() == Plot.Kind.PLOT).findFirst()
+                .orElseThrow();
+        helper.assertTrue(plot.width() == 5 && plot.depth() == 5, "5x5");
+        helper.assertTrue(!TownHallService.buy(level, mayor, player, x1, z1, x2, z2).ok(), "not twice");
+
+        BlockPos counter = helper.absolutePos(new BlockPos(2, 1, 2));
+        helper.setBlock(2, 1, 2, ModContent.COUNTER.get());
+        ShopService.registerCounter(level, counter, player.getUUID(), "Tester", null);
+        var shop = world.shops().get(counter).shop;
+        helper.assertTrue(shop != null && shop.hasPremises() && plot.shop() == shop, "the counter stands on the plot");
+
+        var loan = BankService.loan(level, banker, player, Money.emeralds(5), 10, plot.id());
+        helper.assertTrue(loan.ok(), "a mortgage on the plot: " + loan.message().getString());
+        helper.assertTrue(v.bank.isPledged(plot.id()), "the plot backs it");
+        helper.assertTrue(!TownHallService.sellBack(level, mayor, player, plot.id()).ok(), "pledged land is not sold");
+
+        ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+        var vBack = back.villages().get(v.bell);
+        helper.assertTrue(vBack.townHall.snapshot().equals(v.townHall.snapshot()), "the land survives a save");
+        helper.assertTrue(vBack.townHall.heldBy(company.id()).stream().anyMatch(p -> p.shop() != null),
+                "with its shop on it");
+        helper.succeed();
+    }
+
+    @GameTest(template = "floor")
+    public static void withoutAClerkTheTownHallDoesThePapersSlowly(GameTestHelper helper) {
+        var level = helper.getLevel();
+        freshVillage(helper, 4, 4);
+        for (int i = 0; i < 6; i++) villager(helper, 5 + i % 3, 6 + i / 3, null);
+        Villager banker = villager(helper, 1, 7, ModContent.BANKER.get());
+        Villager mayor = villager(helper, 3, 7, ModContent.MAYOR.get());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        helper.assertTrue(AgencyService.register(level, mayor, player.getUUID(), name("Ayto"), "food").ok(),
+                "the mayor registers companies where there is no clerk");
+        ShopWorld world = ShopWorld.get(level);
+        var v = villageOf(world, player);
+        helper.assertTrue(!v.agency.companyOf(player.getUUID()).orElseThrow().hasLetter(), "no letter from the town hall");
+        helper.assertTrue(BankService.openAccount(level, banker, player).ok(), "account");
+
+        BlockPos counter = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.setBlock(1, 1, 1, ModContent.COUNTER.get());
+        ShopService.registerCounter(level, counter, player.getUUID(), "Tester", null);
+        var shop = world.shops().get(counter).shop;
+        TownHallService.Result r = TownHallService.rentStall(level, mayor, player, counter);
+        helper.assertTrue(r.ok() && !shop.hasPremises(), "the stall is on its way: " + r.message().getString());
+
+        ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+        helper.assertTrue(back.villages().get(v.bell).agency.pendingSnapshot().equals(v.agency.pendingSnapshot()),
+                "the paper on its way survives a save");
+
+        ShopService.liveDays(level, world, v, 3, 0.0);
+        helper.assertTrue(shop.hasPremises(), "two days later the stall is up");
+        helper.succeed();
+    }
+
+    @GameTest(template = "floor")
+    public static void theDesksAreJobSites(GameTestHelper helper) {
+        Block[] desks = {ModContent.AGENCY_DESK.get(), ModContent.BANK_DESK.get(), ModContent.TOWN_HALL_DESK.get()};
+        VillagerProfession[] trades = {ModContent.CLERK.get(), ModContent.BANKER.get(), ModContent.MAYOR.get()};
+        for (int i = 0; i < desks.length; i++) {
+            var poi = PoiTypes.forState(desks[i].defaultBlockState());
+            helper.assertTrue(poi.isPresent(), desks[i] + " should be a point of interest");
+            helper.assertTrue(poi.get().is(PoiTypeTags.ACQUIRABLE_JOB_SITE), "jobless villagers should take " + desks[i]);
+            helper.assertTrue(trades[i].heldJobSite().test(poi.get()), "it is the " + trades[i] + "'s job site");
+        }
         helper.succeed();
     }
 }

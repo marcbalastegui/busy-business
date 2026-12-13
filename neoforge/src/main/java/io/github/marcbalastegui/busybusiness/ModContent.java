@@ -1,6 +1,7 @@
 package io.github.marcbalastegui.busybusiness;
 
 import com.google.common.collect.ImmutableSet;
+import io.github.marcbalastegui.busybusiness.block.BoundaryStoneBlock;
 import io.github.marcbalastegui.busybusiness.block.WorkDeskBlock;
 import io.github.marcbalastegui.busybusiness.item.BankbookItem;
 import io.github.marcbalastegui.busybusiness.item.PaperItem;
@@ -69,6 +70,22 @@ public final class ModContent {
                     poi -> poi.is(BANK_DESK_POI.getKey()), ImmutableSet.of(), ImmutableSet.of(),
                     SoundEvents.VILLAGER_WORK_LIBRARIAN));
 
+    /** The mayor's workstation (DESIGN.md 4.6): a jobless villager takes it and becomes the village's mayor. */
+    public static final DeferredBlock<WorkDeskBlock> TOWN_HALL_DESK = BLOCKS.register("town_hall_desk",
+            () -> new WorkDeskBlock("busybusiness.town_hall_desk.talk", BlockBehaviour.Properties.ofFullCopy(Blocks.DARK_OAK_PLANKS)));
+
+    public static final DeferredHolder<PoiType, PoiType> TOWN_HALL_DESK_POI = POI_TYPES.register("town_hall_desk",
+            () -> new PoiType(ImmutableSet.copyOf(TOWN_HALL_DESK.get().getStateDefinition().getPossibleStates()), 1, 1));
+
+    public static final DeferredHolder<VillagerProfession, VillagerProfession> MAYOR = PROFESSIONS.register("mayor",
+            () -> new VillagerProfession("mayor", poi -> poi.is(TOWN_HALL_DESK_POI.getKey()),
+                    poi -> poi.is(TOWN_HALL_DESK_POI.getKey()), ImmutableSet.of(), ImmutableSet.of(),
+                    SoundEvents.VILLAGER_WORK_CARTOGRAPHER));
+
+    /** A boundary stone, one at each corner of the land to buy (DESIGN.md 4.7). */
+    public static final DeferredBlock<BoundaryStoneBlock> BOUNDARY_STONE = BLOCKS.register("boundary_stone",
+            () -> new BoundaryStoneBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.STONE).noOcclusion()));
+
     /** The bankbook: given when the account is opened (DESIGN.md 4.5). */
     public static final DeferredItem<BankbookItem> BANKBOOK = ITEMS.register("bankbook",
             () -> new BankbookItem(new Item.Properties().stacksTo(1)));
@@ -79,6 +96,8 @@ public final class ModContent {
     static {
         ITEMS.registerSimpleBlockItem(AGENCY_DESK);
         ITEMS.registerSimpleBlockItem(BANK_DESK);
+        ITEMS.registerSimpleBlockItem(TOWN_HALL_DESK);
+        ITEMS.registerSimpleBlockItem(BOUNDARY_STONE);
         ITEMS.registerSimpleBlockItem(COUNTER);
         ITEMS.registerSimpleBlockItem(STOREROOM);
         ITEMS.registerSimpleBlockItem(TILL);
@@ -102,6 +121,8 @@ public final class ModContent {
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(AGENCY_DESK);
             event.accept(BANK_DESK);
+            event.accept(TOWN_HALL_DESK);
+            event.accept(BOUNDARY_STONE);
             event.accept(COUNTER);
             event.accept(STOREROOM);
             event.accept(TILL);

@@ -69,6 +69,54 @@ class TownHallTest {
         return notices.stream().anyMatch(n -> n.kind() == kind);
     }
 
+    // ---- stalls where the counter stands (the game), and saving the land
+
+    @Test
+    void aStallGoesWhereTheCounterIsInTheCentreOnFreeLandAndWhileThereIsRoom() {
+        townHall.useStallsWhereWanted();
+        assertTrue(townHall.stalls().isEmpty(), "no fixed row of stalls in the game");
+        bank.deposit(company, 0, Money.emeralds(200));
+        assertEquals(2, townHall.stallCount(), "16 villagers: 2 stalls");
+        assertThrows(IllegalArgumentException.class, () -> townHall.rentStallAt(company, 40, 40, 42, 42, 1),
+                "not in the centre");
+        Plot a = townHall.rentStallAt(company, 5, 5, 7, 7, 1);
+        assertEquals(Plot.Kind.STALL, a.kind());
+        assertEquals(5, a.x1());
+        assertThrows(IllegalArgumentException.class, () -> townHall.rentStallAt(company, 6, 6, 8, 8, 1),
+                "it would sit on the first stall");
+        assertThrows(IllegalArgumentException.class, () -> townHall.buy(company, 0, 0, 5, 5, 1),
+                "nor can a plot be bought over it");
+        townHall.rentStallAt(company, -9, -9, -7, -7, 1);
+        assertEquals(0, townHall.freeStalls());
+        assertThrows(IllegalArgumentException.class, () -> townHall.rentStallAt(company, 10, -9, 12, -7, 1),
+                "no free stall left");
+        townHall.buy(company, 10, 10, 15, 15, 1); // a stall nobody rents does not block buying land
+    }
+
+    @Test
+    void theLandSurvivesASaveWithItsBillsAndShops() {
+        townHall.useStallsWhereWanted();
+        bank.deposit(company, 0, Money.emeralds(200));
+        var shop = new io.github.marcbalastegui.busybusiness.core.shop.Shop("Tienda", DefaultCatalog.FOOD);
+        Plot stall = townHall.rentStallAt(company, 5, 5, 7, 7, 1);
+        townHall.placeShop(company, shop, stall);
+        townHall.buy(company, 10, 10, 15, 15, 1);
+        for (int day = 2; day <= 15; day++) morning(day);
+
+        var back = new TownHall(townHall.id(), village, bank, registry, new Location(0, 0), land);
+        back.useStallsWhereWanted();
+        back.restore(townHall.snapshot(), id -> id.equals(shop.id()) ? shop : null);
+        assertEquals(townHall.snapshot(), back.snapshot());
+        long treasury = village.treasury();
+        for (int day = 16; day <= 22; day++) {
+            bank.startDay(day);
+            back.morning(day);
+        }
+        assertTrue(village.treasury() > treasury, "the restored town hall goes on billing rent and tax");
+        assertEquals(shop, back.heldBy(company).stream().filter(p -> p.kind() == Plot.Kind.STALL)
+                .findFirst().orElseThrow().shop());
+    }
+
     // ---- prices and zones
 
     @Test

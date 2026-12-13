@@ -3,6 +3,7 @@ package io.github.marcbalastegui.busybusiness.network;
 import io.github.marcbalastegui.busybusiness.client.ClientScreens;
 import io.github.marcbalastegui.busybusiness.world.AgencyService;
 import io.github.marcbalastegui.busybusiness.world.BankService;
+import io.github.marcbalastegui.busybusiness.world.TownHallService;
 import io.github.marcbalastegui.busybusiness.world.ShopService;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -18,6 +19,10 @@ public final class Network {
         r.playToClient(CounterPayload.TYPE, CounterPayload.CODEC, (p, ctx) -> ClientScreens.counter(p));
         r.playToClient(TillPayload.TYPE, TillPayload.CODEC, (p, ctx) -> ClientScreens.till(p));
         r.playToClient(BoardPayload.TYPE, BoardPayload.CODEC, (p, ctx) -> ClientScreens.board(p));
+        r.playToClient(TownHallPayload.TYPE, TownHallPayload.CODEC, (p, ctx) -> ClientScreens.townHall(p));
+        r.playToServer(TownHallActionPayload.TYPE, TownHallActionPayload.CODEC, (p, ctx) -> {
+            if (ctx.player() instanceof ServerPlayer player) TownHallService.act(player, p);
+        });
         r.playToClient(BankPayload.TYPE, BankPayload.CODEC, (p, ctx) -> ClientScreens.bank(p));
         r.playToServer(BankActionPayload.TYPE, BankActionPayload.CODEC, (p, ctx) -> {
             if (ctx.player() instanceof ServerPlayer player) BankService.act(player, p);

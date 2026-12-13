@@ -186,7 +186,7 @@ class SaveRestoreTest {
         Town u = town(v2, bankId, clerk);
         u.defaulters().restore(t.defaulters().snapshot());
         u.bank().restore(t.bank().snapshot());
-        u.hall().restore(t.hall().snapshot());
+        u.hall().restore(t.hall().snapshot(), id -> null);
         var registryBack = io.github.marcbalastegui.busybusiness.core.company.CompanyRegistry.restore(t.registry().snapshot());
         u = new Town(v2, u.defaulters(), u.bank(), u.hall(), registryBack,
                 new io.github.marcbalastegui.busybusiness.core.company.Agency(
