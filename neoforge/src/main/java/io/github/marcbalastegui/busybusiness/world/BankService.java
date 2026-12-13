@@ -251,7 +251,11 @@ public final class BankService {
     /** The bankbook shows the whole passbook, wherever the player is (in the bank's dimension). */
     public static void showBankbook(ServerLevel level, ServerPlayer player, ItemStack stack) {
         CompoundTag tag = PaperItem.data(stack);
-        if (!tag.hasUUID("company") || !tag.contains("bell")) return;
+        if (!tag.hasUUID("company") || !tag.contains("bell")) {
+            // A blank bankbook (from /give or the creative menu): it belongs to no account.
+            player.displayClientMessage(Component.translatable("busybusiness.bankbook.blank"), true);
+            return;
+        }
         if (!level.dimension().location().toString().equals(tag.getString("dimension"))) {
             player.displayClientMessage(Component.translatable("busybusiness.bankbook.other_dimension"), true);
             return;

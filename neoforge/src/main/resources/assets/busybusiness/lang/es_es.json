@@ -180,5 +180,6 @@
   "busybusiness.paper.stall": "alquilar puesto",
   "busybusiness.paper.plot": "comprar parcela",
   "busybusiness.paper.contract": "contrato con un proveedor",
-  "busybusiness.paper.hire": "contratar a un empleado"
+  "busybusiness.paper.hire": "contratar a un empleado",
+  "busybusiness.bankbook.blank": "Esta libreta está en blanco: la de verdad te la da el banquero al abrir la cuenta."
 }

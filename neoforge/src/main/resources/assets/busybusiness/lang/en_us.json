@@ -180,5 +180,6 @@
   "busybusiness.paper.stall": "renting a stall",
   "busybusiness.paper.plot": "buying a plot",
   "busybusiness.paper.contract": "supplier contract",
-  "busybusiness.paper.hire": "hiring"
+  "busybusiness.paper.hire": "hiring",
+  "busybusiness.bankbook.blank": "This bankbook is blank: the banker gives you the real one when you open the account."
 }
