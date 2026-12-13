@@ -24,3 +24,7 @@ type = "required"
 versionRange = "${minecraft_version_range}"
 ordering = "NONE"
 side = "BOTH"
+
+# Small changes to Minecraft's own code: the village office in the villages (see the mixin package).
+[[mixins]]
+config = "busybusiness.mixins.json"

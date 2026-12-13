@@ -29,6 +29,7 @@
 - **Empleados y libro de caja en el juego** (`neoforge/`, `DESIGN.md` 4.9 y 4.10, aprobado por Marc el 13 dic): marcapáginas "Personal" en la gestoría (y en el alcalde que hace de gestoría) con tus empleados (despedir, días del recaudador) y la hoja para contratar dependiente, recaudador o contable entre los aldeanos sin oficio, como trámite con comisión. El contratado lleva un nombre visible ("Dependiente · Empresa") y no coge oficio mientras trabaje. Con dependiente la tienda abre todo el día; el recaudador va del mostrador a la mesa del banquero (sin mesa no va); los sueldos se cobran cada semana de la cuenta y el empleado que no cobra se va. El libro de caja es un objeto (uno por empresa, guardado en el servidor) con dos páginas abiertas, flechas, rueda y teclas; el mostrador lo da al dueño si no lo lleva (**propuesta de Claude**). Personal y libros se guardan con el mundo. 147 pruebas del núcleo y 9 de juego, todas en verde.
   - **Arreglado al probarlo**: el día que el contable se iba, la página salía ya sin contable y el libro nunca decía por qué. Ahora esa noche la página sale completa (**propuesta de Claude**, `DESIGN.md` 4.10).
 - **El día de la aldea sin trampas** (`DESIGN.md` 4.4, 13 dic): al volver se viven todos los días perdidos (antes, 7 como mucho), por tandas de 28; una aldea con tu empresa vive también con solo la campana cargada; los aldeanos solo se cuentan con la campana cargada; un mostrador descargado vende y recibe en sus cuentas y su almacén se pone al día al volver (antes se duplicaba el género). 147 pruebas del núcleo y 12 de juego, todas en verde.
+- **La casa de las oficinas en las aldeas** (`DESIGN.md` 4.11, 13 dic): un edificio de 9×9 con las mesas de gestoría, ayuntamiento y banco, y un gestor, un alcalde y un banquero dentro. Sale una vez en cada aldea nueva (no en las zombi), cerca de la plaza. La plantilla la hace `tools/office_building.py` (Python sin dependencias; `--preview` dibuja cada capa en `art/borradores/office/`). Se mete en las aldeas con dos mixins (`neoforge/.../mixin/`), los primeros del mod. 147 pruebas del núcleo y 14 de juego, todas en verde.
 - Todas las cifras (`DefaultCatalog`, `Tuning`, `BankTuning`, `SupplyTuning`) son **provisionales**.
 
 ## Comandos (PowerShell, en la carpeta del repo)
@@ -36,7 +37,7 @@
 - Simulador: `.\gradlew.bat :core:simulate`
 - Compilar el mod: `.\gradlew.bat :neoforge:build` (el jar sale en `neoforge/build/libs/`)
 - Abrir el juego de desarrollo: `.\gradlew.bat :neoforge:runClient`
-- Pruebas de juego sin abrir ventana: `.\gradlew.bat :neoforge:runGameTestServer`. Monta un mundo con campana, aldeanos, oficinas y tiendas y pasa días. Debe acabar con `All 12 required tests passed :)`. Si una falla, la de la panadería puede fallar también (cuenta los aldeanos que deja la otra): arregla primero la otra.
+- Pruebas de juego sin abrir ventana: `.\gradlew.bat :neoforge:runGameTestServer`. Monta un mundo con campana, aldeanos, oficinas y tiendas y pasa días. Debe acabar con `All 14 required tests passed :)`. Si una falla, la de la panadería puede fallar también (cuenta los aldeanos que deja la otra): arregla primero la otra.
 - Vista previa de las pantallas: `.\gradlew.bat :neoforge:runGuiPreview` (126 capturas en `neoforge/run-preview/screenshots/`).
 
 ## Entorno (comprobado el 11 dic)
@@ -95,15 +96,18 @@ Ya están en `assets/busybusiness/textures/`.
 - Todas son **borradores**: Marc las retocará en Aseprite.
 
 ## Siguiente paso
+0. Marc prueba la casa de las oficinas en un mundo nuevo (lista en el mensaje del 13 dic, noche). Las aldeas zombi se quedan sin ella (confirmado).
 0. Marc prueba el día de la aldea (lista en el mensaje del 13 dic, noche: irse lejos 10 días y volver).
 0. Marc prueba los empleados y el libro de caja en el juego (lista en el mensaje del 13 dic, noche) y decide las dos propuestas de `DESIGN.md` 4.10 (el mostrador da el libro; página completa el día que se va el contable).
 1. Marc prueba las interfaces nuevas en el juego (lista en el mensaje del 13 dic) y decide si las aldeas tienen nombre.
 Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la aldea viva (registro de noticias, ficha del aldeano, pregonero, periódico...) va después.
 1. Marc prueba los proveedores en el juego (lista en el mensaje del 13 dic).
-2. Con los empleados, todos los sistemas de la tabla de la fase 1 tienen ya su versión en el juego; quedan lo visual (aldeanos que andan, carretero) y el edificio generado de las oficinas (`DESIGN.md` 4.11). Decide Marc qué va ahora.
+2. Pedidos por Marc el 13 dic para después (`DESIGN.md` 5): mojones que pintan el terreno en verde o rojo, y un libro guía de trámites y conceptos.
+3. Con los empleados y la casa de las oficinas, la fase 1 está en el juego salvo lo visual (aldeanos que andan, carretero). Propuesta: una partida entera en el simulador (sección 3 de punta a punta) cuando Marc haya probado lo de ahora. Decide Marc.
 
 ## Pendiente de Marc
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.1 (autoconsumo), 4.2b, 4.4 (caducidad), 4.5 (banco), 4.8 (proveedores), 4.9 (libro de caja), 4.10 (empleados), 4.6 y 4.7 (ayuntamiento y terreno), 3 (gestoría) 4.4 (la tienda en el juego, caja por escrito), 4.1 (los demás oficios), 1 (sin compatibilidad con MCA: competencia, vanilla+) y 5 (ideas de aldea viva), 3 (la gestoría en el juego) y 4.1 (herreros recortados), 4.5 (el banco en el juego: carta, libreta nueva, recibos solo de la cuenta), 4.6 y 4.7 (el ayuntamiento y el terreno en el juego: alcalde, puesto donde el mostrador, sin protección; los trámites del terreno por la gestoría), 4.8 (los proveedores en el juego: almacén lleno, proveedor que desaparece).
+- Actualizar la nota de Obsidian con `DESIGN.md` 4.11 (la casa de las oficinas: una, con las tres mesas, en todas las aldeas menos las zombi).
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.4 (el día de la aldea: se viven todos los días perdidos, la campana cargada basta si hay empresa, almacenes descargados).
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.2b (reputación y gasto, trato justo hasta x1,25).
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.10 (los empleados en el juego y las dos propuestas del libro de caja).
@@ -111,6 +115,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-13**: la casa de las oficinas en las aldeas (una por aldea, no en las zombi), plantilla generada por `tools/office_building.py`, primeros mixins del mod; 2 pruebas de juego nuevas (14 en total). Claude Code.
 - **2026-12-13**: el día de la aldea sin el tope de 7 días, con la campana cargada si hay empresa, y almacenes de mostradores descargados al día al volver; 3 pruebas de juego nuevas (12 en total). Claude Code.
 - **2026-12-13**: empleados y libro de caja en el juego (personal en la gestoría, sueldos, recaudador hasta la mesa del banquero, contable, libro como objeto); 3 pruebas de juego nuevas y una del núcleo; el libro cuenta el día que se va el contable. 147 pruebas del núcleo y 9 de juego en verde. Claude Code.
 - **2026-12-13**: interfaces nuevas de banco, gestoría con proveedores y ayuntamiento con plano; vista previa con capturas en 3 idiomas y 3 escalas. 140 pruebas del núcleo y 6 de juego en verde. Claude Code.

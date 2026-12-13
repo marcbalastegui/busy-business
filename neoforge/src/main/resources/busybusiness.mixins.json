@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.marcbalastegui.busybusiness.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "JigsawPlacerMixin",
+    "TemplatePoolAccess"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

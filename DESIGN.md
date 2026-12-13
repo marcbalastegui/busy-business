@@ -247,6 +247,12 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 
 ### 4.11 En el mundo
 - Banco, gestoría y ayuntamiento: **edificio pequeño generado** en las aldeas con su aldeano y su bloque de trabajo dentro, **y** el bloque de trabajo suelto para montarlo uno mismo (funciona en mundos ya empezados y en aldeas de otros mods).
+- **Decidido por Marc el 13 dic**: **un solo edificio** con las tres mesas (gestoría, ayuntamiento y banco), **una sola versión** para todos los tipos de aldea y en **todas las aldeas**.
+  - Hecho así (13 dic): casa de 9×9 con cimientos de piedra, paredes de roble, tejado de abeto a dos aguas, las tres mesas al fondo con estanterías entre ellas y alfombra roja hasta la del ayuntamiento. Dentro hay un gestor, un alcalde y un banquero, ya con su oficio, que cogen su mesa.
+  - Aparece **una vez en cada aldea**, cerca de la plaza: es lo primero que se intenta en cada parcela de casa hasta que se pone, y nunca dos veces.
+  - **Las aldeas zombi (abandonadas) no lo tienen**: allí no trabaja nadie (propuesta de Claude, confirmada por Marc el 13 dic).
+  - Solo sale en las aldeas que se generan a partir de ahora: en zonas ya exploradas hay que poner las mesas a mano.
+  - Los tres aldeanos salen con la ropa de las llanuras en cualquier aldea (una sola versión).
 
 ## 5. Ideas aprobadas para más adelante
 
@@ -261,6 +267,10 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
   - **Periódico** con las noticias que pasan en la aldea.
   - **Correo entre aldeanos y paquetería**, con tecnología antigua (o con Create, por ver).
   - **Fiestas en la plaza**: en época de fiestas se monta un escenario de época, tocan músicos y los aldeanos bailan y beben.
+
+- **Pedidos por Marc el 13 dic para más adelante** (sin detallar):
+  - **Mojones que marcan el terreno**: el rectángulo que se va a usar se ve en verde; en rojo si hay un obstáculo (cama, bloque de trabajo, campana, terreno de otro) o si no llega al tamaño mínimo.
+  - **Un libro guía**: un objeto con la explicación completa de cada trámite y de cada concepto (licencia, recibo, recargo, hipoteca, preaviso...).
 
 ## 6. Preguntas abiertas
 - Todas las **cifras**.

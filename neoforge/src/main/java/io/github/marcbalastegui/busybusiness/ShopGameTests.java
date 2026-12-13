@@ -564,6 +564,99 @@ public final class ShopGameTests {
         helper.succeed();
     }
 
+    /** A village of this type, worked out (not placed) around a chunk far from the tests. */
+    private static net.minecraft.world.level.levelgen.structure.StructureStart village(
+            net.minecraft.server.level.ServerLevel level,
+            net.minecraft.resources.ResourceKey<net.minecraft.world.level.levelgen.structure.Structure> type,
+            net.minecraft.world.level.ChunkPos chunk) {
+        var structure = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE)
+                .getOrThrow(type);
+        var generator = level.getChunkSource().getGenerator();
+        return structure.generate(level.registryAccess(), generator, generator.getBiomeSource(),
+                level.getChunkSource().randomState(), level.getStructureManager(), level.getSeed(), chunk, 0, level,
+                biome -> true);
+    }
+
+    private static java.util.List<net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece> offices(
+            net.minecraft.world.level.levelgen.structure.StructureStart start) {
+        return start.getPieces().stream()
+                .filter(p -> p instanceof net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece pe
+                        && io.github.marcbalastegui.busybusiness.world.OfficeBuilding.isOffice(pe.getElement()))
+                .map(p -> (net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece) p).toList();
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_13")
+    public static void everyVillageHasOneOffice(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var types = java.util.List.of(net.minecraft.world.level.levelgen.structure.BuiltinStructures.VILLAGE_PLAINS,
+                net.minecraft.world.level.levelgen.structure.BuiltinStructures.VILLAGE_DESERT,
+                net.minecraft.world.level.levelgen.structure.BuiltinStructures.VILLAGE_SAVANNA,
+                net.minecraft.world.level.levelgen.structure.BuiltinStructures.VILLAGE_TAIGA,
+                net.minecraft.world.level.levelgen.structure.BuiltinStructures.VILLAGE_SNOWY);
+        int villages = 0;
+        int withOffice = 0;
+        int abandoned = 0;
+        StringBuilder missing = new StringBuilder();
+        for (int t = 0; t < types.size(); t++) {
+            for (int i = 0; i < 20; i++) {
+                var chunk = new net.minecraft.world.level.ChunkPos(3000 + i * 23, 3000 + t * 37);
+                var start = village(level, types.get(t), chunk);
+                if (!start.isValid()) continue;
+                int n = offices(start).size();
+                helper.assertTrue(n <= 1, "never two offices: " + n + " in " + types.get(t).location() + " " + chunk);
+                // Abandoned (zombie) villages have their own houses and no office: nobody works there.
+                boolean zombie = start.getPieces().stream().anyMatch(p -> p instanceof
+                        net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece pe
+                        && pe.getElement().toString().contains("/zombie/"));
+                if (zombie) {
+                    abandoned++;
+                    helper.assertTrue(n == 0, "no office in an abandoned village");
+                    continue;
+                }
+                villages++;
+                if (n == 1) withOffice++;
+                else missing.append(' ').append(types.get(t).location().getPath()).append(chunk);
+            }
+        }
+        helper.assertTrue(villages + abandoned >= 90, "the villages were worked out: " + (villages + abandoned));
+        helper.assertTrue(withOffice == villages,
+                withOffice + " of " + villages + " villages have an office; without:" + missing);
+        helper.succeed();
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_14")
+    public static void theOfficeComesWithItsDesksAndVillagers(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var start = village(level, net.minecraft.world.level.levelgen.structure.BuiltinStructures.VILLAGE_PLAINS,
+                new net.minecraft.world.level.ChunkPos(4000, 4000));
+        var office = offices(start);
+        helper.assertTrue(office.size() == 1, "a village with its office");
+        var box = office.get(0).getBoundingBox();
+        var generator = level.getChunkSource().getGenerator();
+        net.minecraft.world.level.ChunkPos.rangeClosed(
+                new net.minecraft.world.level.ChunkPos(box.minX() >> 4, box.minZ() >> 4),
+                new net.minecraft.world.level.ChunkPos(box.maxX() >> 4, box.maxZ() >> 4)).forEach(cp -> {
+            level.getChunk(cp.x, cp.z); // loads (or makes) the chunk
+            start.placeInChunk(level, level.structureManager(), generator, level.getRandom(),
+                    new net.minecraft.world.level.levelgen.structure.BoundingBox(cp.getMinBlockX(),
+                            level.getMinBuildHeight(), cp.getMinBlockZ(), cp.getMaxBlockX(), level.getMaxBuildHeight(),
+                            cp.getMaxBlockZ()), cp);
+        });
+        java.util.Set<Block> found = new java.util.HashSet<>();
+        BlockPos.betweenClosedStream(box).forEach(p -> found.add(level.getBlockState(p).getBlock()));
+        for (Block desk : new Block[]{ModContent.AGENCY_DESK.get(), ModContent.BANK_DESK.get(),
+                ModContent.TOWN_HALL_DESK.get()}) {
+            helper.assertTrue(found.contains(desk), "the office has the " + desk);
+        }
+        var inside = level.getEntitiesOfClass(Villager.class, net.minecraft.world.phys.AABB.of(box).inflate(1));
+        java.util.Set<VillagerProfession> trades = new java.util.HashSet<>();
+        inside.forEach(v -> trades.add(v.getVillagerData().getProfession()));
+        helper.assertTrue(trades.containsAll(java.util.List.of(ModContent.CLERK.get(), ModContent.BANKER.get(),
+                ModContent.MAYOR.get())), "a clerk, a banker and a mayor inside: " + trades);
+        inside.forEach(v -> v.discard()); // the test world is kept: no villagers left behind
+        helper.succeed();
+    }
+
     private static int countBread(StoreroomBlockEntity room) {
         int n = 0;
         for (int i = 0; i < room.getContainerSize(); i++) {
