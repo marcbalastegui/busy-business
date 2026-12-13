@@ -21,6 +21,10 @@ public final class ClientScreens {
         Minecraft.getInstance().setScreen(new AgencyScreen(p));
     }
 
+    public static void supply(io.github.marcbalastegui.busybusiness.network.SupplyPayload p) {
+        Minecraft.getInstance().setScreen(new SupplyScreen(p));
+    }
+
     public static void townHall(io.github.marcbalastegui.busybusiness.network.TownHallPayload p) {
         Minecraft.getInstance().setScreen(new TownHallScreen(p));
     }

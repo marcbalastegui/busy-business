@@ -16,7 +16,11 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
+import java.util.function.Function;
+
+import io.github.marcbalastegui.busybusiness.core.save.SupplyState;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
 
@@ -39,6 +43,19 @@ public final class Suppliers {
     /** (buyer, producer source) pairs on the register, and the day they last owed nothing (or -1). */
     private final Map<String, Integer> listedSettledSince = new LinkedHashMap<>();
     private final List<Bill> handledFailures = new ArrayList<>();
+    private Dock dock = (contract, units) -> units;
+
+    /**
+     * Where deliveries go. In the game, the shop's storerooms: what does not fit is not delivered, nor charged,
+     * nor indemnified (decided by Marc on 13 Dec). By default everything fits (simulator).
+     */
+    @FunctionalInterface
+    public interface Dock {
+        /** Puts up to {@code units} of the contract's good away and returns how many fitted. */
+        int take(SupplyContract contract, int units);
+    }
+
+    public void setDock(Dock dock) { this.dock = dock; }
 
     public Suppliers(Village village, Catalog catalog, Bank bank, DefaulterRegistry registry, Location location,
                      SupplyTuning tuning) {
@@ -161,6 +178,7 @@ public final class Suppliers {
         for (SupplyContract c : contracts) {
             payProducer(c, today, notices);
             followBills(c, today, notices);
+            if (producerGone(c, today, notices)) continue;
             deliver(c, today, random, notices);
             bill(c, today, notices);
             if (c.isRunning() && today >= c.endDay()) {
@@ -175,7 +193,9 @@ public final class Suppliers {
     /** Bills the bank has charged: the money goes to the producer (DESIGN.md 4.8: work and money for the village). */
     private void payProducer(SupplyContract c, int today, List<SupplyNotice> notices) {
         for (Bill b : c.newlyPaidBills()) {
-            village.payVillager(c.producer(), b.amountDue());
+            // A producer who is gone cannot be paid: the money stays in the village, in the treasury.
+            if (village.villager(c.producer()).isPresent()) village.payVillager(c.producer(), b.amountDue());
+            else village.addToTreasury(b.amountDue());
             notices.add(new SupplyNotice(today, SupplyNotice.Kind.PAID, c.id(), b.amountDue()));
         }
     }
@@ -202,15 +222,39 @@ public final class Suppliers {
         }
     }
 
+    /**
+     * A producer who died, left or changed trade ends the contract without cost (decided by Marc on 13 Dec): what
+     * was delivered is billed, and that is all.
+     */
+    private boolean producerGone(SupplyContract c, int today, List<SupplyNotice> notices) {
+        if (!c.isRunning()) return false;
+        Optional<Villager> v = village.villager(c.producer());
+        if (v.isPresent() && catalog.production(v.get().profession().id(), c.goodId()) > 0) return false;
+        long due = c.takeAccrued();
+        if (due > 0) {
+            Bill bill = bank.addBill(c.buyer(), source(c.producer()), Concept.of("supply.entry.bill", c.goodId()),
+                    due, today + 1);
+            c.addBill(bill);
+            notices.add(new SupplyNotice(today, SupplyNotice.Kind.BILLED, c.id(), due));
+        }
+        c.setStatus(SupplyContract.Status.ENDED);
+        notices.add(new SupplyNotice(today, SupplyNotice.Kind.PRODUCER_GONE, c.id(), 0));
+        return true;
+    }
+
     private void deliver(SupplyContract c, int today, RandomGenerator random, List<SupplyNotice> notices) {
         if (c.status() != SupplyContract.Status.ACTIVE || today <= c.startDay() || today > c.endDay()) return;
         long price = wholesalePrice(c.goodId());
         if (random.nextDouble() < reliability(c.producer())) {
             int units = c.produceDay();
             if (units > 0) {
-                c.shop().stock(c.goodId(), units);
-                c.recordDelivery(units, units * price);
-                notices.add(new SupplyNotice(today, SupplyNotice.Kind.DELIVERED, c.id(), units));
+                int fitted = Math.max(0, Math.min(units, dock.take(c, units)));
+                if (fitted > 0) {
+                    c.shop().stock(c.goodId(), fitted);
+                    c.recordDelivery(fitted, fitted * price);
+                    notices.add(new SupplyNotice(today, SupplyNotice.Kind.DELIVERED, c.id(), fitted));
+                }
+                if (fitted < units) notices.add(new SupplyNotice(today, SupplyNotice.Kind.NO_ROOM, c.id(), units - fitted));
             }
         } else {
             // The day's work is lost; the indemnity is on what was due that day.
@@ -251,6 +295,33 @@ public final class Suppliers {
                 it.remove();
             }
         }
+    }
+
+    // ---------------------------------------------------------------- saving
+
+    public SupplyState snapshot() {
+        Map<String, Double> rel = new LinkedHashMap<>();
+        reliability.forEach((id, r) -> rel.put(id.toString(), r));
+        return new SupplyState(contracts.stream().map(SupplyContract::snapshot).toList(), rel,
+                new LinkedHashMap<>(listedSettledSince), handledFailures.stream().map(Bill::id).toList());
+    }
+
+    /**
+     * Replaces the contracts with saved ones (restore the bank first: bills are found there by id). Contracts
+     * whose shop is gone are dropped.
+     */
+    public void restore(SupplyState s, Function<UUID, Shop> shopById) {
+        contracts.clear();
+        reliability.clear();
+        listedSettledSince.clear();
+        handledFailures.clear();
+        for (SupplyState.ContractState c : s.contracts()) {
+            Shop shop = shopById.apply(c.shop());
+            if (shop != null) contracts.add(SupplyContract.restore(c, shop, bank::bill));
+        }
+        if (s.reliability() != null) s.reliability().forEach((id, r) -> reliability.put(UUID.fromString(id), r));
+        if (s.listedSettledSince() != null) listedSettledSince.putAll(s.listedSettledSince());
+        if (s.handledFailures() != null) s.handledFailures().forEach(id -> bank.bill(id).ifPresent(handledFailures::add));
     }
 
     private static String key(UUID buyer, UUID producer) {

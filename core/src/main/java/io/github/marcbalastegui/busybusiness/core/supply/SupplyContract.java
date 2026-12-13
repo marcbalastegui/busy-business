@@ -6,7 +6,11 @@ import io.github.marcbalastegui.busybusiness.core.shop.Shop;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+
+import io.github.marcbalastegui.busybusiness.core.save.SupplyState;
 
 /**
  * A supply contract on sealed paper (DESIGN.md 4.8): one producer, one good, a daily quantity, a term.
@@ -17,7 +21,7 @@ import java.util.UUID;
 public final class SupplyContract {
     /**
      * ACTIVE: delivering. SUSPENDED: a bill is unpaid, no deliveries until it is paid.
-     * ENDED: term (or notice) over. RESCINDED_UNPAID: a bill failed for good.
+     * ENDED: term (or notice) over, or the producer is gone. RESCINDED_UNPAID: a bill failed for good.
      */
     public enum Status { ACTIVE, SUSPENDED, ENDED, RESCINDED_UNPAID }
 
@@ -107,6 +111,29 @@ public final class SupplyContract {
     }
 
     void addBill(Bill bill) { bills.add(bill); }
+
+    // ---------------------------------------------------------------- saving
+
+    SupplyState.ContractState snapshot() {
+        return new SupplyState.ContractState(id, buyer, shop.id(), producer, goodId, dailyUnits, buildUp, startDay,
+                endDay, status.name(), noticeGiven, accruedValue, accruedIndemnity, delivered, missed,
+                bills.stream().map(Bill::id).toList(), paidToProducer.stream().map(Bill::id).toList());
+    }
+
+    static SupplyContract restore(SupplyState.ContractState s, Shop shop, Function<UUID, Optional<Bill>> bill) {
+        SupplyContract c = new SupplyContract(s.id(), s.buyer(), shop, s.producer(), s.goodId(), s.dailyUnits(),
+                s.startDay(), s.endDay());
+        c.buildUp = s.buildUp();
+        c.status = Status.valueOf(s.status());
+        c.noticeGiven = s.noticeGiven();
+        c.accruedValue = s.accruedValue();
+        c.accruedIndemnity = s.accruedIndemnity();
+        c.delivered = s.delivered();
+        c.missed = s.missed();
+        s.bills().forEach(id -> bill.apply(id).ifPresent(c.bills::add));
+        s.paidToProducer().forEach(id -> bill.apply(id).ifPresent(c.paidToProducer::add));
+        return c;
+    }
 
     /** Bills already paid but not yet passed on to the producer's purse. */
     List<Bill> newlyPaidBills() {

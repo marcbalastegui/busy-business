@@ -7,6 +7,7 @@ import io.github.marcbalastegui.busybusiness.world.AgencyService;
 import io.github.marcbalastegui.busybusiness.world.BankService;
 import io.github.marcbalastegui.busybusiness.world.ShopService;
 import io.github.marcbalastegui.busybusiness.world.ShopWorld;
+import io.github.marcbalastegui.busybusiness.world.SupplyService;
 import io.github.marcbalastegui.busybusiness.world.TownHallService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -58,7 +59,7 @@ public final class ShopGameTests {
                 && e.agency.companyOf(player.getUUID()).isPresent()).findFirst().orElseThrow();
     }
 
-    @GameTest(template = "floor")
+    @GameTest(template = "floor", batch = "busybusiness_1")
     public static void aCompanyOnAStallSellsBread(GameTestHelper helper) {
         var level = helper.getLevel();
         freshVillage(helper, 4, 4);
@@ -106,7 +107,7 @@ public final class ShopGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "floor")
+    @GameTest(template = "floor", batch = "busybusiness_2")
     public static void theBankOpensAnAccountTakesMoneyLendsAndSavesIt(GameTestHelper helper) {
         var level = helper.getLevel();
         freshVillage(helper, 4, 4);
@@ -161,7 +162,7 @@ public final class ShopGameTests {
     }
 
 
-    @GameTest(template = "floor")
+    @GameTest(template = "floor", batch = "busybusiness_3")
     public static void landIsBoughtBetweenBoundaryStonesAndBacksAMortgage(GameTestHelper helper) {
         var level = helper.getLevel();
         freshVillage(helper, 8, 8);
@@ -213,7 +214,7 @@ public final class ShopGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "floor")
+    @GameTest(template = "floor", batch = "busybusiness_4")
     public static void withoutAClerkTheTownHallDoesThePapersSlowly(GameTestHelper helper) {
         var level = helper.getLevel();
         freshVillage(helper, 4, 4);
@@ -244,7 +245,56 @@ public final class ShopGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "floor")
+    @GameTest(template = "floor", batch = "busybusiness_5")
+    public static void aFarmerDeliversBreadToTheStoreroomEveryMorning(GameTestHelper helper) {
+        var level = helper.getLevel();
+        freshVillage(helper, 4, 4);
+        for (int i = 0; i < 4; i++) villager(helper, 5 + i % 3, 6 + i / 3, null);
+        Villager farmer = villager(helper, 7, 7, VillagerProfession.FARMER);
+        Villager clerk = villager(helper, 7, 2, ModContent.CLERK.get());
+        Villager banker = villager(helper, 1, 7, ModContent.BANKER.get());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos counter = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.setBlock(1, 1, 1, ModContent.COUNTER.get());
+        helper.setBlock(2, 1, 1, ModContent.STOREROOM.get());
+        StoreroomBlockEntity room = helper.getBlockEntity(new BlockPos(2, 1, 1));
+        ShopService.registerCounter(level, counter, player.getUUID(), "Tester", null);
+        helper.assertTrue(AgencyService.register(level, clerk, player.getUUID(), name("Horno"), "food").ok(), "company");
+        helper.assertTrue(BankService.openAccount(level, banker, player).ok(), "account");
+        player.getInventory().add(new ItemStack(Items.EMERALD, 30));
+        helper.assertTrue(BankService.deposit(level, banker, player, 30).ok(), "money in");
+
+        ShopWorld world = ShopWorld.get(level);
+        var v = villageOf(world, player);
+        v.suppliers.setReliability(farmer.getUUID(), 1.0);
+        helper.assertTrue(!SupplyService.sign(level, clerk, player, farmer.getUUID(), "minecraft:bread", counter, 50, 1)
+                .ok(), "a farmer cannot promise 50 loaves a day");
+        var signed = SupplyService.sign(level, clerk, player, farmer.getUUID(), "minecraft:bread", counter, 3, 2);
+        helper.assertTrue(signed.ok(), "3 loaves a day for 2 weeks: " + signed.message().getString());
+        helper.assertTrue(player.getInventory().items.stream().anyMatch(st -> st.is(ModContent.SUPPLY_CONTRACT.get())),
+                "the player gets the paper copy");
+        var contract = v.suppliers.contracts().stream().filter(c -> c.producer().equals(farmer.getUUID()))
+                .findFirst().orElseThrow();
+
+        ShopService.liveDays(level, world, v, 2, 0.0); // signed today: the first loaves come tomorrow
+        helper.assertTrue(room.getItem(0).is(Items.BREAD) && room.getItem(0).getCount() == 3,
+                "3 loaves in the storeroom, not " + room.getItem(0));
+        helper.assertTrue(!world.shops().get(counter).supplyNotes.isEmpty(), "the counter tells what came");
+
+        for (int i = 0; i < room.getContainerSize(); i++) room.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+        int before = contract.delivered();
+        ShopService.liveDays(level, world, v, 1, 0.0);
+        helper.assertTrue(contract.delivered() == before, "a full storeroom takes nothing in");
+
+        ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+        helper.assertTrue(back.villages().get(v.bell).suppliers.snapshot().equals(v.suppliers.snapshot()),
+                "the contracts survive a save");
+        helper.assertTrue(SupplyService.giveNotice(level, clerk, player, contract.id().toString()).ok(), "notice");
+        helper.assertTrue(contract.noticeGiven(), "with notice");
+        helper.succeed();
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_6")
     public static void theDesksAreJobSites(GameTestHelper helper) {
         Block[] desks = {ModContent.AGENCY_DESK.get(), ModContent.BANK_DESK.get(), ModContent.TOWN_HALL_DESK.get()};
         VillagerProfession[] trades = {ModContent.CLERK.get(), ModContent.BANKER.get(), ModContent.MAYOR.get()};

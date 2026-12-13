@@ -329,6 +329,7 @@ public final class BankService {
     }
 
     private static Object conceptArg(String arg) {
+        if (arg.contains(":")) return PageData.goodName(arg); // a good, as in "supplier: bread"
         if (arg.contains(".")) return Component.translatable("busybusiness.concept.name." + arg);
         if (BusyBusiness.CATALOG.goods().stream().map(Good::sector).anyMatch(arg::equals)) {
             return Component.translatable("busybusiness.sector." + arg);

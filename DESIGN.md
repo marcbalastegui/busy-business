@@ -176,7 +176,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 - **Mojón**: bloque con receta. Uno en cada esquina; el alcalde encuentra el rectángulo y dice zona, precio e impuesto. No se puede comprar si un lado mide menos de 5 o más de 16, si pisa terreno de otro o si dentro hay una cama, un bloque de trabajo o la campana. Los mojones son solo marcas: romper uno no quita la parcela.
 - **Sin protección en la fase 1** (decidido por Marc): cualquiera puede construir y romper en tu terreno.
 - **El mostrador solo vende en suelo propio o alquilado**: fuera de él, la pantalla lo dice y no vende. Las tiendas de antes de la gestoría dejan de vender.
-- **Los trámites del terreno van por la gestoría de la aldea** (propuesta de Claude, a confirmar por Marc): se piden desde el alcalde, pero los hace el gestor (al momento y con su comisión) o, si no hay gestor, el propio ayuntamiento (2 días y comisión un 50 % más cara). Todo se paga desde la cuenta del banco.
+- **Los trámites del terreno van por la gestoría de la aldea** (propuesta de Claude, confirmada por Marc el 13 dic): se piden desde el alcalde, pero los hace el gestor (al momento y con su comisión) o, si no hay gestor, el propio ayuntamiento (2 días y comisión un 50 % más cara). Todo se paga desde la cuenta del banco.
 - **El ayuntamiento como gestoría**: donde no hay gestor, el alcalde da de alta empresas y licencias, sin carta de presentación.
 - **Hipoteca** en el banco sobre cada parcela comprada que no respalde ya un préstamo. Si el banco embarga, la parcela vuelve al ayuntamiento y la tienda cierra; un préstamo sin garantía embargado se lleva el terreno donde están tus tiendas.
 
@@ -196,6 +196,14 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 - **Pago** con un recibo domiciliado cada 7 días (y el último día). El dinero va a la bolsa del productor, menos el impuesto vecinal.
 - **Impago**: recibo impagado, el productor deja de servir hasta que se pague. Recibo fallido, contrato rescindido, deuda apuntada y entrada en el registro de morosos (los bancos se enteran con el retraso por distancia). No firma otro contrato hasta cobrar. La deuda se paga desde el banco; se sale del registro 14 días después.
 - **Rescindir**: el comprador, con 7 días de preaviso y sin coste. El productor, solo por impago.
+
+**Los proveedores en el juego** (plan propuesto por Claude y aprobado por Marc el 13 dic; cifras provisionales):
+- **Se firma en la gestoría** (botón "Proveedores"), o con el alcalde donde no hay gestor (2 días, comisión cara). Se ve cada aldeano que produce algo de tus sectores, lo que le sobra al día y el precio de hoy. Eliges producto, mostrador, cantidad diaria y semanas (de 1 a 52).
+- **El contrato es para un mostrador concreto**: el género llega a sus almacenes.
+- **Copia en papel**: un objeto "Contrato de suministro" con los términos. Solo es tu copia: perderlo no cambia nada. El preaviso se da en la gestoría.
+- **Almacén lleno** (decidido por Marc): lo que no cabe no se entrega, ni se cobra, ni se indemniza. El mostrador lo avisa.
+- **Proveedor que muere, se va o cambia de oficio** (decidido por Marc): el contrato termina sin coste; se cobra lo ya entregado y ese dinero va a la tesorería.
+- **El carretero que se ve llegar**, con lo visual al final. De momento el género aparece en el almacén al amanecer y la pantalla del mostrador cuenta lo que hicieron los proveedores.
 
 ### 4.9 Libro de caja
 - Objeto: un libro de contabilidad con **una página por día** (al anochecer) y un **resumen semanal**.

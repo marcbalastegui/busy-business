@@ -67,6 +67,10 @@ public final class AgencyScreen extends Screen {
                         data.clerk(), name.getValue(), sector));
             }).bounds(cx - 80, y, 160, 20).build());
         } else {
+            addRenderableWidget(Button.builder(Component.translatable("busybusiness.supply.open"), b ->
+                    PacketDistributor.sendToServer(io.github.marcbalastegui.busybusiness.network.SupplyActionPayload
+                            .open(data.clerk()))).bounds(cx - 110, y, 220, 20).build());
+            y += 24;
             for (String s : data.addableSectors()) {
                 addRenderableWidget(Button.builder(Component.translatable("busybusiness.agency.add_sector",
                         Component.translatable("busybusiness.sector." + s),

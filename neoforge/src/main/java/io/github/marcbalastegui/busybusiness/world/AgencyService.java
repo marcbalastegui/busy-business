@@ -100,7 +100,7 @@ public final class AgencyService {
             Map<UUID, Shop> shops = new HashMap<>();
             world.shops.values().stream().filter(s -> s.shop != null).forEach(s -> shops.put(s.shop.id(), s.shop));
             v.agency.snapshot().forEach(c -> fresh.restore(c, shops::get));
-            fresh.restorePending(v.agency.pendingSnapshot());
+            fresh.restorePending(v.agency.pendingSnapshot(), shops::get);
         }
         v.agency = fresh;
         v.clerk = clerk;

@@ -18,6 +18,7 @@
 - **La gestoría en el juego** (`neoforge/`, `DESIGN.md` 3): mesa de gestoría con receta, oficio de gestor (textura provisional), pantalla de la gestoría con alta, licencias, subvención, hoja de trámites y añadir sector. Las tiendas pertenecen ahora a la empresa del jugador en esa aldea. Empresas y nombres se guardan con el mundo. Herreros recortados a carbón 2 y hierro 0,5. 133 pruebas del núcleo y 2 de juego, todas en verde.
 - **El banco en el juego** (`neoforge/`, `DESIGN.md` 4.5): mesa del banquero con receta, oficio de banquero, cuenta de la empresa con libreta (objeto) y carta de presentación (objeto), ingresar, sacar, préstamo sin garantía y devolución, libreta nueva. La subvención y las licencias ya se cobran; añadir sector funciona. Banco, recibos, registro de morosos y lo que cobra el ayuntamiento se guardan con el mundo. 134 pruebas del núcleo y 3 de juego, todas en verde.
 - **El ayuntamiento y el terreno en el juego** (`neoforge/`, `DESIGN.md` 4.6 y 4.7): mesa del ayuntamiento con receta y oficio de alcalde; mojones; puestos donde está el mostrador; compra de parcelas entre cuatro mojones (sin camas, bloques de trabajo ni campana dentro); dejar puesto y revender; el mostrador solo vende en suelo propio o alquilado; hipoteca en el banco; embargos al amanecer; el ayuntamiento como gestoría donde no hay gestor (trámites en 2 días, guardados con el mundo). En el núcleo, puesto en el sitio que se pide y guardado del terreno y de los trámites pendientes. 136 pruebas del núcleo y 5 de juego, todas en verde.
+- **Los proveedores en el juego** (`neoforge/`, `DESIGN.md` 4.8): botón "Proveedores" en la gestoría (y en el alcalde que hace de gestoría); firmar con un aldeano para un mostrador; copia en papel del contrato; entrega al amanecer en los almacenes (lo que no cabe no se entrega ni se cobra); notas de los proveedores en la pantalla del mostrador; preaviso; recibos en la libreta; todo se guarda con el mundo. En el núcleo, guardado de los contratos, almacén lleno y proveedor que desaparece. 140 pruebas del núcleo y 6 de juego (cada una en su tanda, para que las aldeas de prueba no se cuenten los aldeanos entre sí), todas en verde.
 - Todas las cifras (`DefaultCatalog`, `Tuning`, `BankTuning`, `SupplyTuning`) son **provisionales**.
 
 ## Comandos (PowerShell, en la carpeta del repo)
@@ -76,22 +77,24 @@ Ya están en `assets/busybusiness/textures/`.
 - **Conectado con el terreno (13 dic)**: mojón (`boundary_stone_*`), como un poste de 8×12 píxeles.
 - **Conectada (13 dic, Daemon)**: mesa del ayuntamiento. Su modelo usaba texturas de Minecraft (atril y roble oscuro); ahora usa `town_hall_desk_top`, `_side` y `_bottom`. La ropa del alcalde (`mayor.png`) ya es la definitiva.
 - **Versión 2 de todas las texturas (13 dic, Daemon)**: rehechas siguiendo Farmer's Delight, Abnormals y los bloques nuevos de vanilla (marcos de la misma madera, biselado, materiales recoloreados de vanilla, sombras de lo que está encima). Hoja en `art/borradores/texturas_v2.png`. El mojón está dibujado para la ventana de su modelo (x 4..11, y 4..15).
-- **Con sus pasos**: `licence`, `supply_contract`, `cash_book`.
+- **Conectado con los proveedores (13 dic)**: `supply_contract`.
+- **Con sus pasos**: `licence`, `cash_book`.
 - Ropa de gestor y banquero: Marc tiene que comprobarla en el juego (se hizo sobre el mapa UV sin verla en 3D).
 - Todas son **borradores**: Marc las retocará en Aseprite.
 
 ## Siguiente paso
 Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la aldea viva (registro de noticias, ficha del aldeano, pregonero, periódico...) va después.
-1. Marc prueba el ayuntamiento y el terreno en el juego (lista en el mensaje del 13 dic) y confirma que los trámites del terreno vayan por la gestoría.
-2. Paso 4 de la fase 1 en el juego: proveedores (contratos con aldeanos). Luego empleados y el libro de caja como objeto.
+1. Marc prueba los proveedores en el juego (lista en el mensaje del 13 dic).
+2. Paso 5 de la fase 1 en el juego: empleados (dependiente, recaudador, contable). Luego el libro de caja como objeto.
 3. Llevar al juego el siguiente sistema: la gestoría (alta y licencia), el banco (cuenta y libreta) o los proveedores. Decide Marc.
 
 ## Pendiente de Marc
-- Actualizar la nota de Obsidian con `DESIGN.md` 4.1 (autoconsumo), 4.2b, 4.4 (caducidad), 4.5 (banco), 4.8 (proveedores), 4.9 (libro de caja), 4.10 (empleados), 4.6 y 4.7 (ayuntamiento y terreno), 3 (gestoría) 4.4 (la tienda en el juego, caja por escrito), 4.1 (los demás oficios), 1 (sin compatibilidad con MCA: competencia, vanilla+) y 5 (ideas de aldea viva), 3 (la gestoría en el juego) y 4.1 (herreros recortados), 4.5 (el banco en el juego: carta, libreta nueva, recibos solo de la cuenta), 4.6 y 4.7 (el ayuntamiento y el terreno en el juego: alcalde, puesto donde el mostrador, sin protección).
+- Actualizar la nota de Obsidian con `DESIGN.md` 4.1 (autoconsumo), 4.2b, 4.4 (caducidad), 4.5 (banco), 4.8 (proveedores), 4.9 (libro de caja), 4.10 (empleados), 4.6 y 4.7 (ayuntamiento y terreno), 3 (gestoría) 4.4 (la tienda en el juego, caja por escrito), 4.1 (los demás oficios), 1 (sin compatibilidad con MCA: competencia, vanilla+) y 5 (ideas de aldea viva), 3 (la gestoría en el juego) y 4.1 (herreros recortados), 4.5 (el banco en el juego: carta, libreta nueva, recibos solo de la cuenta), 4.6 y 4.7 (el ayuntamiento y el terreno en el juego: alcalde, puesto donde el mostrador, sin protección; los trámites del terreno por la gestoría), 4.8 (los proveedores en el juego: almacén lleno, proveedor que desaparece).
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.2b (reputación y gasto, trato justo hasta x1,25).
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-13**: los proveedores en el juego (firma en la gestoría, entrega en el almacén, copia del contrato, preaviso); 6 pruebas de juego. Claude Code.
 - **2026-12-13**: el ayuntamiento y el terreno en el juego (alcalde, mojones, puestos, parcelas, hipoteca, embargos, ayuntamiento como gestoría); 5 pruebas de juego. Claude Code.
 - **2026-12-13**: el banco en el juego (banquero, cuenta, libreta, carta de presentación, préstamos); guardado del banco, del registro de morosos y de los recibos en el núcleo; prueba de juego del banco. Claude Code.
 - **2026-12-13**: conectadas las texturas de mostrador, almacén, caja (con frente orientado) y pizarra (panel fino). Claude Code.

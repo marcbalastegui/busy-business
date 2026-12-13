@@ -29,6 +29,10 @@ public record SupplyNotice(int day, Kind kind, UUID contract, long amount) {
         /** The buyer paid the debt some days ago and is off the register. */
         REGISTER_CLEARED,
         /** The contract reached its end (or the end of the notice). */
-        ENDED
+        ENDED,
+        /** There was no room in the storeroom: these units were not delivered, nor charged (amount: units). */
+        NO_ROOM,
+        /** The producer died, left or changed trade: the contract ends without cost. */
+        PRODUCER_GONE
     }
 }

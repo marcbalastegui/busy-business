@@ -37,6 +37,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import io.github.marcbalastegui.busybusiness.core.bank.Loan;
 import io.github.marcbalastegui.busybusiness.core.bank.Notice;
 import io.github.marcbalastegui.busybusiness.core.land.Plot;
+import io.github.marcbalastegui.busybusiness.core.supply.SupplyNotice;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -237,6 +238,11 @@ public final class ShopService {
             lines.add(Component.empty());
             if (entry.lastPage == null) lines.add(Component.translatable("busybusiness.counter.no_page"));
             else lines.addAll(entry.lastPage.lines());
+            if (!entry.supplyNotes.isEmpty()) {
+                lines.add(Component.empty());
+                lines.add(Component.translatable("busybusiness.supply.notes_title"));
+                lines.addAll(entry.supplyNotes);
+            }
         }
         Optional<Company> company = companyOf(world, entry);
         Component title = entry.customName != null ? Component.literal(entry.customName)
@@ -396,6 +402,28 @@ public final class ShopService {
         }
     }
 
+    /** Puts up to {@code units} of {@code like} into these slots (a copy of the storerooms): returns how many fit. */
+    static int fit(List<ItemStack> slots, ItemStack like, int units) {
+        int left = units;
+        for (int pass = 0; pass < 2 && left > 0; pass++) {
+            for (int i = 0; i < slots.size() && left > 0; i++) {
+                ItemStack slot = slots.get(i);
+                if (pass == 0 && !slot.isEmpty() && ItemStack.isSameItemSameComponents(slot, like)) {
+                    int add = Math.min(left, slot.getMaxStackSize() - slot.getCount());
+                    if (add > 0) {
+                        slot.grow(add);
+                        left -= add;
+                    }
+                } else if (pass == 1 && slot.isEmpty()) {
+                    int add = Math.min(left, like.getMaxStackSize());
+                    slots.set(i, like.copyWithCount(add));
+                    left -= add;
+                }
+            }
+        }
+        return units - left;
+    }
+
     /** Evening: what was sold or went bad leaves the storerooms. */
     private static void writeStorerooms(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry entry) {
         List<StoreroomBlockEntity> rooms = storerooms(level, world, entry);
@@ -412,6 +440,24 @@ public final class ShopService {
                 }
                 s.setChanged();
             }
+        }
+        // What the suppliers delivered comes in (the books say more than the storerooms hold).
+        Set<String> goods = new HashSet<>(entry.shop.storedGoods());
+        for (String g : goods) {
+            int missing = entry.shop.stockOf(g) - physical.getOrDefault(g, 0);
+            if (missing <= 0) continue;
+            ItemStack like = new ItemStack(item(g));
+            for (StoreroomBlockEntity s : rooms) {
+                List<ItemStack> slots = new ArrayList<>();
+                for (int i = 0; i < s.getContainerSize(); i++) slots.add(s.getItem(i).copy());
+                int put = fit(slots, like, missing);
+                if (put == 0) continue;
+                for (int i = 0; i < s.getContainerSize(); i++) s.setItem(i, slots.get(i));
+                s.setChanged();
+                missing -= put;
+                if (missing == 0) break;
+            }
+            if (missing > 0) entry.shop.remove(g, missing); // should not happen: the room was counted at dawn
         }
     }
 
@@ -506,7 +552,26 @@ public final class ShopService {
         countVillagers(level, v);
         for (ShopWorld.ShopEntry s : shops) {
             if (level.isLoaded(s.counter)) readStorerooms(level, world, s);
+            s.supplyNotes.clear();
         }
+        // Deliveries go into the storerooms: what does not fit is not delivered (DESIGN.md 4.8, 13 Dec). The room
+        // is counted on a copy, and the goods are put away at the end with the rest of the books.
+        Map<Shop, ShopWorld.ShopEntry> byShop = new HashMap<>();
+        Map<ShopWorld.ShopEntry, List<ItemStack>> room = new HashMap<>();
+        for (ShopWorld.ShopEntry s : shops) {
+            byShop.put(s.shop, s);
+            if (!level.isLoaded(s.counter)) continue;
+            List<ItemStack> slots = new ArrayList<>();
+            for (StoreroomBlockEntity r : storerooms(level, world, s)) {
+                for (int i = 0; i < r.getContainerSize(); i++) slots.add(r.getItem(i).copy());
+            }
+            room.put(s, slots);
+        }
+        v.suppliers.setDock((contract, units) -> {
+            ShopWorld.ShopEntry s = byShop.get(contract.shop());
+            List<ItemStack> slots = s == null ? null : room.get(s);
+            return slots == null ? 0 : fit(slots, new ItemStack(item(contract.goodId())), units);
+        });
         for (int d = 0; d < days; d++) {
             for (ShopWorld.ShopEntry s : shops) {
                 boolean loaded = level.isLoaded(s.counter);
@@ -522,6 +587,9 @@ public final class ShopService {
             if (v.agency != null) v.agency.morning(today);
             v.townHall.morning(today);
             refreshVillageShops(level, world, v); // papers done and land lost overnight
+            List<SupplyNotice> supply = v.suppliers.morning(today,
+                    new Random(level.getSeed() ^ v.bell.asLong() * 17 ^ today * 101L));
+            SupplyService.notes(v, byShop, supply);
             v.village.simulateDay(new Random(level.getSeed() ^ v.bell.asLong() * 31 ^ v.village.day()));
             for (ShopWorld.ShopEntry s : shops) {
                 double presence = s.shop.attendance();

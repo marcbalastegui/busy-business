@@ -267,7 +267,7 @@ public final class TownHallService {
     }
 
     /** What a paper's outcome means to the player: done at once, waiting at the town hall, or why it failed. */
-    private static Result paperResult(Paper paper) {
+    static Result paperResult(Paper paper) {
         return switch (paper.status()) {
             case DONE -> new Result(true, Component.translatable("busybusiness.town_hall.paper_done",
                     paperName(paper.kind()), Money.format(paper.commission())));
@@ -278,7 +278,7 @@ public final class TownHallService {
     }
 
     /** The core's reasons (English, for the logs) as translation keys. */
-    private static String reason(String failure) {
+    static String reason(String failure) {
         String f = failure == null ? "" : failure;
         if (f.contains("No free stall")) return "busybusiness.town_hall.error.no_stall";
         if (f.contains("centre")) return "busybusiness.town_hall.error.centre";
@@ -289,6 +289,10 @@ public final class TownHallService {
         if (f.contains("backs a loan")) return "busybusiness.town_hall.pledged";
         if (f.contains("treasury")) return "busybusiness.town_hall.error.treasury";
         if (f.contains("sides")) return "busybusiness.town_hall.why.size";
+        if (f.contains("cannot supply that much")) return "busybusiness.supply.error.too_much";
+        if (f.contains("does not cover")) return "busybusiness.supply.error.sector";
+        if (f.contains("owes this producer")) return "busybusiness.supply.error.owes";
+        if (f.contains("dailyUnits")) return "busybusiness.supply.error.units";
         return "busybusiness.town_hall.error.other";
     }
 
@@ -357,7 +361,7 @@ public final class TownHallService {
         return Component.translatable("busybusiness.zone." + zone.name().toLowerCase(Locale.ROOT));
     }
 
-    private static Component paperName(Paper.Kind kind) {
+    static Component paperName(Paper.Kind kind) {
         return Component.translatable("busybusiness.paper." + kind.name().toLowerCase(Locale.ROOT));
     }
 

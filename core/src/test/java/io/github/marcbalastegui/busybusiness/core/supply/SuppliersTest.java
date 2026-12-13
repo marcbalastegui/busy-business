@@ -243,4 +243,76 @@ class SuppliersTest {
         assertFalse(registry.isListedBy(company, Suppliers.source(farmer)));
         assertTrue(village.villager(farmer).orElseThrow().purse() > 0, "the farmer got paid in the end");
     }
+
+    // ---- in the game (13 Dec): storeroom full, producer gone, saving
+
+    @Test
+    void whatDoesNotFitInTheStoreroomIsNeitherDeliveredNorCharged() {
+        bank.deposit(company, 0, Money.emeralds(100));
+        suppliers.sign(company, bakery, farmer, BREAD, 5, 1, 0);
+        suppliers.setDock((contract, units) -> 3); // room for 3 a day
+        List<SupplyNotice> n = runDays(1, 7);
+        assertEquals(21, bakery.stockOf(BREAD));
+        assertEquals(7, n.stream().filter(x -> x.kind() == SupplyNotice.Kind.NO_ROOM).count());
+        assertEquals(21 * suppliers.wholesalePrice(BREAD),
+                n.stream().filter(x -> x.kind() == SupplyNotice.Kind.BILLED).mapToLong(SupplyNotice::amount).sum());
+    }
+
+    @Test
+    void aProducerWhoIsGoneEndsTheContractWithoutCost() {
+        bank.deposit(company, 0, Money.emeralds(100));
+        SupplyContract c = suppliers.sign(company, bakery, farmer, BREAD, 2, 4, 0);
+        runDays(1, 3);
+        village.removeVillager(farmer);
+        List<SupplyNotice> n = runDays(4, 4);
+        assertEquals(SupplyContract.Status.ENDED, c.status());
+        assertTrue(n.stream().anyMatch(x -> x.kind() == SupplyNotice.Kind.PRODUCER_GONE));
+        // The three days delivered are billed, and the money goes to the treasury: the farmer is gone.
+        assertEquals(1, c.bills().size());
+        assertEquals(6 * suppliers.wholesalePrice(BREAD), c.bills().get(0).amountDue());
+        long treasury = village.treasury();
+        runDays(5, 6);
+        assertEquals(Bill.Status.PAID, c.bills().get(0).status());
+        assertEquals(treasury + 6 * suppliers.wholesalePrice(BREAD), village.treasury());
+        assertEquals(6, bakery.stockOf(BREAD));
+    }
+
+    @Test
+    void aFarmerWhoChangesTradeStopsSupplyingBread() {
+        bank.deposit(company, 0, Money.emeralds(100));
+        SupplyContract c = suppliers.sign(company, bakery, farmer, BREAD, 2, 4, 0);
+        village.removeVillager(farmer);
+        village.addVillager(new Villager(farmer, catalog.profession("minecraft:toolsmith").orElseThrow(), 0));
+        runDays(1, 1);
+        assertEquals(SupplyContract.Status.ENDED, c.status());
+        assertEquals(0, bakery.stockOf(BREAD));
+    }
+
+    @Test
+    void contractsSurviveASaveAndGoOnTheSame() {
+        bank.deposit(company, 0, Money.emeralds(100));
+        bakery.setSectors(java.util.Set.of(DefaultCatalog.FOOD, DefaultCatalog.TOOLS));
+        SupplyContract c = suppliers.sign(company, bakery, toolsmith, "minecraft:iron_hoe", 0.5, 3, 0);
+        suppliers.setReliability(toolsmith, 1.0);
+        runDays(1, 9);
+
+        Bank bank2 = new Bank(new UUID(9, 9), "Bank", new Location(0, 0), BankTuning.defaults(), registry);
+        bank2.restore(bank.snapshot());
+        Suppliers back = new Suppliers(village, catalog, bank2, registry, new Location(0, 0), supplyTuning);
+        back.restore(suppliers.snapshot(), id -> id.equals(bakery.id()) ? bakery : null);
+        assertEquals(suppliers.snapshot(), back.snapshot());
+        assertEquals(1.0, back.reliability(toolsmith), 1e-9);
+
+        Random r1 = new Random(5), r2 = new Random(5);
+        for (int d = 10; d <= 21; d++) {
+            bank.startDay(d);
+            bank2.startDay(d);
+            suppliers.morning(d, r1);
+            back.morning(d, r2);
+        }
+        SupplyContract c2 = back.contract(c.id()).orElseThrow();
+        assertEquals(c.delivered(), c2.delivered());
+        assertEquals(c.status(), c2.status());
+        assertEquals(c.bills().size(), c2.bills().size());
+    }
 }

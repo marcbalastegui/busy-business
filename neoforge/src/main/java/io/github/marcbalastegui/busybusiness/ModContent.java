@@ -90,6 +90,10 @@ public final class ModContent {
     public static final DeferredItem<BankbookItem> BANKBOOK = ITEMS.register("bankbook",
             () -> new BankbookItem(new Item.Properties().stacksTo(1)));
     /** The letter of introduction the clerk gives, for the bank (DESIGN.md 3). */
+    /** The player's copy of a supply contract (DESIGN.md 4.8): only a record, the contract is kept on the server. */
+    public static final DeferredItem<PaperItem> SUPPLY_CONTRACT = ITEMS.register("supply_contract",
+            () -> new PaperItem(new Item.Properties().stacksTo(1)));
+
     public static final DeferredItem<PaperItem> INTRODUCTION_LETTER = ITEMS.register("introduction_letter",
             () -> new PaperItem(new Item.Properties().stacksTo(1)));
 

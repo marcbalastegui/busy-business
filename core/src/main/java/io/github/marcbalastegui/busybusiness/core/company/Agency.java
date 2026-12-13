@@ -217,11 +217,18 @@ public final class Agency {
     /** Papers not done yet (only the town hall leaves them for later), to save. */
     public List<io.github.marcbalastegui.busybusiness.core.save.PendingPaperState> pendingSnapshot() {
         return pending.stream().map(p -> new io.github.marcbalastegui.busybusiness.core.save.PendingPaperState(
-                p.paper().kind().name(), p.paper().company(), p.paper().submittedDay(), p.paper().args())).toList();
+                p.paper().kind().name(), p.paper().company(), p.paper().submittedDay(), p.paper().args(),
+                p.paper().textArgs())).toList();
     }
 
-    /** Submits the saved papers again (restore the companies first). Contracts and hiring are not in the game yet. */
+    /** Submits the saved papers again (restore the companies first). Hiring is not in the game yet. */
     public void restorePending(List<io.github.marcbalastegui.busybusiness.core.save.PendingPaperState> saved) {
+        restorePending(saved, id -> null);
+    }
+
+    /** As above; contracts find their shop with {@code shopById}. */
+    public void restorePending(List<io.github.marcbalastegui.busybusiness.core.save.PendingPaperState> saved,
+                               java.util.function.Function<UUID, Shop> shopById) {
         for (var s : saved) {
             Optional<Company> c = company(s.company());
             if (c.isEmpty()) continue;
@@ -231,6 +238,13 @@ public final class Agency {
                 case STALL -> {
                     if (a.size() == 4) rentStallAt(c.get(), a.get(0), a.get(1), a.get(2), a.get(3), s.submittedDay());
                     else rentStall(c.get(), s.submittedDay());
+                }
+                case CONTRACT -> {
+                    List<String> t = s.text();
+                    if (t == null || t.size() < 3 || a.size() < 2) continue;
+                    Shop shop = shopById.apply(UUID.fromString(t.get(0)));
+                    if (shop != null) signContract(c.get(), shop, UUID.fromString(t.get(1)), t.get(2),
+                            a.get(1) / 100.0, a.get(0), s.submittedDay());
                 }
                 default -> { }
             }
@@ -245,8 +259,13 @@ public final class Agency {
                 () -> commission(Math.round(dailyUnits * 7 * suppliers.wholesalePrice(goodId)
                         * tuning.contractCommissionRate())),
                 () -> 0L,
-                () -> suppliers.sign(c.id(), shop, producer, goodId, dailyUnits, weeks, dayOf(c)));
+                () -> suppliers.sign(c.id(), shop, producer, goodId, dailyUnits, weeks, dayOf(c)),
+                List.of(weeks, (int) Math.round(dailyUnits * 100)),
+                List.of(shop.id().toString(), producer.toString(), goodId));
     }
+
+    /** The village's producers, or null if it has none to sign with. */
+    public Suppliers suppliers() { return suppliers; }
 
     /** Hire a villager for the company. */
     public Paper hire(Company c, UUID villagerId, Role role, Shop shop, long wage, int today) {
@@ -274,9 +293,15 @@ public final class Agency {
 
     private Paper submit(Company c, Paper.Kind kind, int today, Supplier<Long> commission, Supplier<Long> upfront,
                          Supplier<Object> action, List<Integer> args) {
+        return submit(c, kind, today, commission, upfront, action, args, List.of());
+    }
+
+    private Paper submit(Company c, Paper.Kind kind, int today, Supplier<Long> commission, Supplier<Long> upfront,
+                         Supplier<Object> action, List<Integer> args, List<String> textArgs) {
         int delay = this.kind == Kind.AGENCY ? 0 : tuning.townHallDelayDays();
         Paper paper = new Paper(kind, c.id(), today, today + delay);
         paper.setArgs(args);
+        paper.setTextArgs(textArgs);
         papers.add(paper);
         Runnable run = () -> run(c, paper, commission, upfront, action);
         if (delay == 0) {

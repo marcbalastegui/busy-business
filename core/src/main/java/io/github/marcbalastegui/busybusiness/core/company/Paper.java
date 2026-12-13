@@ -45,6 +45,13 @@ public final class Paper {
 
     void setArgs(java.util.List<Integer> args) { this.args = java.util.List.copyOf(args); }
 
+    private java.util.List<String> textArgs = java.util.List.of();
+
+    /** Ids a paper needs besides numbers (a contract's shop, producer and good), to save it while it waits. */
+    public java.util.List<String> textArgs() { return textArgs; }
+
+    void setTextArgs(java.util.List<String> textArgs) { this.textArgs = java.util.List.copyOf(textArgs); }
+
     void done(Object result, long commission) {
         this.status = Status.DONE;
         this.result = result;
