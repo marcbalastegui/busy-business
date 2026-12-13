@@ -22,7 +22,7 @@ import java.util.Map;
 public record PageData(int day, double presence, double reputation, Map<String, Integer> sold,
                        Map<String, Long> revenue, Map<String, Integer> spoiled,
                        Map<String, Map<String, Integer>> missed, List<Comment> comments,
-                       Map<String, Integer> leftover) {
+                       Map<String, Integer> leftover, int customers) {
     /**
      * A comment heard from customers: how they reacted to a good, how many of them, and their profession if they
      * all had the same one ("" otherwise, and in pages saved before it was kept).
@@ -54,7 +54,7 @@ public record PageData(int day, double presence, double reputation, Map<String, 
         Map<String, Integer> leftover = new LinkedHashMap<>(page.leftover());
         leftover.values().removeIf(n -> n == 0);
         return new PageData(day, presence, reputation, page.unitsSold(), page.revenueByGood(), page.spoiled(),
-                missed, comments, leftover);
+                missed, comments, leftover, page.customers());
     }
 
     static Component goodName(String goodId) {
@@ -111,6 +111,7 @@ public record PageData(int day, double presence, double reputation, Map<String, 
         }
         t.put("comments", cs);
         t.put("leftover", Nbt.ints(leftover));
+        t.putInt("customers", customers);
         return t;
     }
 
@@ -126,6 +127,7 @@ public record PageData(int day, double presence, double reputation, Map<String, 
         }
         return new PageData(t.getInt("day"), t.getDouble("presence"), t.getDouble("reputation"),
                 Nbt.ints(t.getCompound("sold")), Nbt.longs(t.getCompound("revenue")),
-                Nbt.ints(t.getCompound("spoiled")), missed, comments, Nbt.ints(t.getCompound("leftover")));
+                Nbt.ints(t.getCompound("spoiled")), missed, comments, Nbt.ints(t.getCompound("leftover")),
+                t.getInt("customers"));
     }
 }

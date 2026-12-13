@@ -211,6 +211,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 - **El carretero que se ve llegar**, con lo visual al final. De momento el género aparece en el almacén al amanecer y la pantalla del mostrador cuenta lo que hicieron los proveedores.
 
 ### 4.9 Libro de caja
+- **Decidido por Marc el 13 dic**: la página del día cuenta los **clientes**, los aldeanos distintos que pasaron por la tienda, compraran o no. El mostrador lo enseña en el ticket de ayer ("23 clientes").
 - Objeto: un libro de contabilidad con **una página por día** (al anochecer) y un **resumen semanal**.
 - **Sin contable**: solo ingresos y gastos del día.
 - **Con contable**: completo. Ventas por producto, gastos, género sobrante, dinero en caja y en banco, **lo que pidieron los clientes y no tenías**, **comentarios de clientes** ("se quejó del precio del pan") y el resumen semanal.

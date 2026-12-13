@@ -45,6 +45,8 @@ public final class ShopDayLedger {
     private final Map<String, Integer> spoiled = new LinkedHashMap<>();
     private final Map<ReactionKey, Integer> reactions = new LinkedHashMap<>();
     private Map<String, Integer> leftover = Map.of();
+    /** The villagers who came by today (bought, or asked and did not take): each counts once. */
+    private final java.util.Set<java.util.UUID> customers = new java.util.HashSet<>();
 
     void recordSale(String goodId, int units, long cents) {
         unitsSold.merge(goodId, units, Integer::sum);
@@ -57,6 +59,11 @@ public final class ShopDayLedger {
 
     public void recordReaction(Reaction reaction, String goodId, String professionId) {
         reactions.merge(new ReactionKey(reaction, goodId, professionId), 1, Integer::sum);
+    }
+
+    /** A villager came by the shop today (asked for something, whether they took it or not). */
+    public void recordCustomer(java.util.UUID villager) {
+        customers.add(villager);
     }
 
     void recordSpoiled(String goodId, int units) {
@@ -76,6 +83,9 @@ public final class ShopDayLedger {
 
     /** How many customers reacted each way today. */
     public Map<ReactionKey, Integer> reactions() { return Collections.unmodifiableMap(reactions); }
+
+    /** How many different villagers came by today. */
+    public int customers() { return customers.size(); }
 
     public int spoiledCount(String goodId) {
         return spoiled.getOrDefault(goodId, 0);

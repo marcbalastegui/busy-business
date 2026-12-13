@@ -67,6 +67,23 @@ class ReputationAndSpendingTest {
         }
     }
 
+    // ---- Customers on the page ----
+
+    @Test
+    void eachVillagerWhoComesByCountsOnceAsACustomer() {
+        Village village = village(5, Money.emeralds(10));
+        Shop shop = bakery("bakery", 1.0, 50);
+        village.addShop(shop);
+        village.simulateDay(new Random(1));
+        assertEquals(5, shop.today().customers(), "the five nitwits came for bread");
+        ShopDayLedger page = new ShopDayLedger();
+        UUID one = new UUID(0, 1);
+        page.recordCustomer(one);
+        page.recordCustomer(one);
+        page.recordCustomer(new UUID(0, 2));
+        assertEquals(2, page.customers(), "a villager asking twice is one customer");
+    }
+
     // ---- Reputation rules ----
 
     @Test

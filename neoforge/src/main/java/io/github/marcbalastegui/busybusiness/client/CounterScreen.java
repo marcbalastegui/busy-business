@@ -84,7 +84,7 @@ public final class CounterScreen extends Screen {
     /** Height of everything under the receipt's header, for the scroll. */
     private int contentHeight() {
         if (data.day() < 0) return 40;
-        return Math.max(1, data.sales().size()) * SALE_ROW + 16 + data.comments().size() * COMMENT_ROW + 4;
+        return Math.max(1, data.sales().size()) * SALE_ROW + 28 + data.comments().size() * COMMENT_ROW + 4;
     }
 
     private int visibleHeight() { return RECEIPT_H - 21 - 10; }
@@ -173,6 +173,9 @@ public final class CounterScreen extends Screen {
         y += 4;
         g.drawString(font, Component.translatable("busybusiness.counter.total"), rx + 6, y, OfficeUi.INK, false);
         OfficeUi.textRight(g, font, "+" + Money.format(total), right, y, OfficeUi.MONEY_IN);
+        y += 12;
+        g.drawString(font, Component.translatable(data.customers() == 1 ? "busybusiness.counter.customer"
+                : "busybusiness.counter.customers", data.customers()), rx + 6, y, OfficeUi.LABEL, false);
         y += 12;
         for (CounterPayload.Comment c : data.comments()) {
             face(g, c.professionId(), rx + 5, y);
@@ -324,7 +327,7 @@ public final class CounterScreen extends Screen {
         }
         if (open() && data.day() >= 0) {
             int top = ry + 21;
-            int y = top - scroll + Math.max(1, data.sales().size()) * SALE_ROW + 16;
+            int y = top - scroll + Math.max(1, data.sales().size()) * SALE_ROW + 28;
             for (CounterPayload.Comment c : data.comments()) {
                 if (my >= top && my < top + visibleHeight() && OfficeUi.in(mx, my, rx, y, RECEIPT_W, COMMENT_ROW)) {
                     setTooltipForNextRenderPass(Component.translatable("busybusiness.page.comment", comment(c), c.count()));

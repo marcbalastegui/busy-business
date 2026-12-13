@@ -535,5 +535,7 @@
   "busybusiness.counter.note.resumed": "Torna a servir",
   "busybusiness.counter.note.rescinded_unpaid": "Contracte rescindit",
   "busybusiness.counter.note.ended": "Contracte acabat",
-  "busybusiness.counter.note.producer_gone": "Ja no hi és"
+  "busybusiness.counter.note.producer_gone": "Ja no hi és",
+  "busybusiness.counter.customer": "1 client",
+  "busybusiness.counter.customers": "%s clients"
 }

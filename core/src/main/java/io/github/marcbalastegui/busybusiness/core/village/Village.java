@@ -224,6 +224,7 @@ public final class Village {
                     // Nobody at the counter: no change of opinion, as on holidays (DESIGN.md 4.10).
                     s.today().recordMissed(good, ShopDayLedger.Missed.CLOSED);
                     s.today().recordReaction(ShopDayLedger.Reaction.FOUND_CLOSED, good, v.profession().id());
+                    s.today().recordCustomer(v.id());
                 }
             }
             Optional<Shop> chosen = chooseShop(v, good, isOpen);
@@ -240,6 +241,7 @@ public final class Village {
                 unserved.merge(good, (double) want, Double::sum);
                 shop.today().recordMissed(good, ShopDayLedger.Missed.TOO_EXPENSIVE);
                 shop.today().recordReaction(ShopDayLedger.Reaction.TOO_EXPENSIVE, good, v.profession().id());
+                shop.today().recordCustomer(v.id());
                 v.changeOpinion(shop.id(), tuning.tooExpensiveOpinion());
                 continue;
             }
@@ -249,6 +251,7 @@ public final class Village {
             }
             int affordable = (int) Math.min(want, v.purse() / price);
             if (affordable <= 0) {
+                shop.today().recordCustomer(v.id()); // came, but could not pay for even one
                 unserved.merge(good, (double) want, Double::sum);
                 continue;
             }
@@ -297,10 +300,12 @@ public final class Village {
             if (offerOf(s, good).isPresent()) {
                 s.today().recordMissed(good, ShopDayLedger.Missed.DISTRUST);
                 s.today().recordReaction(ShopDayLedger.Reaction.WONT_COME_BACK, good, v.profession().id());
+                s.today().recordCustomer(v.id());
             } else {
                 // "What customers asked for and you did not have" (DESIGN.md 4.9).
                 s.today().recordMissed(good, ShopDayLedger.Missed.OUT_OF_STOCK);
                 s.today().recordReaction(ShopDayLedger.Reaction.OUT_OF_STOCK, good, v.profession().id());
+                s.today().recordCustomer(v.id());
                 if (s.sells(good)) v.changeOpinion(s.id(), tuning.outOfStockOpinion());
             }
         }
@@ -316,6 +321,7 @@ public final class Village {
         shop.today().recordReaction(isFair ? ShopDayLedger.Reaction.FAIR_DEAL
                         : isDear ? ShopDayLedger.Reaction.DEAR_DEAL : ShopDayLedger.Reaction.ABUSIVE_DEAL,
                 good, v.profession().id());
+        shop.today().recordCustomer(v.id());
         if (!isFair && v.daysWithoutFood() > 0) delta += tuning.hungryDealOpinion();
         v.changeOpinion(shop.id(), delta);
     }

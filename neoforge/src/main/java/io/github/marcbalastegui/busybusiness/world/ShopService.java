@@ -302,7 +302,8 @@ public final class ShopService {
         }
         int presence = (int) Math.round(Math.min(1.0, entry.presenceTicks / (double) DAYTIME_TICKS) * 100);
         boolean open = entry.shop != null;
-        return new CounterPayload(pos, title, lines, state, day, sales, comments, premises, zone, reach, presence,
+        return new CounterPayload(pos, title, lines, state, day,
+                entry.lastPage == null ? 0 : entry.lastPage.customers(), sales, comments, premises, zone, reach, presence,
                 open ? List.copyOf(entry.shop.sectors()) : List.of(), List.copyOf(entry.supplyCards), hasBook,
                 open && v != null ? premisesLine(v, entry) : Component.empty(),
                 Component.translatable("busybusiness.counter.presence_today", presence),

@@ -123,7 +123,7 @@ public final class GuiPreview {
                 : List.of(t("busybusiness.counter.village", "100, 64, 200", 16), t("busybusiness.counter.register_first"));
         boolean premises = state == CounterPayload.State.OPEN;
         return new CounterPayload(net.minecraft.core.BlockPos.ZERO, Component.literal("Panadería Sol"), lines, state,
-                page ? 14 : -1,
+                page ? 14 : -1, page ? 23 : 0,
                 page ? List.of(new CounterPayload.Sale("minecraft:bread", 31, 1860),
                         new CounterPayload.Sale("minecraft:cookie", 12, 480),
                         new CounterPayload.Sale("minecraft:pumpkin_pie", 3, 330)) : List.of(),

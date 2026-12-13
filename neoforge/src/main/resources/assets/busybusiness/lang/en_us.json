@@ -535,5 +535,7 @@
   "busybusiness.counter.note.resumed": "Supplies again",
   "busybusiness.counter.note.rescinded_unpaid": "Contract rescinded",
   "busybusiness.counter.note.ended": "Contract ended",
-  "busybusiness.counter.note.producer_gone": "Gone"
+  "busybusiness.counter.note.producer_gone": "Gone",
+  "busybusiness.counter.customer": "1 customer",
+  "busybusiness.counter.customers": "%s customers"
 }

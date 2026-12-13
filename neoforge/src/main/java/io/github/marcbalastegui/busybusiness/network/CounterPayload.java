@@ -19,12 +19,14 @@ import java.util.List;
  * @param state     what the counter shows: OPEN (the shop), or why it cannot (no village, no company, not on own
  *                  land); TEXT only shows {@code lines} (the bankbook, until it has its own screen)
  * @param day       yesterday's page's day, or -1 if no day has passed with the shop open
+ * @param customers how many different villagers came by that day
  * @param premises  "stall" or "plot", or "" without premises
  * @param reach     share of customers who pass by, in %
  * @param presence  how much of today the owner has been at the counter, in %
  * @param hasBook   whether the company has a cash book (the button opens it)
  */
 public record CounterPayload(BlockPos pos, Component title, List<Component> lines, State state, int day,
+                             int customers,
                              List<Sale> sales, List<Comment> comments, String premises, Component zone, int reach,
                              int presence, List<String> sectors, List<Note> notes, boolean hasBook,
                              Component premisesLine, Component presenceLine, Component sectorsLine,
@@ -52,7 +54,7 @@ public record CounterPayload(BlockPos pos, Component title, List<Component> line
 
     /** Only lines of text, in a plain list. */
     public static CounterPayload text(BlockPos pos, Component title, List<Component> lines) {
-        return new CounterPayload(pos, title, lines, State.TEXT, -1, List.of(), List.of(), "", Component.empty(), 0,
+        return new CounterPayload(pos, title, lines, State.TEXT, -1, 0, List.of(), List.of(), "", Component.empty(), 0,
                 0, List.of(), List.of(), false, Component.empty(), Component.empty(), Component.empty(), List.of());
     }
 
@@ -87,6 +89,7 @@ public record CounterPayload(BlockPos pos, Component title, List<Component> line
         texts(buf, lines);
         buf.writeVarInt(state.ordinal());
         buf.writeVarInt(day + 1);
+        buf.writeVarInt(customers);
         buf.writeVarInt(sales.size());
         for (Sale s : sales) {
             buf.writeUtf(s.goodId());
@@ -127,6 +130,7 @@ public record CounterPayload(BlockPos pos, Component title, List<Component> line
         List<Component> lines = texts(buf);
         State state = State.values()[buf.readVarInt()];
         int day = buf.readVarInt() - 1;
+        int customers = buf.readVarInt();
         int n = buf.readVarInt();
         List<Sale> sales = new ArrayList<>(n);
         for (int i = 0; i < n; i++) sales.add(new Sale(buf.readUtf(), buf.readVarInt(), buf.readVarLong()));
@@ -147,7 +151,7 @@ public record CounterPayload(BlockPos pos, Component title, List<Component> line
         Component premisesLine = text(buf);
         Component presenceLine = text(buf);
         Component sectorsLine = text(buf);
-        return new CounterPayload(pos, title, lines, state, day, sales, comments, premises, zone, reach, presence,
+        return new CounterPayload(pos, title, lines, state, day, customers, sales, comments, premises, zone, reach, presence,
                 sectors, notes, hasBook, premisesLine, presenceLine, sectorsLine, texts(buf));
     }
 
