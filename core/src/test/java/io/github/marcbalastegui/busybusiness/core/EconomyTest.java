@@ -125,6 +125,22 @@ class EconomyTest {
     }
 
     @Test
+    void batchesTellHowManyDaysTheyCanStillBeSold() {
+        Shop shop = new Shop("test", DefaultCatalog.FOOD);
+        shop.stock(BREAD, 5);                      // day 0: bread keeps 4 days, sold today and the next 3
+        shop.closeDay();
+        shop.stock(BREAD, 2);                      // day 1
+        var batches = shop.batchesOf(BREAD, catalog.shelfLife(BREAD));
+        assertEquals(2, batches.size());
+        assertEquals(new Shop.BatchView(5, 2), batches.get(0), "oldest first");
+        assertEquals(new Shop.BatchView(2, 3), batches.get(1));
+        shop.closeDay();
+        shop.closeDay();
+        assertEquals(0, shop.batchesOf(BREAD, catalog.shelfLife(BREAD)).get(0).daysLeft(), "goes bad tonight");
+        assertEquals(-1, shop.batchesOf(BREAD, 0).get(0).daysLeft(), "never goes bad");
+    }
+
+    @Test
     void goodsWithoutShelfLifeNeverGoBad() {
         Shop shop = new Shop("tools", DefaultCatalog.TOOLS);
         shop.stock("minecraft:iron_hoe", 2);

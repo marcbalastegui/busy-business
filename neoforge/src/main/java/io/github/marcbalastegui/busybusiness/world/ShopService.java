@@ -427,6 +427,37 @@ public final class ShopService {
 
     // ---- storerooms
 
+    /**
+     * How fresh each good of this storeroom is, for its screen: the shop's batches and how many units of the good
+     * lie in the storerooms the counter empties before this one. Empty if the storeroom belongs to no shop.
+     */
+    public static Map<String, io.github.marcbalastegui.busybusiness.block.StoreroomMenu.Fresh> freshness(
+            ServerLevel level, BlockPos pos) {
+        ShopWorld world = ShopWorld.get(level);
+        Optional<ShopWorld.ShopEntry> entry = shopNear(world, pos);
+        if (entry.isEmpty() || entry.get().shop == null) return Map.of();
+        Map<String, Integer> before = new HashMap<>();
+        Map<String, io.github.marcbalastegui.busybusiness.block.StoreroomMenu.Fresh> out = new LinkedHashMap<>();
+        for (StoreroomBlockEntity s : storerooms(level, world, entry.get())) {
+            boolean here = s.getBlockPos().equals(pos);
+            for (int i = 0; i < s.getContainerSize(); i++) {
+                ItemStack stack = s.getItem(i);
+                if (stack.isEmpty() || !isGood(goodId(stack))) continue;
+                String good = goodId(stack);
+                if (here && !out.containsKey(good)) {
+                    int life = BusyBusiness.CATALOG.shelfLife(good);
+                    List<int[]> batches = new ArrayList<>();
+                    for (var b : entry.get().shop.batchesOf(good, life)) batches.add(new int[]{b.units(), b.daysLeft()});
+                    out.put(good, new io.github.marcbalastegui.busybusiness.block.StoreroomMenu.Fresh(life,
+                            before.getOrDefault(good, 0), batches));
+                }
+                if (!here) before.merge(good, stack.getCount(), Integer::sum);
+            }
+            if (here) break;
+        }
+        return out;
+    }
+
     private static String goodId(ItemStack stack) {
         return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
     }

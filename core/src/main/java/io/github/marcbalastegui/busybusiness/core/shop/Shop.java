@@ -183,6 +183,26 @@ public final class Shop {
         else batches.addLast(new Batch(shopDay, units));
     }
 
+    /** A batch as the storeroom screen sees it: its units, and the days it can still be sold after today. */
+    public record BatchView(int units, int daysLeft) {}
+
+    /**
+     * The batches of a good, oldest first (the order the counter sells them). {@code daysLeft} is 0 if it goes bad
+     * tonight, -1 if it never does.
+     *
+     * @param shelfLifeDays the good's shelf life (0 = never goes bad)
+     */
+    public java.util.List<BatchView> batchesOf(String goodId, int shelfLifeDays) {
+        Deque<Batch> batches = storeroom.get(goodId);
+        if (batches == null) return java.util.List.of();
+        java.util.List<BatchView> out = new java.util.ArrayList<>();
+        for (Batch b : batches) {
+            int left = shelfLifeDays <= 0 ? -1 : Math.max(0, shelfLifeDays - 1 - (shopDay - b.arrivalDay));
+            out.add(new BatchView(b.units, left));
+        }
+        return out;
+    }
+
     public int stockOf(String goodId) {
         Deque<Batch> batches = storeroom.get(goodId);
         return batches == null ? 0 : batches.stream().mapToInt(b -> b.units).sum();

@@ -537,5 +537,9 @@
   "busybusiness.counter.note.ended": "Contract ended",
   "busybusiness.counter.note.producer_gone": "Gone",
   "busybusiness.counter.customer": "1 customer",
-  "busybusiness.counter.customers": "%s customers"
+  "busybusiness.counter.customers": "%s customers",
+  "busybusiness.storeroom.oldest_first": "Oldest goes out first",
+  "busybusiness.storeroom.expires_today": "Goes bad today",
+  "busybusiness.storeroom.expires_day": "Goes bad in 1 day",
+  "busybusiness.storeroom.expires_days": "Goes bad in %s days"
 }

@@ -80,7 +80,7 @@ public final class StoreroomBlock extends BaseEntityBlock {
         if (level instanceof ServerLevel server && player instanceof ServerPlayer serverPlayer
                 && level.getBlockEntity(pos) instanceof StoreroomBlockEntity storeroom
                 && ShopService.mayOpenStoreroom(server, pos, serverPlayer)) {
-            serverPlayer.openMenu(storeroom);
+            serverPlayer.openMenu(storeroom, buf -> StoreroomMenu.write(buf, ShopService.freshness(server, pos)));
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

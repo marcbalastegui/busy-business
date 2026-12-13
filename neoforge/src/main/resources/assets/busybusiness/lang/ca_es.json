@@ -537,5 +537,9 @@
   "busybusiness.counter.note.ended": "Contracte acabat",
   "busybusiness.counter.note.producer_gone": "Ja no hi és",
   "busybusiness.counter.customer": "1 client",
-  "busybusiness.counter.customers": "%s clients"
+  "busybusiness.counter.customers": "%s clients",
+  "busybusiness.storeroom.oldest_first": "Surt primer el més vell",
+  "busybusiness.storeroom.expires_today": "Caduca avui",
+  "busybusiness.storeroom.expires_day": "Caduca d'aquí a 1 dia",
+  "busybusiness.storeroom.expires_days": "Caduca d'aquí a %s dies"
 }

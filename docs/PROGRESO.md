@@ -39,7 +39,7 @@
 - Compilar el mod: `.\gradlew.bat :neoforge:build` (el jar sale en `neoforge/build/libs/`)
 - Abrir el juego de desarrollo: `.\gradlew.bat :neoforge:runClient`
 - Pruebas de juego sin abrir ventana: `.\gradlew.bat :neoforge:runGameTestServer`. Monta un mundo con campana, aldeanos, oficinas y tiendas y pasa días. Debe acabar con `All 15 required tests passed :)`. Si una falla, la de la panadería puede fallar también (cuenta los aldeanos que deja la otra): arregla primero la otra.
-- Vista previa de las pantallas: `.\gradlew.bat :neoforge:runGuiPreview` (198 capturas en `neoforge/run-preview/screenshots/`).
+- Vista previa de las pantallas: `.\gradlew.bat :neoforge:runGuiPreview` (207 capturas en `neoforge/run-preview/screenshots/`).
 
 ## Entorno (comprobado el 11 dic)
 - JDK 21 (Temurin 21.0.13.1) descomprimido en `D:\Marc Data\02 Programas\JDK\...\jdk-21.0.13.1+2`, en el `PATH` y en `JAVA_HOME` (variable de usuario). Gradle 8.14.3 por el wrapper.
@@ -100,7 +100,7 @@ Ya están en `assets/busybusiness/textures/`.
 Encargo de Marc: `docs/GUI_TIENDA_Y_PAPELES.md` con las maquetas de `docs/gui/`, por tandas, sin tocar la lógica de la tienda ni de los servicios. Textos en es, ca y en; cada pantalla en `GuiPreview`, capturas revisadas a escala 2, 3 y 4 en los tres idiomas; `:core:test`, `:neoforge:build` y pruebas de juego en verde.
 1. **Hecho**: caja (`TillScreen`) y pizarra (`BoardScreen`), con los sprites de `shop/`. Botón de abeto nuevo en `OfficeUi.Wood.SPRUCE`. Capturas `till`, `till_empty`, `board`, `board_long`.
 2. **Hecho**: mostrador (`CounterScreen`). `CounterPayload` lleva ya los datos (ventas, comentarios con la profesión, local, presencia, sectores, notas de proveedor como datos en `ShopEntry.supplyCards`) y las líneas de texto para los tooltips. Botón "Libro de caja" (acción `OPEN_BOOK`: lo entrega si no lo llevas y lo abre). Sin suelo propio, el ticket enseña el aviso con el mojón. La libreta usa de momento el modo de solo texto (`CounterPayload.text`) hasta el punto 4. "N clientes": Marc decidió el 13 dic contarlos; el núcleo apunta en `ShopDayLedger` cada aldeano distinto que pasa por la tienda (compre o no) y va en `PageData.customers`. Tampoco existe ya el estado "sin sector elegido" (la tienda coge el sector de la licencia), así que no se ha hecho.
-3. Almacén con su propio `MenuType` y pantalla: tapa, puntos de frescura y "Caduca en N días".
+3. **Hecho**: almacén con su propio menú (`StoreroomMenu`, `ModContent.STOREROOM_MENU`) y pantalla (`StoreroomScreen`, registrada en `client/ClientSetup`): tapa con etiqueta, "Sale primero lo más viejo", puntos de frescura y "Caduca en N días" en el tooltip. La caducidad vive en el núcleo por lotes (`Shop.batchesOf`): al abrir, el servidor manda los lotes de cada producto y cuántas unidades hay en los almacenes que se vacían antes; la pantalla reparte los lotes por los huecos en orden (los primeros huecos se venden antes) y cada punto es el de la unidad más vieja del montón. Lo metido desde la última cuenta sale como nuevo. Verde con más de la mitad de su vida; amarillo con 2 días o menos o con la mitad o menos; rojo si caduca esta noche.
 4. Libreta en la mano, carta de presentación y contrato de suministro (abren pantalla al usarlos; guardar en el papel lo que falte al crearlo).
 5. La licencia: **preguntar a Marc antes** si existe como objeto.
 6. Comprobar que `CashBookScreen` usa los mismos colores de texto.
@@ -127,6 +127,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-14**: almacén con su propio menú y pantalla, puntos de frescura y días hasta caducar (tercera tanda de las pantallas de la tienda y los papeles); 1 prueba del núcleo nueva. Claude Code.
 - **2026-12-14**: el núcleo cuenta los clientes de cada día (aldeanos distintos que pasan por la tienda) y el mostrador lo enseña; 1 prueba del núcleo nueva. Claude Code.
 - **2026-12-13**: mostrador con el diseño nuevo (segunda tanda de las pantallas de la tienda y los papeles). Claude Code.
 - **2026-12-13**: caja y pizarra con el diseño nuevo (primera tanda de las pantallas de la tienda y los papeles). Claude Code.

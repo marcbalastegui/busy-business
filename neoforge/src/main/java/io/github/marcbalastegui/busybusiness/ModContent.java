@@ -34,6 +34,13 @@ public final class ModContent {
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, BusyBusiness.MOD_ID);
     public static final DeferredRegister<PoiType> POI_TYPES =
             DeferredRegister.create(Registries.POINT_OF_INTEREST_TYPE, BusyBusiness.MOD_ID);
+    public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS =
+            DeferredRegister.create(Registries.MENU, BusyBusiness.MOD_ID);
+    /** The storeroom's own menu, so it gets its own screen (docs/GUI_TIENDA_Y_PAPELES.md). */
+    public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>,
+            net.minecraft.world.inventory.MenuType<io.github.marcbalastegui.busybusiness.block.StoreroomMenu>> STOREROOM_MENU =
+            MENUS.register("storeroom", () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(
+                    io.github.marcbalastegui.busybusiness.block.StoreroomMenu::client));
     public static final DeferredRegister<VillagerProfession> PROFESSIONS =
             DeferredRegister.create(Registries.VILLAGER_PROFESSION, BusyBusiness.MOD_ID);
 
@@ -123,6 +130,7 @@ public final class ModContent {
         BLOCK_ENTITIES.register(modBus);
         POI_TYPES.register(modBus);
         PROFESSIONS.register(modBus);
+        MENUS.register(modBus);
         modBus.addListener(ModContent::addToCreativeTab);
     }
 

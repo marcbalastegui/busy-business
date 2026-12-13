@@ -139,6 +139,46 @@ public final class GuiPreview {
                 page ? List.of(t("busybusiness.page.day", 14), t("busybusiness.page.total", "26.70")) : List.of());
     }
 
+    /**
+     * The storeroom with bread of several ages, cookies, wheat and a pie. A container screen needs a player to tick,
+     * and the preview has no world: it is drawn inside a plain screen that only passes the drawing on.
+     */
+    private static Screen storeroom() {
+        var room = new net.minecraft.world.SimpleContainer(27);
+        String[] goods = {"minecraft:bread", "minecraft:bread", "minecraft:bread", "minecraft:bread", "",
+                "", "", "", "", "minecraft:cookie", "minecraft:wheat", "minecraft:wheat", "", "", "", "", "", "",
+                "minecraft:pumpkin_pie"};
+        int[] counts = {64, 64, 30, 12, 0, 0, 0, 0, 0, 40, 64, 22, 0, 0, 0, 0, 0, 0, 3};
+        for (int i = 0; i < goods.length; i++) {
+            if (!goods[i].isEmpty()) room.setItem(i, OfficeUi.goodItem(goods[i]).copyWithCount(counts[i]));
+        }
+        // Bread keeps 4 days: in the books, oldest first, 12 go bad tonight, 30 tomorrow and the rest is fresh. The
+        // first slots are sold first, so the oldest lie there: a slot's dot is its oldest unit's.
+        java.util.Map<String, io.github.marcbalastegui.busybusiness.block.StoreroomMenu.Fresh> fresh = new java.util.LinkedHashMap<>();
+        fresh.put("minecraft:bread", new io.github.marcbalastegui.busybusiness.block.StoreroomMenu.Fresh(4, 0,
+                List.of(new int[]{12, 0}, new int[]{30, 1}, new int[]{128, 3})));
+        fresh.put("minecraft:cookie", new io.github.marcbalastegui.busybusiness.block.StoreroomMenu.Fresh(6, 0,
+                List.of(new int[]{40, 5})));
+        fresh.put("minecraft:pumpkin_pie", new io.github.marcbalastegui.busybusiness.block.StoreroomMenu.Fresh(3, 0,
+                List.of(new int[]{3, 1})));
+        var menu = new io.github.marcbalastegui.busybusiness.block.StoreroomMenu(0,
+                new net.minecraft.world.entity.player.Inventory(null), room, fresh);
+        Screen inner = new StoreroomScreen(menu, new net.minecraft.world.entity.player.Inventory(null),
+                Component.translatable("block.busybusiness.storeroom"));
+        return new Screen(inner.getTitle()) {
+            @Override
+            protected void init() { inner.init(minecraft, width, height); }
+
+            @Override
+            public void render(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+                inner.render(g, mouseX, mouseY, partialTick);
+            }
+
+            @Override
+            public void renderBackground(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float pt) { }
+        };
+    }
+
     /** A price board with the first {@code n} sample goods. */
     private static io.github.marcbalastegui.busybusiness.network.BoardPayload board(int n) {
         List<io.github.marcbalastegui.busybusiness.network.BoardPayload.Row> rows = List.of(
@@ -159,6 +199,7 @@ public final class GuiPreview {
         out.add(new Shot("counter_notes", () -> new CounterScreen(counter(CounterPayload.State.OPEN, 1))));
         out.add(new Shot("counter_no_premises", () -> new CounterScreen(counter(CounterPayload.State.NO_PREMISES, 0))));
         out.add(new Shot("counter_register", () -> new CounterScreen(counter(CounterPayload.State.REGISTER_FIRST, 0))));
+        out.add(new Shot("storeroom", GuiPreview::storeroom));
         out.add(new Shot("till", () -> new TillScreen(new io.github.marcbalastegui.busybusiness.network.TillPayload(
                 net.minecraft.core.BlockPos.ZERO, 12850))));
         out.add(new Shot("till_empty", () -> new TillScreen(new io.github.marcbalastegui.busybusiness.network.TillPayload(

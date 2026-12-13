@@ -31,6 +31,9 @@ public final class BusyBusiness {
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.GuiPreview::onTick);
         }
         ModContent.register(modEventBus);
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+            modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::screens);
+        }
         modEventBus.addListener(io.github.marcbalastegui.busybusiness.network.Network::register);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.ShopService::onLevelTick);
         // The village office goes into the villages before any world is generated (DESIGN.md 4.11).

@@ -537,5 +537,9 @@
   "busybusiness.counter.note.ended": "Contrato terminado",
   "busybusiness.counter.note.producer_gone": "Ya no está",
   "busybusiness.counter.customer": "1 cliente",
-  "busybusiness.counter.customers": "%s clientes"
+  "busybusiness.counter.customers": "%s clientes",
+  "busybusiness.storeroom.oldest_first": "Sale primero lo más viejo",
+  "busybusiness.storeroom.expires_today": "Caduca hoy",
+  "busybusiness.storeroom.expires_day": "Caduca en 1 día",
+  "busybusiness.storeroom.expires_days": "Caduca en %s días"
 }
