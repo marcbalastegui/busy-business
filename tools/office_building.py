@@ -105,7 +105,8 @@ put(W - 2, 1, ROW, "crafting_table")
 put(W - 2, 1, 2, "barrel", {"facing": "up", "open": "false"}, nbt.compound(id=nbt.string("minecraft:barrel"),
                                                                            Items=nbt.list_(nbt.COMPOUND, [])))
 # A runner from the door to the town hall's desk, and two lanterns.
-for z in range(2, ROW):
+# It starts one block in: a carpet right behind the door kept the villagers from walking out (seen by Marc, 13 Dec).
+for z in range(3, ROW):
     put(CX, 1, z, "red_carpet")
 for x in (CX - 1, CX + 1):
     put(x, 4, RIDGE, "lantern", {"hanging": "true", "waterlogged": "false"})
