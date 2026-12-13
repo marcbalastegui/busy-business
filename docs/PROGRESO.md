@@ -83,6 +83,7 @@ Ya están en `assets/busybusiness/textures/`.
 - Todas son **borradores**: Marc las retocará en Aseprite.
 
 ## Siguiente paso
+0. **Interfaces nuevas de banco, ayuntamiento y gestoría** (aprobadas por Marc el 13 dic): sprites ya en `textures/gui/sprites/office/`. Encargo completo en `docs/GUI_OFICINAS.md`.
 Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la aldea viva (registro de noticias, ficha del aldeano, pregonero, periódico...) va después.
 1. Marc prueba los proveedores en el juego (lista en el mensaje del 13 dic).
 2. Paso 5 de la fase 1 en el juego: empleados (dependiente, recaudador, contable). Luego el libro de caja como objeto.
@@ -94,6 +95,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-13**: diseño y sprites de las interfaces de las oficinas (`docs/GUI_OFICINAS.md`, 38 sprites en `gui/sprites/office/`). Falta el código. Daemon.
 - **2026-12-13**: los proveedores en el juego (firma en la gestoría, entrega en el almacén, copia del contrato, preaviso); 6 pruebas de juego. Claude Code.
 - **2026-12-13**: el ayuntamiento y el terreno en el juego (alcalde, mojones, puestos, parcelas, hipoteca, embargos, ayuntamiento como gestoría); 5 pruebas de juego. Claude Code.
 - **2026-12-13**: el banco en el juego (banquero, cuenta, libreta, carta de presentación, préstamos); guardado del banco, del registro de morosos y de los recibos en el núcleo; prueba de juego del banco. Claude Code.
