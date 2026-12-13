@@ -449,6 +449,129 @@ public final class ShopGameTests {
         helper.succeed();
     }
 
+    private static long passbookEntries(ShopWorld.VillageEntry v, java.util.UUID company, String key) {
+        return v.bank.account(company).orElseThrow().passbook().stream().filter(e -> e.concept().key().equals(key))
+                .count();
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_10")
+    public static void aLongTripLivesEveryMissedDay(GameTestHelper helper) {
+        var level = helper.getLevel();
+        freshVillage(helper, 4, 4);
+        for (int i = 0; i < 6; i++) villager(helper, 5 + i % 3, 6 + i / 3, null);
+        Villager worker = villager(helper, 8, 8, null);
+        Villager clerk = villager(helper, 7, 2, ModContent.CLERK.get());
+        Villager banker = villager(helper, 1, 7, ModContent.BANKER.get());
+        Villager mayor = villager(helper, 3, 7, ModContent.MAYOR.get());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos counter = breadShopOnAStall(helper, player, clerk, banker, mayor, "Viaje");
+        player.getInventory().add(new ItemStack(Items.EMERALD, 40));
+        helper.assertTrue(BankService.deposit(level, banker, player, 40).ok(), "money in");
+        helper.assertTrue(StaffService.hire(level, clerk, player, "shop_assistant", worker.getUUID().toString(), counter)
+                .ok(), "an assistant");
+        ShopWorld world = ShopWorld.get(level);
+        var v = villageOf(world, player);
+        var company = v.agency.companyOf(player.getUUID()).orElseThrow();
+
+        long today = 1030; // the game test server keeps the clock at day 0: made-up days
+        v.lastDay = today - 30; // the player was away for 30 days
+        int dayBefore = v.village.day();
+        int lived = 0;
+        for (int n; (n = ShopService.catchUp(level, world, v, today)) > 0; ) {
+            helper.assertTrue(n <= ShopService.CATCH_UP_BATCH_DAYS, "in batches");
+            lived += n;
+        }
+        helper.assertTrue(lived == 30 && v.village.day() == dayBefore + 30, "all 30 days lived, not " + lived);
+        helper.assertTrue(v.lastDay == today, "and the village is up to date");
+        helper.assertTrue(passbookEntries(v, company.id(), "land.entry.rent") >= 4,
+                "four weeks of rent were charged, not " + passbookEntries(v, company.id(), "land.entry.rent"));
+        helper.assertTrue(world.shops().get(counter).shop.till() > 0, "and the assistant sold all along");
+        helper.succeed();
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_11")
+    public static void aVillageWithAnAccountButNoCounterLivesItsDays(GameTestHelper helper) {
+        var level = helper.getLevel();
+        freshVillage(helper, 4, 4);
+        for (int i = 0; i < 6; i++) villager(helper, 5 + i % 3, 6 + i / 3, null);
+        Villager clerk = villager(helper, 7, 2, ModContent.CLERK.get());
+        Villager banker = villager(helper, 1, 7, ModContent.BANKER.get());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        helper.assertTrue(AgencyService.register(level, clerk, player.getUUID(), name("Cuenta"), "food").ok(), "company");
+        helper.assertTrue(BankService.openAccount(level, banker, player).ok(), "account");
+        ShopWorld world = ShopWorld.get(level);
+        var v = villageOf(world, player);
+        var company = v.agency.companyOf(player.getUUID()).orElseThrow();
+        helper.assertTrue(world.shops().values().stream().noneMatch(s -> v.bell.equals(s.bell)), "no counter here");
+
+        long today = 1010; // made-up days (the test server's clock stays at day 0)
+        v.lastDay = today - 10; // the licence is billed on day 7 and charged the next
+        helper.assertTrue(ShopService.catchUp(level, world, v, today) == 10, "the bell is in view: the days are lived");
+        helper.assertTrue(passbookEntries(v, company.id(), "company.entry.licence") >= 1, "the licence was charged: "
+                + v.bank.account(company.id()).orElseThrow().passbook().stream()
+                .map(e -> e.day() + " " + e.concept().key()).toList() + ", village day " + v.village.day());
+        helper.succeed();
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_12")
+    public static void aShopFarAwayCatchesUpItsStoreroom(GameTestHelper helper) {
+        var level = helper.getLevel();
+        freshVillage(helper, 4, 4);
+        for (int i = 0; i < 6; i++) villager(helper, 5 + i % 3, 6 + i / 3, null);
+        Villager worker = villager(helper, 8, 8, null);
+        Villager farmer = villager(helper, 7, 7, VillagerProfession.FARMER);
+        Villager clerk = villager(helper, 7, 2, ModContent.CLERK.get());
+        Villager banker = villager(helper, 1, 7, ModContent.BANKER.get());
+        Villager mayor = villager(helper, 3, 7, ModContent.MAYOR.get());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos counter = breadShopOnAStall(helper, player, clerk, banker, mayor, "Lejos");
+        StoreroomBlockEntity room = helper.getBlockEntity(new BlockPos(2, 1, 1));
+        room.setItem(0, new ItemStack(Items.BREAD, 20));
+        room.setItem(5, new ItemStack(Items.COBBLESTONE, 64)); // not a good: it keeps its slot
+        player.getInventory().add(new ItemStack(Items.EMERALD, 30));
+        helper.assertTrue(BankService.deposit(level, banker, player, 30).ok(), "money in");
+        helper.assertTrue(StaffService.hire(level, clerk, player, "shop_assistant", worker.getUUID().toString(), counter)
+                .ok(), "an assistant");
+        ShopWorld world = ShopWorld.get(level);
+        var v = villageOf(world, player);
+        v.suppliers.setReliability(farmer.getUUID(), 1.0);
+        helper.assertTrue(SupplyService.sign(level, clerk, player, farmer.getUUID(), "minecraft:bread", counter, 3, 2)
+                .ok(), "3 loaves a day");
+        var contract = v.suppliers.contracts().stream().filter(c -> c.producer().equals(farmer.getUUID()))
+                .findFirst().orElseThrow();
+        ShopWorld.ShopEntry entry = world.shops().get(counter);
+        ShopService.liveDays(level, world, v, 1, 0.0); // seen once: the room is measured
+        helper.assertTrue(entry.roomSlots == room.getContainerSize() && entry.junkSlots == 1, "the room is measured");
+
+        try {
+            ShopService.loadedCheck = (l, p) -> !p.equals(counter) && l.isLoaded(p);
+            int delivered = contract.delivered();
+            int physical = countBread(room);
+            ShopService.liveDays(level, world, v, 4, 0.0);
+            helper.assertTrue(contract.delivered() > delivered, "far away, the farmer still delivers");
+            helper.assertTrue(countBread(room) == physical, "the storeroom is not touched while far away");
+            helper.assertTrue(entry.storeroomsBehind, "it is behind its books");
+        } finally {
+            ShopService.loadedCheck = net.minecraft.server.level.ServerLevel::isLoaded;
+        }
+        int books = entry.shop.stockOf("minecraft:bread");
+        ShopService.liveDays(level, world, v, 0, 0.0); // the counter comes back into view
+        helper.assertTrue(countBread(room) == books, "back in view, the storeroom holds what the books say: "
+                + countBread(room) + " instead of " + books);
+        helper.assertTrue(entry.shop.stockOf("minecraft:bread") == books, "and what was sold does not come back");
+        helper.assertTrue(!entry.storeroomsBehind, "up to date");
+        helper.assertTrue(room.getItem(5).is(Items.COBBLESTONE), "other things stay");
+        helper.succeed();
+    }
+
+    private static int countBread(StoreroomBlockEntity room) {
+        int n = 0;
+        for (int i = 0; i < room.getContainerSize(); i++) {
+            if (room.getItem(i).is(Items.BREAD)) n += room.getItem(i).getCount();
+        }
+        return n;
+    }
+
     @GameTest(template = "floor", batch = "busybusiness_6")
     public static void theDesksAreJobSites(GameTestHelper helper) {
         Block[] desks = {ModContent.AGENCY_DESK.get(), ModContent.BANK_DESK.get(), ModContent.TOWN_HALL_DESK.get()};

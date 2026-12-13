@@ -64,13 +64,23 @@ public final class ShopService {
     public static final int SHOP_RADIUS = 8;
     /** How far from the counter a bell makes it part of that village. */
     public static final int VILLAGE_RADIUS = 64;
-    /** The most days lived at once when a village comes back into view (a long trip should not freeze the game). */
-    public static final int MAX_CATCH_UP_DAYS = 7;
+    /**
+     * The most days lived in one go when a village comes back into view. Every missed day is lived (rent and
+     * wages too), a batch per second, so a long trip neither freezes the game nor skips the fixed costs.
+     */
+    public static final int CATCH_UP_BATCH_DAYS = 28;
     /** A villager not seen this many days in a row is taken as dead or gone. */
     public static final int UNSEEN_DAYS_TO_FORGET = 3;
     /** Daytime ticks of a Minecraft day: the share of them spent at the counter is the presence. */
     private static final int DAYTIME_TICKS = 12000;
     private static final int CHECK_EVERY_TICKS = 20;
+
+    /** Whether a position is loaded. Only the game tests change it, to pretend a counter is far away. */
+    public static java.util.function.BiPredicate<ServerLevel, BlockPos> loadedCheck = ServerLevel::isLoaded;
+
+    static boolean loaded(ServerLevel level, BlockPos pos) {
+        return loadedCheck.test(level, pos);
+    }
 
     // ---- placing and breaking the counter
 
@@ -409,6 +419,42 @@ public final class ShopService {
         }
     }
 
+    /** Counts the storerooms' slots, and those holding things that are not goods, for the days the counter is away. */
+    private static void measureRoom(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry entry) {
+        int slots = 0;
+        int junk = 0;
+        for (StoreroomBlockEntity s : storerooms(level, world, entry)) {
+            for (int i = 0; i < s.getContainerSize(); i++) {
+                slots++;
+                ItemStack stack = s.getItem(i);
+                if (!stack.isEmpty() && !isGood(goodId(stack))) junk++;
+            }
+        }
+        entry.roomSlots = slots;
+        entry.junkSlots = junk;
+    }
+
+    /**
+     * The storerooms as the books say they are today: the goods in full stacks, then empty slots, leaving out the
+     * slots taken by other things. Null if they were never seen (nothing is delivered).
+     */
+    private static List<ItemStack> virtualRoom(ShopWorld.ShopEntry entry) {
+        if (entry.roomSlots < 0) return null;
+        int free = entry.roomSlots - entry.junkSlots;
+        List<ItemStack> slots = new ArrayList<>();
+        for (String g : entry.shop.storedGoods()) {
+            int n = entry.shop.stockOf(g);
+            ItemStack like = new ItemStack(item(g));
+            while (n > 0) {
+                int put = Math.min(n, like.getMaxStackSize());
+                slots.add(like.copyWithCount(put));
+                n -= put;
+            }
+        }
+        while (slots.size() < free) slots.add(ItemStack.EMPTY);
+        return slots;
+    }
+
     /** Puts up to {@code units} of {@code like} into these slots (a copy of the storerooms): returns how many fit. */
     static int fit(List<ItemStack> slots, ItemStack like, int units) {
         int left = units;
@@ -454,18 +500,44 @@ public final class ShopService {
             int missing = entry.shop.stockOf(g) - physical.getOrDefault(g, 0);
             if (missing <= 0) continue;
             ItemStack like = new ItemStack(item(g));
-            for (StoreroomBlockEntity s : rooms) {
-                List<ItemStack> slots = new ArrayList<>();
-                for (int i = 0; i < s.getContainerSize(); i++) slots.add(s.getItem(i).copy());
-                int put = fit(slots, like, missing);
-                if (put == 0) continue;
-                for (int i = 0; i < s.getContainerSize(); i++) s.setItem(i, slots.get(i));
-                s.setChanged();
-                missing -= put;
-                if (missing == 0) break;
+            missing -= putAway(rooms, like, missing);
+            if (missing > 0) {
+                // The room was worked out in full stacks: half stacks in the storerooms may take the space.
+                compact(rooms);
+                missing -= putAway(rooms, like, missing);
             }
             if (missing > 0) entry.shop.remove(g, missing); // should not happen: the room was counted at dawn
         }
+    }
+
+    /** Puts up to {@code units} of {@code like} into the storerooms: returns how many went in. */
+    private static int putAway(List<StoreroomBlockEntity> rooms, ItemStack like, int units) {
+        int left = units;
+        for (StoreroomBlockEntity s : rooms) {
+            List<ItemStack> slots = new ArrayList<>();
+            for (int i = 0; i < s.getContainerSize(); i++) slots.add(s.getItem(i).copy());
+            int put = fit(slots, like, left);
+            if (put == 0) continue;
+            for (int i = 0; i < s.getContainerSize(); i++) s.setItem(i, slots.get(i));
+            s.setChanged();
+            left -= put;
+            if (left == 0) break;
+        }
+        return units - left;
+    }
+
+    /** Gathers the goods of the storerooms into full stacks; other things stay where they are. */
+    private static void compact(List<StoreroomBlockEntity> rooms) {
+        Map<String, Integer> goods = new LinkedHashMap<>();
+        for (StoreroomBlockEntity s : rooms) {
+            for (int i = 0; i < s.getContainerSize(); i++) {
+                ItemStack stack = s.getItem(i);
+                if (stack.isEmpty() || !isGood(goodId(stack))) continue;
+                goods.merge(goodId(stack), stack.getCount(), Integer::sum);
+                s.setItem(i, ItemStack.EMPTY);
+            }
+        }
+        goods.forEach((g, n) -> putAway(rooms, new ItemStack(item(g)), n));
     }
 
     // ---- villagers
@@ -525,7 +597,7 @@ public final class ShopService {
         StaffService.tick(level, world);
         boolean daytime = level.getDayTime() % 24000L < DAYTIME_TICKS;
         for (ShopWorld.ShopEntry s : world.shops.values()) {
-            if (!daytime || s.shop == null || !level.isLoaded(s.counter)) continue;
+            if (!daytime || s.shop == null || !loaded(level, s.counter)) continue;
             Player owner = level.getPlayerByUUID(s.owner);
             if (owner != null && !owner.isSpectator() && closeEnough(owner, s.counter)) {
                 s.presenceTicks = Math.min(DAYTIME_TICKS, s.presenceTicks + CHECK_EVERY_TICKS);
@@ -533,20 +605,32 @@ public final class ShopService {
             }
         }
         long today = level.getDayTime() / 24000L;
-        for (ShopWorld.VillageEntry v : world.villages.values()) {
-            if (v.lastDay < 0 || today < v.lastDay) { // first time, or the time was set back
-                v.lastDay = today;
-                world.setDirty();
-                continue;
-            }
-            if (today == v.lastDay || !anyCounterLoaded(level, world, v)) continue;
-            liveDays(level, world, v, (int) Math.min(MAX_CATCH_UP_DAYS, today - v.lastDay), null);
-            v.lastDay = today;
-        }
+        for (ShopWorld.VillageEntry v : world.villages.values()) catchUp(level, world, v, today);
     }
 
-    private static boolean anyCounterLoaded(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {
-        return world.shops.values().stream().anyMatch(s -> v.bell.equals(s.bell) && level.isLoaded(s.counter));
+    /**
+     * Lives the days a village missed, up to {@link #CATCH_UP_BATCH_DAYS} at a time (the rest at the next check).
+     * What happens in an unloaded village is worked out when it comes back into view (CLAUDE.md): a village lives
+     * once one of its counters is loaded or, for a company without a counter (an account, a loan), its bell.
+     *
+     * @return the days lived
+     */
+    public static int catchUp(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v, long today) {
+        if (v.lastDay < 0 || today < v.lastDay) { // first time, or the time was set back
+            v.lastDay = today;
+            world.setDirty();
+            return 0;
+        }
+        if (today == v.lastDay || !awake(level, world, v)) return 0;
+        int days = (int) Math.min(CATCH_UP_BATCH_DAYS, today - v.lastDay);
+        liveDays(level, world, v, days, null);
+        v.lastDay += days;
+        return days;
+    }
+
+    private static boolean awake(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {
+        if (world.shops.values().stream().anyMatch(s -> v.bell.equals(s.bell) && loaded(level, s.counter))) return true;
+        return v.agency != null && !v.agency.companies().isEmpty() && loaded(level, v.bell);
     }
 
     /**
@@ -557,24 +641,23 @@ public final class ShopService {
                                 Double forcedPresence) {
         List<ShopWorld.ShopEntry> shops = world.shops.values().stream()
                 .filter(s -> v.bell.equals(s.bell) && s.shop != null).toList();
-        countVillagers(level, v);
+        // Villagers are only counted when their village is in view: far away, nobody would be seen, and after a
+        // few days everyone would be taken for dead.
+        if (loaded(level, v.bell)) countVillagers(level, v);
         for (ShopWorld.ShopEntry s : shops) {
-            if (level.isLoaded(s.counter)) readStorerooms(level, world, s);
+            if (loaded(level, s.counter)) {
+                if (s.storeroomsBehind) writeStorerooms(level, world, s); // the books are ahead: they go in
+                else readStorerooms(level, world, s); // what the player put in or took out goes into the books
+                s.storeroomsBehind = false;
+                measureRoom(level, world, s);
+            }
             s.supplyNotes.clear();
         }
-        // Deliveries go into the storerooms: what does not fit is not delivered (DESIGN.md 4.8, 13 Dec). The room
-        // is counted on a copy, and the goods are put away at the end with the rest of the books.
+        // Deliveries go into the storerooms: what does not fit is not delivered (DESIGN.md 4.8, 13 Dec). Each day
+        // the room is worked out from the shop's books on a copy, and the goods are put away at the end.
         Map<Shop, ShopWorld.ShopEntry> byShop = new HashMap<>();
         Map<ShopWorld.ShopEntry, List<ItemStack>> room = new HashMap<>();
-        for (ShopWorld.ShopEntry s : shops) {
-            byShop.put(s.shop, s);
-            if (!level.isLoaded(s.counter)) continue;
-            List<ItemStack> slots = new ArrayList<>();
-            for (StoreroomBlockEntity r : storerooms(level, world, s)) {
-                for (int i = 0; i < r.getContainerSize(); i++) slots.add(r.getItem(i).copy());
-            }
-            room.put(s, slots);
-        }
+        for (ShopWorld.ShopEntry s : shops) byShop.put(s.shop, s);
         v.suppliers.setDock((contract, units) -> {
             ShopWorld.ShopEntry s = byShop.get(contract.shop());
             List<ItemStack> slots = s == null ? null : room.get(s);
@@ -582,6 +665,11 @@ public final class ShopService {
         });
         for (int d = 0; d < days; d++) {
             int today = today(v);
+            room.clear();
+            for (ShopWorld.ShopEntry s : shops) {
+                List<ItemStack> slots = virtualRoom(s);
+                if (slots != null) room.put(s, slots);
+            }
             // The employees first (DESIGN.md 4.10): who lost the job overnight, then the collector, who reaches the
             // bank before it charges the bills. Without a banker's desk the collector does not go.
             List<StaffNotice> staffNotices = new ArrayList<>(v.staffNotes);
@@ -595,7 +683,7 @@ public final class ShopService {
                         new Random(level.getSeed() ^ v.bell.asLong() * 13 ^ today * 7919L)));
             }
             for (ShopWorld.ShopEntry s : shops) {
-                boolean loaded = level.isLoaded(s.counter);
+                boolean loaded = loaded(level, s.counter);
                 double presence = forcedPresence != null ? forcedPresence
                         : d == 0 ? Math.min(1.0, s.presenceTicks / (double) DAYTIME_TICKS) : 0;
                 s.shop.setPlayerPresence(loaded ? presence : 0);
@@ -625,7 +713,8 @@ public final class ShopService {
         }
         for (ShopWorld.ShopEntry s : shops) {
             s.presenceTicks = 0;
-            if (level.isLoaded(s.counter)) writeStorerooms(level, world, s);
+            if (loaded(level, s.counter)) writeStorerooms(level, world, s);
+            else if (days > 0) s.storeroomsBehind = true;
         }
         world.setDirty();
     }

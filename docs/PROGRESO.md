@@ -28,6 +28,7 @@
 - **Vista previa de las interfaces** (`.\gradlew.bat :neoforge:runGuiPreview`): abre el juego sin mundo, enseña cada pantalla con datos de ejemplo en es, ca y en, a escala 2, 3 y 4, guarda 90 capturas en `neoforge/run-preview/screenshots/` y se cierra. Solo para desarrollo: el mod normal no la usa.
 - **Empleados y libro de caja en el juego** (`neoforge/`, `DESIGN.md` 4.9 y 4.10, aprobado por Marc el 13 dic): marcapáginas "Personal" en la gestoría (y en el alcalde que hace de gestoría) con tus empleados (despedir, días del recaudador) y la hoja para contratar dependiente, recaudador o contable entre los aldeanos sin oficio, como trámite con comisión. El contratado lleva un nombre visible ("Dependiente · Empresa") y no coge oficio mientras trabaje. Con dependiente la tienda abre todo el día; el recaudador va del mostrador a la mesa del banquero (sin mesa no va); los sueldos se cobran cada semana de la cuenta y el empleado que no cobra se va. El libro de caja es un objeto (uno por empresa, guardado en el servidor) con dos páginas abiertas, flechas, rueda y teclas; el mostrador lo da al dueño si no lo lleva (**propuesta de Claude**). Personal y libros se guardan con el mundo. 147 pruebas del núcleo y 9 de juego, todas en verde.
   - **Arreglado al probarlo**: el día que el contable se iba, la página salía ya sin contable y el libro nunca decía por qué. Ahora esa noche la página sale completa (**propuesta de Claude**, `DESIGN.md` 4.10).
+- **El día de la aldea sin trampas** (`DESIGN.md` 4.4, 13 dic): al volver se viven todos los días perdidos (antes, 7 como mucho), por tandas de 28; una aldea con tu empresa vive también con solo la campana cargada; los aldeanos solo se cuentan con la campana cargada; un mostrador descargado vende y recibe en sus cuentas y su almacén se pone al día al volver (antes se duplicaba el género). 147 pruebas del núcleo y 12 de juego, todas en verde.
 - Todas las cifras (`DefaultCatalog`, `Tuning`, `BankTuning`, `SupplyTuning`) son **provisionales**.
 
 ## Comandos (PowerShell, en la carpeta del repo)
@@ -35,7 +36,7 @@
 - Simulador: `.\gradlew.bat :core:simulate`
 - Compilar el mod: `.\gradlew.bat :neoforge:build` (el jar sale en `neoforge/build/libs/`)
 - Abrir el juego de desarrollo: `.\gradlew.bat :neoforge:runClient`
-- Pruebas de juego sin abrir ventana: `.\gradlew.bat :neoforge:runGameTestServer`. Monta un mundo con campana, aldeanos, oficinas y tiendas y pasa días. Debe acabar con `All 9 required tests passed :)`. Si una falla, la de la panadería puede fallar también (cuenta los aldeanos que deja la otra): arregla primero la otra.
+- Pruebas de juego sin abrir ventana: `.\gradlew.bat :neoforge:runGameTestServer`. Monta un mundo con campana, aldeanos, oficinas y tiendas y pasa días. Debe acabar con `All 12 required tests passed :)`. Si una falla, la de la panadería puede fallar también (cuenta los aldeanos que deja la otra): arregla primero la otra.
 - Vista previa de las pantallas: `.\gradlew.bat :neoforge:runGuiPreview` (126 capturas en `neoforge/run-preview/screenshots/`).
 
 ## Entorno (comprobado el 11 dic)
@@ -55,7 +56,8 @@
 - **Aldea como las de Minecraft (12 aldeanos de 11 oficios), 60 días**: una tienda de materiales a precio base gana 141,45 (1.583 unidades, sobre todo carbón 608 y papel 370); a x1,25 gana 212,13. La bolsa media se queda en 9,50 con ella y en 14,36 sin ella: estable en los dos casos. Nadie pasa hambre.
 - **Arreglado (12 dic): los herreros gastaban más de lo que ganaban.** Con carbón 2 y hierro 0,5 gastan 1,50 al día y ganan 1,80. En la aldea como las de Minecraft se venden ya 59 lingotes de 60. Los escenarios de la panadería no cambian.
 - **Se guardan desde el 13 dic** el banco, el registro de morosos, los recibos, el terreno (parcelas y puestos con su tienda) y los trámites pendientes del ayuntamiento (como texto JSON dentro del guardado del mundo).
-- **Una aldea solo vive sus días si tiene un mostrador cargado.** Con cuenta en el banco pero sin tienda, los recibos no se cobran hasta que haya un mostrador. Habrá que revisarlo con el terreno.
+- **Arreglado (13 dic): una aldea solo vivía sus días con un mostrador cargado** y, al volver, como mucho 7. Ahora vive también con la campana cargada si tienes empresa, y se viven todos los días perdidos.
+- Al ordenar un almacén que no tiene sitio para lo entregado, el género se junta en pilas llenas; un objeto con nombre propio pierde el nombre. Es raro (solo pasa si el almacén estaba casi lleno con pilas a medias).
 - **La textura del gestor es provisional** (abrigo oscuro, cuello blanco y visera verde, hecha por Claude). Pendiente de que Marc la dibuje.
 - Si al volver a una aldea los aldeanos tardan en cargar, el recuento puede no verlos ese día. Hacen falta 3 días seguidos sin verlos para olvidarlos.
 - **El banco suele cobrar antes que el proveedor** (decidido el 11 dic: se cobra por orden de vencimiento, sin prioridades). Desde que existen los proveedores, no pagarles ya tiene castigo: dejan de servir, te apuntan en el registro y el banco deja de prestarte sin garantía (escenario "Banco 3").
@@ -93,6 +95,7 @@ Ya están en `assets/busybusiness/textures/`.
 - Todas son **borradores**: Marc las retocará en Aseprite.
 
 ## Siguiente paso
+0. Marc prueba el día de la aldea (lista en el mensaje del 13 dic, noche: irse lejos 10 días y volver).
 0. Marc prueba los empleados y el libro de caja en el juego (lista en el mensaje del 13 dic, noche) y decide las dos propuestas de `DESIGN.md` 4.10 (el mostrador da el libro; página completa el día que se va el contable).
 1. Marc prueba las interfaces nuevas en el juego (lista en el mensaje del 13 dic) y decide si las aldeas tienen nombre.
 Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la aldea viva (registro de noticias, ficha del aldeano, pregonero, periódico...) va después.
@@ -101,12 +104,14 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 
 ## Pendiente de Marc
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.1 (autoconsumo), 4.2b, 4.4 (caducidad), 4.5 (banco), 4.8 (proveedores), 4.9 (libro de caja), 4.10 (empleados), 4.6 y 4.7 (ayuntamiento y terreno), 3 (gestoría) 4.4 (la tienda en el juego, caja por escrito), 4.1 (los demás oficios), 1 (sin compatibilidad con MCA: competencia, vanilla+) y 5 (ideas de aldea viva), 3 (la gestoría en el juego) y 4.1 (herreros recortados), 4.5 (el banco en el juego: carta, libreta nueva, recibos solo de la cuenta), 4.6 y 4.7 (el ayuntamiento y el terreno en el juego: alcalde, puesto donde el mostrador, sin protección; los trámites del terreno por la gestoría), 4.8 (los proveedores en el juego: almacén lleno, proveedor que desaparece).
+- Actualizar la nota de Obsidian con `DESIGN.md` 4.4 (el día de la aldea: se viven todos los días perdidos, la campana cargada basta si hay empresa, almacenes descargados).
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.2b (reputación y gasto, trato justo hasta x1,25).
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.10 (los empleados en el juego y las dos propuestas del libro de caja).
 - Actualizar la nota de Obsidian con las interfaces de las oficinas: plano fiel a los datos, marcapáginas, confianza en esmeraldas, pistas de la hoja de trámites (propuesta) y aldeas sin nombre (pendiente de decidir).
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-13**: el día de la aldea sin el tope de 7 días, con la campana cargada si hay empresa, y almacenes de mostradores descargados al día al volver; 3 pruebas de juego nuevas (12 en total). Claude Code.
 - **2026-12-13**: empleados y libro de caja en el juego (personal en la gestoría, sueldos, recaudador hasta la mesa del banquero, contable, libro como objeto); 3 pruebas de juego nuevas y una del núcleo; el libro cuenta el día que se va el contable. 147 pruebas del núcleo y 9 de juego en verde. Claude Code.
 - **2026-12-13**: interfaces nuevas de banco, gestoría con proveedores y ayuntamiento con plano; vista previa con capturas en 3 idiomas y 3 escalas. 140 pruebas del núcleo y 6 de juego en verde. Claude Code.
 - **2026-12-13**: diseño y sprites de las interfaces de las oficinas (`docs/GUI_OFICINAS.md`, 38 sprites en `gui/sprites/office/`). Falta el código. Daemon.

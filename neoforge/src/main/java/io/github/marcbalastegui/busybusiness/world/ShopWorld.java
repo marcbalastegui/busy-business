@@ -104,6 +104,17 @@ public final class ShopWorld extends SavedData {
         public final List<Component> supplyNotes = new java.util.ArrayList<>();
         /** Ticks the owner spent at the counter since the last day was lived. */
         public int presenceTicks;
+        /**
+         * The storerooms as last seen with the counter loaded: their slots, and how many held things that are not
+         * goods. With the counter unloaded, deliveries fit into that room (-1: never seen, nothing is delivered).
+         */
+        public int roomSlots = -1;
+        public int junkSlots;
+        /**
+         * The shop lived days with its counter unloaded: its books are ahead of its storerooms, which are brought
+         * up to date (books into the storerooms, not the other way round) the next time it is loaded.
+         */
+        public boolean storeroomsBehind;
 
         ShopEntry(BlockPos counter, UUID owner, String ownerName, String customName) {
             this.counter = counter;
@@ -204,6 +215,9 @@ public final class ShopWorld extends SavedData {
             if (s.shop != null) t.put("shop", Nbt.shop(s.shop.snapshot()));
             if (s.lastPage != null) t.put("lastPage", s.lastPage.save());
             t.putInt("presence", s.presenceTicks);
+            t.putInt("roomSlots", s.roomSlots);
+            t.putInt("junkSlots", s.junkSlots);
+            t.putBoolean("behind", s.storeroomsBehind);
             ss.add(t);
         }
         tag.put("shops", ss);
@@ -274,6 +288,9 @@ public final class ShopWorld extends SavedData {
             if (t.contains("shop")) s.shop = Shop.restore(Nbt.shop(t.getCompound("shop")));
             if (t.contains("lastPage")) s.lastPage = PageData.load(t.getCompound("lastPage"));
             s.presenceTicks = t.getInt("presence");
+            s.roomSlots = t.contains("roomSlots") ? t.getInt("roomSlots") : -1;
+            s.junkSlots = t.getInt("junkSlots");
+            s.storeroomsBehind = t.getBoolean("behind");
             w.shops.put(s.counter, s);
             VillageEntry v = s.bell == null ? null : w.villages.get(s.bell);
             if (v != null && s.shop != null) v.village.addShop(s.shop);
