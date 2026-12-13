@@ -16,13 +16,10 @@
   "busybusiness.sector.food": "Comida",
   "busybusiness.sector.tools": "Herramientas",
   "busybusiness.sector.materials": "Materiales",
-  "busybusiness.till.take": "Sacar %s esmeraldas",
-  "busybusiness.till.holds": "En caja: %s esmeraldas",
+  "busybusiness.till.take": "Sacar %s",
   "busybusiness.till.note": "Lo que no llega a una esmeralda queda apuntado.",
   "busybusiness.board.price": "Precio",
-  "busybusiness.board.save": "Apuntar",
-  "busybusiness.board.header": "Lonja · Almacén",
-  "busybusiness.board.row": "%s · %s",
+  "busybusiness.board.save": "Guardar",
   "busybusiness.board.empty": "Esta tienda no puede vender nada.",
   "busybusiness.board.saved": "Precios apuntados en la pizarra.",
   "busybusiness.page.day": "Día %s",
@@ -513,5 +510,11 @@
   "busybusiness.stones.why.size": "cada lado tiene que medir de %s a %s bloques.",
   "busybusiness.stones.why.taken": "ese suelo ya es de alguien.",
   "busybusiness.stones.why.houses": "hay una cama, un bloque de trabajo o la campana dentro (en rojo).",
-  "busybusiness.stones.why.far": "no hay ninguna aldea cerca."
+  "busybusiness.stones.why.far": "no hay ninguna aldea cerca.",
+  "busybusiness.till.have": "Tienes",
+  "busybusiness.till.noted": "Apuntado: %s",
+  "busybusiness.board.title": "PRECIOS",
+  "busybusiness.board.lonja": "lonja",
+  "busybusiness.board.store": "almacén",
+  "busybusiness.board.empty_row": "No se vende"
 }

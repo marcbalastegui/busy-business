@@ -16,13 +16,10 @@
   "busybusiness.sector.food": "Menjar",
   "busybusiness.sector.tools": "Eines",
   "busybusiness.sector.materials": "Materials",
-  "busybusiness.till.take": "Treure %s maragdes",
-  "busybusiness.till.holds": "A la caixa: %s maragdes",
+  "busybusiness.till.take": "Treure %s",
   "busybusiness.till.note": "El que no arriba a una maragda queda apuntat.",
   "busybusiness.board.price": "Preu",
-  "busybusiness.board.save": "Apuntar",
-  "busybusiness.board.header": "Llotja · Magatzem",
-  "busybusiness.board.row": "%s · %s",
+  "busybusiness.board.save": "Desar",
   "busybusiness.board.empty": "Aquesta botiga no pot vendre res.",
   "busybusiness.board.saved": "Preus apuntats a la pissarra.",
   "busybusiness.page.day": "Dia %s",
@@ -513,5 +510,11 @@
   "busybusiness.stones.why.size": "cada costat ha de fer de %s a %s blocs.",
   "busybusiness.stones.why.taken": "aquest sòl ja és d'algú.",
   "busybusiness.stones.why.houses": "hi ha un llit, un bloc de treball o la campana a dins (en vermell).",
-  "busybusiness.stones.why.far": "no hi ha cap poble a prop."
+  "busybusiness.stones.why.far": "no hi ha cap poble a prop.",
+  "busybusiness.till.have": "Tens",
+  "busybusiness.till.noted": "Apuntat: %s",
+  "busybusiness.board.title": "PREUS",
+  "busybusiness.board.lonja": "llotja",
+  "busybusiness.board.store": "magatzem",
+  "busybusiness.board.empty_row": "No es ven"
 }

@@ -100,8 +100,28 @@ public final class GuiPreview {
         return Component.translatable(key, args);
     }
 
+    /** A price board with the first {@code n} sample goods. */
+    private static io.github.marcbalastegui.busybusiness.network.BoardPayload board(int n) {
+        List<io.github.marcbalastegui.busybusiness.network.BoardPayload.Row> rows = List.of(
+                new io.github.marcbalastegui.busybusiness.network.BoardPayload.Row("minecraft:bread", 60, 48, 34),
+                new io.github.marcbalastegui.busybusiness.network.BoardPayload.Row("minecraft:cookie", 30, 35, 12),
+                new io.github.marcbalastegui.busybusiness.network.BoardPayload.Row("minecraft:pumpkin_pie", 110, 95, 3),
+                new io.github.marcbalastegui.busybusiness.network.BoardPayload.Row("minecraft:wheat", 0, 20, 0),
+                new io.github.marcbalastegui.busybusiness.network.BoardPayload.Row("minecraft:baked_potato", 25, 22, 40),
+                new io.github.marcbalastegui.busybusiness.network.BoardPayload.Row("minecraft:cooked_cod", 0, 55, 6),
+                new io.github.marcbalastegui.busybusiness.network.BoardPayload.Row("minecraft:mushroom_stew", 90, 70, 1));
+        return new io.github.marcbalastegui.busybusiness.network.BoardPayload(net.minecraft.core.BlockPos.ZERO,
+                rows.subList(0, n));
+    }
+
     private static List<Shot> shots() {
         List<Shot> out = new ArrayList<>();
+        out.add(new Shot("till", () -> new TillScreen(new io.github.marcbalastegui.busybusiness.network.TillPayload(
+                net.minecraft.core.BlockPos.ZERO, 12850))));
+        out.add(new Shot("till_empty", () -> new TillScreen(new io.github.marcbalastegui.busybusiness.network.TillPayload(
+                net.minecraft.core.BlockPos.ZERO, 40))));
+        out.add(new Shot("board", () -> new BoardScreen(board(4))));
+        out.add(new Shot("board_long", () -> new BoardScreen(board(7))));
         out.add(new Shot("bank_account", () -> {
             BankScreen.lastSection = BankScreen.Section.ACCOUNT;
             return new BankScreen(bank(BankPayload.Stage.ACCOUNT, t("busybusiness.bank.deposited", 12)));

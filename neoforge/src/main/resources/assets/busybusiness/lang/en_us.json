@@ -16,13 +16,10 @@
   "busybusiness.sector.food": "Food",
   "busybusiness.sector.tools": "Tools",
   "busybusiness.sector.materials": "Materials",
-  "busybusiness.till.take": "Take out %s emeralds",
-  "busybusiness.till.holds": "In the till: %s emeralds",
+  "busybusiness.till.take": "Take %s",
   "busybusiness.till.note": "Whatever does not make a whole emerald stays written down.",
   "busybusiness.board.price": "Price",
-  "busybusiness.board.save": "Write down",
-  "busybusiness.board.header": "Market · Storeroom",
-  "busybusiness.board.row": "%s · %s",
+  "busybusiness.board.save": "Save",
   "busybusiness.board.empty": "This shop cannot sell anything.",
   "busybusiness.board.saved": "Prices written on the board.",
   "busybusiness.page.day": "Day %s",
@@ -513,5 +510,11 @@
   "busybusiness.stones.why.size": "each side must be %s to %s blocks.",
   "busybusiness.stones.why.taken": "someone already holds that land.",
   "busybusiness.stones.why.houses": "there is a bed, a workstation or the bell inside (in red).",
-  "busybusiness.stones.why.far": "there is no village nearby."
+  "busybusiness.stones.why.far": "there is no village nearby.",
+  "busybusiness.till.have": "You have",
+  "busybusiness.till.noted": "Written down: %s",
+  "busybusiness.board.title": "PRICES",
+  "busybusiness.board.lonja": "market",
+  "busybusiness.board.store": "storeroom",
+  "busybusiness.board.empty_row": "Not for sale"
 }

@@ -25,7 +25,7 @@
   - **Confianza en esmeraldas**: buena 5, normal 3, mala 1, moroso 0 (**cifras provisionales**, propuesta de Claude); el nombre de la calificación en el tooltip.
   - **Pistas de la hoja de trámites** (`checklist.how.*`): una frase por paso en es, ca y en. **Propuesta de Claude**: Marc puede cambiar los textos.
   - **Sin nombre de aldea**: las maquetas ponen "Villaverde", pero las aldeas no tienen nombre. El cartel pone "Banco", "Gestoría" o "Ayuntamiento" y la posición de la campana va en el tooltip. Si Marc quiere nombres de aldea, es una decisión nueva.
-- **Vista previa de las interfaces** (`.\gradlew.bat :neoforge:runGuiPreview`): abre el juego sin mundo, enseña cada pantalla con datos de ejemplo en es, ca y en, a escala 2, 3 y 4, guarda 90 capturas en `neoforge/run-preview/screenshots/` y se cierra. Solo para desarrollo: el mod normal no la usa.
+- **Vista previa de las interfaces** (`.\gradlew.bat :neoforge:runGuiPreview`): abre el juego sin mundo, enseña cada pantalla con datos de ejemplo en es, ca y en, a escala 2, 3 y 4, guarda las capturas en `neoforge/run-preview/screenshots/` y se cierra. Solo para desarrollo: el mod normal no la usa.
 - **Empleados y libro de caja en el juego** (`neoforge/`, `DESIGN.md` 4.9 y 4.10, aprobado por Marc el 13 dic): marcapáginas "Personal" en la gestoría (y en el alcalde que hace de gestoría) con tus empleados (despedir, días del recaudador) y la hoja para contratar dependiente, recaudador o contable entre los aldeanos sin oficio, como trámite con comisión. El contratado lleva un nombre visible ("Dependiente · Empresa") y no coge oficio mientras trabaje. Con dependiente la tienda abre todo el día; el recaudador va del mostrador a la mesa del banquero (sin mesa no va); los sueldos se cobran cada semana de la cuenta y el empleado que no cobra se va. El libro de caja es un objeto (uno por empresa, guardado en el servidor) con dos páginas abiertas, flechas, rueda y teclas; el mostrador lo da al dueño si no lo lleva (**propuesta de Claude**). Personal y libros se guardan con el mundo. 147 pruebas del núcleo y 9 de juego, todas en verde.
   - **Arreglado al probarlo**: el día que el contable se iba, la página salía ya sin contable y el libro nunca decía por qué. Ahora esa noche la página sale completa (**propuesta de Claude**, `DESIGN.md` 4.10).
 - **El día de la aldea sin trampas** (`DESIGN.md` 4.4, 13 dic): al volver se viven todos los días perdidos (antes, 7 como mucho), por tandas de 28; una aldea con tu empresa vive también con solo la campana cargada; los aldeanos solo se cuentan con la campana cargada; un mostrador descargado vende y recibe en sus cuentas y su almacén se pone al día al volver (antes se duplicaba el género). 147 pruebas del núcleo y 12 de juego, todas en verde.
@@ -39,7 +39,7 @@
 - Compilar el mod: `.\gradlew.bat :neoforge:build` (el jar sale en `neoforge/build/libs/`)
 - Abrir el juego de desarrollo: `.\gradlew.bat :neoforge:runClient`
 - Pruebas de juego sin abrir ventana: `.\gradlew.bat :neoforge:runGameTestServer`. Monta un mundo con campana, aldeanos, oficinas y tiendas y pasa días. Debe acabar con `All 15 required tests passed :)`. Si una falla, la de la panadería puede fallar también (cuenta los aldeanos que deja la otra): arregla primero la otra.
-- Vista previa de las pantallas: `.\gradlew.bat :neoforge:runGuiPreview` (126 capturas en `neoforge/run-preview/screenshots/`).
+- Vista previa de las pantallas: `.\gradlew.bat :neoforge:runGuiPreview` (162 capturas en `neoforge/run-preview/screenshots/`).
 
 ## Entorno (comprobado el 11 dic)
 - JDK 21 (Temurin 21.0.13.1) descomprimido en `D:\Marc Data\02 Programas\JDK\...\jdk-21.0.13.1+2`, en el `PATH` y en `JAVA_HOME` (variable de usuario). Gradle 8.14.3 por el wrapper.
@@ -96,6 +96,15 @@ Ya están en `assets/busybusiness/textures/`.
 - Ropa de gestor y banquero: Marc tiene que comprobarla en el juego (se hizo sobre el mapa UV sin verla en 3D).
 - Todas son **borradores**: Marc las retocará en Aseprite.
 
+## Paso EN CURSO: pantallas de la tienda y de los papeles (13 dic)
+Encargo de Marc: `docs/GUI_TIENDA_Y_PAPELES.md` con las maquetas de `docs/gui/`, por tandas, sin tocar la lógica de la tienda ni de los servicios. Textos en es, ca y en; cada pantalla en `GuiPreview`, capturas revisadas a escala 2, 3 y 4 en los tres idiomas; `:core:test`, `:neoforge:build` y pruebas de juego en verde.
+1. **Hecho**: caja (`TillScreen`) y pizarra (`BoardScreen`), con los sprites de `shop/`. Botón de abeto nuevo en `OfficeUi.Wood.SPRUCE`. Capturas `till`, `till_empty`, `board`, `board_long`.
+2. Mostrador: ampliar `CounterPayload` con los datos que pide el documento (las líneas de texto quedan para los tooltips).
+3. Almacén con su propio `MenuType` y pantalla: tapa, puntos de frescura y "Caduca en N días".
+4. Libreta en la mano, carta de presentación y contrato de suministro (abren pantalla al usarlos; guardar en el papel lo que falte al crearlo).
+5. La licencia: **preguntar a Marc antes** si existe como objeto.
+6. Comprobar que `CashBookScreen` usa los mismos colores de texto.
+
 ## Siguiente paso
 0. Marc prueba la casa de las oficinas en un mundo nuevo (lista en el mensaje del 13 dic, noche). Las aldeas zombi se quedan sin ella (confirmado).
 0. Marc prueba el día de la aldea (lista en el mensaje del 13 dic, noche: irse lejos 10 días y volver).
@@ -118,6 +127,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-13**: caja y pizarra con el diseño nuevo (primera tanda de las pantallas de la tienda y los papeles). Claude Code.
 - **2026-12-13**: los mojones enseñan el terreno en verde o rojo con el motivo; 1 prueba de juego nueva (15). Claude Code.
 - **2026-12-13**: la casa de las oficinas en las aldeas (una por aldea, no en las zombi), plantilla generada por `tools/office_building.py`, primeros mixins del mod; 2 pruebas de juego nuevas (14 en total). Claude Code.
 - **2026-12-13**: el día de la aldea sin el tope de 7 días, con la campana cargada si hay empresa, y almacenes de mostradores descargados al día al volver; 3 pruebas de juego nuevas (12 en total). Claude Code.

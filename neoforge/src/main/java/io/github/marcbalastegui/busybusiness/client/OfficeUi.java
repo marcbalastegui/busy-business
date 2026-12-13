@@ -43,6 +43,11 @@ final class OfficeUi {
         return ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "office/" + name);
     }
 
+    /** A sprite of the shop's blocks (textures/gui/sprites/shop/, docs/GUI_TIENDA_Y_PAPELES.md). */
+    static ResourceLocation shop(String name) {
+        return ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "shop/" + name);
+    }
+
     static ResourceLocation icon(String name) {
         return sprite("icon/" + name);
     }
@@ -118,9 +123,10 @@ final class OfficeUi {
         InventoryScreen.renderEntityInInventoryFollowsMouse(g, x, top, x + 40, bottom, size, 0.0625f, mouseX, mouseY, e);
     }
 
-    /** Wood or gold: the three kinds of button of the design. */
+    /** Wood or gold: the kinds of button of the design (spruce is the shop's). */
     enum Wood {
-        DARK_OAK("button_dark_oak"), OAK("button_oak"), GOLD("button_gold");
+        DARK_OAK("office/button_dark_oak"), OAK("office/button_oak"), GOLD("office/button_gold"),
+        SPRUCE("shop/button_spruce");
 
         final String sprite;
 
@@ -167,7 +173,7 @@ final class OfficeUi {
         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             boolean lit = active && (isHoveredOrFocused() || selected);
             String suffix = !active ? "_disabled" : lit ? "_highlighted" : "";
-            g.blitSprite(sprite(wood.sprite + suffix), getX(), getY(), getWidth(), getHeight());
+            g.blitSprite(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, wood.sprite + suffix), getX(), getY(), getWidth(), getHeight());
             if (getMessage().getString().isEmpty()) {
                 // Only an icon: centre it.
                 if (icon != null) g.blitSprite(icon, getX() + (getWidth() - 10) / 2, getY() + (getHeight() - 10) / 2, 10, 10);
