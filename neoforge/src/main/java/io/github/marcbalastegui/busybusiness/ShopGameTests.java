@@ -564,6 +564,36 @@ public final class ShopGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "floor", batch = "busybusiness_15")
+    public static void boundaryStonesShowWhetherTheLandCanBeBought(GameTestHelper helper) {
+        var level = helper.getLevel();
+        freshVillage(helper, 8, 8);
+        Villager clerk = villager(helper, 8, 6, ModContent.CLERK.get());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        helper.assertTrue(AgencyService.register(level, clerk, player.getUUID(), name("Mojones"), "food").ok(), "company");
+        // A 5x5 that can be bought and a 3x3 that is too small.
+        for (int[] c : new int[][]{{0, 0}, {4, 0}, {0, 4}, {4, 4}, {6, 0}, {8, 0}, {6, 2}, {8, 2}}) {
+            helper.setBlock(c[0], 1, c[1], ModContent.BOUNDARY_STONE.get());
+            TownHallService.stonePlaced(level, helper.absolutePos(new BlockPos(c[0], 1, c[1])), player.getUUID());
+        }
+        BlockPos near = helper.absolutePos(new BlockPos(4, 1, 4));
+        var marks = io.github.marcbalastegui.busybusiness.world.StoneMarks.marks(level, player.getUUID(), near);
+        helper.assertTrue(marks.size() == 2, "two rectangles: " + marks.size());
+        var big = marks.stream().filter(m -> m.rect()[2] - m.rect()[0] == 4).findFirst().orElseThrow();
+        var small = marks.stream().filter(m -> m.rect()[2] - m.rect()[0] == 2).findFirst().orElseThrow();
+        helper.assertTrue(big.ok(), "the 5x5 is green: " + big.why());
+        helper.assertTrue("size".equals(small.why()), "the 3x3 is red for its size: " + small.why());
+
+        // A workstation inside turns it red and is pointed at.
+        helper.setBlock(2, 1, 2, Blocks.COMPOSTER);
+        big = io.github.marcbalastegui.busybusiness.world.StoneMarks.marks(level, player.getUUID(), near).stream()
+                .filter(m -> m.rect()[2] - m.rect()[0] == 4).findFirst().orElseThrow();
+        helper.assertTrue("houses".equals(big.why()), "red with a composter inside: " + big.why());
+        helper.assertTrue(big.obstacles().contains(helper.absolutePos(new BlockPos(2, 1, 2))), "the composter is marked");
+        helper.setBlock(2, 1, 2, Blocks.AIR);
+        helper.succeed();
+    }
+
     /** A village of this type, worked out (not placed) around a chunk far from the tests. */
     private static net.minecraft.world.level.levelgen.structure.StructureStart village(
             net.minecraft.server.level.ServerLevel level,

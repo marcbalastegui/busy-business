@@ -172,6 +172,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
   - **Impago** (recibos que fallan del todo, tras los reintentos del banco): el puesto se pierde al primer fallo. La parcela va por escalones: al primero, aviso; al segundo, registro de morosos; al tercero, el ayuntamiento se la queda. Con deudas pendientes con el ayuntamiento no se puede comprar ni alquilar. Al perder la tierra la deuda se da por saldada, y se sale del registro 14 días después.
   - **Hipoteca**: la parcela es la garantía, valorada a su precio de hoy. Si el banco embarga, la parcela vuelve al ayuntamiento para venderse otra vez y la tienda cierra. Un préstamo sin garantía embargado se lleva el local que tengas (puesto o parcela).
   - **Revender** al ayuntamiento: al 75 % del precio de hoy, si la parcela no respalda un préstamo y la tesorería tiene con qué pagar.
+- **Los mojones enseñan el terreno** (pedido por Marc el 13 dic; hecho así por Claude el mismo día): mientras llevas un mojón en la mano, cada rectángulo de tus mojones se dibuja en el suelo con polvo **verde** si el alcalde lo vende y **rojo** si no. Las camas, bloques de trabajo o la campana que estorban se marcan con una columna roja. Encima de la barra de objetos sale el tamaño del más cercano y por qué no vale (tamaño, ya es de alguien, hay algo dentro, ninguna aldea cerca). Solo lo ve quien lleva el mojón. Las parcelas que ya son tuyas no se dibujan.
 - A revisar más adelante: que los aldeanos vendan sus parcelas (por ejemplo, en crisis o al mudarse).
 
 **El ayuntamiento y el terreno en el juego** (plan propuesto por Claude y aprobado por Marc el 13 dic; cifras provisionales):
@@ -269,7 +270,6 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
   - **Fiestas en la plaza**: en época de fiestas se monta un escenario de época, tocan músicos y los aldeanos bailan y beben.
 
 - **Pedidos por Marc el 13 dic para más adelante** (sin detallar):
-  - **Mojones que marcan el terreno**: el rectángulo que se va a usar se ve en verde; en rojo si hay un obstáculo (cama, bloque de trabajo, campana, terreno de otro) o si no llega al tamaño mínimo.
   - **Un libro guía**: un objeto con la explicación completa de cada trámite y de cada concepto (licencia, recibo, recargo, hipoteca, preaviso...).
 
 ## 6. Preguntas abiertas

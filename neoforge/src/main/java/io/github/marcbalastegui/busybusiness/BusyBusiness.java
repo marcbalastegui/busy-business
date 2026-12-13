@@ -35,6 +35,8 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.ShopService::onLevelTick);
         // The village office goes into the villages before any world is generated (DESIGN.md 4.11).
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.OfficeBuilding::onServerAboutToStart);
+        // Holding a boundary stone shows the land it marks, green or red (DESIGN.md 4.7).
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.StoneMarks::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.AgencyService::onEntityInteract);
         // Touch the core once at startup: if the core jar were missing, this fails loudly here.
         LOGGER.info("Busy Business loaded (core: {} goods, {} professions)",

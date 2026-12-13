@@ -42,7 +42,7 @@ public final class TownHallService {
     private TownHallService() {}
 
     /** Boundary stones further than this from the bell do not count for the village. */
-    private static final int STONE_RANGE = 96;
+    static final int STONE_RANGE = 96;
     private static final int MAX_CANDIDATES = 4;
     private static final LandTuning LAND = LandTuning.defaults();
     private static final CompanyTuning COMPANY = CompanyTuning.defaults();
@@ -300,12 +300,18 @@ public final class TownHallService {
 
     /** A villager's bed, workstation or the bell inside the rectangle (at any height). */
     static boolean villagersLiveOrWorkIn(ServerLevel level, int[] r) {
+        return !obstaclesIn(level, r).isEmpty();
+    }
+
+    /** The beds, workstations and bells inside the rectangle (at any height): land with them is not sold. */
+    static List<BlockPos> obstaclesIn(ServerLevel level, int[] r) {
         BlockPos centre = new BlockPos((r[0] + r[2]) / 2, level.getSeaLevel(), (r[1] + r[3]) / 2);
         int radius = Math.max(r[2] - r[0], r[3] - r[1]) / 2 + 1;
         return level.getPoiManager().getInSquare(h -> h.is(PoiTypes.HOME) || h.is(PoiTypes.MEETING)
                         || h.is(PoiTypeTags.ACQUIRABLE_JOB_SITE), centre, radius, PoiManager.Occupancy.ANY)
                 .map(rec -> rec.getPos())
-                .anyMatch(p -> p.getX() >= r[0] && p.getX() <= r[2] && p.getZ() >= r[1] && p.getZ() <= r[3]);
+                .filter(p -> p.getX() >= r[0] && p.getX() <= r[2] && p.getZ() >= r[1] && p.getZ() <= r[3])
+                .toList();
     }
 
     /**
@@ -318,24 +324,39 @@ public final class TownHallService {
                         && Math.abs(e.getKey().getX() - v.bell.getX()) <= STONE_RANGE
                         && Math.abs(e.getKey().getZ() - v.bell.getZ()) <= STONE_RANGE)
                 .map(java.util.Map.Entry::getKey).toList();
-        Set<Long> corners = new HashSet<>();
-        for (BlockPos p : mine) corners.add(key(p.getX(), p.getZ()));
         Optional<UUID> company = v.agency == null ? Optional.empty() : v.agency.companyOf(owner).map(Company::id);
+        List<int[]> out = new ArrayList<>();
+        for (int[] r : rectangles(mine)) {
+            if (company.isEmpty() || !holds(v.townHall, company.get(), r)) out.add(r);
+        }
+        return out.subList(0, Math.min(MAX_CANDIDATES, out.size()));
+    }
+
+    /** Whether the company already holds exactly this rectangle. */
+    static boolean holds(TownHall hall, UUID company, int[] r) {
+        return hall.heldBy(company).stream()
+                .anyMatch(p -> p.x1() == r[0] && p.z1() == r[1] && p.x2() == r[2] && p.z2() == r[3]);
+    }
+
+    /**
+     * The rectangles {x1, z1, x2, z2} with a stone at each corner (at any height), smallest first. A stone can be
+     * the corner of several.
+     */
+    static List<int[]> rectangles(java.util.Collection<BlockPos> stones) {
+        Set<Long> corners = new HashSet<>();
+        for (BlockPos p : stones) corners.add(key(p.getX(), p.getZ()));
         Set<String> seen = new LinkedHashSet<>();
         List<int[]> out = new ArrayList<>();
-        for (BlockPos a : mine) {
-            for (BlockPos b : mine) {
+        for (BlockPos a : stones) {
+            for (BlockPos b : stones) {
                 if (a.getX() >= b.getX() || a.getZ() >= b.getZ()) continue;
                 if (!corners.contains(key(a.getX(), b.getZ())) || !corners.contains(key(b.getX(), a.getZ()))) continue;
                 int[] r = {a.getX(), a.getZ(), b.getX(), b.getZ()};
-                if (!seen.add(r[0] + "," + r[1] + "," + r[2] + "," + r[3])) continue;
-                boolean held = company.isPresent() && v.townHall.heldBy(company.get()).stream()
-                        .anyMatch(p -> p.x1() == r[0] && p.z1() == r[1] && p.x2() == r[2] && p.z2() == r[3]);
-                if (!held) out.add(r);
+                if (seen.add(r[0] + "," + r[1] + "," + r[2] + "," + r[3])) out.add(r);
             }
         }
         out.sort(java.util.Comparator.comparingInt(r -> (r[2] - r[0] + 1) * (r[3] - r[1] + 1)));
-        return out.subList(0, Math.min(MAX_CANDIDATES, out.size()));
+        return out;
     }
 
     private static long key(int x, int z) {

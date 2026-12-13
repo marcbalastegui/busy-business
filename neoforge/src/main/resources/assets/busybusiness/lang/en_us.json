@@ -506,5 +506,12 @@
   "busybusiness.book.notice.agency.licence_restored": "Agency: licence restored (%2$s)",
   "busybusiness.book.notice.agency.sector_added": "Agency: new sector (%2$s)",
   "busybusiness.book.notice.agency.paper_done": "Agency: paper done (%2$s)",
-  "busybusiness.book.notice.agency.paper_failed": "Agency: paper failed (%2$s)"
+  "busybusiness.book.notice.agency.paper_failed": "Agency: paper failed (%2$s)",
+  "busybusiness.stones.summary": "%s×%s plot: %s",
+  "busybusiness.stones.summary_more": "%s×%s plot: %s (and %4$s more)",
+  "busybusiness.stones.ok": "the mayor will sell it.",
+  "busybusiness.stones.why.size": "each side must be %s to %s blocks.",
+  "busybusiness.stones.why.taken": "someone already holds that land.",
+  "busybusiness.stones.why.houses": "there is a bed, a workstation or the bell inside (in red).",
+  "busybusiness.stones.why.far": "there is no village nearby."
 }

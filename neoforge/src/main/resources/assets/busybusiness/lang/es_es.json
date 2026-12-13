@@ -506,5 +506,12 @@
   "busybusiness.book.notice.agency.licence_restored": "Gestoría: licencia en regla (%2$s)",
   "busybusiness.book.notice.agency.sector_added": "Gestoría: sector nuevo (%2$s)",
   "busybusiness.book.notice.agency.paper_done": "Gestoría: trámite hecho (%2$s)",
-  "busybusiness.book.notice.agency.paper_failed": "Gestoría: trámite fallido (%2$s)"
+  "busybusiness.book.notice.agency.paper_failed": "Gestoría: trámite fallido (%2$s)",
+  "busybusiness.stones.summary": "Terreno de %s×%s: %s",
+  "busybusiness.stones.summary_more": "Terreno de %s×%s: %s (y %4$s más)",
+  "busybusiness.stones.ok": "el alcalde lo vende.",
+  "busybusiness.stones.why.size": "cada lado tiene que medir de %s a %s bloques.",
+  "busybusiness.stones.why.taken": "ese suelo ya es de alguien.",
+  "busybusiness.stones.why.houses": "hay una cama, un bloque de trabajo o la campana dentro (en rojo).",
+  "busybusiness.stones.why.far": "no hay ninguna aldea cerca."
 }
