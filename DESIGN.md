@@ -53,7 +53,7 @@ Si la aldea no tiene gestoría, **el ayuntamiento hace de gestoría**, peor y m�
 - **Mesa de gestoría**: bloque de trabajo con receta. Un aldeano sin oficio la coge y se hace **gestor** (oficio nuevo del mod; gana como un aldeano sin oficio y las comisiones van aparte). Hablar con el gestor abre la gestoría.
 - En la gestoría: **alta** (nombre y sector), licencias, estado de la subvención, **hoja de trámites** y **añadir sector**.
 - **El sector ya no se elige en el mostrador**: el mostrador de un jugador con empresa en esa aldea es una tienda de la empresa y vende lo que cubren sus licencias. Sin empresa, el mostrador pide darse de alta. Las tiendas de antes siguen vendiendo hasta que su dueño da de alta una empresa en esa aldea.
-- Hasta que el banco esté en el juego: la subvención espera a que haya cuenta, la tasa de licencia no se cobra y no se puede añadir sector.
+- Con el banco en el juego (13 dic): la subvención se ingresa al abrir la cuenta, las licencias se cobran como recibos y añadir sector cobra los 15 de la cuenta.
 - Sin gestor en la aldea no hay alta hasta que llegue el ayuntamiento como gestoría (paso 3).
 
 ## 4. Sistemas
@@ -140,6 +140,16 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 - **Historial con cada banco**: bueno (límite x1,5 e interés -5 puntos), normal, malo (x0,5 y +10), moroso (sin préstamos sin garantía; hipoteca x0,5 y +15). Se sube un nivel cada 8 cuotas seguidas pagadas el día que tocan.
 - **Registro de morosos**: único, pero cada banco se entera con retraso, 1 día por cada 300 bloques (mínimo 1 día). Se sale 14 días después de no deber nada atrasado a quien te apuntó.
 - En la fase 1 el banco presta sin límite de caja. El interés hace de sumidero de dinero.
+
+**El banco en el juego** (plan propuesto por Claude y aprobado por Marc el 13 dic; cifras provisionales):
+- **Mesa del banquero**: bloque de trabajo con receta. Un aldeano sin oficio la coge y se hace **banquero**. Hablar con él abre el banco. Un banco por aldea; sin banquero no hay banco.
+- **La cuenta es de la empresa**: primero hay que darse de alta en la gestoría. Al abrirla se ingresa la subvención en el momento, empiezan los recibos de las licencias y se puede añadir sector.
+- **Ingresar** esmeraldas del inventario y **sacar** esmeraldas enteras (los céntimos se quedan en la cuenta).
+- **Libreta**: objeto que se da al abrir la cuenta. Usarla enseña el extracto (día, concepto, importe y saldo). Lo que vale está guardado en el banco, no en la libreta. **Si se pierde, el banquero da otra por 0,5** (decidido por Marc el 13 dic).
+- **Carta de presentación** (decidido por Marc el 13 dic): el gestor la da como objeto al darse de alta y se entrega al banquero al abrir la cuenta. Si no se lleva, el banco presta la mitad las primeras 4 semanas, como sin carta.
+- **Préstamo** solo sin garantía por ahora (la hipoteca llega con el terreno): oferta, cantidad y semanas, y devolución anticipada.
+- **Los recibos se cobran de la cuenta, nunca de la caja** (confirmado por Marc el 13 dic): hasta que haya recaudador, el jugador lleva las esmeraldas al banco.
+- **El día**: cada amanecer, primero el banco cobra los recibos, luego la gestoría (subvención, licencias) y luego el ayuntamiento (lo cobrado va a la tesorería). Lo que hace el jugador durante el día lleva la fecha del día que se está viviendo.
 
 ### 4.6 Ayuntamiento
 - **Vende el suelo** y cobra un **impuesto periódico** pequeño por él.

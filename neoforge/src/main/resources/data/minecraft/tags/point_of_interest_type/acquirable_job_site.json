@@ -1,4 +1,7 @@
 {
   "replace": false,
-  "values": ["busybusiness:agency_desk"]
+  "values": [
+    "busybusiness:agency_desk",
+    "busybusiness:bank_desk"
+  ]
 }

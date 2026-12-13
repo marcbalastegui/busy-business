@@ -12,6 +12,9 @@ import io.github.marcbalastegui.busybusiness.core.land.LandTuning;
 import io.github.marcbalastegui.busybusiness.core.land.TownHall;
 import io.github.marcbalastegui.busybusiness.core.shop.Shop;
 import io.github.marcbalastegui.busybusiness.core.village.Village;
+import io.github.marcbalastegui.busybusiness.core.save.BankState;
+import io.github.marcbalastegui.busybusiness.core.save.RegisterState;
+import io.github.marcbalastegui.busybusiness.core.save.TownHallState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -42,8 +45,8 @@ public final class ShopWorld extends SavedData {
         public final Map<UUID, Integer> unseen = new HashMap<>();
 
         /**
-         * The village's bank and town hall. Not saved yet and empty: they come into the game in later steps. The
-         * agency already needs them (no account yet, so the grant waits and no licence fee is billed).
+         * The village's bank (DESIGN.md 4.5), open through its banker, and its town hall (for now only collecting
+         * licence fees and grants given back; the land comes in a later step).
          */
         public final Bank bank;
         public final TownHall townHall;
@@ -125,6 +128,8 @@ public final class ShopWorld extends SavedData {
             CompoundTag unseen = new CompoundTag();
             v.unseen.forEach((id, n) -> unseen.putInt(id.toString(), n));
             t.put("unseen", unseen);
+            t.putString("bank", Nbt.json(v.bank.snapshot()));
+            t.putString("townHall", Nbt.json(v.townHall.snapshot()));
             if (v.agency != null) {
                 t.putUUID("clerk", v.clerk);
                 ListTag companies = new ListTag();
@@ -149,18 +154,26 @@ public final class ShopWorld extends SavedData {
         }
         tag.put("shops", ss);
         tag.put("registry", Nbt.registry(registry.snapshot()));
+        tag.putString("defaulters", Nbt.json(defaulters.snapshot()));
         return tag;
     }
 
-    private static ShopWorld load(CompoundTag tag) {
+    /** Reads a saved world (public for the game tests, which check that saving loses nothing). */
+    public static ShopWorld load(CompoundTag tag) {
         ShopWorld w = new ShopWorld();
         if (tag.contains("registry")) w.registry = CompanyRegistry.restore(Nbt.registry(tag.getCompound("registry")));
+        if (tag.contains("defaulters")) {
+            w.defaulters.restore(Nbt.json(tag.getString("defaulters"), RegisterState.class));
+        }
         Map<BlockPos, ListTag> savedCompanies = new HashMap<>();
         for (Tag x : tag.getList("villages", Tag.TAG_COMPOUND)) {
             CompoundTag t = (CompoundTag) x;
             BlockPos bell = BlockPos.of(t.getLong("bell"));
             VillageEntry v = new VillageEntry(bell, Village.restore(Nbt.village(t.getCompound("state")),
                     BusyBusiness.CATALOG, BusyBusiness.TUNING), w.defaulters);
+            // The bank first: the town hall and the companies find their bills in it.
+            if (t.contains("bank")) v.bank.restore(Nbt.json(t.getString("bank"), BankState.class));
+            if (t.contains("townHall")) v.townHall.restore(Nbt.json(t.getString("townHall"), TownHallState.class));
             if (t.hasUUID("clerk")) {
                 v.clerk = t.getUUID("clerk");
                 savedCompanies.put(bell, t.getList("companies", Tag.TAG_COMPOUND));

@@ -473,7 +473,12 @@ public final class ShopService {
                         : d == 0 ? Math.min(1.0, s.presenceTicks / (double) DAYTIME_TICKS) : 0;
                 s.shop.setPlayerPresence(loaded ? presence : 0);
             }
-            if (v.agency != null) v.agency.morning(v.village.day() + 1); // licences and grant (DESIGN.md 3)
+            // Dawn, in the core's order: the bank charges the bills, then the agency (grant, licences) and the
+            // town hall (what was paid goes to the treasury).
+            int today = today(v);
+            v.bank.startDay(today);
+            if (v.agency != null) v.agency.morning(today);
+            v.townHall.morning(today);
             v.village.simulateDay(new Random(level.getSeed() ^ v.bell.asLong() * 31 ^ v.village.day()));
             for (ShopWorld.ShopEntry s : shops) {
                 double presence = s.shop.attendance();
@@ -486,6 +491,14 @@ public final class ShopService {
             if (level.isLoaded(s.counter)) writeStorerooms(level, world, s);
         }
         world.setDirty();
+    }
+
+    /**
+     * The day being lived in a village: the one after the last day it lived. What the player does at the bank or
+     * the agency is dated on it, and the next dawn closes it.
+     */
+    public static int today(ShopWorld.VillageEntry v) {
+        return v.village.day() + 1;
     }
 
     /** Debug: lives one day in every village of this dimension, as if the owners had minded their counters. */

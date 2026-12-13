@@ -75,4 +75,10 @@ public final class Bill {
     void markFailed() { status = Status.FAILED; }
 
     void cancel() { status = Status.CANCELLED; }
+
+    void restore(long lateFee, Status status, int paidDay) {
+        this.lateFee = lateFee;
+        this.status = status;
+        this.paidDay = paidDay;
+    }
 }

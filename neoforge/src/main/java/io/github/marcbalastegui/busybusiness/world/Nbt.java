@@ -141,6 +141,9 @@ final class Nbt {
             lt.putString("sector", l.sector());
             lt.putInt("since", l.sinceDay());
             lt.putBoolean("suspended", l.suspended());
+            ListTag bills = new ListTag();
+            l.bills().forEach(id -> bills.add(StringTag.valueOf(id.toString())));
+            lt.put("bills", bills);
             licences.add(lt);
         }
         t.put("licences", licences);
@@ -151,6 +154,7 @@ final class Nbt {
         t.putString("grantStatus", c.grantStatus());
         t.putInt("grantDay", c.grantDay());
         t.putInt("openDays", c.openDays());
+        if (c.grantReturn() != null) t.putUUID("grantReturn", c.grantReturn());
         return t;
     }
 
@@ -158,14 +162,30 @@ final class Nbt {
         List<CompanyState.LicenceState> licences = new ArrayList<>();
         for (Tag x : t.getList("licences", Tag.TAG_COMPOUND)) {
             CompoundTag l = (CompoundTag) x;
+            List<UUID> bills = new ArrayList<>();
+            for (Tag b : l.getList("bills", Tag.TAG_STRING)) bills.add(UUID.fromString(b.getAsString()));
             licences.add(new CompanyState.LicenceState(l.getString("sector"), l.getInt("since"),
-                    l.getBoolean("suspended")));
+                    l.getBoolean("suspended"), bills));
         }
         List<UUID> shops = new ArrayList<>();
         for (Tag x : t.getList("shops", Tag.TAG_STRING)) shops.add(UUID.fromString(x.getAsString()));
         return new CompanyState(t.getUUID("id"), t.getString("name"), t.getUUID("owner"), t.getInt("founded"),
                 t.getBoolean("letter"), licences, shops, t.getLong("grant"), t.getString("grantStatus"),
-                t.getInt("grantDay"), t.getInt("openDays"));
+                t.getInt("grantDay"), t.getInt("openDays"), t.hasUUID("grantReturn") ? t.getUUID("grantReturn") : null);
+    }
+
+    /**
+     * The bank, the defaulters' register and the town hall are saved as JSON text inside the world's data: they are
+     * big nested records, and Gson (which comes with Minecraft) writes and reads records as they are.
+     */
+    static final com.google.gson.Gson GSON = new com.google.gson.Gson();
+
+    static String json(Object state) {
+        return GSON.toJson(state);
+    }
+
+    static <T> T json(String text, Class<T> type) {
+        return GSON.fromJson(text, type);
     }
 
     static CompoundTag shop(ShopState s) {

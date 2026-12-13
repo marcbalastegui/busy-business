@@ -81,16 +81,17 @@ public final class Agency {
             out.add(new io.github.marcbalastegui.busybusiness.core.save.CompanyState(c.id(), c.name(), c.owner(),
                     c.foundedDay(), c.hasLetter(), c.licences().values().stream()
                     .map(l -> new io.github.marcbalastegui.busybusiness.core.save.CompanyState.LicenceState(
-                            l.sector(), l.sinceDay(), l.isSuspended())).toList(),
+                            l.sector(), l.sinceDay(), l.isSuspended(), l.bills().stream().map(Bill::id).toList()))
+                    .toList(),
                     c.shops().stream().map(Shop::id).toList(), c.grant(), c.grantStatus().name(), c.grantDay(),
-                    c.openDays()));
+                    c.openDays(), c.grantReturn() == null ? null : c.grantReturn().id()));
         }
         return out;
     }
 
     /**
      * Puts back a saved company (the registry is restored apart). Its shops are found by id; one that no longer
-     * exists is left out.
+     * exists is left out. Its bills are found in the bank: restore the bank first.
      */
     public Company restore(io.github.marcbalastegui.busybusiness.core.save.CompanyState s,
                            java.util.function.Function<UUID, Shop> shopById) {
@@ -98,8 +99,10 @@ public final class Agency {
         for (var l : s.licences()) {
             Licence licence = new Licence(l.sector(), l.sinceDay());
             licence.setSuspended(l.suspended());
+            l.bills().forEach(id -> bank.bill(id).ifPresent(licence::addBill));
             c.addLicence(licence);
         }
+        if (s.grantReturn() != null) bank.bill(s.grantReturn()).ifPresent(c::setGrantReturn);
         c.setGrant(s.grant(), Company.GrantStatus.valueOf(s.grantStatus()));
         c.setGrantDay(s.grantDay());
         for (int i = 0; i < s.openDays(); i++) c.countOpenDay();
@@ -295,6 +298,14 @@ public final class Agency {
         List<AgencyNotice> out = new ArrayList<>(notices);
         notices.clear();
         return out;
+    }
+
+    /**
+     * The company has just opened its account: the grant is paid in at once instead of at the next dawn. Does
+     * nothing if the grant is not waiting for an account.
+     */
+    public void accountOpened(Company c, int today) {
+        if (c.grantStatus() == Company.GrantStatus.AWAITING_ACCOUNT) followGrant(c, today);
     }
 
     private void followGrant(Company c, int today) {

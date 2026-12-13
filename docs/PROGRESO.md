@@ -16,6 +16,7 @@
 - **La tienda en el juego** (`neoforge/`, `DESIGN.md` 4.4): mostrador, almacén, caja y pizarra de precios con receta y texturas de Minecraft prestadas; la aldea de la campana más cercana con sus aldeanos de verdad; el día al amanecer con hasta 7 días de recuperación; la presencia del dueño; la caja que lleva la cuenta por escrito; la página de ayer en el mostrador; todo guardado con el mundo. Comandos `/busybusiness day` y `/busybusiness village`. En el núcleo, guardar y cargar aldea y tienda (`core/save`). 129 pruebas del núcleo y 1 prueba de juego, todas en verde.
 - **Todos los oficios de Minecraft** en el núcleo (`DESIGN.md` 4.1): carnicero, cartógrafo, clérigo, pescador, flechero, peletero, albañil y herrero de armas, con 5 productos nuevos de materiales. `/busybusiness village` enseña el oficio real de cada aldeano. Escenario nuevo del simulador con una aldea como las de Minecraft. 132 pruebas del núcleo y 1 de juego, todas en verde.
 - **La gestoría en el juego** (`neoforge/`, `DESIGN.md` 3): mesa de gestoría con receta, oficio de gestor (textura provisional), pantalla de la gestoría con alta, licencias, subvención, hoja de trámites y añadir sector. Las tiendas pertenecen ahora a la empresa del jugador en esa aldea. Empresas y nombres se guardan con el mundo. Herreros recortados a carbón 2 y hierro 0,5. 133 pruebas del núcleo y 2 de juego, todas en verde.
+- **El banco en el juego** (`neoforge/`, `DESIGN.md` 4.5): mesa del banquero con receta, oficio de banquero, cuenta de la empresa con libreta (objeto) y carta de presentación (objeto), ingresar, sacar, préstamo sin garantía y devolución, libreta nueva. La subvención y las licencias ya se cobran; añadir sector funciona. Banco, recibos, registro de morosos y lo que cobra el ayuntamiento se guardan con el mundo. 134 pruebas del núcleo y 3 de juego, todas en verde.
 - Todas las cifras (`DefaultCatalog`, `Tuning`, `BankTuning`, `SupplyTuning`) son **provisionales**.
 
 ## Comandos (PowerShell, en la carpeta del repo)
@@ -41,7 +42,8 @@
 - En la aldea de prueba de Marc, 7 de 8 aldeanos salieron como `minecraft:none`. Ya están todos los oficios de Minecraft: hay que volver a mirarlo con `/busybusiness village`.
 - **Aldea como las de Minecraft (12 aldeanos de 11 oficios), 60 días**: una tienda de materiales a precio base gana 141,45 (1.583 unidades, sobre todo carbón 608 y papel 370); a x1,25 gana 212,13. La bolsa media se queda en 9,50 con ella y en 14,36 sin ella: estable en los dos casos. Nadie pasa hambre.
 - **Arreglado (12 dic): los herreros gastaban más de lo que ganaban.** Con carbón 2 y hierro 0,5 gastan 1,50 al día y ganan 1,80. En la aldea como las de Minecraft se venden ya 59 lingotes de 60. Los escenarios de la panadería no cambian.
-- **El banco, el ayuntamiento y las facturas de la gestoría no se guardan todavía**: hasta el paso del banco están vacíos, así que no hay nada que perder. Al llevar el banco al juego habrá que guardar las facturas de las licencias y de la subvención.
+- **Se guardan desde el 13 dic** el banco, el registro de morosos, los recibos de las licencias y de la subvención, y lo que cobra el ayuntamiento (como texto JSON dentro del guardado del mundo). **Las parcelas y los puestos aún no**: llegan con el terreno.
+- **Una aldea solo vive sus días si tiene un mostrador cargado.** Con cuenta en el banco pero sin tienda, los recibos no se cobran hasta que haya un mostrador. Habrá que revisarlo con el terreno.
 - **La textura del gestor es provisional** (abrigo oscuro, cuello blanco y visera verde, hecha por Claude). Pendiente de que Marc la dibuje.
 - Si al volver a una aldea los aldeanos tardan en cargar, el recuento puede no verlos ese día. Hacen falta 3 días seguidos sin verlos para olvidarlos.
 - **El banco suele cobrar antes que el proveedor** (decidido el 11 dic: se cobra por orden de vencimiento, sin prioridades). Desde que existen los proveedores, no pagarles ya tiene castigo: dejan de servir, te apuntan en el registro y el banco deja de prestarte sin garantía (escenario "Banco 3").
@@ -66,28 +68,28 @@
 - La tesorería llega a su reserva (50) en pocos días y a partir de ahí todo el impuesto se va en obras. Cuando las obras tengan efecto en el juego habrá que equilibrarlo.
 - En el escenario 1 la tienda recibe 20 panes al día y vende 16: el almacén se llena y la lonja baja a 0,28. Es cosa del escenario (entrega fija), no de la economía.
 
-## Texturas pendientes de conectar (13 dic, Daemon)
-Ya están en `assets/busybusiness/textures/`. Falta código o modelos:
-- **Caras frontales** (`counter_front`, `storeroom_front`, `till_front`): los bloques necesitan orientación (`HORIZONTAL_FACING`) y modelo `minecraft:block/orientable` (o equivalente), con su blockstate de 4 giros. Mientras tanto, los modelos usan arriba, lado y abajo (ya cambiado).
-- **Pizarra de precios** (`price_board_front`, `price_board_side`): debería ser un panel fino orientado, no un cubo; como cubo completo, el lateral queda raro.
-- **Mesa del banquero** (`bank_desk_top`, `bank_desk_side`, `bank_desk_bottom`): para el paso del banco, modelo `cube_bottom_top`.
-- **Mojón** (`boundary_stone_side`, `boundary_stone_top`): `cube_column` o un poste más fino.
-- **Objetos** en `textures/item/`: `bankbook`, `introduction_letter`, `licence`, `supply_contract`, `cash_book`. Les falta registrarse y su modelo `item/generated`.
-- **Ropa** `clerk.png` (sustituye la provisional) y `banker.png`, también en `zombie_villager/`. Marc tiene que comprobarla en el juego: se hizo sobre el mapa UV sin verla en 3D.
+## Texturas pendientes de conectar (13 dic, Daemon; actualizado por Claude Code)
+Ya están en `assets/busybusiness/textures/`.
+- **Conectadas (13 dic)**: mostrador, almacén y caja miran a quien los pone (frente con `orientable_with_bottom`, 4 giros). La pizarra es un panel de 2 píxeles de grueso pegado al fondo de su bloque, con la pizarra hacia delante. Ropa del gestor (la de Marc sustituye a la provisional). Los bloques puestos antes de este cambio miran al norte.
+- **Conectadas con el banco (13 dic)**: mesa del banquero (`bank_desk_*`), ropa `banker.png`, objetos `bankbook` e `introduction_letter`.
+- **Con sus pasos**: mojón (`boundary_stone_*`), `licence`, `supply_contract`, `cash_book`.
+- Ropa de gestor y banquero: Marc tiene que comprobarla en el juego (se hizo sobre el mapa UV sin verla en 3D).
 - Todas son **borradores**: Marc las retocará en Aseprite.
 
 ## Siguiente paso
 Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la aldea viva (registro de noticias, ficha del aldeano, pregonero, periódico...) va después.
-1. Marc prueba la gestoría en el juego (lista en el mensaje del 12 dic).
-2. Paso 2 de la fase 1 en el juego: el banco (cuenta, libreta, ingresos, préstamos). Luego ayuntamiento y terreno, proveedores, empleados y el libro de caja como objeto.
+1. Marc prueba la gestoría y el banco en el juego (listas en los mensajes del 12 y el 13 dic).
+2. Paso 3 de la fase 1 en el juego: ayuntamiento y terreno (puestos, parcelas con mojones, hipoteca). Luego proveedores, empleados y el libro de caja como objeto.
 3. Llevar al juego el siguiente sistema: la gestoría (alta y licencia), el banco (cuenta y libreta) o los proveedores. Decide Marc.
 
 ## Pendiente de Marc
-- Actualizar la nota de Obsidian con `DESIGN.md` 4.1 (autoconsumo), 4.2b, 4.4 (caducidad), 4.5 (banco), 4.8 (proveedores), 4.9 (libro de caja), 4.10 (empleados), 4.6 y 4.7 (ayuntamiento y terreno), 3 (gestoría) 4.4 (la tienda en el juego, caja por escrito), 4.1 (los demás oficios), 1 (sin compatibilidad con MCA: competencia, vanilla+) y 5 (ideas de aldea viva), 3 (la gestoría en el juego) y 4.1 (herreros recortados).
+- Actualizar la nota de Obsidian con `DESIGN.md` 4.1 (autoconsumo), 4.2b, 4.4 (caducidad), 4.5 (banco), 4.8 (proveedores), 4.9 (libro de caja), 4.10 (empleados), 4.6 y 4.7 (ayuntamiento y terreno), 3 (gestoría) 4.4 (la tienda en el juego, caja por escrito), 4.1 (los demás oficios), 1 (sin compatibilidad con MCA: competencia, vanilla+) y 5 (ideas de aldea viva), 3 (la gestoría en el juego) y 4.1 (herreros recortados), 4.5 (el banco en el juego: carta, libreta nueva, recibos solo de la cuenta).
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.2b (reputación y gasto, trato justo hasta x1,25).
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-13**: el banco en el juego (banquero, cuenta, libreta, carta de presentación, préstamos); guardado del banco, del registro de morosos y de los recibos en el núcleo; prueba de juego del banco. Claude Code.
+- **2026-12-13**: conectadas las texturas de mostrador, almacén, caja (con frente orientado) y pizarra (panel fino). Claude Code.
 - **2026-12-12**: la gestoría en el juego (mesa, gestor, alta, licencias, hoja de trámites); herreros recortados; dos pruebas de juego. Claude Code.
 - **2026-12-12**: los 8 oficios de Minecraft que faltaban y 5 productos nuevos; escenario de aldea como las de Minecraft; el comando de la aldea enseña el oficio real. Ideas de aldea viva de Marc apuntadas. Claude Code.
 - **2026-12-12**: la tienda en el juego: cuatro bloques, aldea por campana, día al amanecer, pantallas, guardado y una prueba de juego. Claude Code.

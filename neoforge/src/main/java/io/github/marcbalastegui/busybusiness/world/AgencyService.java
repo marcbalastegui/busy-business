@@ -49,14 +49,17 @@ public final class AgencyService {
         return !v.isBaby() && v.getVillagerData().getProfession() == ModContent.CLERK.get();
     }
 
-    /** Right-clicking a clerk opens the agency instead of the (empty) trading screen. */
+    /** Right-clicking a clerk opens the agency, and a banker the bank, instead of the (empty) trading screen. */
     public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
-        if (!(event.getTarget() instanceof Villager v) || !isClerk(v)) return;
+        if (!(event.getTarget() instanceof Villager v)) return;
+        boolean clerk = isClerk(v);
+        if (!clerk && !BankService.isBanker(v)) return;
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.sidedSuccess(event.getLevel().isClientSide));
         if (event.getHand() == InteractionHand.MAIN_HAND && event.getEntity() instanceof ServerPlayer player
                 && v.level() instanceof ServerLevel level) {
-            open(level, v, player, Component.empty());
+            if (clerk) open(level, v, player, Component.empty());
+            else BankService.open(level, v, player, Component.empty());
         }
     }
 
@@ -138,7 +141,11 @@ public final class AgencyService {
         if (!(level.getEntity(p.clerk()) instanceof Villager clerk) || !isClerk(clerk)
                 || player.distanceToSqr(clerk) > 64) return;
         Result r = switch (p.action()) {
-            case REGISTER -> register(level, clerk, player.getUUID(), p.name(), p.sector());
+            case REGISTER -> {
+                Result done = register(level, clerk, player.getUUID(), p.name(), p.sector());
+                if (done.ok()) giveLetter(level, clerk, player);
+                yield done;
+            }
             case ADD_SECTOR -> addSector(level, clerk, player.getUUID(), p.sector());
         };
         open(level, clerk, player, r.message());
@@ -158,7 +165,7 @@ public final class AgencyService {
         if (world.registry().nameTaken(clean)) return fail("busybusiness.agency.error.name_taken", clean);
         if (agency.companyOf(owner).isPresent()) return fail("busybusiness.agency.error.already");
         try {
-            agency.register(owner, clean, sector, v.village.day());
+            agency.register(owner, clean, sector, ShopService.today(v));
         } catch (IllegalArgumentException e) {
             return fail("busybusiness.agency.error.other", e.getMessage());
         }
@@ -179,13 +186,20 @@ public final class AgencyService {
         if (c.isEmpty()) return fail("busybusiness.agency.error.no_company");
         if (v.bank.account(c.get().id()).isEmpty()) return fail("busybusiness.agency.error.no_account");
         try {
-            agency.addSector(c.get(), sector, v.village.day());
+            agency.addSector(c.get(), sector, ShopService.today(v));
         } catch (IllegalArgumentException e) {
             return fail("busybusiness.agency.error.other", e.getMessage());
         }
         world.setDirty();
         return new Result(true, Component.translatable("busybusiness.agency.sector_added",
                 Component.translatable("busybusiness.sector." + sector)));
+    }
+
+    /** The clerk hands over the letter of introduction for the bank (DESIGN.md 3). */
+    private static void giveLetter(ServerLevel level, Villager clerk, ServerPlayer player) {
+        ShopWorld world = ShopWorld.get(level);
+        villageOf(level, world, clerk).flatMap(v -> v.agency.companyOf(player.getUUID())).ifPresent(c ->
+                BankService.give(player, ModContent.INTRODUCTION_LETTER.get().forCompany(c.id(), c.name(), t -> {})));
     }
 
     private static Result fail(String key, Object... args) {

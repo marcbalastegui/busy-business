@@ -275,6 +275,24 @@ public final class TownHall {
         return notices;
     }
 
+    /** What the town hall collects besides land, to save (plots come with the land in the game). */
+    public io.github.marcbalastegui.busybusiness.core.save.TownHallState snapshot() {
+        return new io.github.marcbalastegui.busybusiness.core.save.TownHallState(
+                otherBills.stream().map(Bill::id).toList(),
+                otherBills.stream().filter(seenBills::contains).map(Bill::id).toList(),
+                listedSettledSince.entrySet().stream().map(e -> new io.github.marcbalastegui.busybusiness.core.save
+                        .BankState.ListedState(e.getKey(), e.getValue())).toList());
+    }
+
+    /** Puts back what {@link #snapshot()} saved; the bills are found in the bank (restore the bank first). */
+    public void restore(io.github.marcbalastegui.busybusiness.core.save.TownHallState s) {
+        otherBills.clear();
+        listedSettledSince.clear();
+        for (UUID id : s.otherBills()) bank.bill(id).ifPresent(otherBills::add);
+        for (UUID id : s.collectedBills()) bank.bill(id).ifPresent(seenBills::add);
+        s.listed().forEach(l -> listedSettledSince.put(l.client(), l.settledSince()));
+    }
+
     /**
      * Whether the company owes the town hall money: a failed rent or tax bill on land it still holds, or a failed
      * licence fee or grant repayment.

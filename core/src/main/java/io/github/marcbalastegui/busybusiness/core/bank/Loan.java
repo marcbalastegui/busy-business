@@ -88,6 +88,13 @@ public final class Loan {
     boolean downgraded() { return downgraded; }
     void setDowngraded(boolean downgraded) { this.downgraded = downgraded; }
 
+    void restore(Status status, boolean warned, boolean downgraded, int closedDay) {
+        this.status = status;
+        this.warned = warned;
+        this.downgraded = downgraded;
+        this.closedDay = closedDay;
+    }
+
     void close(Status status, int day) {
         this.status = status;
         this.closedDay = day;

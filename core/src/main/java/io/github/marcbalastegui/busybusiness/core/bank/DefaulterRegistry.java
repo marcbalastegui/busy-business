@@ -23,6 +23,21 @@ public final class DefaulterRegistry {
         this.blocksPerDay = blocksPerDay;
     }
 
+    /** Every listing and clearing, to save. */
+    public io.github.marcbalastegui.busybusiness.core.save.RegisterState snapshot() {
+        return new io.github.marcbalastegui.busybusiness.core.save.RegisterState(events.stream()
+                .map(e -> new io.github.marcbalastegui.busybusiness.core.save.RegisterState.EventState(e.client(),
+                        e.source(), e.where().x(), e.where().z(), e.day(), e.listed())).toList());
+    }
+
+    /** Puts back what {@link #snapshot()} saved, replacing what was here. */
+    public void restore(io.github.marcbalastegui.busybusiness.core.save.RegisterState s) {
+        events.clear();
+        for (var e : s.events()) {
+            events.add(new Event(e.client(), e.source(), new Location(e.x(), e.z()), e.day(), e.listed()));
+        }
+    }
+
     public void list(UUID client, String source, Location where, int day) {
         events.add(new Event(client, source, where, day, true));
     }

@@ -1,7 +1,11 @@
 package io.github.marcbalastegui.busybusiness;
 
 import com.google.common.collect.ImmutableSet;
-import io.github.marcbalastegui.busybusiness.block.AgencyDeskBlock;
+import io.github.marcbalastegui.busybusiness.block.WorkDeskBlock;
+import io.github.marcbalastegui.busybusiness.item.BankbookItem;
+import io.github.marcbalastegui.busybusiness.item.PaperItem;
+import net.minecraft.world.item.Item;
+import net.neoforged.neoforge.registries.DeferredItem;
 import io.github.marcbalastegui.busybusiness.block.ShopPartBlock;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
@@ -39,11 +43,11 @@ public final class ModContent {
     public static final DeferredBlock<ShopPartBlock> TILL = BLOCKS.register("till",
             () -> new ShopPartBlock(ShopPartBlock.Part.TILL, BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS)));
     public static final DeferredBlock<ShopPartBlock> PRICE_BOARD = BLOCKS.register("price_board",
-            () -> new ShopPartBlock(ShopPartBlock.Part.BOARD, BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS)));
+            () -> new ShopPartBlock(ShopPartBlock.Part.BOARD, BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS).noOcclusion()));
 
     /** The agency clerk's workstation (DESIGN.md 3 and 4.11): a jobless villager takes it and becomes a clerk. */
-    public static final DeferredBlock<AgencyDeskBlock> AGENCY_DESK = BLOCKS.register("agency_desk",
-            () -> new AgencyDeskBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS)));
+    public static final DeferredBlock<WorkDeskBlock> AGENCY_DESK = BLOCKS.register("agency_desk",
+            () -> new WorkDeskBlock("busybusiness.desk.talk", BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS)));
 
     public static final DeferredHolder<PoiType, PoiType> AGENCY_DESK_POI = POI_TYPES.register("agency_desk",
             () -> new PoiType(ImmutableSet.copyOf(AGENCY_DESK.get().getStateDefinition().getPossibleStates()), 1, 1));
@@ -53,8 +57,28 @@ public final class ModContent {
                     poi -> poi.is(AGENCY_DESK_POI.getKey()), ImmutableSet.of(), ImmutableSet.of(),
                     SoundEvents.VILLAGER_WORK_CARTOGRAPHER));
 
+    /** The banker's workstation (DESIGN.md 4.5): a jobless villager takes it and becomes the village's banker. */
+    public static final DeferredBlock<WorkDeskBlock> BANK_DESK = BLOCKS.register("bank_desk",
+            () -> new WorkDeskBlock("busybusiness.bank_desk.talk", BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS)));
+
+    public static final DeferredHolder<PoiType, PoiType> BANK_DESK_POI = POI_TYPES.register("bank_desk",
+            () -> new PoiType(ImmutableSet.copyOf(BANK_DESK.get().getStateDefinition().getPossibleStates()), 1, 1));
+
+    public static final DeferredHolder<VillagerProfession, VillagerProfession> BANKER = PROFESSIONS.register("banker",
+            () -> new VillagerProfession("banker", poi -> poi.is(BANK_DESK_POI.getKey()),
+                    poi -> poi.is(BANK_DESK_POI.getKey()), ImmutableSet.of(), ImmutableSet.of(),
+                    SoundEvents.VILLAGER_WORK_LIBRARIAN));
+
+    /** The bankbook: given when the account is opened (DESIGN.md 4.5). */
+    public static final DeferredItem<BankbookItem> BANKBOOK = ITEMS.register("bankbook",
+            () -> new BankbookItem(new Item.Properties().stacksTo(1)));
+    /** The letter of introduction the clerk gives, for the bank (DESIGN.md 3). */
+    public static final DeferredItem<PaperItem> INTRODUCTION_LETTER = ITEMS.register("introduction_letter",
+            () -> new PaperItem(new Item.Properties().stacksTo(1)));
+
     static {
         ITEMS.registerSimpleBlockItem(AGENCY_DESK);
+        ITEMS.registerSimpleBlockItem(BANK_DESK);
         ITEMS.registerSimpleBlockItem(COUNTER);
         ITEMS.registerSimpleBlockItem(STOREROOM);
         ITEMS.registerSimpleBlockItem(TILL);
@@ -77,6 +101,7 @@ public final class ModContent {
     private static void addToCreativeTab(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(AGENCY_DESK);
+            event.accept(BANK_DESK);
             event.accept(COUNTER);
             event.accept(STOREROOM);
             event.accept(TILL);

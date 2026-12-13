@@ -266,6 +266,77 @@ public final class Bank {
                 && l.collateral().id().equals(collateralId));
     }
 
+    // ---------------------------------------------------------------- saving
+
+    /** Everything this bank keeps, to save. */
+    public io.github.marcbalastegui.busybusiness.core.save.BankState snapshot() {
+        var accountStates = accounts.values().stream().map(a -> new io.github.marcbalastegui.busybusiness.core.save
+                .BankState.AccountState(a.owner(), a.balance(), a.passbook().stream().map(e -> new io.github
+                .marcbalastegui.busybusiness.core.save.BankState.EntryState(e.day(), e.concept(), e.amount(),
+                e.balance())).toList())).toList();
+        var billStates = bills.stream().map(b -> new io.github.marcbalastegui.busybusiness.core.save.BankState
+                .BillState(b.id(), b.sequence(), b.payer(), b.payee(), b.concept(), b.amount(), b.dueDay(),
+                b.kind().name(), b.loanId(), b.lateFee(), b.status().name(), b.paidDay())).toList();
+        var loanStates = loans.stream().map(l -> new io.github.marcbalastegui.busybusiness.core.save.BankState
+                .LoanState(l.id(), l.borrower(), l.principal(), l.rate(), l.weeks(),
+                l.isSecured() ? l.collateral().id() : null, l.isSecured() ? l.collateral().value() : 0,
+                l.startDay(), l.status().name(), l.warned(), l.downgraded(), l.closedDay(),
+                l.installments().stream().map(Bill::id).toList())).toList();
+        var historyStates = histories.entrySet().stream().map(e -> new io.github.marcbalastegui.busybusiness.core
+                .save.BankState.HistoryState(e.getKey(), e.getValue().level.name(), e.getValue().onTimeStreak))
+                .toList();
+        var listedStates = listedSettledSince.entrySet().stream().map(e -> new io.github.marcbalastegui
+                .busybusiness.core.save.BankState.ListedState(e.getKey(), e.getValue())).toList();
+        var strangerStates = strangers.entrySet().stream().map(e -> new io.github.marcbalastegui.busybusiness.core
+                .save.BankState.StrangerState(e.getKey(), (int) e.getValue()[0], e.getValue()[1])).toList();
+        return new io.github.marcbalastegui.busybusiness.core.save.BankState(accountStates, billStates, loanStates,
+                historyStates, listedStates, strangerStates, nextSequence);
+    }
+
+    /** Puts back what {@link #snapshot()} saved, replacing whatever this bank had. */
+    public void restore(io.github.marcbalastegui.busybusiness.core.save.BankState s) {
+        accounts.clear();
+        bills.clear();
+        loans.clear();
+        histories.clear();
+        listedSettledSince.clear();
+        strangers.clear();
+        for (var a : s.accounts()) {
+            Account account = new Account(a.owner());
+            for (var e : a.passbook()) account.restoreEntry(new PassbookEntry(e.day(), e.concept(), e.amount(), e.balance()));
+            account.restoreBalance(a.balance());
+            accounts.put(a.owner(), account);
+        }
+        Map<UUID, Bill> byId = new HashMap<>();
+        for (var b : s.bills()) {
+            Bill bill = new Bill(b.id(), b.sequence(), b.payer(), b.payee(), b.concept(), b.amount(), b.dueDay(),
+                    Bill.Kind.valueOf(b.kind()), b.loanId());
+            bill.restore(b.lateFee(), Bill.Status.valueOf(b.status()), b.paidDay());
+            bills.add(bill);
+            byId.put(bill.id(), bill);
+        }
+        for (var l : s.loans()) {
+            Collateral collateral = l.collateralId() == null ? null : new Collateral(l.collateralId(), l.collateralValue());
+            Loan loan = new Loan(l.id(), l.borrower(), l.principal(), l.rate(), l.weeks(), collateral, l.startDay());
+            l.installments().forEach(id -> loan.addInstallment(byId.get(id)));
+            loan.restore(Loan.Status.valueOf(l.status()), l.warned(), l.downgraded(), l.closedDay());
+            loans.add(loan);
+        }
+        for (var h : s.histories()) {
+            History history = history(h.client());
+            history.level = CreditRating.valueOf(h.level());
+            history.onTimeStreak = h.onTimeStreak();
+        }
+        s.listed().forEach(l -> listedSettledSince.put(l.client(), l.settledSince()));
+        s.strangers().forEach(st -> strangers.put(st.client(), new double[]{st.untilDay(), st.factor()}));
+        nextSequence = s.nextSequence();
+    }
+
+    /** A bill of this bank by id (to tie the town hall's and the agency's bills back after loading). */
+    public Optional<Bill> bill(UUID id) {
+        return bills.stream().filter(b -> b.id().equals(id)).findFirst();
+    }
+
     // ---------------------------------------------------------------- the day
 
     /**

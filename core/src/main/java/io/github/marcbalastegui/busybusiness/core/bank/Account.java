@@ -35,6 +35,10 @@ public final class Account {
         passbook.add(new PassbookEntry(day, concept, -amount, balance));
     }
 
+    void restoreEntry(PassbookEntry entry) { passbook.add(entry); }
+
+    void restoreBalance(long balance) { this.balance = balance; }
+
     void note(int day, Concept concept) {
         passbook.add(new PassbookEntry(day, concept, 0, balance));
     }

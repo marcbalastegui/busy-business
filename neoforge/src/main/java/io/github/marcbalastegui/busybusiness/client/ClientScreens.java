@@ -21,6 +21,10 @@ public final class ClientScreens {
         Minecraft.getInstance().setScreen(new AgencyScreen(p));
     }
 
+    public static void bank(io.github.marcbalastegui.busybusiness.network.BankPayload p) {
+        Minecraft.getInstance().setScreen(new BankScreen(p));
+    }
+
     public static void board(BoardPayload p) {
         Minecraft.getInstance().setScreen(new BoardScreen(p));
     }
