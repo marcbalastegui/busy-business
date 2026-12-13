@@ -149,7 +149,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 - **Mesa del banquero**: bloque de trabajo con receta. Un aldeano sin oficio la coge y se hace **banquero**. Hablar con él abre el banco. Un banco por aldea; sin banquero no hay banco.
 - **La cuenta es de la empresa**: primero hay que darse de alta en la gestoría. Al abrirla se ingresa la subvención en el momento, empiezan los recibos de las licencias y se puede añadir sector.
 - **Ingresar** esmeraldas del inventario y **sacar** esmeraldas enteras (los céntimos se quedan en la cuenta).
-- **Libreta**: objeto que se da al abrir la cuenta. Usarla enseña el extracto (día, concepto, importe y saldo). Lo que vale está guardado en el banco, no en la libreta. **Si se pierde, el banquero da otra por 0,5** (decidido por Marc el 13 dic).
+- **Libreta**: objeto que se da al abrir la cuenta. Usarla enseña el extracto (día, concepto, importe y saldo). Lo que vale está guardado en el banco, no en la libreta. **Si se pierde, el banquero da otra por 0,5** (decidido por Marc el 13 dic). Con la pantalla nueva (encargo de Marc, `docs/GUI_TIENDA_Y_PAPELES.md`, hecho el 14 dic), **la libreta vieja sale anulada**: vale solo la más nueva.
 - **Carta de presentación** (decidido por Marc el 13 dic): el gestor la da como objeto al darse de alta y se entrega al banquero al abrir la cuenta. Si no se lleva, el banco presta la mitad las primeras 4 semanas, como sin carta.
 - **Préstamo** solo sin garantía por ahora (la hipoteca llega con el terreno): oferta, cantidad y semanas, y devolución anticipada.
 - **Los recibos se cobran de la cuenta, nunca de la caja** (confirmado por Marc el 13 dic): hasta que haya recaudador, el jugador lleva las esmeraldas al banco.

@@ -98,16 +98,20 @@ public final class ModContent {
             () -> new BankbookItem(new Item.Properties().stacksTo(1)));
     /** The letter of introduction the clerk gives, for the bank (DESIGN.md 3). */
     /** The player's copy of a supply contract (DESIGN.md 4.8): only a record, the contract is kept on the server. */
-    public static final DeferredItem<PaperItem> SUPPLY_CONTRACT = ITEMS.register("supply_contract",
-            () -> new PaperItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<io.github.marcbalastegui.busybusiness.item.ReadablePaperItem> SUPPLY_CONTRACT =
+            ITEMS.register("supply_contract", () -> new io.github.marcbalastegui.busybusiness.item.ReadablePaperItem(
+                    io.github.marcbalastegui.busybusiness.item.ReadablePaperItem.Kind.CONTRACT,
+                    new Item.Properties().stacksTo(1)));
 
     /** The company's cash book (DESIGN.md 4.9): the counter hands it to the owner. */
     public static final DeferredItem<io.github.marcbalastegui.busybusiness.item.CashBookItem> CASH_BOOK =
             ITEMS.register("cash_book", () -> new io.github.marcbalastegui.busybusiness.item.CashBookItem(
                     new Item.Properties().stacksTo(1)));
 
-    public static final DeferredItem<PaperItem> INTRODUCTION_LETTER = ITEMS.register("introduction_letter",
-            () -> new PaperItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<io.github.marcbalastegui.busybusiness.item.ReadablePaperItem> INTRODUCTION_LETTER =
+            ITEMS.register("introduction_letter", () -> new io.github.marcbalastegui.busybusiness.item.ReadablePaperItem(
+                    io.github.marcbalastegui.busybusiness.item.ReadablePaperItem.Kind.LETTER,
+                    new Item.Properties().stacksTo(1)));
 
     static {
         ITEMS.registerSimpleBlockItem(AGENCY_DESK);

@@ -312,6 +312,36 @@ final class OfficeUi {
         g.drawString(font, s, x + width - font.width(s), y, MESSAGE, true);
     }
 
+    // ---- papers (docs/GUI_TIENDA_Y_PAPELES.md)
+
+    /** A sprite of the papers (textures/gui/sprites/paper/). */
+    static ResourceLocation paperSprite(String name) {
+        return ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "paper/" + name);
+    }
+
+    /** The company's signature: a wavy ink line of 1 px over the line to sign on. */
+    static void signature(GuiGraphics g, int x, int y, int w) {
+        int[] wave = {2, 1, 0, 1, 2, 3, 2, 1, 0, 0, 1, 2, 3, 3, 2, 1, 0, 1, 2, 3};
+        for (int i = 0; i < Math.min(w, wave.length * 2); i++) {
+            g.fill(x + i, y + wave[i % wave.length], x + i + 1, y + wave[i % wave.length] + 1, 0xFF2C3A6A);
+        }
+    }
+
+    /** The line to sign on. */
+    static void signLine(GuiGraphics g, int x, int y, int w) {
+        g.fill(x, y, x + w, y + 1, 0xFF8A7A5A);
+    }
+
+    /** A dotted line of 1 px. */
+    static void dotted(GuiGraphics g, int x, int y, int w, int colour) {
+        for (int i = 0; i < w; i += 2) g.fill(x + i, y, x + i + 1, y + 1, colour);
+    }
+
+    /** The button under a paper that closes it ("Fold"). */
+    static OfficeButton fold(int cx, int y, Runnable close) {
+        return new OfficeButton(cx - 30, y, 60, 20, Wood.OAK, Component.translatable("busybusiness.paper.fold"), close);
+    }
+
     static boolean in(int mx, int my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }

@@ -225,9 +225,14 @@ public final class AgencyService {
     /** The clerk hands over the letter of introduction for the bank (DESIGN.md 3). */
     private static void giveLetter(ServerLevel level, Villager clerk, ServerPlayer player) {
         ShopWorld world = ShopWorld.get(level);
-        villageOf(level, world, clerk).flatMap(v -> v.agency.companyOf(player.getUUID())).filter(Company::hasLetter)
-                .ifPresent(c ->
-                BankService.give(player, ModContent.INTRODUCTION_LETTER.get().forCompany(c.id(), c.name(), t -> {})));
+        villageOf(level, world, clerk).ifPresent(v -> v.agency.companyOf(player.getUUID()).filter(Company::hasLetter)
+                .ifPresent(c -> BankService.give(player, ModContent.INTRODUCTION_LETTER.get().forCompany(c.id(),
+                        c.name(), t -> {
+                            // What the letter shows when read (docs/GUI_TIENDA_Y_PAPELES.md): who wrote it and when.
+                            t.putInt("day", ShopService.today(v));
+                            t.putString("office", TownHallService.isMayor(clerk) ? "town_hall" : "agency");
+                            t.putString("bell", v.bell.getX() + ", " + v.bell.getZ());
+                        }))));
     }
 
     private static Result fail(String key, Object... args) {

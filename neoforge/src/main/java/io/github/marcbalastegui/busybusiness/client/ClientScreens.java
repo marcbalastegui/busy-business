@@ -41,6 +41,19 @@ public final class ClientScreens {
         Minecraft.getInstance().setScreen(new BankScreen(p));
     }
 
+    public static void bankbook(io.github.marcbalastegui.busybusiness.network.BankbookPayload p) {
+        Minecraft.getInstance().setScreen(new BankbookScreen(p));
+    }
+
+    public static void contract(io.github.marcbalastegui.busybusiness.network.ContractPayload p) {
+        Minecraft.getInstance().setScreen(new ContractScreen(p));
+    }
+
+    /** The letter of introduction carries all it shows: it opens without asking the server. */
+    public static void letter(net.minecraft.world.item.ItemStack stack) {
+        Minecraft.getInstance().setScreen(new LetterScreen(LetterScreen.Data.of(stack)));
+    }
+
     public static void board(BoardPayload p) {
         Minecraft.getInstance().setScreen(new BoardScreen(p));
     }

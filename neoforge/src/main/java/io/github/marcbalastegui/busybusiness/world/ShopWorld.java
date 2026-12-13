@@ -148,6 +148,8 @@ public final class ShopWorld extends SavedData {
 
     /** Supply contracts whose paper copy was already given to the player. */
     final Set<UUID> handedContracts = new java.util.HashSet<>();
+    /** The number of the newest bankbook of each company's account: older ones are void. */
+    final Map<UUID, Integer> bankbooks = new HashMap<>();
 
     /** Each company's cash book (DESIGN.md 4.9), made at its first dusk with a bank account. */
     final Map<UUID, CashBook> books = new LinkedHashMap<>();
@@ -237,6 +239,9 @@ public final class ShopWorld extends SavedData {
         ListTag handed = new ListTag();
         handedContracts.forEach(id -> handed.add(net.minecraft.nbt.StringTag.valueOf(id.toString())));
         tag.put("handedContracts", handed);
+        CompoundTag bb = new CompoundTag();
+        bankbooks.forEach((company, n) -> bb.putInt(company.toString(), n));
+        tag.put("bankbooks", bb);
         tag.putString("books", Nbt.json(books.values().stream().map(CashBook::snapshot).toArray(CashBookState[]::new)));
         return tag;
     }
@@ -259,6 +264,8 @@ public final class ShopWorld extends SavedData {
             }
         }
         for (Tag x : tag.getList("handedContracts", Tag.TAG_STRING)) w.handedContracts.add(UUID.fromString(x.getAsString()));
+        CompoundTag bb = tag.getCompound("bankbooks");
+        for (String k : bb.getAllKeys()) w.bankbooks.put(UUID.fromString(k), bb.getInt(k));
         for (Tag x : tag.getList("stones", Tag.TAG_COMPOUND)) {
             CompoundTag t = (CompoundTag) x;
             w.stones.put(BlockPos.of(t.getLong("pos")), t.getUUID("owner"));

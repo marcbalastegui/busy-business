@@ -23,6 +23,8 @@ public final class Network {
         r.playToClient(SupplyPayload.TYPE, SupplyPayload.CODEC, (p, ctx) -> ClientScreens.supply(p));
         r.playToClient(StaffPayload.TYPE, StaffPayload.CODEC, (p, ctx) -> ClientScreens.staff(p));
         r.playToClient(CashBookPayload.TYPE, CashBookPayload.CODEC, (p, ctx) -> ClientScreens.cashBook(p));
+        r.playToClient(BankbookPayload.TYPE, BankbookPayload.CODEC, (p, ctx) -> ClientScreens.bankbook(p));
+        r.playToClient(ContractPayload.TYPE, ContractPayload.CODEC, (p, ctx) -> ClientScreens.contract(p));
         r.playToServer(StaffActionPayload.TYPE, StaffActionPayload.CODEC, (p, ctx) -> {
             if (ctx.player() instanceof ServerPlayer player) io.github.marcbalastegui.busybusiness.world.StaffService.act(player, p);
         });

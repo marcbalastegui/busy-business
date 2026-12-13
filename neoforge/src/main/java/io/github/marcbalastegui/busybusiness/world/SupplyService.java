@@ -17,6 +17,7 @@ import io.github.marcbalastegui.busybusiness.network.SupplyPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -210,6 +211,43 @@ public final class SupplyService {
     }
 
     /** The producer's trade as Minecraft names it ("Granjero"), or "someone who left" if gone. */
+    /**
+     * Reads a contract's paper copy: the contract as the village keeps it, with its price a week at today's market
+     * price. A contract no village knows any more shows what the paper says, as ended.
+     */
+    public static void showContract(ServerLevel level, ServerPlayer player, ItemStack stack) {
+        CompoundTag tag = io.github.marcbalastegui.busybusiness.item.PaperItem.data(stack);
+        if (!tag.hasUUID("contract")) {
+            player.displayClientMessage(Component.translatable("busybusiness.contract.blank"), true);
+            return;
+        }
+        UUID id = tag.getUUID("contract");
+        String company = tag.getString("companyName");
+        for (ShopWorld.VillageEntry v : ShopWorld.get(level).villages().values()) {
+            Optional<SupplyContract> found = v.suppliers.contract(id);
+            if (found.isEmpty()) continue;
+            SupplyContract c = found.get();
+            Optional<io.github.marcbalastegui.busybusiness.core.village.Villager> producer =
+                    v.village.villager(c.producer());
+            String status = producer.isEmpty() ? "gone" : switch (c.status()) {
+                case ACTIVE -> "active";
+                case SUSPENDED -> "suspended";
+                case ENDED -> "ended";
+                case RESCINDED_UNPAID -> "rescinded";
+            };
+            long weekly = Math.round(v.suppliers.wholesalePrice(c.goodId()) * c.dailyUnits() * 7);
+            PacketDistributor.sendToPlayer(player, new io.github.marcbalastegui.busybusiness.network.ContractPayload(
+                    company, c.goodId(), units(c.dailyUnits()), producer.map(p -> p.profession().id()).orElse(""),
+                    trade(v, c.producer()), c.startDay() + 1, c.endDay(), weekly, status));
+            return;
+        }
+        String trade = tag.getString("trade");
+        PacketDistributor.sendToPlayer(player, new io.github.marcbalastegui.busybusiness.network.ContractPayload(
+                company, tag.getString("good"), tag.getString("units"), "",
+                trade.isEmpty() ? Component.translatable("busybusiness.supply.gone") : Component.translatable(trade),
+                tag.getInt("from"), tag.getInt("to"), 0, "ended"));
+    }
+
     static Component trade(ShopWorld.VillageEntry v, UUID producer) {
         String key = tradeKey(v, producer);
         return key.isEmpty() ? Component.translatable("busybusiness.supply.gone") : Component.translatable(key);

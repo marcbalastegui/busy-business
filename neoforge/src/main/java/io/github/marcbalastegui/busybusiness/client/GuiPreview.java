@@ -193,6 +193,39 @@ public final class GuiPreview {
                 rows.subList(0, n));
     }
 
+    private static io.github.marcbalastegui.busybusiness.network.ContractPayload contract(String status) {
+        return new io.github.marcbalastegui.busybusiness.network.ContractPayload("Panadería Marc", "minecraft:bread",
+                "14", status.equals("gone") ? "" : "minecraft:farmer",
+                t(status.equals("gone") ? "busybusiness.supply.gone" : "entity.minecraft.villager.farmer"),
+                10, 40, 560, status);
+    }
+
+    private static io.github.marcbalastegui.busybusiness.network.BankbookPayload bankbook(boolean voided) {
+        List<io.github.marcbalastegui.busybusiness.network.BankbookPayload.Entry> entries = new ArrayList<>();
+        Object[][] rows = {{11, "busybusiness.concept.short.company.entry.grant", 2000}, {12, "busybusiness.concept.short.company.entry.licence", -200},
+                {12, "busybusiness.concept.short.bank.entry.deposit", 900}, {13, "busybusiness.concept.short.bank.entry.deposit", 1450},
+                {13, "busybusiness.concept.short.land.entry.rent", -310}, {14, null, -640},
+                {14, "busybusiness.concept.short.bank.entry.deposit", 2000}};
+        for (int round = 0; round < 3; round++) {
+            for (Object[] r : rows) {
+                Component concept = r[1] == null ? Component.translatable("item.minecraft.wheat") : t((String) r[1]);
+                int day = (Integer) r[0] - (2 - round) * 4;
+                entries.add(new io.github.marcbalastegui.busybusiness.network.BankbookPayload.Entry(day, concept,
+                        concept, (Integer) r[2]));
+            }
+        }
+        return new io.github.marcbalastegui.busybusiness.network.BankbookPayload(Component.literal("Panadería Marc"),
+                "120, 64, 88", 12850, 4000, 6, 700,
+                List.of(t("busybusiness.bank.pledged_line", "35.00", 10)),
+                List.of(new io.github.marcbalastegui.busybusiness.network.BankbookPayload.Debit("minecraft:bread",
+                                t("entity.minecraft.villager.farmer")),
+                        new io.github.marcbalastegui.busybusiness.network.BankbookPayload.Debit(
+                                "busybusiness:introduction_letter", t("busybusiness.bankbook.debit.licence")),
+                        new io.github.marcbalastegui.busybusiness.network.BankbookPayload.Debit("minecraft:name_tag",
+                                t("busybusiness.counter.stall"))),
+                List.of(t("busybusiness.bank.bill", "Cuota", "7.00", 15)), entries, voided);
+    }
+
     private static List<Shot> shots() {
         List<Shot> out = new ArrayList<>();
         out.add(new Shot("counter", () -> new CounterScreen(counter(CounterPayload.State.OPEN, 4))));
@@ -200,6 +233,23 @@ public final class GuiPreview {
         out.add(new Shot("counter_no_premises", () -> new CounterScreen(counter(CounterPayload.State.NO_PREMISES, 0))));
         out.add(new Shot("counter_register", () -> new CounterScreen(counter(CounterPayload.State.REGISTER_FIRST, 0))));
         out.add(new Shot("storeroom", GuiPreview::storeroom));
+        out.add(new Shot("letter", () -> new LetterScreen(new LetterScreen.Data("Panadería Marc", 12, "agency", "120, 64"))));
+        out.add(new Shot("letter_town_hall", () -> new LetterScreen(
+                new LetterScreen.Data("Compañía General de Panaderías del Norte", 3, "town_hall", "-1204, 388"))));
+        out.add(new Shot("contract", () -> new ContractScreen(contract("active"))));
+        out.add(new Shot("contract_gone", () -> new ContractScreen(contract("gone"))));
+        out.add(new Shot("bankbook", () -> {
+            BankbookScreen.loanTab = false;
+            return new BankbookScreen(bankbook(false));
+        }));
+        out.add(new Shot("bankbook_loan", () -> {
+            BankbookScreen.loanTab = true;
+            return new BankbookScreen(bankbook(false));
+        }));
+        out.add(new Shot("bankbook_void", () -> {
+            BankbookScreen.loanTab = false;
+            return new BankbookScreen(bankbook(true));
+        }));
         out.add(new Shot("till", () -> new TillScreen(new io.github.marcbalastegui.busybusiness.network.TillPayload(
                 net.minecraft.core.BlockPos.ZERO, 12850))));
         out.add(new Shot("till_empty", () -> new TillScreen(new io.github.marcbalastegui.busybusiness.network.TillPayload(

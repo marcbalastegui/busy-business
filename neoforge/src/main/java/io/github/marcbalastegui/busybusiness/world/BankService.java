@@ -18,7 +18,7 @@ import io.github.marcbalastegui.busybusiness.core.econ.Money;
 import io.github.marcbalastegui.busybusiness.item.PaperItem;
 import io.github.marcbalastegui.busybusiness.network.BankActionPayload;
 import io.github.marcbalastegui.busybusiness.network.BankPayload;
-import io.github.marcbalastegui.busybusiness.network.CounterPayload;
+import io.github.marcbalastegui.busybusiness.network.BankbookPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * The bank in the world (DESIGN.md 4.5): talking to a banker opens it. The account is the company's: opening it
@@ -46,7 +47,6 @@ public final class BankService {
     public static final long NEW_BANKBOOK_FEE = Money.emeralds(0.5);
     /** Passbook lines on the bank's screen; the bankbook shows more. */
     private static final int SCREEN_PASSBOOK_ENTRIES = 36;
-    private static final int BANKBOOK_LINES = 120;
     private static final CompanyTuning COMPANY = CompanyTuning.defaults();
 
     public record Result(boolean ok, Component message) {}
@@ -334,19 +334,75 @@ public final class BankService {
             return;
         }
         BlockPos bell = BlockPos.of(tag.getLong("bell"));
-        ShopWorld.VillageEntry v = ShopWorld.get(level).villages().get(bell);
-        Optional<Account> account = v == null ? Optional.empty() : v.bank.account(tag.getUUID("company"));
+        ShopWorld world = ShopWorld.get(level);
+        ShopWorld.VillageEntry v = world.villages().get(bell);
+        UUID companyId = tag.getUUID("company");
+        Optional<Account> account = v == null ? Optional.empty() : v.bank.account(companyId);
         if (account.isEmpty()) {
             player.displayClientMessage(Component.translatable("busybusiness.bankbook.closed"), true);
             return;
         }
-        List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatable("busybusiness.bank.balance", Money.format(account.get().balance())));
-        lines.add(Component.empty());
-        lines.addAll(passbook(account.get(), BANKBOOK_LINES));
-        PacketDistributor.sendToPlayer(player, CounterPayload.text(BlockPos.ZERO,
-                Component.translatable("busybusiness.bankbook.title", tag.getString("companyName"),
-                        bell.toShortString()), lines));
+        Account a = account.get();
+        long loanLeft = 0, loanWeekly = 0;
+        int loanWeeks = 0;
+        List<Component> pledged = new ArrayList<>();
+        for (Loan l : v.bank.loans()) {
+            if (!l.borrower().equals(companyId) || l.status() != Loan.Status.ACTIVE) continue;
+            List<Bill> open = l.installments().stream().filter(Bill::isOpen).toList();
+            long left = open.stream().mapToLong(Bill::amountDue).sum();
+            if (l.isSecured()) {
+                pledged.add(Component.translatable("busybusiness.bank.pledged_line", Money.format(left), open.size()));
+            } else {
+                loanLeft = left;
+                loanWeeks = open.size();
+                loanWeekly = open.isEmpty() ? 0 : open.get(0).amountDue();
+            }
+        }
+        List<Component> openBills = new ArrayList<>();
+        for (Bill b : v.bank.openBills(companyId)) {
+            openBills.add(Component.translatable(
+                    b.status() == Bill.Status.OVERDUE ? "busybusiness.bank.bill_overdue" : "busybusiness.bank.bill",
+                    concept(b.concept()), Money.format(b.amountDue()), b.dueDay()));
+        }
+        List<BankbookPayload.Entry> entries = new ArrayList<>();
+        for (PassbookEntry e : a.passbook()) {
+            entries.add(new BankbookPayload.Entry(e.day(), shortConcept(e.concept()), Component.translatable(
+                    "busybusiness.passbook.full", e.day(), concept(e.concept()), Money.format(e.balance())), e.amount()));
+        }
+        boolean voided = tag.getInt("serial") < world.bankbooks.getOrDefault(companyId, 0);
+        PacketDistributor.sendToPlayer(player, new BankbookPayload(Component.literal(tag.getString("companyName")),
+                bell.toShortString(), a.balance(), loanLeft, loanWeeks, loanWeekly, pledged, debits(v, companyId),
+                openBills, entries, voided));
+    }
+
+    /**
+     * What the account pays by direct debit, and to whom: suppliers, licences, the stall or plots, wages. An item
+     * stands for each (DESIGN.md 4.5: receipts only from the account).
+     */
+    static List<BankbookPayload.Debit> debits(ShopWorld.VillageEntry v, UUID company) {
+        List<BankbookPayload.Debit> out = new ArrayList<>();
+        for (var c : v.suppliers.contracts()) {
+            if (c.buyer().equals(company) && c.isRunning()) {
+                out.add(new BankbookPayload.Debit(c.goodId(), SupplyService.trade(v, c.producer())));
+            }
+        }
+        if (v.agency != null) {
+            v.agency.companies().stream().filter(c -> c.id().equals(company)).findFirst().ifPresent(c -> {
+                if (!c.licences().isEmpty()) {
+                    out.add(new BankbookPayload.Debit("busybusiness:introduction_letter",
+                            Component.translatable("busybusiness.bankbook.debit.licence")));
+                }
+            });
+        }
+        for (Plot p : v.townHall.heldBy(company)) {
+            out.add(new BankbookPayload.Debit(p.kind() == Plot.Kind.STALL ? "busybusiness:counter"
+                    : "busybusiness:boundary_stone", Component.translatable(p.kind() == Plot.Kind.STALL
+                    ? "busybusiness.counter.stall" : "busybusiness.counter.plot")));
+        }
+        for (var e : v.staff.activeEmployees(company)) {
+            out.add(new BankbookPayload.Debit("minecraft:name_tag", StaffService.roleName(e.role())));
+        }
+        return out;
     }
 
     /** The last {@code max} lines of the passbook, oldest first. */
@@ -386,7 +442,12 @@ public final class BankService {
     }
 
     private static ItemStack bankbook(ShopWorld.VillageEntry v, Company c, ServerLevel level) {
+        // Each new bankbook gets the next number: the older ones are void (docs/GUI_TIENDA_Y_PAPELES.md).
+        ShopWorld world = ShopWorld.get(level);
+        int serial = world.bankbooks.merge(c.id(), 1, Integer::sum);
+        world.setDirty();
         return ModContent.BANKBOOK.get().forCompany(c.id(), c.name(), tag -> {
+            tag.putInt("serial", serial);
             tag.putLong("bell", v.bell.asLong());
             tag.putString("dimension", level.dimension().location().toString());
         });

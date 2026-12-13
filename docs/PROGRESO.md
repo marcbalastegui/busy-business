@@ -39,7 +39,7 @@
 - Compilar el mod: `.\gradlew.bat :neoforge:build` (el jar sale en `neoforge/build/libs/`)
 - Abrir el juego de desarrollo: `.\gradlew.bat :neoforge:runClient`
 - Pruebas de juego sin abrir ventana: `.\gradlew.bat :neoforge:runGameTestServer`. Monta un mundo con campana, aldeanos, oficinas y tiendas y pasa días. Debe acabar con `All 15 required tests passed :)`. Si una falla, la de la panadería puede fallar también (cuenta los aldeanos que deja la otra): arregla primero la otra.
-- Vista previa de las pantallas: `.\gradlew.bat :neoforge:runGuiPreview` (207 capturas en `neoforge/run-preview/screenshots/`).
+- Vista previa de las pantallas: `.\gradlew.bat :neoforge:runGuiPreview` (270 capturas en `neoforge/run-preview/screenshots/`).
 
 ## Entorno (comprobado el 11 dic)
 - JDK 21 (Temurin 21.0.13.1) descomprimido en `D:\Marc Data\02 Programas\JDK\...\jdk-21.0.13.1+2`, en el `PATH` y en `JAVA_HOME` (variable de usuario). Gradle 8.14.3 por el wrapper.
@@ -101,7 +101,11 @@ Encargo de Marc: `docs/GUI_TIENDA_Y_PAPELES.md` con las maquetas de `docs/gui/`,
 1. **Hecho**: caja (`TillScreen`) y pizarra (`BoardScreen`), con los sprites de `shop/`. Botón de abeto nuevo en `OfficeUi.Wood.SPRUCE`. Capturas `till`, `till_empty`, `board`, `board_long`.
 2. **Hecho**: mostrador (`CounterScreen`). `CounterPayload` lleva ya los datos (ventas, comentarios con la profesión, local, presencia, sectores, notas de proveedor como datos en `ShopEntry.supplyCards`) y las líneas de texto para los tooltips. Botón "Libro de caja" (acción `OPEN_BOOK`: lo entrega si no lo llevas y lo abre). Sin suelo propio, el ticket enseña el aviso con el mojón. La libreta usa de momento el modo de solo texto (`CounterPayload.text`) hasta el punto 4. "N clientes": Marc decidió el 13 dic contarlos; el núcleo apunta en `ShopDayLedger` cada aldeano distinto que pasa por la tienda (compre o no) y va en `PageData.customers`. Tampoco existe ya el estado "sin sector elegido" (la tienda coge el sector de la licencia), así que no se ha hecho.
 3. **Hecho**: almacén con su propio menú (`StoreroomMenu`, `ModContent.STOREROOM_MENU`) y pantalla (`StoreroomScreen`, registrada en `client/ClientSetup`): tapa con etiqueta, "Sale primero lo más viejo", puntos de frescura y "Caduca en N días" en el tooltip. La caducidad vive en el núcleo por lotes (`Shop.batchesOf`): al abrir, el servidor manda los lotes de cada producto y cuántas unidades hay en los almacenes que se vacían antes; la pantalla reparte los lotes por los huecos en orden (los primeros huecos se venden antes) y cada punto es el de la unidad más vieja del montón. Lo metido desde la última cuenta sale como nuevo. Verde con más de la mitad de su vida; amarillo con 2 días o menos o con la mitad o menos; rojo si caduca esta noche.
-4. Libreta en la mano, carta de presentación y contrato de suministro (abren pantalla al usarlos; guardar en el papel lo que falte al crearlo).
+4. **Hecho**: los tres papeles abren su pantalla al usarlos.
+   - **Libreta** (`BankbookScreen`, datos en `BankbookPayload` desde `BankService.showBankbook`): libro verde de 240×160 con marcapáginas Cuenta (saldo, préstamo, recibos domiciliados con su icono: proveedores, licencias, puesto o parcela, sueldos) y Préstamo (lo que queda, cuota, semanas, hipotecas y recibos por pagar, con las líneas en el tooltip). A la derecha, los movimientos del más nuevo al más viejo, 7 por página, con flechas, rueda y teclas. **Libreta anulada**: cada libreta lleva un número (`serial`) y `ShopWorld.bankbooks` guarda el último de cada empresa; una más vieja sale apagada con el sello "Libreta anulada". Las libretas de antes no llevan número y valen hasta que se pida otra.
+   - **Carta de presentación** (`LetterScreen`): se abre en el cliente con lo que lleva el papel. Al crearla se guardan ahora el día, la oficina (gestoría o ayuntamiento) y la campana; las cartas viejas salen sin membrete de día ni campana.
+   - **Contrato de suministro** (`ContractScreen`, `ContractPayload` desde `SupplyService.showContract`): el servidor busca el contrato y manda el precio por semana (precio de lonja de hoy × unidades al día × 7, como orientación) y si sigue en vigor. Terminado, rescindido o con el proveedor desaparecido: papel apagado, línea roja de esquina a esquina y el motivo. Un contrato que ninguna aldea conoce enseña lo que dice el papel, como terminado.
+   - Objeto nuevo en el código: `item/ReadablePaperItem` (carta y contrato). Capturas `letter`, `letter_town_hall`, `contract`, `contract_gone`, `bankbook`, `bankbook_loan`, `bankbook_void`.
 5. La licencia: **preguntar a Marc antes** si existe como objeto.
 6. Comprobar que `CashBookScreen` usa los mismos colores de texto.
 
@@ -117,16 +121,12 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 3. Con los empleados y la casa de las oficinas, la fase 1 está en el juego salvo lo visual (aldeanos que andan, carretero). Propuesta: una partida entera en el simulador (sección 3 de punta a punta) cuando Marc haya probado lo de ahora. Decide Marc.
 
 ## Pendiente de Marc
+- La nota de Obsidian ya recoge (14 dic, Claude Code) la casa de las oficinas, los mojones, el día de la aldea, los clientes, el trato justo hasta x1,25, el libro guía, las pantallas de la tienda y los papeles, y las preguntas de la licencia y del nombre de las aldeas. Las interfaces de las oficinas y los empleados ya estaban.
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.1 (autoconsumo), 4.2b, 4.4 (caducidad), 4.5 (banco), 4.8 (proveedores), 4.9 (libro de caja), 4.10 (empleados), 4.6 y 4.7 (ayuntamiento y terreno), 3 (gestoría) 4.4 (la tienda en el juego, caja por escrito), 4.1 (los demás oficios), 1 (sin compatibilidad con MCA: competencia, vanilla+) y 5 (ideas de aldea viva), 3 (la gestoría en el juego) y 4.1 (herreros recortados), 4.5 (el banco en el juego: carta, libreta nueva, recibos solo de la cuenta), 4.6 y 4.7 (el ayuntamiento y el terreno en el juego: alcalde, puesto donde el mostrador, sin protección; los trámites del terreno por la gestoría), 4.8 (los proveedores en el juego: almacén lleno, proveedor que desaparece).
-- Actualizar la nota de Obsidian con `DESIGN.md` 4.11 (la casa de las oficinas: una, con las tres mesas, en todas las aldeas menos las zombi).
-- Actualizar la nota de Obsidian con `DESIGN.md` 4.7 (los mojones enseñan el terreno en verde o rojo) y 5 (pedido: libro guía de trámites).
-- Actualizar la nota de Obsidian con `DESIGN.md` 4.4 (el día de la aldea: se viven todos los días perdidos, la campana cargada basta si hay empresa, almacenes descargados).
-- Actualizar la nota de Obsidian con `DESIGN.md` 4.2b (reputación y gasto, trato justo hasta x1,25).
-- Actualizar la nota de Obsidian con `DESIGN.md` 4.10 (los empleados en el juego y las dos propuestas del libro de caja).
-- Actualizar la nota de Obsidian con las interfaces de las oficinas: plano fiel a los datos, marcapáginas, confianza en esmeraldas, pistas de la hoja de trámites (propuesta) y aldeas sin nombre (pendiente de decidir).
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-14**: libreta, carta de presentación y contrato de suministro con su pantalla al usarlos (cuarta tanda de las pantallas); la libreta antigua sale anulada. Claude Code.
 - **2026-12-14**: almacén con su propio menú y pantalla, puntos de frescura y días hasta caducar (tercera tanda de las pantallas de la tienda y los papeles); 1 prueba del núcleo nueva. Claude Code.
 - **2026-12-14**: el núcleo cuenta los clientes de cada día (aldeanos distintos que pasan por la tienda) y el mostrador lo enseña; 1 prueba del núcleo nueva. Claude Code.
 - **2026-12-13**: mostrador con el diseño nuevo (segunda tanda de las pantallas de la tienda y los papeles). Claude Code.

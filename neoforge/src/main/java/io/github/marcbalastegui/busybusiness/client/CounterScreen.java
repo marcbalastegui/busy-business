@@ -225,7 +225,7 @@ public final class CounterScreen extends Screen {
     }
 
     /** A villager's face (8 x 10) from the villager texture, with their profession's clothes if known. */
-    private static void face(GuiGraphics g, String professionId, int x, int y) {
+    static void face(GuiGraphics g, String professionId, int x, int y) {
         g.blit(ResourceLocation.withDefaultNamespace("textures/entity/villager/villager.png"), x, y, 8, 8, 8, 10, 64, 64);
         ResourceLocation id = professionId.isEmpty() || professionId.endsWith(":none") ? null
                 : ResourceLocation.tryParse(professionId);
