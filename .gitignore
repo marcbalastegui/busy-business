@@ -8,6 +8,7 @@ out/
 run/
 runs/
 run-gametest/
+run-preview/
 logs/
 *.log
 

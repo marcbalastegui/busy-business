@@ -36,6 +36,14 @@ neoForge {
             server()
             programArgument '--nogui'
         }
+        // Development only: opens every office screen with sample data in each language and GUI scale, saves a
+        // screenshot of each into run-preview/screenshots/ and closes (Claude cannot play; see client/GuiPreview).
+        guiPreview {
+            client()
+            gameDirectory = project.file('run-preview')
+            programArguments.addAll('--width', '1920', '--height', '1080')
+            systemProperty 'busybusiness.preview', 'true'
+        }
         // Headless server used to check that the mod loads (used by Claude).
         gameTestServer {
             type = "gameTestServer"

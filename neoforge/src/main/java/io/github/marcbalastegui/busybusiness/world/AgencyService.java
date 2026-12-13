@@ -123,46 +123,40 @@ public final class AgencyService {
             return;
         }
         Optional<Company> company = agency.companyOf(player.getUUID());
-        List<Component> lines = new ArrayList<>();
-        List<String> addable = new ArrayList<>();
+        boolean townHall = agency.kind() == Agency.Kind.TOWN_HALL;
+        List<Component> hints = new ArrayList<>();
+        List<AgencyPayload.Step> steps = new ArrayList<>();
+        List<AgencyPayload.Sector> sectors = new ArrayList<>();
+        Component grant;
+        if (townHall) hints.add(Component.translatable("busybusiness.agency.town_hall_note", TUNING.townHallDelayDays()));
         if (company.isEmpty()) {
-            lines.add(Component.translatable("busybusiness.agency.intro",
+            hints.add(0, Component.translatable("busybusiness.agency.intro",
                     Money.format(Math.min(TUNING.grant(), v.village.treasury()))));
-            lines.add(Component.translatable("busybusiness.agency.name_rule", TUNING.minNameLength(),
+            hints.add(Component.translatable("busybusiness.agency.name_rule", TUNING.minNameLength(),
                     TUNING.maxNameLength()));
-            if (agency.kind() == Agency.Kind.TOWN_HALL) {
-                lines.add(Component.translatable("busybusiness.agency.town_hall_note", TUNING.townHallDelayDays()));
-            }
+            grant = Component.translatable("busybusiness.agency.grant_offer",
+                    Money.format(Math.min(TUNING.grant(), v.village.treasury())));
         } else {
             Company c = company.get();
-            lines.add(Component.translatable("busybusiness.agency.company", c.name()));
-            MutableComponent licences = Component.empty();
-            boolean first = true;
-            for (Licence l : c.licences().values()) {
-                if (!first) licences.append(", ");
-                licences.append(Component.translatable("busybusiness.sector." + l.sector()));
-                if (l.isSuspended()) licences.append(Component.translatable("busybusiness.agency.suspended"));
-                first = false;
-            }
-            lines.add(Component.translatable("busybusiness.agency.licences", licences,
-                    Money.format(TUNING.licenceWeeklyFee())));
-            lines.add(Component.translatable("busybusiness.grant." + c.grantStatus().name().toLowerCase(Locale.ROOT),
+            grant = Component.translatable("busybusiness.agency.grant_short." + c.grantStatus().name().toLowerCase(Locale.ROOT),
+                    Money.format(c.grant()), c.openDays(), TUNING.grantOpenDays());
+            hints.add(Component.translatable("busybusiness.grant." + c.grantStatus().name().toLowerCase(Locale.ROOT),
                     Money.format(c.grant()), c.openDays(), TUNING.grantOpenDays(), TUNING.grantDays()));
-            lines.add(Component.empty());
-            lines.add(Component.translatable("busybusiness.agency.checklist"));
+            hints.add(Component.translatable("busybusiness.agency.licence_fee", Money.format(TUNING.licenceWeeklyFee())));
             for (ChecklistStep step : agency.checklist(c)) {
-                Component name = Component.translatable(
-                        "busybusiness.checklist." + step.step().name().toLowerCase(Locale.ROOT));
-                lines.add(Component.translatable(step.optional() ? "busybusiness.checklist.optional_line"
-                        : "busybusiness.checklist.line", step.done() ? "[x]" : "[ ]", name));
+                steps.add(new AgencyPayload.Step(step.step().key(), step.done(), step.optional()));
             }
-            BusyBusiness.CATALOG.goods().stream().map(Good::sector).distinct()
-                    .filter(sector -> !c.licences().containsKey(sector)).forEach(addable::add);
         }
+        BusyBusiness.CATALOG.goods().stream().map(Good::sector).distinct().forEach(sector -> {
+            Licence l = company.map(c -> c.licences().get(sector)).orElse(null);
+            sectors.add(new AgencyPayload.Sector(sector, l == null ? AgencyPayload.Licence.NONE
+                    : l.isSuspended() ? AgencyPayload.Licence.SUSPENDED : AgencyPayload.Licence.ACTIVE));
+        });
         PacketDistributor.sendToPlayer(player, new AgencyPayload(clerk.getId(),
-                Component.translatable(agency.kind() == Agency.Kind.TOWN_HALL ? "busybusiness.agency.title_town_hall"
-                        : "busybusiness.agency.title", v.bell.toShortString()), company.isPresent(),
-                lines, addable, message));
+                Component.translatable(townHall ? "busybusiness.agency.title_town_hall" : "busybusiness.agency.title",
+                        v.bell.toShortString()), townHall, company.isPresent(), company.map(Company::name).orElse(""),
+                hints, grant, steps, sectors, TUNING.newSectorFee(), TUNING.minNameLength(), TUNING.maxNameLength(),
+                message));
     }
 
     /** What the player asked for on the agency screen. Everything is checked again here. */
@@ -177,6 +171,7 @@ public final class AgencyService {
                 yield done;
             }
             case ADD_SECTOR -> addSector(level, clerk, player.getUUID(), p.sector());
+            case OPEN -> new Result(true, Component.empty());
         };
         open(level, clerk, player, r.message());
     }

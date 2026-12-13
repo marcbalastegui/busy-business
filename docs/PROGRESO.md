@@ -19,6 +19,13 @@
 - **El banco en el juego** (`neoforge/`, `DESIGN.md` 4.5): mesa del banquero con receta, oficio de banquero, cuenta de la empresa con libreta (objeto) y carta de presentación (objeto), ingresar, sacar, préstamo sin garantía y devolución, libreta nueva. La subvención y las licencias ya se cobran; añadir sector funciona. Banco, recibos, registro de morosos y lo que cobra el ayuntamiento se guardan con el mundo. 134 pruebas del núcleo y 3 de juego, todas en verde.
 - **El ayuntamiento y el terreno en el juego** (`neoforge/`, `DESIGN.md` 4.6 y 4.7): mesa del ayuntamiento con receta y oficio de alcalde; mojones; puestos donde está el mostrador; compra de parcelas entre cuatro mojones (sin camas, bloques de trabajo ni campana dentro); dejar puesto y revender; el mostrador solo vende en suelo propio o alquilado; hipoteca en el banco; embargos al amanecer; el ayuntamiento como gestoría donde no hay gestor (trámites en 2 días, guardados con el mundo). En el núcleo, puesto en el sitio que se pide y guardado del terreno y de los trámites pendientes. 136 pruebas del núcleo y 5 de juego, todas en verde.
 - **Los proveedores en el juego** (`neoforge/`, `DESIGN.md` 4.8): botón "Proveedores" en la gestoría (y en el alcalde que hace de gestoría); firmar con un aldeano para un mostrador; copia en papel del contrato; entrega al amanecer en los almacenes (lo que no cabe no se entrega ni se cobra); notas de los proveedores en la pantalla del mostrador; preaviso; recibos en la libreta; todo se guarda con el mundo. En el núcleo, guardado de los contratos, almacén lleno y proveedor que desaparece. 140 pruebas del núcleo y 6 de juego (cada una en su tanda, para que las aldeas de prueba no se cuenten los aldeanos entre sí), todas en verde.
+- **Interfaces nuevas de las oficinas** (`docs/GUI_OFICINAS.md`, "la mesa es la interfaz"): banco, gestoría (con los proveedores como marcapáginas) y ayuntamiento con su plano, hechos con los sprites de `gui/sprites/office/`. Se han ampliado los paquetes de red con los datos que pide el documento; la lógica de los servicios no cambia. Decisiones de Marc del 13 dic sobre lo que no encajaba con los datos:
+  - **Plano "fiel a los datos"**: las zonas son círculos alrededor de la campana (el núcleo mide la distancia en línea recta), camas y bloques de trabajo son puntos, y la sección Puestos enseña tus mostradores sin local y tus puestos alquilados.
+  - **Marcapáginas** en la gestoría: Trámites y Proveedores; donde el ayuntamiento hace de gestoría, un tercero que vuelve al ayuntamiento (y el ayuntamiento tiene uno a la gestoría).
+  - **Confianza en esmeraldas**: buena 5, normal 3, mala 1, moroso 0 (**cifras provisionales**, propuesta de Claude); el nombre de la calificación en el tooltip.
+  - **Pistas de la hoja de trámites** (`checklist.how.*`): una frase por paso en es, ca y en. **Propuesta de Claude**: Marc puede cambiar los textos.
+  - **Sin nombre de aldea**: las maquetas ponen "Villaverde", pero las aldeas no tienen nombre. El cartel pone "Banco", "Gestoría" o "Ayuntamiento" y la posición de la campana va en el tooltip. Si Marc quiere nombres de aldea, es una decisión nueva.
+- **Vista previa de las interfaces** (`.\gradlew.bat :neoforge:runGuiPreview`): abre el juego sin mundo, enseña cada pantalla con datos de ejemplo en es, ca y en, a escala 2, 3 y 4, guarda 90 capturas en `neoforge/run-preview/screenshots/` y se cierra. Solo para desarrollo: el mod normal no la usa.
 - Todas las cifras (`DefaultCatalog`, `Tuning`, `BankTuning`, `SupplyTuning`) son **provisionales**.
 
 ## Comandos (PowerShell, en la carpeta del repo)
@@ -83,7 +90,7 @@ Ya están en `assets/busybusiness/textures/`.
 - Todas son **borradores**: Marc las retocará en Aseprite.
 
 ## Siguiente paso
-0. **Interfaces nuevas de banco, ayuntamiento y gestoría** (aprobadas por Marc el 13 dic): sprites ya en `textures/gui/sprites/office/`. Encargo completo en `docs/GUI_OFICINAS.md`.
+0. Marc prueba las interfaces nuevas en el juego (lista en el mensaje del 13 dic) y decide si las aldeas tienen nombre.
 Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la aldea viva (registro de noticias, ficha del aldeano, pregonero, periódico...) va después.
 1. Marc prueba los proveedores en el juego (lista en el mensaje del 13 dic).
 2. Paso 5 de la fase 1 en el juego: empleados (dependiente, recaudador, contable). Luego el libro de caja como objeto.
@@ -92,9 +99,11 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 ## Pendiente de Marc
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.1 (autoconsumo), 4.2b, 4.4 (caducidad), 4.5 (banco), 4.8 (proveedores), 4.9 (libro de caja), 4.10 (empleados), 4.6 y 4.7 (ayuntamiento y terreno), 3 (gestoría) 4.4 (la tienda en el juego, caja por escrito), 4.1 (los demás oficios), 1 (sin compatibilidad con MCA: competencia, vanilla+) y 5 (ideas de aldea viva), 3 (la gestoría en el juego) y 4.1 (herreros recortados), 4.5 (el banco en el juego: carta, libreta nueva, recibos solo de la cuenta), 4.6 y 4.7 (el ayuntamiento y el terreno en el juego: alcalde, puesto donde el mostrador, sin protección; los trámites del terreno por la gestoría), 4.8 (los proveedores en el juego: almacén lleno, proveedor que desaparece).
 - Actualizar la nota de Obsidian con `DESIGN.md` 4.2b (reputación y gasto, trato justo hasta x1,25).
+- Actualizar la nota de Obsidian con las interfaces de las oficinas: plano fiel a los datos, marcapáginas, confianza en esmeraldas, pistas de la hoja de trámites (propuesta) y aldeas sin nombre (pendiente de decidir).
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-13**: interfaces nuevas de banco, gestoría con proveedores y ayuntamiento con plano; vista previa con capturas en 3 idiomas y 3 escalas. 140 pruebas del núcleo y 6 de juego en verde. Claude Code.
 - **2026-12-13**: diseño y sprites de las interfaces de las oficinas (`docs/GUI_OFICINAS.md`, 38 sprites en `gui/sprites/office/`). Falta el código. Daemon.
 - **2026-12-13**: los proveedores en el juego (firma en la gestoría, entrega en el almacén, copia del contrato, preaviso); 6 pruebas de juego. Claude Code.
 - **2026-12-13**: el ayuntamiento y el terreno en el juego (alcalde, mojones, puestos, parcelas, hipoteca, embargos, ayuntamiento como gestoría); 5 pruebas de juego. Claude Code.

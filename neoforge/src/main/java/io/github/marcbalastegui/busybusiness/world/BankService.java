@@ -5,6 +5,7 @@ import io.github.marcbalastegui.busybusiness.ModContent;
 import io.github.marcbalastegui.busybusiness.core.bank.Account;
 import io.github.marcbalastegui.busybusiness.core.bank.Bill;
 import io.github.marcbalastegui.busybusiness.core.bank.Collateral;
+import io.github.marcbalastegui.busybusiness.core.bank.CreditRating;
 import io.github.marcbalastegui.busybusiness.core.bank.Concept;
 import io.github.marcbalastegui.busybusiness.core.land.Plot;
 import io.github.marcbalastegui.busybusiness.core.bank.Loan;
@@ -44,7 +45,7 @@ public final class BankService {
     /** A new bankbook if the old one was lost. PROVISIONAL figure (proposed by Claude, approved by Marc 13 Dec). */
     public static final long NEW_BANKBOOK_FEE = Money.emeralds(0.5);
     /** Passbook lines on the bank's screen; the bankbook shows more. */
-    private static final int SCREEN_PASSBOOK_LINES = 8;
+    private static final int SCREEN_PASSBOOK_ENTRIES = 36;
     private static final int BANKBOOK_LINES = 120;
     private static final CompanyTuning COMPANY = CompanyTuning.defaults();
 
@@ -73,72 +74,115 @@ public final class BankService {
             return;
         }
         Desk d = found.get();
-        Component title = Component.translatable("busybusiness.bank.title", d.v().bell.toShortString());
-        List<Component> lines = new ArrayList<>();
+        Screen s = new Screen(banker, player, message);
+        s.title = Component.translatable("busybusiness.bank.title", d.v().bell.toShortString());
         if (d.company().isEmpty()) {
-            lines.add(Component.translatable("busybusiness.bank.register_first"));
-            send(player, banker, title, BankPayload.Stage.NO_COMPANY, lines, null, 0, message, List.of(), List.of());
+            s.hints.add(Component.translatable("busybusiness.bank.register_first"));
+            s.send(BankPayload.Stage.NO_COMPANY);
             return;
         }
         Company c = d.company().get();
         Optional<Account> account = d.v().bank.account(c.id());
         if (account.isEmpty()) {
-            lines.add(Component.translatable("busybusiness.bank.intro", c.name()));
-            if (c.grant() > 0) lines.add(Component.translatable("busybusiness.bank.grant_waiting", Money.format(c.grant())));
-            lines.add(Component.translatable(letterIn(player, c).isPresent() ? "busybusiness.bank.letter_yes"
+            s.hints.add(Component.translatable("busybusiness.bank.intro", c.name()));
+            if (c.grant() > 0) s.hints.add(Component.translatable("busybusiness.bank.grant_waiting", Money.format(c.grant())));
+            s.hints.add(Component.translatable(letterIn(player, c).isPresent() ? "busybusiness.bank.letter_yes"
                     : c.hasLetter() ? "busybusiness.bank.letter_no" : "busybusiness.bank.letter_none",
                     COMPANY.strangerWeeks()));
-            send(player, banker, title, BankPayload.Stage.NO_ACCOUNT, lines, null, 0, message, List.of(), List.of());
+            s.send(BankPayload.Stage.NO_ACCOUNT);
             return;
         }
         Account a = account.get();
         int today = d.today();
-        lines.add(Component.translatable("busybusiness.bank.company", c.name()));
-        lines.add(Component.translatable("busybusiness.bank.balance", Money.format(a.balance())));
-        lines.add(Component.translatable("busybusiness.bank.rating", Component.translatable(
-                "busybusiness.rating." + d.v().bank.rating(c.id(), today).name().toLowerCase(Locale.ROOT))));
-        Optional<LoanOffer> offer = d.v().bank.offer(c.id(), d.v().village.villagers().size(), null, today);
-        lines.add(offer.map(o -> (Component) Component.translatable("busybusiness.bank.offer", Money.format(o.maxAmount()),
-                        percent(o.rate()), o.maxWeeks()))
-                .orElse(Component.translatable("busybusiness.bank.no_offer")));
+        s.balance = a.balance();
+        CreditRating rating = d.v().bank.rating(c.id(), today);
+        s.rating = switch (rating) {
+            case GOOD -> 5;
+            case NORMAL -> 3;
+            case BAD -> 1;
+            case DEFAULTER -> 0;
+        };
+        s.ratingName = Component.translatable("busybusiness.rating." + rating.name().toLowerCase(Locale.ROOT));
+        d.v().bank.offer(c.id(), d.v().village.villagers().size(), null, today).ifPresent(o -> {
+            s.offerMax = o.maxAmount();
+            s.offerWeeks = o.maxWeeks();
+            s.offerRate = o.rate();
+        });
         Optional<Loan> loan = activeLoan(d, c);
-        loan.ifPresent(l -> lines.add(Component.translatable("busybusiness.bank.loan", Money.format(l.principal()),
-                percent(l.rate()), l.installments().stream().filter(b -> b.status() == Bill.Status.PAID).count(),
-                l.weeks(), Money.format(d.v().bank.earlyRepaymentCost(l, today)))));
-        List<Bill> open = d.v().bank.openBills(c.id());
-        if (!open.isEmpty()) {
-            lines.add(Component.empty());
-            lines.add(Component.translatable("busybusiness.bank.bills"));
-            open.stream().limit(6).forEach(b -> lines.add(Component.translatable(
+        loan.ifPresent(l -> s.repayCost = d.v().bank.earlyRepaymentCost(l, today));
+        for (Loan l : d.v().bank.loans()) {
+            if (!l.borrower().equals(c.id()) || l.status() != Loan.Status.ACTIVE) continue;
+            List<Bill> open = l.installments().stream().filter(Bill::isOpen).toList();
+            if (l.isSecured()) {
+                s.pledged.add(Component.translatable("busybusiness.bank.pledged_line",
+                        Money.format(open.stream().mapToLong(Bill::amountDue).sum()), open.size()));
+            } else {
+                s.loanLeft = open.stream().mapToLong(Bill::amountDue).sum();
+                s.loanWeeks = open.size();
+            }
+        }
+        for (Bill b : d.v().bank.openBills(c.id())) {
+            s.openBills.add(Component.translatable(
                     b.status() == Bill.Status.OVERDUE ? "busybusiness.bank.bill_overdue" : "busybusiness.bank.bill",
-                    concept(b.concept()), Money.format(b.amountDue()), b.dueDay())));
+                    concept(b.concept()), Money.format(b.amountDue()), b.dueDay()));
         }
         // Mortgages: each plot the company owns that backs no loan yet (DESIGN.md 4.7).
-        List<String> mortgagePlots = new ArrayList<>();
-        List<Component> mortgageLabels = new ArrayList<>();
         for (Plot p : d.v().townHall.heldBy(c.id())) {
             if (p.kind() != Plot.Kind.PLOT || d.v().bank.isPledged(p.id())) continue;
             d.v().bank.offer(c.id(), d.v().village.villagers().size(), d.v().townHall.collateral(p), today)
-                    .ifPresent(o -> {
-                        mortgagePlots.add(p.id());
-                        mortgageLabels.add(Component.translatable("busybusiness.bank.mortgage", p.x1() + ", " + p.z1(),
-                                Money.format(o.maxAmount()), percent(o.rate()), o.maxWeeks()));
-                    });
+                    .ifPresent(o -> s.mortgages.add(new BankPayload.Mortgage(p.id(), Component.translatable(
+                            "busybusiness.bank.mortgage_plot", p.x1() + ", " + p.z1(), p.width(), p.depth()),
+                            o.maxAmount(), o.maxWeeks(), o.rate())));
         }
-        lines.add(Component.empty());
-        lines.add(Component.translatable("busybusiness.bank.recent"));
-        lines.addAll(passbook(a, SCREEN_PASSBOOK_LINES));
-        send(player, banker, title, BankPayload.Stage.ACCOUNT, lines, offer.orElse(null),
-                loan.map(l -> d.v().bank.earlyRepaymentCost(l, today)).orElse(0L), message, mortgagePlots,
-                mortgageLabels);
+        List<PassbookEntry> all = a.passbook();
+        for (PassbookEntry e : all.subList(Math.max(0, all.size() - SCREEN_PASSBOOK_ENTRIES), all.size())) {
+            s.entries.add(new BankPayload.Entry(shortConcept(e.concept()), Component.translatable(
+                    "busybusiness.passbook.full", e.day(), concept(e.concept()), Money.format(e.balance())),
+                    e.amount(), e.day()));
+        }
+        s.send(BankPayload.Stage.ACCOUNT);
     }
 
-    private static void send(ServerPlayer player, Villager banker, Component title, BankPayload.Stage stage,
-                             List<Component> lines, LoanOffer offer, long repayCost, Component message,
-                             List<String> mortgagePlots, List<Component> mortgageLabels) {
-        PacketDistributor.sendToPlayer(player, new BankPayload(banker.getId(), title, stage, lines,
-                offer == null ? 0 : offer.maxAmount(), offer == null ? 0 : offer.maxWeeks(), repayCost, message,
-                mortgagePlots, mortgageLabels));
+    /** What the bank screen needs, filled in step by step. */
+    private static final class Screen {
+        final Villager banker;
+        final ServerPlayer player;
+        final Component message;
+        Component title = Component.empty();
+        final List<Component> hints = new ArrayList<>();
+        long balance;
+        long loanLeft;
+        int loanWeeks;
+        final List<Component> pledged = new ArrayList<>();
+        int rating = -1;
+        Component ratingName = Component.empty();
+        final List<Component> openBills = new ArrayList<>();
+        final List<BankPayload.Entry> entries = new ArrayList<>();
+        long offerMax;
+        int offerWeeks;
+        double offerRate;
+        long repayCost;
+        final List<BankPayload.Mortgage> mortgages = new ArrayList<>();
+
+        Screen(Villager banker, ServerPlayer player, Component message) {
+            this.banker = banker;
+            this.player = player;
+            this.message = message;
+        }
+
+        void send(BankPayload.Stage stage) {
+            int carried = player.getInventory().countItem(Items.EMERALD);
+            PacketDistributor.sendToPlayer(player, new BankPayload(banker.getId(), title, stage, hints, balance,
+                    loanLeft, loanWeeks, pledged, rating, ratingName, openBills, entries, carried, offerMax,
+                    offerWeeks, offerRate, repayCost, mortgages, NEW_BANKBOOK_FEE, message));
+        }
+    }
+
+    /** A passbook concept in a word or two ("Cuota", "Pan"), for the passbook's narrow page. */
+    static Component shortConcept(Concept c) {
+        if (c.key().equals("supply.entry.bill") && !c.args().isEmpty()) return PageData.goodName(c.args().get(0));
+        if (c.key().startsWith("bank.notice.")) return Component.translatable("busybusiness.concept.short.notice");
+        return Component.translatable("busybusiness.concept.short." + c.key());
     }
 
     /** The loan the repay button pays off: the unsecured one first, then the oldest mortgage. */

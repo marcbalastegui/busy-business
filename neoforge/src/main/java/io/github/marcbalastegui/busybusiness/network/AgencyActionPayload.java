@@ -7,9 +7,12 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-/** Player to server: register a company (name and sector) or add a sector, at this clerk. Checked again there. */
+/**
+ * Player to server: register a company (name and sector), add a sector, or open the agency (from another of its
+ * screens), at this clerk. Checked again there.
+ */
 public record AgencyActionPayload(Action action, int clerk, String name, String sector) implements CustomPacketPayload {
-    public enum Action { REGISTER, ADD_SECTOR }
+    public enum Action { REGISTER, ADD_SECTOR, OPEN }
 
     public static final Type<AgencyActionPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "agency_action"));

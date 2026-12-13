@@ -97,11 +97,9 @@ public final class SupplyService {
         for (SupplyContract c : d.suppliers().contracts()) {
             if (!c.buyer().equals(d.company().id())) continue;
             if (!c.isRunning() && c.endDay() < d.today() - 14) continue; // old ones drop off the list
-            lines.add(contractLine(d.v(), c));
-            if (c.isRunning() && !c.noticeGiven()) {
-                contracts.add(new SupplyPayload.ContractOption(c.id().toString(), Component.translatable(
-                        "busybusiness.supply.notice_button", PageData.goodName(c.goodId()), trade(d.v(), c.producer()))));
-            }
+            contracts.add(new SupplyPayload.ContractOption(c.id().toString(), c.goodId(), units(c.dailyUnits()),
+                    trade(d.v(), c.producer()), c.endDay(), c.status().name().toLowerCase(Locale.ROOT),
+                    c.isRunning() && !c.noticeGiven(), contractLine(d.v(), c)));
         }
         List<SupplyPayload.ShopOption> shops = new ArrayList<>();
         List<Shop> companyShops = new ArrayList<>();
@@ -118,7 +116,7 @@ public final class SupplyService {
                 double free = d.suppliers().freeCapacity(v.id(), g.id());
                 if (free < Suppliers.MIN_DAILY_UNITS - 1e-9) continue;
                 long price = d.suppliers().wholesalePrice(g.id());
-                offers.add(new SupplyPayload.Offer(v.id().toString(), g.id(), Component.translatable(
+                offers.add(new SupplyPayload.Offer(v.id().toString(), g.id(), trade(d.v(), v.id()), Component.translatable(
                         "busybusiness.supply.offer", trade(d.v(), v.id()), where(level, v.id()),
                         PageData.goodName(g.id()), units(free), Money.format(price)), free, price));
             }
@@ -126,7 +124,8 @@ public final class SupplyService {
         if (shops.isEmpty()) lines.add(Component.translatable("busybusiness.supply.no_shop"));
         else if (offers.isEmpty()) lines.add(Component.translatable("busybusiness.supply.no_offers"));
         PacketDistributor.sendToPlayer(player, new SupplyPayload(office.getId(),
-                Component.translatable("busybusiness.supply.title", d.company().name()), lines, offers, shops,
+                Component.translatable("busybusiness.supply.title", d.company().name()),
+                d.agency().kind() == Agency.Kind.TOWN_HALL, lines, offers, shops,
                 contracts, message));
     }
 

@@ -85,94 +85,77 @@ public final class TownHallService {
         Desk d = found.get();
         TownHall hall = d.hall();
         ShopService.refreshVillageShops(level, d.world(), d.v());
-        List<Component> lines = new ArrayList<>();
-        List<TownHallPayload.Option> options = new ArrayList<>();
-        lines.add(Component.translatable("busybusiness.town_hall.treasury", Money.format(d.v().village.treasury()),
-                Money.format(d.v().village.publicWorksSpent())));
-        lines.add(Component.translatable("busybusiness.town_hall.prices",
-                Money.format(Math.round(LAND.centrePrice() * hall.sizeFactor())),
-                Money.format(Math.round(LAND.quarterPrice() * hall.sizeFactor())),
-                Money.format(Math.round(LAND.outskirtsPrice() * hall.sizeFactor())),
-                LAND.centreRadius(), LAND.quarterRadius()));
-        lines.add(Component.translatable("busybusiness.town_hall.stalls", hall.freeStalls(), hall.stallCount(),
-                Money.format(LAND.stallRent())));
-        boolean townHallAgency = d.v().agency == null || d.v().agency.kind() == Agency.Kind.TOWN_HALL;
-        if (townHallAgency) {
-            options.add(new TownHallPayload.Option(Action.AGENCY, "",
-                    Component.translatable("busybusiness.town_hall.agency_button")));
-        }
-        if (d.company().isEmpty()) {
-            lines.add(Component.empty());
-            lines.add(Component.translatable(townHallAgency ? "busybusiness.town_hall.no_agency"
-                    : "busybusiness.town_hall.register_at_agency"));
-            send(player, mayor, d, lines, options, message);
-            return;
-        }
-        Company c = d.company().get();
         int today = d.today();
-        lines.add(Component.empty());
-        lines.add(Component.translatable("busybusiness.town_hall.company", c.name()));
-        if (d.v().bank.account(c.id()).isEmpty()) lines.add(Component.translatable("busybusiness.town_hall.no_account"));
-        if (hall.owes(c.id())) lines.add(Component.translatable("busybusiness.town_hall.owes"));
-        for (Plot p : hall.heldBy(c.id())) {
-            if (p.kind() == Plot.Kind.STALL) {
-                lines.add(Component.translatable(p.leavingDay() >= 0 ? "busybusiness.town_hall.stall_leaving"
-                        : "busybusiness.town_hall.stall_line", rect(p), Money.format(LAND.stallRent()), p.leavingDay()));
-                if (p.leavingDay() < 0) {
-                    options.add(new TownHallPayload.Option(Action.LEAVE_STALL, p.id(),
-                            Component.translatable("busybusiness.town_hall.leave_stall", rect(p))));
-                }
-            } else {
-                long tax = Math.round(p.purchasePrice() * LAND.weeklyTaxRate());
-                lines.add(Component.translatable("busybusiness.town_hall.plot_line", rect(p), p.width(), p.depth(),
-                        zone(hall.zoneOf(p)), Money.format(tax), Money.format(hall.value(p)), p.failedTaxBills()));
-                if (d.v().bank.isPledged(p.id())) {
-                    lines.add(Component.translatable("busybusiness.town_hall.pledged"));
-                } else {
-                    options.add(new TownHallPayload.Option(Action.SELL, p.id(), Component.translatable(
-                            "busybusiness.town_hall.sell", rect(p),
-                            Money.format(Math.round(hall.value(p) * LAND.buyBackRate())))));
+        boolean townHallAgency = d.v().agency == null || d.v().agency.kind() == Agency.Kind.TOWN_HALL;
+        double commissionFactor = townHallAgency ? COMPANY.townHallCommission() : 1.0;
+        int readyDay = townHallAgency ? today + COMPANY.townHallDelayDays() : -1;
+        List<Component> hints = new ArrayList<>();
+        Optional<Company> company = d.company();
+        UUID me = company.map(Company::id).orElse(null);
+        if (company.isEmpty()) {
+            hints.add(Component.translatable(townHallAgency ? "busybusiness.town_hall.no_agency"
+                    : "busybusiness.town_hall.register_at_agency"));
+        } else {
+            if (d.v().bank.account(me).isEmpty()) hints.add(Component.translatable("busybusiness.town_hall.no_account"));
+            if (hall.owes(me)) hints.add(Component.translatable("busybusiness.town_hall.owes"));
+            for (Paper paper : d.v().agency.papers()) {
+                if (paper.company().equals(me) && paper.status() == Paper.Status.PENDING) {
+                    hints.add(Component.translatable("busybusiness.town_hall.pending", paperName(paper.kind()),
+                            paper.dueDay()));
                 }
             }
         }
-        for (Paper paper : d.v().agency.papers()) {
-            if (paper.company().equals(c.id()) && paper.status() == Paper.Status.PENDING) {
-                lines.add(Component.translatable("busybusiness.town_hall.pending", paperName(paper.kind()),
-                        paper.dueDay()));
+        List<TownHallPayload.Land> land = new ArrayList<>();
+        for (Plot p : hall.plots()) {
+            if (p.holder() == null) continue;
+            boolean mine = p.holder().equals(me);
+            boolean stall = p.kind() == Plot.Kind.STALL;
+            Component holder = d.v().agency == null ? Component.translatable("busybusiness.town_hall.someone")
+                    : d.v().agency.company(p.holder()).map(c -> (Component) Component.literal(c.name()))
+                    .orElse(Component.translatable("busybusiness.town_hall.someone"));
+            long tax = stall ? LAND.stallRent() : Math.round(p.purchasePrice() * LAND.weeklyTaxRate());
+            long sell = stall ? 0 : Math.round(hall.value(p) * LAND.buyBackRate());
+            land.add(new TownHallPayload.Land(p.id(), p.x1(), p.z1(), p.x2(), p.z2(), mine, stall, holder,
+                    zoneKey(hall.zoneOf(p)), tax, sell, p.failedTaxBills(), mine && d.v().bank.isPledged(p.id()),
+                    p.leavingDay()));
+        }
+        int reach = LAND.quarterRadius() + 16;
+        List<TownHallPayload.Point> points = new ArrayList<>();
+        level.getPoiManager().getInSquare(h -> h.is(PoiTypes.HOME) || h.is(PoiTypeTags.ACQUIRABLE_JOB_SITE),
+                        d.v().bell, reach, PoiManager.Occupancy.ANY)
+                .forEach(rec -> points.add(new TownHallPayload.Point(rec.getPos().getX(), rec.getPos().getZ())));
+        List<TownHallPayload.Deed> deeds = new ArrayList<>();
+        List<TownHallPayload.Counter> counters = new ArrayList<>();
+        if (company.isPresent()) {
+            for (int[] r : candidates(d.world(), d.v(), player.getUUID())) {
+                String why = whyNot(level, hall, r);
+                long price = hall.price(r[0], r[1], r[2], r[3]);
+                deeds.add(new TownHallPayload.Deed(r[0], r[1], r[2], r[3],
+                        zoneKey(hall.zoneOf((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0)), price,
+                        Math.round(price * LAND.weeklyTaxRate()),
+                        Math.round(price * COMPANY.plotCommissionRate() * commissionFactor), readyDay,
+                        why == null ? Component.empty()
+                                : Component.translatable("busybusiness.town_hall.why." + why, LAND.minSide(), LAND.maxSide())));
+            }
+            for (ShopWorld.ShopEntry s : d.world().shops.values()) {
+                if (!s.owner.equals(player.getUUID()) || !d.v().bell.equals(s.bell) || s.shop == null
+                        || s.shop.hasPremises()) continue;
+                counters.add(new TownHallPayload.Counter(s.counter.asLong(), s.counter.getX(), s.counter.getZ(),
+                        zoneKey(hall.zoneOf(s.counter.getX(), s.counter.getZ())),
+                        Math.round(COMPANY.stallCommission() * commissionFactor), readyDay));
             }
         }
-        for (ShopWorld.ShopEntry s : d.world().shops.values()) {
-            if (!s.owner.equals(player.getUUID()) || !d.v().bell.equals(s.bell) || s.shop == null
-                    || s.shop.hasPremises()) continue;
-            options.add(new TownHallPayload.Option(Action.RENT_STALL, Long.toString(s.counter.asLong()),
-                    Component.translatable("busybusiness.town_hall.rent_stall", s.counter.toShortString(),
-                            Money.format(LAND.stallRent()))));
-        }
-        for (int[] r : candidates(d.world(), d.v(), player.getUUID())) {
-            String why = whyNot(level, hall, r);
-            if (why != null) {
-                lines.add(Component.translatable("busybusiness.town_hall.candidate_bad", rect(r),
-                        Component.translatable("busybusiness.town_hall.why." + why, LAND.minSide(), LAND.maxSide())));
-                continue;
-            }
-            long price = hall.price(r[0], r[1], r[2], r[3]);
-            options.add(new TownHallPayload.Option(Action.BUY, r[0] + "," + r[1] + "," + r[2] + "," + r[3],
-                    Component.translatable("busybusiness.town_hall.buy", r[2] - r[0] + 1, r[3] - r[1] + 1,
-                            zone(hall.zoneOf((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0)), Money.format(price),
-                            Money.format(Math.round(price * LAND.weeklyTaxRate())))));
-        }
-        if (options.stream().noneMatch(o -> o.action() == Action.RENT_STALL || o.action() == Action.BUY)) {
-            lines.add(Component.empty());
-            lines.add(Component.translatable("busybusiness.town_hall.how_to", LAND.centreRadius()));
-        }
-        send(player, mayor, d, lines, options, message);
+        double f = hall.sizeFactor();
+        PacketDistributor.sendToPlayer(player, new TownHallPayload(mayor.getId(),
+                Component.translatable("busybusiness.town_hall.title", d.v().bell.toShortString()),
+                d.v().village.treasury(), d.v().bell.getX(), d.v().bell.getZ(), LAND.centreRadius(),
+                LAND.quarterRadius(), List.of(Math.round(LAND.centrePrice() * f), Math.round(LAND.quarterPrice() * f),
+                Math.round(LAND.outskirtsPrice() * f)), LAND.stallRent(), hall.freeStalls(), hall.stallCount(),
+                townHallAgency, company.isPresent(), hints, land, points, deeds, counters, message));
     }
 
-    private static void send(ServerPlayer player, Villager mayor, Desk d, List<Component> lines,
-                             List<TownHallPayload.Option> options, Component message) {
-        PacketDistributor.sendToPlayer(player, new TownHallPayload(mayor.getId(),
-                Component.translatable("busybusiness.town_hall.title", d.v().bell.toShortString()), lines, options,
-                message));
+    private static String zoneKey(Zone zone) {
+        return zone.name().toLowerCase(Locale.ROOT);
     }
 
     /** A button of the town hall. Everything is checked again here. */
@@ -180,6 +163,10 @@ public final class TownHallService {
         if (!(player.level() instanceof ServerLevel level)) return;
         if (!(level.getEntity(p.mayor()) instanceof Villager mayor) || !isMayor(mayor)
                 || player.distanceToSqr(mayor) > 64) return;
+        if (p.action() == Action.OPEN) {
+            open(level, mayor, player, Component.empty());
+            return;
+        }
         if (p.action() == Action.AGENCY) {
             AgencyService.open(level, mayor, player, Component.empty());
             return;
@@ -195,7 +182,7 @@ public final class TownHallService {
                             Integer.parseInt(parts[2]), Integer.parseInt(parts[3]));
                 }
                 case SELL -> sellBack(level, mayor, player, p.arg());
-                case AGENCY -> throw new IllegalStateException();
+                case AGENCY, OPEN -> throw new IllegalStateException();
             };
         } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
             return;

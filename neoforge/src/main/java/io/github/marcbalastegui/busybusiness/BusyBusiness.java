@@ -25,6 +25,11 @@ public final class BusyBusiness {
     public BusyBusiness(IEventBus modEventBus, ModContainer modContainer) {
         // Game events (commands, ticks, players) go through NeoForge.EVENT_BUS.
         NeoForge.EVENT_BUS.addListener(DebugCommands::register);
+        // Development only: screenshots of the office screens (run "guiPreview").
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()
+                && io.github.marcbalastegui.busybusiness.client.GuiPreview.enabled()) {
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.GuiPreview::onTick);
+        }
         ModContent.register(modEventBus);
         modEventBus.addListener(io.github.marcbalastegui.busybusiness.network.Network::register);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.ShopService::onLevelTick);
