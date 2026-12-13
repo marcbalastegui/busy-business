@@ -102,6 +102,9 @@ public final class ShopWorld extends SavedData {
         public PageData lastPage;
         /** What the suppliers did since the last time the village lived its days (not saved). */
         public final List<Component> supplyNotes = new java.util.ArrayList<>();
+        /** The same notes as data, for the counter's cards (not saved). */
+        public final List<io.github.marcbalastegui.busybusiness.network.CounterPayload.Note> supplyCards =
+                new java.util.ArrayList<>();
         /** Ticks the owner spent at the counter since the last day was lived. */
         public int presenceTicks;
         /**

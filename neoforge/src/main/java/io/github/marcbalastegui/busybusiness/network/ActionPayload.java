@@ -17,7 +17,7 @@ import java.util.Map;
  */
 public record ActionPayload(Action action, BlockPos pos, Map<String, Long> prices)
         implements CustomPacketPayload {
-    public enum Action { SET_PRICES, TAKE_FROM_TILL }
+    public enum Action { SET_PRICES, TAKE_FROM_TILL, OPEN_BOOK }
 
     public static final Type<ActionPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "action"));

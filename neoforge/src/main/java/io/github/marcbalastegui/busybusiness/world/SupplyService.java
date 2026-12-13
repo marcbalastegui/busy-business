@@ -193,8 +193,12 @@ public final class SupplyService {
             ShopWorld.ShopEntry s = byShop.get(c.get().shop());
             if (s == null) continue;
             Object amount = n.kind() == SupplyNotice.Kind.BILLED ? Money.format(n.amount()) : n.amount();
-            s.supplyNotes.add(Component.translatable("busybusiness.supply.note." + n.kind().name().toLowerCase(Locale.ROOT),
-                    n.day(), amount, PageData.goodName(c.get().goodId()), trade(v, c.get().producer())));
+            String kind = n.kind().name().toLowerCase(Locale.ROOT);
+            Component full = Component.translatable("busybusiness.supply.note." + kind,
+                    n.day(), amount, PageData.goodName(c.get().goodId()), trade(v, c.get().producer()));
+            s.supplyNotes.add(full);
+            s.supplyCards.add(new io.github.marcbalastegui.busybusiness.network.CounterPayload.Note(c.get().goodId(),
+                    trade(v, c.get().producer()), kind, String.valueOf(amount), full));
         }
     }
 

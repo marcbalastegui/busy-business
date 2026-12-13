@@ -23,8 +23,11 @@ public record PageData(int day, double presence, double reputation, Map<String, 
                        Map<String, Long> revenue, Map<String, Integer> spoiled,
                        Map<String, Map<String, Integer>> missed, List<Comment> comments,
                        Map<String, Integer> leftover) {
-    /** A comment heard from customers: how they reacted to a good, and how many of them. */
-    public record Comment(String reaction, String goodId, int count) {}
+    /**
+     * A comment heard from customers: how they reacted to a good, how many of them, and their profession if they
+     * all had the same one ("" otherwise, and in pages saved before it was kept).
+     */
+    public record Comment(String reaction, String goodId, int count, String professionId) {}
 
     public static PageData of(int day, ShopDayLedger page, double presence, double reputation) {
         Map<String, Map<String, Integer>> missed = new LinkedHashMap<>();
@@ -34,13 +37,19 @@ public record PageData(int day, double presence, double reputation, Map<String, 
             missed.put(good, m);
         });
         Map<String, Integer> grouped = new LinkedHashMap<>();
-        page.reactions().forEach((key, n) -> grouped.merge(key.reaction().name() + "|" + key.goodId(), n, Integer::sum));
+        Map<String, String> professions = new LinkedHashMap<>();
+        page.reactions().forEach((key, n) -> {
+            String k = key.reaction().name() + "|" + key.goodId();
+            grouped.merge(k, n, Integer::sum);
+            String p = key.professionId() == null ? "" : key.professionId();
+            professions.merge(k, p, (a, b) -> a.equals(b) ? a : "");
+        });
         List<Comment> comments = grouped.entrySet().stream()
                 .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
                 .limit(3)
                 .map(e -> {
                     String[] parts = e.getKey().split("\\|", 2);
-                    return new Comment(parts[0], parts[1], e.getValue());
+                    return new Comment(parts[0], parts[1], e.getValue(), professions.get(e.getKey()));
                 }).toList();
         Map<String, Integer> leftover = new LinkedHashMap<>(page.leftover());
         leftover.values().removeIf(n -> n == 0);
@@ -97,6 +106,7 @@ public record PageData(int day, double presence, double reputation, Map<String, 
             ct.putString("reaction", c.reaction());
             ct.putString("good", c.goodId());
             ct.putInt("count", c.count());
+            ct.putString("profession", c.professionId());
             cs.add(ct);
         }
         t.put("comments", cs);
@@ -111,7 +121,8 @@ public record PageData(int day, double presence, double reputation, Map<String, 
         List<Comment> comments = new ArrayList<>();
         for (Tag x : t.getList("comments", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) x;
-            comments.add(new Comment(c.getString("reaction"), c.getString("good"), c.getInt("count")));
+            comments.add(new Comment(c.getString("reaction"), c.getString("good"), c.getInt("count"),
+                    c.getString("profession")));
         }
         return new PageData(t.getInt("day"), t.getDouble("presence"), t.getDouble("reputation"),
                 Nbt.ints(t.getCompound("sold")), Nbt.longs(t.getCompound("revenue")),

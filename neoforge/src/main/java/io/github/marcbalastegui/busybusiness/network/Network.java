@@ -46,6 +46,7 @@ public final class Network {
             switch (p.action()) {
                 case SET_PRICES -> ShopService.setPrices(player, p.pos(), p.prices());
                 case TAKE_FROM_TILL -> ShopService.takeFromTill(player, p.pos());
+                case OPEN_BOOK -> ShopService.openBook(player, p.pos());
             }
         });
     }

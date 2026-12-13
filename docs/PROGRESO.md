@@ -39,7 +39,7 @@
 - Compilar el mod: `.\gradlew.bat :neoforge:build` (el jar sale en `neoforge/build/libs/`)
 - Abrir el juego de desarrollo: `.\gradlew.bat :neoforge:runClient`
 - Pruebas de juego sin abrir ventana: `.\gradlew.bat :neoforge:runGameTestServer`. Monta un mundo con campana, aldeanos, oficinas y tiendas y pasa días. Debe acabar con `All 15 required tests passed :)`. Si una falla, la de la panadería puede fallar también (cuenta los aldeanos que deja la otra): arregla primero la otra.
-- Vista previa de las pantallas: `.\gradlew.bat :neoforge:runGuiPreview` (162 capturas en `neoforge/run-preview/screenshots/`).
+- Vista previa de las pantallas: `.\gradlew.bat :neoforge:runGuiPreview` (198 capturas en `neoforge/run-preview/screenshots/`).
 
 ## Entorno (comprobado el 11 dic)
 - JDK 21 (Temurin 21.0.13.1) descomprimido en `D:\Marc Data\02 Programas\JDK\...\jdk-21.0.13.1+2`, en el `PATH` y en `JAVA_HOME` (variable de usuario). Gradle 8.14.3 por el wrapper.
@@ -99,7 +99,7 @@ Ya están en `assets/busybusiness/textures/`.
 ## Paso EN CURSO: pantallas de la tienda y de los papeles (13 dic)
 Encargo de Marc: `docs/GUI_TIENDA_Y_PAPELES.md` con las maquetas de `docs/gui/`, por tandas, sin tocar la lógica de la tienda ni de los servicios. Textos en es, ca y en; cada pantalla en `GuiPreview`, capturas revisadas a escala 2, 3 y 4 en los tres idiomas; `:core:test`, `:neoforge:build` y pruebas de juego en verde.
 1. **Hecho**: caja (`TillScreen`) y pizarra (`BoardScreen`), con los sprites de `shop/`. Botón de abeto nuevo en `OfficeUi.Wood.SPRUCE`. Capturas `till`, `till_empty`, `board`, `board_long`.
-2. Mostrador: ampliar `CounterPayload` con los datos que pide el documento (las líneas de texto quedan para los tooltips).
+2. **Hecho**: mostrador (`CounterScreen`). `CounterPayload` lleva ya los datos (ventas, comentarios con la profesión, local, presencia, sectores, notas de proveedor como datos en `ShopEntry.supplyCards`) y las líneas de texto para los tooltips. Botón "Libro de caja" (acción `OPEN_BOOK`: lo entrega si no lo llevas y lo abre). Sin suelo propio, el ticket enseña el aviso con el mojón. La libreta usa de momento el modo de solo texto (`CounterPayload.text`) hasta el punto 4. **Pendiente de Marc**: la línea "N clientes" (el número de clientes del día no se guarda en ningún sitio). Tampoco existe ya el estado "sin sector elegido" (la tienda coge el sector de la licencia), así que no se ha hecho.
 3. Almacén con su propio `MenuType` y pantalla: tapa, puntos de frescura y "Caduca en N días".
 4. Libreta en la mano, carta de presentación y contrato de suministro (abren pantalla al usarlos; guardar en el papel lo que falte al crearlo).
 5. La licencia: **preguntar a Marc antes** si existe como objeto.
@@ -127,6 +127,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-13**: mostrador con el diseño nuevo (segunda tanda de las pantallas de la tienda y los papeles). Claude Code.
 - **2026-12-13**: caja y pizarra con el diseño nuevo (primera tanda de las pantallas de la tienda y los papeles). Claude Code.
 - **2026-12-13**: los mojones enseñan el terreno en verde o rojo con el motivo; 1 prueba de juego nueva (15). Claude Code.
 - **2026-12-13**: la casa de las oficinas en las aldeas (una por aldea, no en las zombi), plantilla generada por `tools/office_building.py`, primeros mixins del mod; 2 pruebas de juego nuevas (14 en total). Claude Code.

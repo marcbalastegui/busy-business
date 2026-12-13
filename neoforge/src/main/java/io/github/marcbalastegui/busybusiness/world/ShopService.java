@@ -265,7 +265,61 @@ public final class ShopService {
         if (company.isPresent() && player.getUUID().equals(entry.owner) && world.books.containsKey(company.get().id())) {
             CashBookService.handOver(player, company.get());
         }
-        PacketDistributor.sendToPlayer(player, new CounterPayload(pos, title, lines));
+        PacketDistributor.sendToPlayer(player, counterData(v, entry, pos, title, lines, company.isPresent()
+                && world.books.containsKey(company.get().id())));
+    }
+
+    /** The counter's page and cards as data (docs/GUI_TIENDA_Y_PAPELES.md); the text lines go along for tooltips. */
+    static CounterPayload counterData(ShopWorld.VillageEntry v, ShopWorld.ShopEntry entry, BlockPos pos,
+                                      Component title, List<Component> lines, boolean hasBook) {
+        CounterPayload.State state = v == null ? CounterPayload.State.NO_VILLAGE
+                : entry.shop == null ? CounterPayload.State.REGISTER_FIRST
+                : !entry.shop.hasPremises() ? CounterPayload.State.NO_PREMISES : CounterPayload.State.OPEN;
+        List<CounterPayload.Sale> sales = new ArrayList<>();
+        List<CounterPayload.Comment> comments = new ArrayList<>();
+        int day = -1;
+        if (entry.lastPage != null) {
+            PageData p = entry.lastPage;
+            day = p.day();
+            p.sold().forEach((good, units) -> sales.add(new CounterPayload.Sale(good, units,
+                    p.revenue().getOrDefault(good, 0L))));
+            for (PageData.Comment c : p.comments()) {
+                comments.add(new CounterPayload.Comment(c.reaction().toLowerCase(java.util.Locale.ROOT), c.goodId(),
+                        c.professionId(), c.count()));
+            }
+        }
+        String premises = "";
+        Component zone = Component.empty();
+        int reach = 0;
+        if (v != null && entry.shop != null && entry.shop.hasPremises()) {
+            Optional<Plot> plot = v.townHall.plots().stream().filter(p -> p.shop() == entry.shop).findFirst();
+            if (plot.isPresent()) {
+                premises = plot.get().kind() == Plot.Kind.STALL ? "stall" : "plot";
+                zone = Component.translatable("busybusiness.zone." + v.townHall.zoneOf(plot.get()).name()
+                        .toLowerCase(java.util.Locale.ROOT));
+                reach = (int) Math.round(entry.shop.reach() * 100);
+            }
+        }
+        int presence = (int) Math.round(Math.min(1.0, entry.presenceTicks / (double) DAYTIME_TICKS) * 100);
+        boolean open = entry.shop != null;
+        return new CounterPayload(pos, title, lines, state, day, sales, comments, premises, zone, reach, presence,
+                open ? List.copyOf(entry.shop.sectors()) : List.of(), List.copyOf(entry.supplyCards), hasBook,
+                open && v != null ? premisesLine(v, entry) : Component.empty(),
+                Component.translatable("busybusiness.counter.presence_today", presence),
+                open ? sectorList(entry.shop.sectors()) : Component.empty(),
+                entry.lastPage == null ? List.of() : entry.lastPage.lines());
+    }
+
+    /** The counter's "Cash book" button: hands the book over if the owner does not carry it, and opens it. */
+    public static void openBook(ServerPlayer player, BlockPos pos) {
+        if (!(player.level() instanceof ServerLevel level) || !closeEnough(player, pos)) return;
+        ShopWorld world = ShopWorld.get(level);
+        ShopWorld.ShopEntry entry = world.shops.get(pos);
+        if (entry == null || !ownerOrTell(entry, player)) return;
+        Optional<Company> company = companyOf(world, entry);
+        if (company.isEmpty() || !world.books.containsKey(company.get().id())) return;
+        CashBookService.handOver(player, company.get());
+        CashBookService.show(level, player, CashBookService.bookItem(company.get()));
     }
 
     /** "Sells: Food, Tools", in the player's language. */
@@ -652,6 +706,7 @@ public final class ShopService {
                 measureRoom(level, world, s);
             }
             s.supplyNotes.clear();
+            s.supplyCards.clear();
         }
         // Deliveries go into the storerooms: what does not fit is not delivered (DESIGN.md 4.8, 13 Dec). Each day
         // the room is worked out from the shop's books on a copy, and the goods are put away at the end.

@@ -3,6 +3,7 @@ package io.github.marcbalastegui.busybusiness.client;
 import io.github.marcbalastegui.busybusiness.network.AgencyPayload;
 import io.github.marcbalastegui.busybusiness.network.BankPayload;
 import io.github.marcbalastegui.busybusiness.network.CashBookPayload;
+import io.github.marcbalastegui.busybusiness.network.CounterPayload;
 import io.github.marcbalastegui.busybusiness.network.StaffPayload;
 import io.github.marcbalastegui.busybusiness.network.SupplyPayload;
 import io.github.marcbalastegui.busybusiness.network.TownHallPayload;
@@ -100,6 +101,44 @@ public final class GuiPreview {
         return Component.translatable(key, args);
     }
 
+    /**
+     * A counter in this state. {@code notes}: how many supplier notes (4 shows "more notes"); 1 also leaves out
+     * yesterday's page (no day has passed yet).
+     */
+    private static CounterPayload counter(CounterPayload.State state, int notes) {
+        boolean open = state != CounterPayload.State.REGISTER_FIRST;
+        boolean page = open && notes != 1;
+        Component farmer = t("entity.minecraft.villager.farmer");
+        List<CounterPayload.Note> allNotes = List.of(
+                new CounterPayload.Note("minecraft:wheat", farmer, "delivered", "14",
+                        t("busybusiness.supply.note.delivered", 14, 14, t("item.minecraft.wheat"), farmer)),
+                new CounterPayload.Note("minecraft:bread", t("entity.minecraft.villager.farmer"), "billed", "3.00",
+                        t("busybusiness.supply.note.billed", 14, "3.00", t("item.minecraft.bread"), farmer)),
+                new CounterPayload.Note("minecraft:cod", t("entity.minecraft.villager.fisherman"), "delivery_missed", "",
+                        t("busybusiness.supply.note.delivery_missed", 14, 0, t("item.minecraft.cod"),
+                                t("entity.minecraft.villager.fisherman"))),
+                new CounterPayload.Note("minecraft:egg", farmer, "no_room", "5",
+                        t("busybusiness.supply.note.no_room", 14, 5, t("item.minecraft.egg"), farmer)));
+        List<Component> lines = open ? List.of(t("busybusiness.counter.village", "100, 64, 200", 16))
+                : List.of(t("busybusiness.counter.village", "100, 64, 200", 16), t("busybusiness.counter.register_first"));
+        boolean premises = state == CounterPayload.State.OPEN;
+        return new CounterPayload(net.minecraft.core.BlockPos.ZERO, Component.literal("Panadería Sol"), lines, state,
+                page ? 14 : -1,
+                page ? List.of(new CounterPayload.Sale("minecraft:bread", 31, 1860),
+                        new CounterPayload.Sale("minecraft:cookie", 12, 480),
+                        new CounterPayload.Sale("minecraft:pumpkin_pie", 3, 330)) : List.of(),
+                page ? List.of(new CounterPayload.Comment("dear_deal", "minecraft:bread", "minecraft:farmer", 3),
+                        new CounterPayload.Comment("fair_deal", "minecraft:cookie", "", 5),
+                        new CounterPayload.Comment("out_of_stock", "minecraft:pumpkin_pie", "minecraft:librarian", 1))
+                        : List.of(),
+                premises ? "stall" : "", premises ? t("busybusiness.zone.centre") : Component.empty(), premises ? 100 : 0,
+                60, open ? List.of("food") : List.of(), allNotes.subList(0, notes), open,
+                premises ? t("busybusiness.counter.on_stall", t("busybusiness.zone.centre"), 100)
+                        : t("busybusiness.counter.no_premises"),
+                t("busybusiness.counter.presence_today", 60), t("busybusiness.counter.sells", t("busybusiness.sector.food")),
+                page ? List.of(t("busybusiness.page.day", 14), t("busybusiness.page.total", "26.70")) : List.of());
+    }
+
     /** A price board with the first {@code n} sample goods. */
     private static io.github.marcbalastegui.busybusiness.network.BoardPayload board(int n) {
         List<io.github.marcbalastegui.busybusiness.network.BoardPayload.Row> rows = List.of(
@@ -116,6 +155,10 @@ public final class GuiPreview {
 
     private static List<Shot> shots() {
         List<Shot> out = new ArrayList<>();
+        out.add(new Shot("counter", () -> new CounterScreen(counter(CounterPayload.State.OPEN, 4))));
+        out.add(new Shot("counter_notes", () -> new CounterScreen(counter(CounterPayload.State.OPEN, 1))));
+        out.add(new Shot("counter_no_premises", () -> new CounterScreen(counter(CounterPayload.State.NO_PREMISES, 0))));
+        out.add(new Shot("counter_register", () -> new CounterScreen(counter(CounterPayload.State.REGISTER_FIRST, 0))));
         out.add(new Shot("till", () -> new TillScreen(new io.github.marcbalastegui.busybusiness.network.TillPayload(
                 net.minecraft.core.BlockPos.ZERO, 12850))));
         out.add(new Shot("till_empty", () -> new TillScreen(new io.github.marcbalastegui.busybusiness.network.TillPayload(

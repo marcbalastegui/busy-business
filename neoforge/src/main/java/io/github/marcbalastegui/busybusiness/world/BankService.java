@@ -344,7 +344,7 @@ public final class BankService {
         lines.add(Component.translatable("busybusiness.bank.balance", Money.format(account.get().balance())));
         lines.add(Component.empty());
         lines.addAll(passbook(account.get(), BANKBOOK_LINES));
-        PacketDistributor.sendToPlayer(player, new CounterPayload(BlockPos.ZERO,
+        PacketDistributor.sendToPlayer(player, CounterPayload.text(BlockPos.ZERO,
                 Component.translatable("busybusiness.bankbook.title", tag.getString("companyName"),
                         bell.toShortString()), lines));
     }
