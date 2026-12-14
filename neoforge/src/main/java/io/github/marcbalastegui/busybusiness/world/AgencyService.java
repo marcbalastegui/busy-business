@@ -14,16 +14,15 @@ import io.github.marcbalastegui.busybusiness.network.AgencyActionPayload;
 import io.github.marcbalastegui.busybusiness.network.AgencyPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -245,8 +244,8 @@ public final class AgencyService {
     }
 
     /**
-     * The clerk (or the mayor) hands over the licence of a sector just granted (DESIGN.md 3). It is only the
-     * paper: the licence is kept on the server, and losing the paper changes nothing.
+     * The licence on paper, for a sector the company now holds (decided by Marc on 14 Dec): only to show it, what
+     * counts is kept on the server.
      */
     private static void giveLicence(ServerLevel level, Villager clerk, ServerPlayer player, String sector) {
         ShopWorld world = ShopWorld.get(level);
@@ -254,32 +253,25 @@ public final class AgencyService {
                 .filter(c -> c.licences().containsKey(sector))
                 .ifPresent(c -> BankService.give(player, ModContent.LICENCE.get().forCompany(c.id(), c.name(), t -> {
                     t.putString("sector", sector);
-                    t.putInt("day", ShopService.today(v));
+                    t.putLong("bell", v.bell.asLong());
                 }))));
     }
 
-    /** A licence read from its paper: the server says the fee and whether it is in good standing. */
+    /** Reads a licence's paper: whether the company still holds it and whether it is suspended. */
     public static void showLicence(ServerLevel level, ServerPlayer player, ItemStack stack) {
-        CompoundTag tag = io.github.marcbalastegui.busybusiness.item.PaperItem.data(stack);
+        net.minecraft.nbt.CompoundTag tag = io.github.marcbalastegui.busybusiness.item.PaperItem.data(stack);
         if (!tag.hasUUID("company") || !tag.contains("sector")) {
             player.displayClientMessage(Component.translatable("busybusiness.licence.blank"), true);
             return;
         }
-        UUID id = tag.getUUID("company");
         String sector = tag.getString("sector");
-        int day = tag.contains("day") ? tag.getInt("day") : -1;
-        long fee = 0;
-        String status = "void";
-        for (ShopWorld.VillageEntry v : ShopWorld.get(level).villages().values()) {
-            if (v.agency == null) continue;
-            Optional<Licence> licence = v.agency.company(id).map(c -> c.licences().get(sector));
-            if (licence.isEmpty()) continue;
-            fee = v.agency.tuning().licenceWeeklyFee();
-            status = licence.get().isSuspended() ? "suspended" : "active";
-            break;
-        }
+        ShopWorld.VillageEntry v = tag.contains("bell")
+                ? ShopWorld.get(level).villages().get(net.minecraft.core.BlockPos.of(tag.getLong("bell"))) : null;
+        Licence l = v == null ? null : v.agency.companies().stream().filter(c -> c.id().equals(tag.getUUID("company")))
+                .findFirst().map(c -> c.licences().get(sector)).orElse(null);
+        String status = l == null ? "gone" : l.isSuspended() ? "suspended" : "active";
         PacketDistributor.sendToPlayer(player, new io.github.marcbalastegui.busybusiness.network.LicencePayload(
-                tag.getString("companyName"), sector, day, fee, status));
+                tag.getString("companyName"), sector, TUNING.licenceWeeklyFee(), status));
     }
 
     private static Result fail(String key, Object... args) {

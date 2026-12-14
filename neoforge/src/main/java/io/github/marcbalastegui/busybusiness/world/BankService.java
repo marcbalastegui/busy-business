@@ -389,7 +389,7 @@ public final class BankService {
         if (v.agency != null) {
             v.agency.companies().stream().filter(c -> c.id().equals(company)).findFirst().ifPresent(c -> {
                 if (!c.licences().isEmpty()) {
-                    out.add(new BankbookPayload.Debit("busybusiness:introduction_letter",
+                    out.add(new BankbookPayload.Debit("busybusiness:licence",
                             Component.translatable("busybusiness.bankbook.debit.licence")));
                 }
             });

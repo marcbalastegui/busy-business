@@ -7,15 +7,12 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Server to player: a licence read from its paper (docs/GUI_TIENDA_Y_PAPELES.md), with what only the server knows:
- * the weekly fee and whether the licence is in good standing.
+ * Server to player: a licence read from its paper (docs/GUI_TIENDA_Y_PAPELES.md), as the agency keeps it.
  *
- * @param day       the day it was issued (-1 if unknown)
- * @param weeklyFee the weekly fee, in cents (0 if the licence no longer exists)
- * @param status    "active", "suspended" or "void" (the company or the licence is no longer there)
+ * @param weekly what it costs a week, in cents
+ * @param status "active", "suspended" (a fee bill is unpaid) or "gone" (the company no longer holds it)
  */
-public record LicencePayload(String company, String sector, int day, long weeklyFee, String status)
-        implements CustomPacketPayload {
+public record LicencePayload(String company, String sector, long weekly, String status) implements CustomPacketPayload {
     public static final Type<LicencePayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "licence"));
     public static final StreamCodec<RegistryFriendlyByteBuf, LicencePayload> CODEC =
@@ -24,14 +21,12 @@ public record LicencePayload(String company, String sector, int day, long weekly
     private void write(RegistryFriendlyByteBuf buf) {
         buf.writeUtf(company);
         buf.writeUtf(sector);
-        buf.writeVarInt(day);
-        buf.writeVarLong(weeklyFee);
+        buf.writeVarLong(weekly);
         buf.writeUtf(status);
     }
 
     private static LicencePayload read(RegistryFriendlyByteBuf buf) {
-        return new LicencePayload(buf.readUtf(), buf.readUtf(), buf.readVarInt(), buf.readVarLong(),
-                buf.readUtf());
+        return new LicencePayload(buf.readUtf(), buf.readUtf(), buf.readVarLong(), buf.readUtf());
     }
 
     @Override

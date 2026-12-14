@@ -39,7 +39,7 @@
 - Compilar el mod: `.\gradlew.bat :neoforge:build` (el jar sale en `neoforge/build/libs/`)
 - Abrir el juego de desarrollo: `.\gradlew.bat :neoforge:runClient`
 - Pruebas de juego sin abrir ventana: `.\gradlew.bat :neoforge:runGameTestServer`. Monta un mundo con campana, aldeanos, oficinas y tiendas y pasa días. Debe acabar con `All 15 required tests passed :)`. Si una falla, la de la panadería puede fallar también (cuenta los aldeanos que deja la otra): arregla primero la otra.
-- Vista previa de las pantallas: `.\gradlew.bat :neoforge:runGuiPreview` (270 capturas en `neoforge/run-preview/screenshots/`).
+- Vista previa de las pantallas: `.\gradlew.bat :neoforge:runGuiPreview` (288 capturas en `neoforge/run-preview/screenshots/`).
 
 ## Entorno (comprobado el 11 dic)
 - JDK 21 (Temurin 21.0.13.1) descomprimido en `D:\Marc Data\02 Programas\JDK\...\jdk-21.0.13.1+2`, en el `PATH` y en `JAVA_HOME` (variable de usuario). Gradle 8.14.3 por el wrapper.
@@ -96,7 +96,7 @@ Ya están en `assets/busybusiness/textures/`.
 - Ropa de gestor y banquero: Marc tiene que comprobarla en el juego (se hizo sobre el mapa UV sin verla en 3D).
 - Todas son **borradores**: Marc las retocará en Aseprite.
 
-## Paso EN CURSO: pantallas de la tienda y de los papeles (13 dic)
+## Paso EN CURSO: pantallas de la tienda y de los papeles (13 y 14 dic), acabado, pendiente de prueba
 Encargo de Marc: `docs/GUI_TIENDA_Y_PAPELES.md` con las maquetas de `docs/gui/`, por tandas, sin tocar la lógica de la tienda ni de los servicios. Textos en es, ca y en; cada pantalla en `GuiPreview`, capturas revisadas a escala 2, 3 y 4 en los tres idiomas; `:core:test`, `:neoforge:build` y pruebas de juego en verde.
 1. **Hecho**: caja (`TillScreen`) y pizarra (`BoardScreen`), con los sprites de `shop/`. Botón de abeto nuevo en `OfficeUi.Wood.SPRUCE`. Capturas `till`, `till_empty`, `board`, `board_long`.
 2. **Hecho**: mostrador (`CounterScreen`). `CounterPayload` lleva ya los datos (ventas, comentarios con la profesión, local, presencia, sectores, notas de proveedor como datos en `ShopEntry.supplyCards`) y las líneas de texto para los tooltips. Botón "Libro de caja" (acción `OPEN_BOOK`: lo entrega si no lo llevas y lo abre). Sin suelo propio, el ticket enseña el aviso con el mojón. La libreta usa de momento el modo de solo texto (`CounterPayload.text`) hasta el punto 4. "N clientes": Marc decidió el 13 dic contarlos; el núcleo apunta en `ShopDayLedger` cada aldeano distinto que pasa por la tienda (compre o no) y va en `PageData.customers`. Tampoco existe ya el estado "sin sector elegido" (la tienda coge el sector de la licencia), así que no se ha hecho.
@@ -106,8 +106,28 @@ Encargo de Marc: `docs/GUI_TIENDA_Y_PAPELES.md` con las maquetas de `docs/gui/`,
    - **Carta de presentación** (`LetterScreen`): se abre en el cliente con lo que lleva el papel. Al crearla se guardan ahora el día, la oficina (gestoría o ayuntamiento) y la campana; las cartas viejas salen sin membrete de día ni campana.
    - **Contrato de suministro** (`ContractScreen`, `ContractPayload` desde `SupplyService.showContract`): el servidor busca el contrato y manda el precio por semana (precio de lonja de hoy × unidades al día × 7, como orientación) y si sigue en vigor. Terminado, rescindido o con el proveedor desaparecido: papel apagado, línea roja de esquina a esquina y el motivo. Un contrato que ninguna aldea conoce enseña lo que dice el papel, como terminado.
    - Objeto nuevo en el código: `item/ReadablePaperItem` (carta y contrato). Capturas `letter`, `letter_town_hall`, `contract`, `contract_gone`, `bankbook`, `bankbook_loan`, `bankbook_void`.
-5. **Hecho**: la licencia como objeto (decidido por Marc el 14 dic). Objeto `licence` (`ReadablePaperItem.Kind.LICENCE`, con la textura que ya había) que da la gestoría al darse de alta y al añadir sector, uno por sector, con empresa, sector y día. Al usarla, `AgencyService.showLicence` busca la empresa y manda `LicencePayload` (tasa semanal y estado: `active`, `suspended` o `void`). Pantalla `LicenceScreen`: pergamino `certificate` de 240×170, "LICENCIA" a doble tamaño, objeto del sector a 32×32, "a nombre de" y la empresa en azul, tasa y estado (verde o rojo), `gold_seal` con las cintas por fuera y botón "Cerrar" abajo a la izquierda. Si la licencia ya no existe, papel apagado y tachado en rojo. Capturas `licence`, `licence_suspended`, `licence_void`. Compila; 149 pruebas del núcleo y las 15 de juego en verde; capturas revisadas (un nombre de empresa largo se corta con "…", como en el resto de papeles). **Falta**: que Marc la pruebe en el juego y decida si se puede pedir copia en la gestoría.
-6. Comprobar que `CashBookScreen` usa los mismos colores de texto.
+5. **Hecho**: la licencia es un objeto (decidido por Marc el 14 dic). La gestoría la da al darse de alta (con la carta) y al añadir sector; lleva el sector y la campana. Al usarla, el servidor (`AgencyService.showLicence`, `LicencePayload`) dice si la empresa aún la tiene y si está suspendida; la pantalla `LicenceScreen` es el `certificate` de 240×170 con el objeto del sector, "a nombre de", la tasa por semana, el estado (al día en verde; suspendida o "ya no vale" en rojo y el papel apagado), el sello dorado y "Cerrar". Las empresas dadas de alta antes no tienen licencia en papel: solo se da al darse de alta o al añadir sector. En la libreta, el recibo de licencias usa ya su icono. Capturas `licence` y `licence_suspended`.
+6. **Hecho**: `CashBookScreen` ya usaba `book_cover_leather_r` y los colores de `OfficeUi` (INK, FAINT, MONEY_IN, RULE). Sin cambios.
+
+**El paso de las pantallas de la tienda y los papeles está acabado**: falta que Marc lo pruebe en el juego.
+
+**Encargo original de este paso** (prompt de Daemon del 13 dic; Marc pide guardarlo el 14 dic. Lo que queda de él son los puntos 5 y 6). Las maquetas están en `docs/gui/`:
+- tienda: `Mostrador_GUI.png`, `Caja_GUI.png`, `Pizarra_GUI.png`, `Almacen_GUI.png`;
+- papeles: `Carta_GUI.png`, `Contrato_GUI.png`, `Licencia_GUI.png`, `Libreta_GUI.png`.
+
+```
+Lee docs/GUI_TIENDA_Y_PAPELES.md y mira las maquetas de docs/gui/ (Mostrador, Caja, Pizarra, Almacen, Carta, Contrato, Licencia, Libreta). Es el mismo lenguaje que docs/GUI_OFICINAS.md: reutiliza OfficeUi y los sprites de office/, y usa los nuevos de gui/sprites/shop/ y gui/sprites/paper/ (blitSprite, nine-slice).
+
+Orden:
+1. Caja y pizarra (ya tienen todos los datos).
+2. Mostrador (amplía CounterPayload con los datos que pide el documento; las líneas de texto pueden quedar para los tooltips).
+3. Almacén con su propio MenuType y pantalla: tapa, puntos de frescura y "Caduca en N días" en el tooltip.
+4. Libreta en la mano, carta de presentación y contrato de suministro (los dos papeles abren pantalla al usarlos; guarda en el papel lo que falte al crearlo).
+5. La licencia la dejas para el final y me preguntas antes: no existe como objeto y tengo que decidir si lo hay.
+6. Revisa que CashBookScreen use los mismos colores de texto.
+
+No cambies la lógica de la tienda ni de los servicios. Textos nuevos en es, ca y en. Añade las 8 pantallas a GuiPreview con datos de ejemplo, saca las capturas y revísalas a escala 2, 3 y 4 en los tres idiomas. Pasa :core:test, :neoforge:build y las pruebas de juego. Si algo del diseño no encaja con los datos reales, pregúntame antes de inventarlo. Al acabar, actualiza docs/PROGRESO.md y dame la lista de qué probar y el mensaje de commit.
+```
 
 ## Siguiente paso
 0. Marc prueba la casa de las oficinas en un mundo nuevo (lista en el mensaje del 13 dic, noche). Las aldeas zombi se quedan sin ella (confirmado).
@@ -117,6 +137,7 @@ Encargo de Marc: `docs/GUI_TIENDA_Y_PAPELES.md` con las maquetas de `docs/gui/`,
 Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la aldea viva (registro de noticias, ficha del aldeano, pregonero, periódico...) va después.
 1. Marc prueba los proveedores en el juego (lista en el mensaje del 13 dic).
 0. Marc prueba los mojones en verde y rojo (lista en el mensaje del 13 dic, noche).
+0. Marc prueba las pantallas de la tienda y los papeles (listas en los mensajes del 14 dic: almacén, libreta, carta, contrato) y hace los commits pendientes.
 2. Pedido por Marc el 13 dic para después (`DESIGN.md` 5): un libro guía de trámites y conceptos.
 3. Con los empleados y la casa de las oficinas, la fase 1 está en el juego salvo lo visual (aldeanos que andan, carretero). Propuesta: una partida entera en el simulador (sección 3 de punta a punta) cuando Marc haya probado lo de ahora. Decide Marc.
 
@@ -126,7 +147,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
-- **2026-12-14**: la licencia como objeto con su pantalla (quinta tanda de las pantallas de la tienda y los papeles). 149 pruebas del núcleo y 15 de juego en verde. Claude Code.
+- **2026-12-14**: licencia como objeto de la gestoría, con su pantalla; libro de caja comprobado. Acaba el paso de las pantallas de la tienda y los papeles. Claude Code.
 - **2026-12-14**: libreta, carta de presentación y contrato de suministro con su pantalla al usarlos (cuarta tanda de las pantallas); la libreta antigua sale anulada. Claude Code.
 - **2026-12-14**: almacén con su propio menú y pantalla, puntos de frescura y días hasta caducar (tercera tanda de las pantallas de la tienda y los papeles); 1 prueba del núcleo nueva. Claude Code.
 - **2026-12-14**: el núcleo cuenta los clientes de cada día (aldeanos distintos que pasan por la tienda) y el mostrador lo enseña; 1 prueba del núcleo nueva. Claude Code.

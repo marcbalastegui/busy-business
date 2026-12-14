@@ -54,7 +54,6 @@ Si la aldea no tiene gestoría, **el ayuntamiento hace de gestoría**, peor y m�
 - En la gestoría: **alta** (nombre y sector), licencias, estado de la subvención, **hoja de trámites** y **añadir sector**.
 - **El sector ya no se elige en el mostrador**: el mostrador de un jugador con empresa en esa aldea es una tienda de la empresa y vende lo que cubren sus licencias. Sin empresa, el mostrador pide darse de alta. Las tiendas de antes siguen vendiendo hasta que su dueño da de alta una empresa en esa aldea.
 - Con el banco en el juego (13 dic): la subvención se ingresa al abrir la cuenta, las licencias se cobran como recibos y añadir sector cobra los 15 de la cuenta.
-- **La licencia es un objeto** (decidido por Marc el 14 dic): el gestor (o el alcalde que hace de gestoría) da un papel por sector al darse de alta y al añadir un sector. Usarlo enseña la licencia: sector, empresa, día de alta, tasa semanal y estado (al día o suspendida). Lo que vale está en el servidor, como con la libreta: perder el papel no cambia nada. Si la licencia ya no existe, el papel sale tachado. *Por decidir*: si se puede pedir una copia en la gestoría (hoy no).
 - Sin gestor en la aldea no hay alta hasta que llegue el ayuntamiento como gestoría (paso 3).
 
 ## 4. Sistemas
@@ -151,6 +150,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 - **La cuenta es de la empresa**: primero hay que darse de alta en la gestoría. Al abrirla se ingresa la subvención en el momento, empiezan los recibos de las licencias y se puede añadir sector.
 - **Ingresar** esmeraldas del inventario y **sacar** esmeraldas enteras (los céntimos se quedan en la cuenta).
 - **Libreta**: objeto que se da al abrir la cuenta. Usarla enseña el extracto (día, concepto, importe y saldo). Lo que vale está guardado en el banco, no en la libreta. **Si se pierde, el banquero da otra por 0,5** (decidido por Marc el 13 dic). Con la pantalla nueva (encargo de Marc, `docs/GUI_TIENDA_Y_PAPELES.md`, hecho el 14 dic), **la libreta vieja sale anulada**: vale solo la más nueva.
+- **La licencia es un objeto** (decidido por Marc el 14 dic): la gestoría la da al darse de alta y al añadir sector. Solo sirve para enseñarla; lo que vale está en el servidor, como la libreta.
 - **Carta de presentación** (decidido por Marc el 13 dic): el gestor la da como objeto al darse de alta y se entrega al banquero al abrir la cuenta. Si no se lleva, el banco presta la mitad las primeras 4 semanas, como sin carta.
 - **Préstamo** solo sin garantía por ahora (la hipoteca llega con el terreno): oferta, cantidad y semanas, y devolución anticipada.
 - **Los recibos se cobran de la cuenta, nunca de la caja** (confirmado por Marc el 13 dic): hasta que haya recaudador, el jugador lleva las esmeraldas al banco.

@@ -220,7 +220,7 @@ public final class GuiPreview {
                 List.of(new io.github.marcbalastegui.busybusiness.network.BankbookPayload.Debit("minecraft:bread",
                                 t("entity.minecraft.villager.farmer")),
                         new io.github.marcbalastegui.busybusiness.network.BankbookPayload.Debit(
-                                "busybusiness:introduction_letter", t("busybusiness.bankbook.debit.licence")),
+                                "busybusiness:licence", t("busybusiness.bankbook.debit.licence")),
                         new io.github.marcbalastegui.busybusiness.network.BankbookPayload.Debit("minecraft:name_tag",
                                 t("busybusiness.counter.stall"))),
                 List.of(t("busybusiness.bank.bill", "Cuota", "7.00", 15)), entries, voided);
@@ -236,15 +236,13 @@ public final class GuiPreview {
         out.add(new Shot("letter", () -> new LetterScreen(new LetterScreen.Data("Panadería Marc", 12, "agency", "120, 64"))));
         out.add(new Shot("letter_town_hall", () -> new LetterScreen(
                 new LetterScreen.Data("Compañía General de Panaderías del Norte", 3, "town_hall", "-1204, 388"))));
+        out.add(new Shot("licence", () -> new LicenceScreen(new io.github.marcbalastegui.busybusiness.network.LicencePayload(
+                "Panadería Marc", "food", 200, "active"))));
+        out.add(new Shot("licence_suspended", () -> new LicenceScreen(
+                new io.github.marcbalastegui.busybusiness.network.LicencePayload(
+                        "Compañía General de Panaderías del Norte", "materials", 200, "suspended"))));
         out.add(new Shot("contract", () -> new ContractScreen(contract("active"))));
         out.add(new Shot("contract_gone", () -> new ContractScreen(contract("gone"))));
-        out.add(new Shot("licence", () -> new LicenceScreen(new io.github.marcbalastegui.busybusiness.network
-                .LicencePayload("Panadería Marc", "food", 12, 100, "active"))));
-        out.add(new Shot("licence_suspended", () -> new LicenceScreen(new io.github.marcbalastegui.busybusiness.network
-                .LicencePayload("Compañía General de Panaderías del Norte", "tools", 3, 100,
-                        "suspended"))));
-        out.add(new Shot("licence_void", () -> new LicenceScreen(new io.github.marcbalastegui.busybusiness.network
-                .LicencePayload("Panadería Marc", "materials", 20, 0, "void"))));
         out.add(new Shot("bankbook", () -> {
             BankbookScreen.loanTab = false;
             return new BankbookScreen(bankbook(false));
