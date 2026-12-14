@@ -273,6 +273,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 
 - **Pedidos por Marc el 13 dic para más adelante** (sin detallar):
   - **Un libro guía**: un objeto con la explicación completa de cada trámite y de cada concepto (licencia, recibo, recargo, hipoteca, preaviso...).
+    - **Hecho el 14 dic** con el plan propuesto por Claude y aprobado por Marc: la **Guía del emprendedor**, que el gestor da **gratis** al darse de alta y otra vez si se pierde. Índice, capítulos en el orden en que se juega y glosario. Las cifras se leen de los ajustes del mod, no se escriben a mano.
 
 ## 6. Preguntas abiertas
 - Todas las **cifras**.

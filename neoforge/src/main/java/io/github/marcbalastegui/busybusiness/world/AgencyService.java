@@ -60,7 +60,7 @@ public final class AgencyService {
         event.setCancellationResult(InteractionResult.sidedSuccess(event.getLevel().isClientSide));
         if (event.getHand() == InteractionHand.MAIN_HAND && event.getEntity() instanceof ServerPlayer player
                 && v.level() instanceof ServerLevel level) {
-            if (clerk) open(level, v, player, Component.empty());
+            if (clerk) open(level, v, player, guideIfMissing(level, v, player));
             else if (mayor) TownHallService.open(level, v, player, Component.empty());
             else BankService.open(level, v, player, Component.empty());
         }
@@ -171,6 +171,7 @@ public final class AgencyService {
                 if (done.ok()) {
                     giveLetter(level, clerk, player);
                     giveLicence(level, clerk, player, p.sector());
+                    giveGuide(player);
                 }
                 yield done;
             }
@@ -179,7 +180,8 @@ public final class AgencyService {
                 if (done.ok()) giveLicence(level, clerk, player, p.sector());
                 yield done;
             }
-            case OPEN -> new Result(true, Component.empty());
+            // A company's owner without the guide gets another one, free (DESIGN.md 5).
+            case OPEN -> new Result(true, guideIfMissing(level, clerk, player));
         };
         open(level, clerk, player, r.message());
     }
@@ -255,6 +257,20 @@ public final class AgencyService {
                     t.putString("sector", sector);
                     t.putLong("bell", v.bell.asLong());
                 }))));
+    }
+
+    /** A company's owner without the guide gets another one, free (DESIGN.md 5): the clerk says so. */
+    private static Component guideIfMissing(ServerLevel level, Villager clerk, ServerPlayer player) {
+        boolean owner = villageOf(level, ShopWorld.get(level), clerk)
+                .flatMap(v -> v.agency.companyOf(player.getUUID())).isPresent();
+        return owner && giveGuide(player) ? Component.translatable("busybusiness.guide.given") : Component.empty();
+    }
+
+    /** Hands the guide book over if the player has none on them; true if it did. */
+    private static boolean giveGuide(ServerPlayer player) {
+        if (player.getInventory().contains(new ItemStack(ModContent.GUIDE_BOOK.get()))) return false;
+        BankService.give(player, new ItemStack(ModContent.GUIDE_BOOK.get()));
+        return true;
     }
 
     /** Reads a licence's paper: whether the company still holds it and whether it is suspended. */

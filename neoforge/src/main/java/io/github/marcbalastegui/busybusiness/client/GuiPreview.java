@@ -236,6 +236,9 @@ public final class GuiPreview {
         out.add(new Shot("letter", () -> new LetterScreen(new LetterScreen.Data("Panadería Marc", 12, "agency", "120, 64"))));
         out.add(new Shot("letter_town_hall", () -> new LetterScreen(
                 new LetterScreen.Data("Compañía General de Panaderías del Norte", 3, "town_hall", "-1204, 388"))));
+        out.add(new Shot("guide", GuideScreen::new));
+        out.add(new Shot("guide_chapter", () -> new GuideScreen(6)));
+        out.add(new Shot("guide_glossary", () -> new GuideScreen(200)));
         out.add(new Shot("licence", () -> new LicenceScreen(new io.github.marcbalastegui.busybusiness.network.LicencePayload(
                 "Panadería Marc", "food", 200, "active"))));
         out.add(new Shot("licence_suspended", () -> new LicenceScreen(

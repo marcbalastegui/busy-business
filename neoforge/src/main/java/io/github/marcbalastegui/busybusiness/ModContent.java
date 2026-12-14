@@ -108,6 +108,11 @@ public final class ModContent {
             ITEMS.register("cash_book", () -> new io.github.marcbalastegui.busybusiness.item.CashBookItem(
                     new Item.Properties().stacksTo(1)));
 
+    /** The guide book (DESIGN.md 5): the clerk gives it for free on registering, and again if it is lost. */
+    public static final DeferredItem<io.github.marcbalastegui.busybusiness.item.GuideBookItem> GUIDE_BOOK =
+            ITEMS.register("guide_book", () -> new io.github.marcbalastegui.busybusiness.item.GuideBookItem(
+                    new Item.Properties().stacksTo(1)));
+
     /** A licence for one sector (DESIGN.md 4.5): the agency hands it over; what it is worth is kept on the server. */
     public static final DeferredItem<io.github.marcbalastegui.busybusiness.item.ReadablePaperItem> LICENCE =
             ITEMS.register("licence", () -> new io.github.marcbalastegui.busybusiness.item.ReadablePaperItem(

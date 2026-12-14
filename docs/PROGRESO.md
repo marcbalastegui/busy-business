@@ -129,7 +129,17 @@ Orden:
 No cambies la lógica de la tienda ni de los servicios. Textos nuevos en es, ca y en. Añade las 8 pantallas a GuiPreview con datos de ejemplo, saca las capturas y revísalas a escala 2, 3 y 4 en los tres idiomas. Pasa :core:test, :neoforge:build y las pruebas de juego. Si algo del diseño no encaja con los datos reales, pregúntame antes de inventarlo. Al acabar, actualiza docs/PROGRESO.md y dame la lista de qué probar y el mensaje de commit.
 ```
 
+## Hecho el 14 dic: el libro guía
+Pedido por Marc el 13 dic; plan aprobado el 14 dic ("hazla así").
+- Objeto **Guía del emprendedor** (`ModContent.GUIDE_BOOK`, `item/GuideBookItem`). El gestor la da gratis al darse de alta (con la carta y la licencia) y, si el dueño de una empresa habla con él sin llevarla encima, le da otra gratis y se lo dice (`AgencyService.guideIfMissing`). Si la guarda en un cofre, se lleva otra: es gratis y no vale nada.
+- Pantalla `GuideScreen`: libro de 284×184 como el de caja, índice y "Cómo usar esta guía" en la primera doble página, 7 capítulos que empiezan en página izquierda (Empezar, El banco, La tienda, Proveedores, Ayuntamiento y terreno, Empleados, El libro de caja; 50 conceptos) y glosario de la A a la Z. El índice y el glosario se pulsan; el marcapáginas, Inicio, las flechas y la rueda navegan.
+- **Las cifras salen de los ajustes** (`client/GuideContent`, con `CompanyTuning`, `BankTuning`, `LandTuning`, `StaffTuning`, `SupplyTuning`, `Tuning` y la vida del pan del catálogo): si se cambia una cifra, la guía la sigue.
+- Textos en `tools/guide_texts.py` (es, ca y en); el script los copia a los idiomas y a `docs/GUIA_TEXTOS.md` para que Marc los revise.
+- **Texturas provisionales**: el objeto es el libro de caja teñido de granate y la tapa es `book_cover_cloth_b`. El encargo para dibujarlas está en `docs/PROMPT_TEXTURAS_GUIA.md`.
+- Capturas `guide`, `guide_chapter`, `guide_glossary`.
+
 ## Siguiente paso
+Orden de Marc (14 dic): **libro guía (hecho) → lo visual de la fase 1 (aldeanos que andan al mostrador y hacen cola, carretero con mula) → la aldea viva.**
 0. Marc prueba la casa de las oficinas en un mundo nuevo (lista en el mensaje del 13 dic, noche). Las aldeas zombi se quedan sin ella (confirmado).
 0. Marc prueba el día de la aldea (lista en el mensaje del 13 dic, noche: irse lejos 10 días y volver).
 0. Marc prueba los empleados y el libro de caja en el juego (lista en el mensaje del 13 dic, noche) y decide las dos propuestas de `DESIGN.md` 4.10 (el mostrador da el libro; página completa el día que se va el contable).
@@ -138,7 +148,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 1. Marc prueba los proveedores en el juego (lista en el mensaje del 13 dic).
 0. Marc prueba los mojones en verde y rojo (lista en el mensaje del 13 dic, noche).
 0. Marc prueba las pantallas de la tienda y los papeles (listas en los mensajes del 14 dic: almacén, libreta, carta, contrato) y hace los commits pendientes.
-2. Pedido por Marc el 13 dic para después (`DESIGN.md` 5): un libro guía de trámites y conceptos.
+0. Marc revisa los textos de la guía (`docs/GUIA_TEXTOS.md`) y encarga las texturas (`docs/PROMPT_TEXTURAS_GUIA.md`).
 3. Con los empleados y la casa de las oficinas, la fase 1 está en el juego salvo lo visual (aldeanos que andan, carretero). Propuesta: una partida entera en el simulador (sección 3 de punta a punta) cuando Marc haya probado lo de ahora. Decide Marc.
 
 ## Pendiente de Marc
@@ -147,6 +157,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-14**: libro guía (Guía del emprendedor) con índice, 7 capítulos, glosario y cifras sacadas de los ajustes; el gestor la da gratis. Claude Code.
 - **2026-12-14**: licencia como objeto de la gestoría, con su pantalla; libro de caja comprobado. Acaba el paso de las pantallas de la tienda y los papeles. Claude Code.
 - **2026-12-14**: libreta, carta de presentación y contrato de suministro con su pantalla al usarlos (cuarta tanda de las pantallas); la libreta antigua sale anulada. Claude Code.
 - **2026-12-14**: almacén con su propio menú y pantalla, puntos de frescura y días hasta caducar (tercera tanda de las pantallas de la tienda y los papeles); 1 prueba del núcleo nueva. Claude Code.
