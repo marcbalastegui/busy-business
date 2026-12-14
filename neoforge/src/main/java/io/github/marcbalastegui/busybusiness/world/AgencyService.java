@@ -260,8 +260,9 @@ public final class AgencyService {
     }
 
     /** A company's owner without the guide gets another one, free (DESIGN.md 5): the clerk says so. */
-    private static Component guideIfMissing(ServerLevel level, Villager clerk, ServerPlayer player) {
+    public static Component guideIfMissing(ServerLevel level, Villager clerk, ServerPlayer player) {
         boolean owner = villageOf(level, ShopWorld.get(level), clerk)
+                .filter(v -> v.agency != null) // a village whose agency has not opened yet: nobody is registered
                 .flatMap(v -> v.agency.companyOf(player.getUUID())).isPresent();
         return owner && giveGuide(player) ? Component.translatable("busybusiness.guide.given") : Component.empty();
     }

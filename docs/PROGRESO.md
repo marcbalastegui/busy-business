@@ -164,6 +164,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-14**: arreglo: no se podía hablar con el gestor de una aldea sin gestoría abierta (fallo de la guía, `guideIfMissing`); prueba de juego nueva, 17 en total. Claude Code.
 - **2026-12-14**: clientes que andan al mostrador y hacen cola; arreglo del guardado de textos largos. Claude Code.
 - **2026-12-14**: libro guía (Guía del emprendedor) con índice, 7 capítulos, glosario y cifras sacadas de los ajustes; el gestor la da gratis. Claude Code.
 - **2026-12-14**: licencia como objeto de la gestoría, con su pantalla; libro de caja comprobado. Acaba el paso de las pantallas de la tienda y los papeles. Claude Code.

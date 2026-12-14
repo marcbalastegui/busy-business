@@ -746,6 +746,19 @@ public final class ShopGameTests {
         });
     }
 
+    @GameTest(template = "floor", batch = "busybusiness_17")
+    public static void aNewClerkCanBeTalkedTo(GameTestHelper helper) {
+        var level = helper.getLevel();
+        freshVillage(helper, 4, 4);
+        Villager clerk = villager(helper, 7, 2, ModContent.CLERK.get());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        // Before anyone registers, the village has no agency yet: talking to the clerk must not fail.
+        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.AgencyService.guideIfMissing(level, clerk, player)
+                .getString().isEmpty(), "no guide for someone without a company");
+        helper.assertTrue(player.getInventory().countItem(ModContent.GUIDE_BOOK.get()) == 0, "and none given");
+        helper.succeed();
+    }
+
     @GameTest(template = "floor", batch = "busybusiness_6")
     public static void theDesksAreJobSites(GameTestHelper helper) {
         Block[] desks = {ModContent.AGENCY_DESK.get(), ModContent.BANK_DESK.get(), ModContent.TOWN_HALL_DESK.get()};
