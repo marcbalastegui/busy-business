@@ -690,6 +690,7 @@ public final class ShopService {
                 world.setDirty();
             }
         }
+        CustomerVisits.tick(level, world, daytime);
         long today = level.getDayTime() / 24000L;
         for (ShopWorld.VillageEntry v : world.villages.values()) catchUp(level, world, v, today);
     }

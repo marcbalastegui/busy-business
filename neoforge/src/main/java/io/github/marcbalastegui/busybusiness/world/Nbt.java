@@ -188,6 +188,40 @@ final class Nbt {
         return GSON.fromJson(text, type);
     }
 
+    /**
+     * A text of any length. An NBT string holds at most 65535 bytes, and a long game's cash books or bank pass that
+     * (the world then fails to save): a long text is cut into pieces in a list. Up to 20000 characters a piece, as a
+     * character can take 3 bytes.
+     */
+    static void putText(net.minecraft.nbt.CompoundTag tag, String key, String text) {
+        final int piece = 20000;
+        if (text.length() <= piece) {
+            tag.putString(key, text);
+            return;
+        }
+        net.minecraft.nbt.ListTag parts = new net.minecraft.nbt.ListTag();
+        for (int i = 0; i < text.length(); i += piece) {
+            int end = Math.min(text.length(), i + piece);
+            // Never split a surrogate pair (characters outside the basic plane).
+            if (end < text.length() && Character.isHighSurrogate(text.charAt(end - 1))) end--;
+            parts.add(net.minecraft.nbt.StringTag.valueOf(text.substring(i, end)));
+            i = end - piece;
+        }
+        tag.put(key, parts);
+    }
+
+    /** Reads a text written by {@link #putText}, whole or in pieces (older worlds have it whole). */
+    static String getText(net.minecraft.nbt.CompoundTag tag, String key) {
+        if (tag.contains(key, net.minecraft.nbt.Tag.TAG_LIST)) {
+            StringBuilder out = new StringBuilder();
+            for (net.minecraft.nbt.Tag part : tag.getList(key, net.minecraft.nbt.Tag.TAG_STRING)) {
+                out.append(part.getAsString());
+            }
+            return out.toString();
+        }
+        return tag.getString(key);
+    }
+
     static CompoundTag shop(ShopState s) {
         CompoundTag t = new CompoundTag();
         t.putUUID("id", s.id());

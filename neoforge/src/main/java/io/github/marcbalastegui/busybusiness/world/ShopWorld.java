@@ -194,17 +194,17 @@ public final class ShopWorld extends SavedData {
             CompoundTag unseen = new CompoundTag();
             v.unseen.forEach((id, n) -> unseen.putInt(id.toString(), n));
             t.put("unseen", unseen);
-            t.putString("bank", Nbt.json(v.bank.snapshot()));
-            t.putString("townHall", Nbt.json(v.townHall.snapshot()));
-            t.putString("supply", Nbt.json(v.suppliers.snapshot()));
-            t.putString("staff", Nbt.json(v.staff.snapshot()));
+            Nbt.putText(t, "bank", Nbt.json(v.bank.snapshot()));
+            Nbt.putText(t, "townHall", Nbt.json(v.townHall.snapshot()));
+            Nbt.putText(t, "supply", Nbt.json(v.suppliers.snapshot()));
+            Nbt.putText(t, "staff", Nbt.json(v.staff.snapshot()));
             if (v.agency != null) {
                 if (v.clerk != null) t.putUUID("clerk", v.clerk);
                 t.putBoolean("hasAgency", true);
                 ListTag companies = new ListTag();
                 v.agency.snapshot().forEach(c -> companies.add(Nbt.company(c)));
                 t.put("companies", companies);
-                t.putString("pending", Nbt.json(v.agency.pendingSnapshot().toArray(new PendingPaperState[0])));
+                Nbt.putText(t, "pending", Nbt.json(v.agency.pendingSnapshot().toArray(new PendingPaperState[0])));
             }
             vs.add(t);
         }
@@ -227,7 +227,7 @@ public final class ShopWorld extends SavedData {
         }
         tag.put("shops", ss);
         tag.put("registry", Nbt.registry(registry.snapshot()));
-        tag.putString("defaulters", Nbt.json(defaulters.snapshot()));
+        Nbt.putText(tag, "defaulters", Nbt.json(defaulters.snapshot()));
         ListTag st = new ListTag();
         stones.forEach((pos, owner) -> {
             CompoundTag t = new CompoundTag();
@@ -242,7 +242,7 @@ public final class ShopWorld extends SavedData {
         CompoundTag bb = new CompoundTag();
         bankbooks.forEach((company, n) -> bb.putInt(company.toString(), n));
         tag.put("bankbooks", bb);
-        tag.putString("books", Nbt.json(books.values().stream().map(CashBook::snapshot).toArray(CashBookState[]::new)));
+        Nbt.putText(tag, "books", Nbt.json(books.values().stream().map(CashBook::snapshot).toArray(CashBookState[]::new)));
         return tag;
     }
 
@@ -251,7 +251,7 @@ public final class ShopWorld extends SavedData {
         ShopWorld w = new ShopWorld();
         if (tag.contains("registry")) w.registry = CompanyRegistry.restore(Nbt.registry(tag.getCompound("registry")));
         if (tag.contains("defaulters")) {
-            w.defaulters.restore(Nbt.json(tag.getString("defaulters"), RegisterState.class));
+            w.defaulters.restore(Nbt.json(Nbt.getText(tag, "defaulters"), RegisterState.class));
         }
         Map<BlockPos, ListTag> savedCompanies = new HashMap<>();
         Map<BlockPos, String> savedTownHalls = new HashMap<>();
@@ -259,7 +259,9 @@ public final class ShopWorld extends SavedData {
         Map<BlockPos, String> savedSupply = new HashMap<>();
         Map<BlockPos, String> savedStaff = new HashMap<>();
         if (tag.contains("books")) {
-            for (CashBookState b : Nbt.json(tag.getString("books"), CashBookState[].class)) {
+            // A world saved before long texts were cut into pieces may have lost its books (the save failed): empty.
+            CashBookState[] saved = Nbt.json(Nbt.getText(tag, "books"), CashBookState[].class);
+            for (CashBookState b : saved == null ? new CashBookState[0] : saved) {
                 w.books.put(b.company(), CashBook.restore(b));
             }
         }
@@ -276,14 +278,14 @@ public final class ShopWorld extends SavedData {
             VillageEntry v = new VillageEntry(bell, Village.restore(Nbt.village(t.getCompound("state")),
                     BusyBusiness.CATALOG, BusyBusiness.TUNING), w.defaulters);
             // The bank first: the town hall and the companies find their bills in it.
-            if (t.contains("bank")) v.bank.restore(Nbt.json(t.getString("bank"), BankState.class));
-            if (t.contains("townHall")) savedTownHalls.put(bell, t.getString("townHall"));
-            if (t.contains("supply")) savedSupply.put(bell, t.getString("supply"));
-            if (t.contains("staff")) savedStaff.put(bell, t.getString("staff"));
+            if (t.contains("bank")) v.bank.restore(Nbt.json(Nbt.getText(t, "bank"), BankState.class));
+            if (t.contains("townHall")) savedTownHalls.put(bell, Nbt.getText(t, "townHall"));
+            if (t.contains("supply")) savedSupply.put(bell, Nbt.getText(t, "supply"));
+            if (t.contains("staff")) savedStaff.put(bell, Nbt.getText(t, "staff"));
             if (t.hasUUID("clerk")) v.clerk = t.getUUID("clerk");
             if (t.hasUUID("clerk") || t.getBoolean("hasAgency")) {
                 savedCompanies.put(bell, t.getList("companies", Tag.TAG_COMPOUND));
-                if (t.contains("pending")) savedPending.put(bell, t.getString("pending"));
+                if (t.contains("pending")) savedPending.put(bell, Nbt.getText(t, "pending"));
             }
             v.lastDay = t.getLong("lastDay");
             CompoundTag unseen = t.getCompound("unseen");

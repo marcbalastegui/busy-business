@@ -695,6 +695,57 @@ public final class ShopGameTests {
         return n;
     }
 
+    @GameTest(template = "floor", batch = "busybusiness_16", timeoutTicks = 900)
+    public static void customersWalkUpToAnOpenCounterAndQueue(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(1000); // morning: the shop is open
+        freshVillage(helper, 4, 4);
+        // The floor hangs over the void: a barrier round its edge keeps the villagers from walking off it.
+        var bounds = helper.getBounds();
+        int sx = (int) bounds.getXsize(), sz = (int) bounds.getZsize();
+        for (int x = 0; x < sx; x++) {
+            for (int z = 0; z < sz; z++) {
+                if (x > 0 && z > 0 && x < sx - 1 && z < sz - 1) continue;
+                helper.setBlock(x, 1, z, Blocks.BARRIER);
+                helper.setBlock(x, 2, z, Blocks.BARRIER);
+            }
+        }
+        // The test floor is a block below where the counter goes: level the ground, as in a village.
+        for (int x = 1; x < sx - 1; x++) {
+            for (int z = 1; z < sz - 1; z++) {
+                if (helper.getBlockState(new BlockPos(x, 0, z)).isAir()) helper.setBlock(x, 0, z, Blocks.STONE);
+            }
+        }
+        for (int i = 0; i < 4; i++) villager(helper, 6 + i % 2, 6 + i / 2, null);
+        Villager clerk = villager(helper, 7, 2, ModContent.CLERK.get());
+        Villager banker = villager(helper, 8, 4, ModContent.BANKER.get());
+        Villager mayor = villager(helper, 8, 6, ModContent.MAYOR.get());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos counter = breadShopOnAStall(helper, player, clerk, banker, mayor, "Cola");
+        // The counter faces into the test area, so the queue has room in front of it.
+        helper.setBlock(1, 1, 1, ModContent.COUNTER.get().defaultBlockState()
+                .setValue(io.github.marcbalastegui.busybusiness.block.ShopPartBlock.FACING, net.minecraft.core.Direction.SOUTH));
+        // A stall stone stands in front of the counter: clear the queue's way.
+        for (int z = 2; z <= 4; z++) helper.setBlock(1, 1, z, Blocks.AIR);
+        ShopWorld.get(level).shops().get(counter).shop.setStaffed(true); // open all day, owner or not
+        var near = helper.absoluteVec(new net.minecraft.world.phys.Vec3(4, 1, 0.5)); // someone watching the shop
+        player.moveTo(near.x, near.y, near.z);
+        helper.assertTrue(level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(counter).inflate(20)).size() >= 7,
+                "the villagers are there at the start");
+        var queue = io.github.marcbalastegui.busybusiness.world.CustomerVisits.queue(level, counter);
+        helper.assertTrue(queue.size() == 3, "three places in the queue in front of the counter: " + queue);
+        io.github.marcbalastegui.busybusiness.world.CustomerVisits.arrivalChance = 1.0;
+        BlockPos first = queue.get(0);
+        helper.succeedWhen(() -> {
+            boolean there = !level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(first)).isEmpty();
+            helper.assertTrue(there, "a customer stands at the counter; visitors "
+                    + io.github.marcbalastegui.busybusiness.world.CustomerVisits.visitorsAt(counter));
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.CustomerVisits.visitorsAt(counter) >= 2,
+                    "more customers queue behind");
+            io.github.marcbalastegui.busybusiness.world.CustomerVisits.arrivalChance = 0.08;
+        });
+    }
+
     @GameTest(template = "floor", batch = "busybusiness_6")
     public static void theDesksAreJobSites(GameTestHelper helper) {
         Block[] desks = {ModContent.AGENCY_DESK.get(), ModContent.BANK_DESK.get(), ModContent.TOWN_HALL_DESK.get()};

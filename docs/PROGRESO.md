@@ -138,6 +138,13 @@ Pedido por Marc el 13 dic; plan aprobado el 14 dic ("hazla así").
 - **Texturas provisionales**: el objeto es el libro de caja teñido de granate y la tapa es `book_cover_cloth_b`. El encargo para dibujarlas está en `docs/PROMPT_TEXTURAS_GUIA.md`.
 - Capturas `guide`, `guide_chapter`, `guide_glossary`.
 
+## Hecho el 14 dic: clientes que hacen cola (fase 1, lo visual)
+- `world/CustomerVisits`: con la tienda abierta (puesto o parcela, sin vacaciones, con el dueño a 8 bloques o con dependiente) y un jugador a menos de 48 bloques, aldeanos del pueblo (a 32 bloques del mostrador, no empleados) van andando al mostrador y hacen **cola de 3** delante, en la cara a la que mira. El primero mira el mostrador 4 s y se va contento (partículas verdes y "sí") si hay algo a la venta, o con humo y "no" si no hay nada. No vuelve a la misma tienda en unos 3 minutos.
+- **Solo para la vista** (propuesta de Claude, pendiente de Marc): las ventas siguen saliendo del cálculo diario como antes; estas visitas no venden, no cobran ni cambian la opinión. No se guardan.
+- Una alfombra o una losa baja delante del mostrador cuenta como suelo. Si algo tapa el sitio, la cola se acorta.
+- Prueba de juego nueva (16 en total): con la tienda abierta, un cliente llega al mostrador y otro espera detrás.
+- **Arreglo del guardado**: los libros de caja y el banco se guardaban como un solo texto, y en una partida larga pasaban del límite de 64 KB de Minecraft y el mundo no se guardaba. Ahora un texto largo se guarda en trozos; los mundos viejos se leen igual.
+
 ## Siguiente paso
 Orden de Marc (14 dic): **libro guía (hecho) → lo visual de la fase 1 (aldeanos que andan al mostrador y hacen cola, carretero con mula) → la aldea viva.**
 0. Marc prueba la casa de las oficinas en un mundo nuevo (lista en el mensaje del 13 dic, noche). Las aldeas zombi se quedan sin ella (confirmado).
@@ -157,6 +164,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-14**: clientes que andan al mostrador y hacen cola; arreglo del guardado de textos largos. Claude Code.
 - **2026-12-14**: libro guía (Guía del emprendedor) con índice, 7 capítulos, glosario y cifras sacadas de los ajustes; el gestor la da gratis. Claude Code.
 - **2026-12-14**: licencia como objeto de la gestoría, con su pantalla; libro de caja comprobado. Acaba el paso de las pantallas de la tienda y los papeles. Claude Code.
 - **2026-12-14**: libreta, carta de presentación y contrato de suministro con su pantalla al usarlos (cuarta tanda de las pantallas); la libreta antigua sale anulada. Claude Code.
