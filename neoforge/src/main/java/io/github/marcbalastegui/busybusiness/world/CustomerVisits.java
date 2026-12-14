@@ -27,13 +27,11 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The customers you can see (DESIGN.md 4.4, the hybrid purchases): while a player is near an open shop, villagers
- * of the village walk up to the counter, queue in front of it, look at the goods, and go away pleased (or not, if
- * there is nothing to buy).
- * <p>
- * <b>Only for the eye</b> (Claude's choice, 14 Dec, to check with Marc): what is sold and to whom is still worked
- * out once a day by the village's books, as before. These visits change nothing in the shop: no sale, no money, no
- * opinion. Nothing of them is saved: after a restart the villagers just go back to what they were doing.
+ * The customers you can see (DESIGN.md 4.3, the hybrid purchases, decided by Marc): while a player is near an open
+ * shop, villagers who lack something the shop sells walk up to the counter, queue in front of it, and buy there and
+ * then, with the same choices as the day's shopping ({@code Village.visitCounter}): goods leave the storeroom, money
+ * goes into the till, the page of the day counts them. That counts as their visit for the day, so the evening does
+ * not sell to them twice. The walk itself is not saved: after a restart they go back to what they were doing.
  * <p>
  * Villagers are steered by setting the walk and look targets in their brain every second; when a visit ends both
  * are cleared and the villager's own routine takes over again.
@@ -103,7 +101,7 @@ public final class CustomerVisits {
             ShopWorld.ShopEntry s = world.shops.get(counter);
             List<BlockPos> queue = queue(level, counter);
             if (queue.isEmpty()) continue;
-            step(level, s, queue);
+            step(level, world, s, queue);
             long waiting = VISITS.stream().filter(v -> v.dimension == level.dimension() && v.counter.equals(counter)
                     && v.phase != Phase.LEAVING).count();
             if (waiting < queue.size() && level.random.nextDouble() < arrivalChance) send(level, world, s);
@@ -157,7 +155,7 @@ public final class CustomerVisits {
     }
 
     /** Moves the customers of one shop on. */
-    private static void step(ServerLevel level, ShopWorld.ShopEntry s, List<BlockPos> queue) {
+    private static void step(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry s, List<BlockPos> queue) {
         int place = 0;
         for (Iterator<Visit> it = VISITS.iterator(); it.hasNext(); ) {
             Visit v = it.next();
@@ -197,7 +195,7 @@ public final class CustomerVisits {
                     v.seconds = 0; // waiting in the queue is not getting lost
                 }
             } else if (v.seconds >= AT_COUNTER_SECONDS) {
-                served(level, s, villager);
+                served(level, world, s, villager);
                 v.phase = Phase.LEAVING;
                 v.seconds = 0;
                 v.away = awayFrom(level, s.counter, villager);
@@ -208,17 +206,23 @@ public final class CustomerVisits {
         }
     }
 
-    /** The customer is served: pleased if the shop has something on sale, disappointed if not. */
-    private static void served(ServerLevel level, ShopWorld.ShopEntry s, Villager villager) {
-        Shop shop = s.shop;
-        boolean goods = shop.prices().keySet().stream().anyMatch(g -> shop.sells(g) && shop.stockOf(g) > 0);
+    /**
+     * The customer is served, for real: they buy what they lack, if the price and their purse allow it. Pleased
+     * (green sparks, "yes", the money changes hands) if they bought; cross (angry cloud, "no") if they left without
+     * something they wanted from this shop; a plain "no" if they could not pay for it.
+     */
+    private static void served(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry s, Villager villager) {
+        var visit = ShopService.sellAtCounter(level, world, s, villager.getUUID());
         Vec3 head = villager.position().add(0, villager.getBbHeight() + 0.3, 0);
-        if (goods) {
+        if (visit.boughtSomething()) {
             level.sendParticles(ParticleTypes.HAPPY_VILLAGER, head.x, head.y, head.z, 5, 0.3, 0.2, 0.3, 0);
             level.playSound(null, villager.blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.6f, 1f);
+            level.playSound(null, s.counter, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.5f, 1.4f);
             villager.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        } else if (visit.disappointed()) {
+            level.sendParticles(ParticleTypes.ANGRY_VILLAGER, head.x, head.y, head.z, 2, 0.2, 0.1, 0.2, 0);
+            level.playSound(null, villager.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.6f, 1f);
         } else {
-            level.sendParticles(ParticleTypes.SMOKE, head.x, head.y, head.z, 4, 0.2, 0.1, 0.2, 0.01);
             level.playSound(null, villager.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.6f, 1f);
         }
     }
@@ -230,11 +234,18 @@ public final class CustomerVisits {
         ShopWorld.VillageEntry village = s.bell == null ? null : world.villages().get(s.bell);
         if (village != null) village.staff.employees().forEach(e -> busy.add(e.villager()));
         long now = level.getGameTime();
+        if (village != null) {
+            for (Villager x : level.getEntitiesOfClass(Villager.class, new AABB(s.counter).inflate(CUSTOMER_RADIUS))) {
+                ShopService.meetVillager(level, village, x);
+            }
+        }
         List<Villager> free = level.getEntitiesOfClass(Villager.class,
                 new AABB(s.counter).inflate(CUSTOMER_RADIUS), x -> x.isAlive() && !x.isBaby() && !x.isSleeping()
                         && !x.isPassenger() && !busy.contains(x.getUUID())
                         && now - LAST_VISIT.getOrDefault(x.getUUID(), -COOLDOWN_TICKS) >= COOLDOWN_TICKS
-                        && (s.bell == null || x.blockPosition().closerThan(s.bell, ShopService.VILLAGE_RADIUS)));
+                        && (s.bell == null || x.blockPosition().closerThan(s.bell, ShopService.VILLAGE_RADIUS))
+                        // Only those who lack something this shop sells, and have not been today, come.
+                        && village != null && village.village.wantsFrom(x.getUUID(), s.shop));
         if (free.isEmpty()) return;
         Villager chosen = free.get(level.random.nextInt(free.size()));
         VISITS.add(new Visit(chosen.getUUID(), s.counter, level.dimension()));

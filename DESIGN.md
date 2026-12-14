@@ -102,6 +102,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 
 ### 4.3 Compras de los aldeanos
 **Híbridas**: las cuentas siempre se simulan en el servidor. Si el jugador está cerca, los aldeanos hacen cola, miran y compran de verdad; si está lejos, la tienda vende igual en segundo plano.
+- **Hecho el 14 dic** (cómo, propuesta de Claude aceptada por Marc): el cliente compra en el mostrador con las mismas reglas que el cálculo diario, y esa visita es su paso por esa tienda del día, así que por la noche no vuelve. Estar cerca no da más ventas; deja verlas.
 
 ### 4.4 Tienda
 - **Sector con licencia**: solo vendes lo de tu sector. Ampliar de sector cuesta dinero.

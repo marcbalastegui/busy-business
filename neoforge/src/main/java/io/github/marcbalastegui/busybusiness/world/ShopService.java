@@ -645,6 +645,21 @@ public final class ShopService {
         return seen;
     }
 
+    /**
+     * A villager the village's books do not know yet joins them now, as the next count would do (a customer seen
+     * near a counter before the village's first dawn). Someone who already belongs elsewhere is left out.
+     */
+    static void meetVillager(ServerLevel level, ShopWorld.VillageEntry v, net.minecraft.world.entity.npc.Villager mc) {
+        if (v.village.villager(mc.getUUID()).isPresent() || mc.isBaby()) return;
+        Optional<GlobalPos> meeting = mc.getBrain().getMemory(MemoryModuleType.MEETING_POINT);
+        if (meeting.isPresent() && !meeting.get().pos().equals(v.bell)) return;
+        String trade = BuiltInRegistries.VILLAGER_PROFESSION.getKey(mc.getVillagerData().getProfession()).toString();
+        var profession = BusyBusiness.CATALOG.profession(trade)
+                .or(() -> BusyBusiness.CATALOG.profession(Village.JOBLESS)).orElseThrow();
+        v.village.addVillager(new Villager(mc.getUUID(), profession, Money.emeralds(5),
+                new Random(level.getSeed() ^ v.bell.asLong() ^ mc.getUUID().hashCode())));
+    }
+
     /** Counts the village's villagers: new ones join, trades are updated, the long unseen are forgotten. */
     static void countVillagers(ServerLevel level, ShopWorld.VillageEntry v) {
         Map<UUID, String> seen = new LinkedHashMap<>();
@@ -718,6 +733,23 @@ public final class ShopService {
     private static boolean awake(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {
         if (world.shops.values().stream().anyMatch(s -> v.bell.equals(s.bell) && loaded(level, s.counter))) return true;
         return v.agency != null && !v.agency.companies().isEmpty() && loaded(level, v.bell);
+    }
+
+    /**
+     * A villager buys at a counter while the player is there (DESIGN.md 4.3). The storerooms are read first (what
+     * the player put in counts) and written after (what was sold leaves them), so the books and the blocks agree.
+     */
+    static io.github.marcbalastegui.busybusiness.core.village.Village.CounterVisit sellAtCounter(ServerLevel level,
+            ShopWorld world, ShopWorld.ShopEntry s, UUID villager) {
+        ShopWorld.VillageEntry v = s.bell == null ? null : world.villages.get(s.bell);
+        if (v == null || s.shop == null) {
+            return new io.github.marcbalastegui.busybusiness.core.village.Village.CounterVisit(Map.of(), false);
+        }
+        readStorerooms(level, world, s);
+        var visit = v.village.visitCounter(villager, s.shop, new Random(level.getGameTime() ^ villager.hashCode()));
+        writeStorerooms(level, world, s);
+        world.setDirty();
+        return visit;
     }
 
     /**

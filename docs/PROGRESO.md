@@ -139,10 +139,13 @@ Pedido por Marc el 13 dic; plan aprobado el 14 dic ("hazla así").
 - Capturas `guide`, `guide_chapter`, `guide_glossary`.
 
 ## Hecho el 14 dic: clientes que hacen cola (fase 1, lo visual)
-- `world/CustomerVisits`: con la tienda abierta (puesto o parcela, sin vacaciones, con el dueño a 8 bloques o con dependiente) y un jugador a menos de 48 bloques, aldeanos del pueblo (a 32 bloques del mostrador, no empleados) van andando al mostrador y hacen **cola de 3** delante, en la cara a la que mira. El primero mira el mostrador 4 s y se va contento (partículas verdes y "sí") si hay algo a la venta, o con humo y "no" si no hay nada. No vuelve a la misma tienda en unos 3 minutos.
-- **Solo para la vista** (propuesta de Claude, pendiente de Marc): las ventas siguen saliendo del cálculo diario como antes; estas visitas no venden, no cobran ni cambian la opinión. No se guardan.
+- `world/CustomerVisits`: con la tienda abierta (puesto o parcela, sin vacaciones, con el dueño a 8 bloques o con dependiente) y un jugador a menos de 48 bloques, aldeanos del pueblo (a 32 bloques del mostrador, no empleados) **a los que les falta algo de esa tienda** van andando al mostrador y hacen **cola de 3** delante, en la cara a la que mira.
+- **Compran de verdad** (`DESIGN.md` 4.3, decidido por Marc): al llegar, el primero espera 4 s y compra con las mismas reglas que el cálculo diario, pero solo en esa tienda (`Village.visitCounter`). Sale el género del almacén (el bloque también), entra el dinero en la caja, cuenta en la página del día y cambia su opinión. Contento (chispas verdes, "sí" y campanilla) si compra; enfadado (nube y "no") si se va sin algo que quería (caro, sin existencias o tienda de la que desconfía); solo "no" si no le llega el dinero.
+- **No compra dos veces**: esa visita es su paso por la tienda ese día, así que el cálculo de la noche ya no le lleva a ella, y lo que compró ya lo tiene en casa. Lo comprado en el mostrador cuenta como demanda para la lonja. Prueba del núcleo: con o sin compras en el mostrador, se vende el mismo pan y entra el mismo dinero.
+- Un aldeano que el libro de la aldea aún no conocía (antes de su primer amanecer) entra en él al pasar cerca de la tienda.
+- No se guarda a quién se ha atendido hoy: si el servidor se reinicia a mitad del día, un aldeano podría pasar dos veces por la tienda ese día.
 - Una alfombra o una losa baja delante del mostrador cuenta como suelo. Si algo tapa el sitio, la cola se acorta.
-- Prueba de juego nueva (16 en total): con la tienda abierta, un cliente llega al mostrador y otro espera detrás.
+- Prueba de juego: con la tienda abierta, un cliente llega al mostrador, otro espera detrás y se vende pan (dinero en la caja y pan fuera del almacén). 4 pruebas nuevas del núcleo (153 en total).
 - **Arreglo del guardado**: los libros de caja y el banco se guardaban como un solo texto, y en una partida larga pasaban del límite de 64 KB de Minecraft y el mundo no se guardaba. Ahora un texto largo se guarda en trozos; los mundos viejos se leen igual.
 
 ## Siguiente paso
@@ -164,6 +167,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-14**: los clientes de la cola compran de verdad (DESIGN 4.3) sin comprar dos veces el mismo día. Claude Code.
 - **2026-12-14**: arreglo: no se podía hablar con el gestor de una aldea sin gestoría abierta (fallo de la guía, `guideIfMissing`); prueba de juego nueva, 17 en total. Claude Code.
 - **2026-12-14**: clientes que andan al mostrador y hacen cola; arreglo del guardado de textos largos. Claude Code.
 - **2026-12-14**: libro guía (Guía del emprendedor) con índice, 7 capítulos, glosario y cifras sacadas de los ajustes; el gestor la da gratis. Claude Code.

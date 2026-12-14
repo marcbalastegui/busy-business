@@ -41,6 +41,21 @@ public final class Village {
     private long treasury;
     private long publicWorksSpent;
     private long luxurySpent;
+    /**
+     * Shops each villager already went to today at their counter, with the player there (DESIGN.md 4.3): the day's
+     * shopping does not take them there again. Not saved: after a restart, at worst a villager goes twice in a day.
+     */
+    private final Map<UUID, java.util.Set<UUID>> visitedToday = new HashMap<>();
+    /** What villagers bought at a counter today: it counts as wanted for the lonja at the end of the day. */
+    private final Map<String, Double> boughtAtCounter = new HashMap<>();
+
+    /**
+     * What a visit to a counter came to: the units bought of each good, and whether the customer left without
+     * something they wanted from this shop (too dear, out of stock, or a shop they no longer trust).
+     */
+    public record CounterVisit(Map<String, Integer> bought, boolean disappointed) {
+        public boolean boughtSomething() { return !bought.isEmpty(); }
+    }
 
     public Village(String name, Catalog catalog, Tuning tuning) {
         this.name = name;
@@ -149,10 +164,46 @@ public final class Village {
                 .mapToDouble(v -> v.opinionOf(shopId)).average().orElse(0);
     }
 
+    /**
+     * Whether this villager would go to this shop now: they have not been there today and they lack something
+     * the shop's licence covers (and that they do not make themselves). For choosing who walks up to a counter.
+     */
+    public boolean wantsFrom(UUID villagerId, Shop shop) {
+        Optional<Villager> found = villager(villagerId);
+        if (found.isEmpty() || !shops.contains(shop) || !shop.isOpenForBusiness()) return false;
+        Villager v = found.get();
+        if (visitedToday.getOrDefault(v.id(), java.util.Set.of()).contains(shop.id())) return false;
+        if (v.opinionOf(shop.id()) <= tuning.boycottOpinion()) return false;
+        return v.profession().needs().stream().anyMatch(n -> !selfSupplies(v, n.goodId())
+                && shop.covers(catalog.good(n.goodId()).sector()) && n.targetStock() - v.atHome(n.goodId()) >= 1);
+    }
+
+    /**
+     * A villager buys at a counter while the player is there (DESIGN.md 4.3, the hybrid purchases): the same
+     * choices as the day's shopping, but only at this shop, now. It counts as their visit to the shop for today,
+     * and what they take home is not bought again in the evening.
+     */
+    public CounterVisit visitCounter(UUID villagerId, Shop shop, RandomGenerator random) {
+        Optional<Villager> found = villager(villagerId);
+        if (found.isEmpty() || !shops.contains(shop) || !shop.isOpenForBusiness()) {
+            return new CounterVisit(Map.of(), false);
+        }
+        Villager v = found.get();
+        if (!visitedToday.computeIfAbsent(v.id(), k -> new java.util.HashSet<>()).add(shop.id())) {
+            return new CounterVisit(Map.of(), false);
+        }
+        Map<String, Integer> bought = new HashMap<>();
+        Map<String, Double> unserved = new HashMap<>();
+        goShopping(v, new HashMap<>(), bought, unserved, random, shop);
+        bought.forEach((good, n) -> boughtAtCounter.merge(good, (double) n, Double::sum));
+        boolean disappointed = unserved.keySet().stream().anyMatch(g -> shop.covers(catalog.good(g).sector()));
+        return new CounterVisit(Map.copyOf(bought), disappointed);
+    }
+
     /** Runs one game day. The random generator makes it reproducible: same seed, same result. */
     public VillageDayReport simulateDay(RandomGenerator random) {
         day++;
-        Map<String, Double> wanted = new HashMap<>();
+        Map<String, Double> wanted = new HashMap<>(boughtAtCounter);
         Map<String, Integer> bought = new HashMap<>();
         Map<String, Double> unserved = new HashMap<>();
         Map<String, Integer> offered = countOffered();
@@ -168,7 +219,7 @@ public final class Village {
 
         List<Villager> order = new ArrayList<>(villagers);
         Collections.shuffle(order, new java.util.Random(random.nextLong()));
-        for (Villager v : order) goShopping(v, wanted, bought, unserved, random);
+        for (Villager v : order) goShopping(v, wanted, bought, unserved, random, null);
 
         int hungry = 0;
         for (Villager v : villagers) {
@@ -183,21 +234,31 @@ public final class Village {
         settleOpinions();
         payPublicWorks();
         lonja.update(wanted, offered);
+        visitedToday.clear();
+        boughtAtCounter.clear();
         long avgPurse = villagers.isEmpty() ? 0
                 : Math.round(villagers.stream().mapToLong(Villager::purse).average().orElse(0));
         return new VillageDayReport(day, wanted, bought, unserved, avgPurse, hungry);
     }
 
+    /**
+     * One villager's shopping. With {@code only}, they are standing at that shop's counter: no other shop is
+     * looked at, and someone is there to serve them.
+     */
     private void goShopping(Villager v, Map<String, Double> wanted, Map<String, Integer> bought,
-                            Map<String, Double> unserved, RandomGenerator random) {
+                            Map<String, Double> unserved, RandomGenerator random, Shop only) {
         // Each customer passes by each shop once a day: whether there is anyone at the counter is drawn
         // once per shop (and only for shops not attended all day, so attended shops use no randomness).
         // Likewise whether they pass by at all: shops far from the square see fewer customers (DESIGN.md 4.7).
         Map<UUID, Boolean> openForMe = new HashMap<>();
         Map<UUID, Boolean> passesBy = new HashMap<>();
-        java.util.function.Predicate<Shop> reaches = s -> s.reach() >= 1
-                || passesBy.computeIfAbsent(s.id(), k -> random.nextDouble() < s.reach());
-        java.util.function.Predicate<Shop> attended = s -> s.attendance() >= 1
+        // A shop they already went to today at its counter is not gone to again.
+        java.util.Set<UUID> been = visitedToday.getOrDefault(v.id(), java.util.Set.of());
+        java.util.function.Predicate<Shop> reaches = only != null ? s -> s == only
+                : s -> !been.contains(s.id()) && (s.reach() >= 1
+                || passesBy.computeIfAbsent(s.id(), k -> random.nextDouble() < s.reach()));
+        java.util.function.Predicate<Shop> attended = only != null ? s -> true
+                : s -> s.attendance() >= 1
                 || openForMe.computeIfAbsent(s.id(), k -> random.nextDouble() < s.attendance());
         java.util.function.Predicate<Shop> isOpen = s -> reaches.test(s) && attended.test(s);
         List<Need> needs = new ArrayList<>(v.profession().needs());
@@ -206,6 +267,7 @@ public final class Village {
             String good = need.goodId();
             double have = v.atHome(good);
             double missing = need.targetStock() - have;
+            if (only != null && (selfSupplies(v, good) || !only.covers(catalog.good(good).sector()))) continue;
             if (selfSupplies(v, good)) {
                 // Producers cover their own needs first (the farmer eats their own bread): no shop involved.
                 if (missing > 0) v.receive(good, (int) Math.ceil(missing));

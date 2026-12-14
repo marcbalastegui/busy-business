@@ -696,7 +696,7 @@ public final class ShopGameTests {
     }
 
     @GameTest(template = "floor", batch = "busybusiness_16", timeoutTicks = 900)
-    public static void customersWalkUpToAnOpenCounterAndQueue(GameTestHelper helper) {
+    public static void customersQueueAtAnOpenCounterAndBuyThere(GameTestHelper helper) {
         var level = helper.getLevel();
         level.setDayTime(1000); // morning: the shop is open
         freshVillage(helper, 4, 4);
@@ -736,12 +736,23 @@ public final class ShopGameTests {
         helper.assertTrue(queue.size() == 3, "three places in the queue in front of the counter: " + queue);
         io.github.marcbalastegui.busybusiness.world.CustomerVisits.arrivalChance = 1.0;
         BlockPos first = queue.get(0);
+        var shop = ShopWorld.get(level).shops().get(counter).shop;
+        StoreroomBlockEntity room = helper.getBlockEntity(new BlockPos(2, 1, 1));
+        boolean[] queued = {false};
         helper.succeedWhen(() -> {
+            if (!queued[0]) {
             boolean there = !level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(first)).isEmpty();
             helper.assertTrue(there, "a customer stands at the counter; visitors "
                     + io.github.marcbalastegui.busybusiness.world.CustomerVisits.visitorsAt(counter));
             helper.assertTrue(io.github.marcbalastegui.busybusiness.world.CustomerVisits.visitorsAt(counter) >= 2,
                     "more customers queue behind");
+                queued[0] = true;
+            }
+            // The first one buys for real (DESIGN.md 4.3): money in the till, bread out of the storeroom block.
+            helper.assertTrue(shop.till() > 0, "a sale at the counter");
+            helper.assertTrue(room.countItem(Items.BREAD) == shop.stockOf("minecraft:bread")
+                    && room.countItem(Items.BREAD) < 64, "the bread left the storeroom: " + room.countItem(Items.BREAD));
+            helper.assertTrue(shop.today().customers() >= 1, "on the day's page");
             io.github.marcbalastegui.busybusiness.world.CustomerVisits.arrivalChance = 0.08;
         });
     }
