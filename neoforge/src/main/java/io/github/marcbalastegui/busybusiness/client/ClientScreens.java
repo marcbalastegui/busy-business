@@ -49,6 +49,10 @@ public final class ClientScreens {
         Minecraft.getInstance().setScreen(new ContractScreen(p));
     }
 
+    public static void licence(io.github.marcbalastegui.busybusiness.network.LicencePayload p) {
+        Minecraft.getInstance().setScreen(new LicenceScreen(p));
+    }
+
     /** The letter of introduction carries all it shows: it opens without asking the server. */
     public static void letter(net.minecraft.world.item.ItemStack stack) {
         Minecraft.getInstance().setScreen(new LetterScreen(LetterScreen.Data.of(stack)));

@@ -136,9 +136,7 @@ Se abren al usar el objeto (clic derecho). El papel sale centrado sobre el mundo
 - **Datos:** ya están casi todos en el objeto (`good`, `units`, `trade`, `from`, `to`). Falta el precio semanal; si no se guarda en el papel, se pide al servidor al abrir.
 
 ### Licencia: nueva
-- **Ojo:** hoy no hay objeto licencia, solo la textura `item/licence.png`. **Propuesta de Daemon:** que la gestoría entregue el papel al dar de alta o al añadir un sector. Puede usarse para enseñarla, pero lo que vale está en el servidor, como los otros papeles.
-
-  **Que Marc decida si existe como objeto.** Si no, esta pantalla se abre desde la sección Licencias de la gestoría.
+- **Decidido por Marc el 14 dic: es un objeto.** La gestoría entrega el papel al dar de alta o al añadir un sector (propuesta de Daemon). Sirve para enseñarla; lo que vale está en el servidor, como los otros papeles.
 - `certificate` de 240×170.
 - "LICENCIA" en `0x6E3410`, el objeto del sector a 32×32 en el centro, "Sector: X", "a nombre de" y la empresa en azul.
 - Tasa / sem. y Estado: "al día" en verde, "suspendida" en rojo.

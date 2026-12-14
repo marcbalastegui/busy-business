@@ -47,6 +47,10 @@ public class PaperItem extends Item {
         if (tag.contains("companyName")) {
             tooltip.add(Component.translatable("busybusiness.paper.of", tag.getString("companyName")));
         }
+        if (tag.contains("sector")) { // a licence
+            tooltip.add(Component.translatable("busybusiness.licence.tooltip",
+                    Component.translatable("busybusiness.sector." + tag.getString("sector"))));
+        }
         if (tag.contains("good")) { // a supply contract
             var good = net.minecraft.resources.ResourceLocation.tryParse(tag.getString("good"));
             Component name = good == null ? Component.literal(tag.getString("good"))

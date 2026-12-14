@@ -25,6 +25,7 @@ public final class Network {
         r.playToClient(CashBookPayload.TYPE, CashBookPayload.CODEC, (p, ctx) -> ClientScreens.cashBook(p));
         r.playToClient(BankbookPayload.TYPE, BankbookPayload.CODEC, (p, ctx) -> ClientScreens.bankbook(p));
         r.playToClient(ContractPayload.TYPE, ContractPayload.CODEC, (p, ctx) -> ClientScreens.contract(p));
+        r.playToClient(LicencePayload.TYPE, LicencePayload.CODEC, (p, ctx) -> ClientScreens.licence(p));
         r.playToServer(StaffActionPayload.TYPE, StaffActionPayload.CODEC, (p, ctx) -> {
             if (ctx.player() instanceof ServerPlayer player) io.github.marcbalastegui.busybusiness.world.StaffService.act(player, p);
         });

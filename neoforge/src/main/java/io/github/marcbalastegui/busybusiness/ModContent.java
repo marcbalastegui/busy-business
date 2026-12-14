@@ -108,6 +108,12 @@ public final class ModContent {
             ITEMS.register("cash_book", () -> new io.github.marcbalastegui.busybusiness.item.CashBookItem(
                     new Item.Properties().stacksTo(1)));
 
+    /** A sector's licence (DESIGN.md 3): the clerk hands it over; the licence itself is kept on the server. */
+    public static final DeferredItem<io.github.marcbalastegui.busybusiness.item.ReadablePaperItem> LICENCE =
+            ITEMS.register("licence", () -> new io.github.marcbalastegui.busybusiness.item.ReadablePaperItem(
+                    io.github.marcbalastegui.busybusiness.item.ReadablePaperItem.Kind.LICENCE,
+                    new Item.Properties().stacksTo(1)));
+
     public static final DeferredItem<io.github.marcbalastegui.busybusiness.item.ReadablePaperItem> INTRODUCTION_LETTER =
             ITEMS.register("introduction_letter", () -> new io.github.marcbalastegui.busybusiness.item.ReadablePaperItem(
                     io.github.marcbalastegui.busybusiness.item.ReadablePaperItem.Kind.LETTER,

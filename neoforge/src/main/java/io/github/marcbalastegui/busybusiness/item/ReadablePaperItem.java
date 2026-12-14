@@ -10,11 +10,11 @@ import net.minecraft.world.level.Level;
 
 /**
  * A paper that opens its own screen when used (docs/GUI_TIENDA_Y_PAPELES.md): the letter of introduction, which
- * carries everything it shows, opens on the player's side; the supply contract asks the server, which knows its
- * price and whether it still runs.
+ * carries everything it shows, opens on the player's side; the supply contract and the licence ask the server,
+ * which knows the price or the fee and whether the paper still stands for something.
  */
 public final class ReadablePaperItem extends PaperItem {
-    public enum Kind { LETTER, CONTRACT }
+    public enum Kind { LETTER, CONTRACT, LICENCE }
 
     private final Kind kind;
 
@@ -32,6 +32,8 @@ public final class ReadablePaperItem extends PaperItem {
             open.run();
         } else if (kind == Kind.CONTRACT && level instanceof ServerLevel server && player instanceof ServerPlayer sp) {
             io.github.marcbalastegui.busybusiness.world.SupplyService.showContract(server, sp, stack);
+        } else if (kind == Kind.LICENCE && level instanceof ServerLevel server && player instanceof ServerPlayer sp) {
+            io.github.marcbalastegui.busybusiness.world.AgencyService.showLicence(server, sp, stack);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }

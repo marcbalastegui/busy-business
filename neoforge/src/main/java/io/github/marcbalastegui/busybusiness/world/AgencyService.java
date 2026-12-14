@@ -14,6 +14,7 @@ import io.github.marcbalastegui.busybusiness.network.AgencyActionPayload;
 import io.github.marcbalastegui.busybusiness.network.AgencyPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
@@ -22,6 +23,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -167,10 +169,17 @@ public final class AgencyService {
         Result r = switch (p.action()) {
             case REGISTER -> {
                 Result done = register(level, clerk, player.getUUID(), p.name(), p.sector());
-                if (done.ok()) giveLetter(level, clerk, player);
+                if (done.ok()) {
+                    giveLetter(level, clerk, player);
+                    giveLicence(level, clerk, player, p.sector());
+                }
                 yield done;
             }
-            case ADD_SECTOR -> addSector(level, clerk, player.getUUID(), p.sector());
+            case ADD_SECTOR -> {
+                Result done = addSector(level, clerk, player.getUUID(), p.sector());
+                if (done.ok()) giveLicence(level, clerk, player, p.sector());
+                yield done;
+            }
             case OPEN -> new Result(true, Component.empty());
         };
         open(level, clerk, player, r.message());
@@ -233,6 +242,44 @@ public final class AgencyService {
                             t.putString("office", TownHallService.isMayor(clerk) ? "town_hall" : "agency");
                             t.putString("bell", v.bell.getX() + ", " + v.bell.getZ());
                         }))));
+    }
+
+    /**
+     * The clerk (or the mayor) hands over the licence of a sector just granted (DESIGN.md 3). It is only the
+     * paper: the licence is kept on the server, and losing the paper changes nothing.
+     */
+    private static void giveLicence(ServerLevel level, Villager clerk, ServerPlayer player, String sector) {
+        ShopWorld world = ShopWorld.get(level);
+        villageOf(level, world, clerk).ifPresent(v -> v.agency.companyOf(player.getUUID())
+                .filter(c -> c.licences().containsKey(sector))
+                .ifPresent(c -> BankService.give(player, ModContent.LICENCE.get().forCompany(c.id(), c.name(), t -> {
+                    t.putString("sector", sector);
+                    t.putInt("day", ShopService.today(v));
+                }))));
+    }
+
+    /** A licence read from its paper: the server says the fee and whether it is in good standing. */
+    public static void showLicence(ServerLevel level, ServerPlayer player, ItemStack stack) {
+        CompoundTag tag = io.github.marcbalastegui.busybusiness.item.PaperItem.data(stack);
+        if (!tag.hasUUID("company") || !tag.contains("sector")) {
+            player.displayClientMessage(Component.translatable("busybusiness.licence.blank"), true);
+            return;
+        }
+        UUID id = tag.getUUID("company");
+        String sector = tag.getString("sector");
+        int day = tag.contains("day") ? tag.getInt("day") : -1;
+        long fee = 0;
+        String status = "void";
+        for (ShopWorld.VillageEntry v : ShopWorld.get(level).villages().values()) {
+            if (v.agency == null) continue;
+            Optional<Licence> licence = v.agency.company(id).map(c -> c.licences().get(sector));
+            if (licence.isEmpty()) continue;
+            fee = v.agency.tuning().licenceWeeklyFee();
+            status = licence.get().isSuspended() ? "suspended" : "active";
+            break;
+        }
+        PacketDistributor.sendToPlayer(player, new io.github.marcbalastegui.busybusiness.network.LicencePayload(
+                tag.getString("companyName"), sector, day, fee, status));
     }
 
     private static Result fail(String key, Object... args) {

@@ -54,6 +54,7 @@ Si la aldea no tiene gestoría, **el ayuntamiento hace de gestoría**, peor y m�
 - En la gestoría: **alta** (nombre y sector), licencias, estado de la subvención, **hoja de trámites** y **añadir sector**.
 - **El sector ya no se elige en el mostrador**: el mostrador de un jugador con empresa en esa aldea es una tienda de la empresa y vende lo que cubren sus licencias. Sin empresa, el mostrador pide darse de alta. Las tiendas de antes siguen vendiendo hasta que su dueño da de alta una empresa en esa aldea.
 - Con el banco en el juego (13 dic): la subvención se ingresa al abrir la cuenta, las licencias se cobran como recibos y añadir sector cobra los 15 de la cuenta.
+- **La licencia es un objeto** (decidido por Marc el 14 dic): el gestor (o el alcalde que hace de gestoría) da un papel por sector al darse de alta y al añadir un sector. Usarlo enseña la licencia: sector, empresa, día de alta, tasa semanal y estado (al día o suspendida). Lo que vale está en el servidor, como con la libreta: perder el papel no cambia nada. Si la licencia ya no existe, el papel sale tachado. *Por decidir*: si se puede pedir una copia en la gestoría (hoy no).
 - Sin gestor en la aldea no hay alta hasta que llegue el ayuntamiento como gestoría (paso 3).
 
 ## 4. Sistemas

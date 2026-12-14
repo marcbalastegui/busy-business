@@ -106,7 +106,7 @@ Encargo de Marc: `docs/GUI_TIENDA_Y_PAPELES.md` con las maquetas de `docs/gui/`,
    - **Carta de presentación** (`LetterScreen`): se abre en el cliente con lo que lleva el papel. Al crearla se guardan ahora el día, la oficina (gestoría o ayuntamiento) y la campana; las cartas viejas salen sin membrete de día ni campana.
    - **Contrato de suministro** (`ContractScreen`, `ContractPayload` desde `SupplyService.showContract`): el servidor busca el contrato y manda el precio por semana (precio de lonja de hoy × unidades al día × 7, como orientación) y si sigue en vigor. Terminado, rescindido o con el proveedor desaparecido: papel apagado, línea roja de esquina a esquina y el motivo. Un contrato que ninguna aldea conoce enseña lo que dice el papel, como terminado.
    - Objeto nuevo en el código: `item/ReadablePaperItem` (carta y contrato). Capturas `letter`, `letter_town_hall`, `contract`, `contract_gone`, `bankbook`, `bankbook_loan`, `bankbook_void`.
-5. La licencia: **preguntar a Marc antes** si existe como objeto.
+5. **Hecho**: la licencia como objeto (decidido por Marc el 14 dic). Objeto `licence` (`ReadablePaperItem.Kind.LICENCE`, con la textura que ya había) que da la gestoría al darse de alta y al añadir sector, uno por sector, con empresa, sector y día. Al usarla, `AgencyService.showLicence` busca la empresa y manda `LicencePayload` (tasa semanal y estado: `active`, `suspended` o `void`). Pantalla `LicenceScreen`: pergamino `certificate` de 240×170, "LICENCIA" a doble tamaño, objeto del sector a 32×32, "a nombre de" y la empresa en azul, tasa y estado (verde o rojo), `gold_seal` con las cintas por fuera y botón "Cerrar" abajo a la izquierda. Si la licencia ya no existe, papel apagado y tachado en rojo. Capturas `licence`, `licence_suspended`, `licence_void`. Compila; 149 pruebas del núcleo y las 15 de juego en verde; capturas revisadas (un nombre de empresa largo se corta con "…", como en el resto de papeles). **Falta**: que Marc la pruebe en el juego y decida si se puede pedir copia en la gestoría.
 6. Comprobar que `CashBookScreen` usa los mismos colores de texto.
 
 ## Siguiente paso
@@ -126,6 +126,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-14**: la licencia como objeto con su pantalla (quinta tanda de las pantallas de la tienda y los papeles). 149 pruebas del núcleo y 15 de juego en verde. Claude Code.
 - **2026-12-14**: libreta, carta de presentación y contrato de suministro con su pantalla al usarlos (cuarta tanda de las pantallas); la libreta antigua sale anulada. Claude Code.
 - **2026-12-14**: almacén con su propio menú y pantalla, puntos de frescura y días hasta caducar (tercera tanda de las pantallas de la tienda y los papeles); 1 prueba del núcleo nueva. Claude Code.
 - **2026-12-14**: el núcleo cuenta los clientes de cada día (aldeanos distintos que pasan por la tienda) y el mostrador lo enseña; 1 prueba del núcleo nueva. Claude Code.
