@@ -63,7 +63,7 @@ public final class GuideScreen extends Screen {
         by = Math.max(24, (height - BOOK_H) / 2);
         build();
         spread = Math.min(spread, lastSpread());
-        OfficeUi.Tab index = addRenderableWidget(new OfficeUi.Tab(bx + 10, by - 19, "tab_cloth_b",
+        OfficeUi.Tab index = addRenderableWidget(new OfficeUi.Tab(bx + 10, by - 19, "tab_guide",
                 new ItemStack(ModContent.GUIDE_BOOK.get()), Component.translatable("busybusiness.guide.index"),
                 () -> go(0)));
         index.selected = true;
@@ -185,7 +185,7 @@ public final class GuideScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(g, mouseX, mouseY, partialTick);
-        openBook(g, "book_cover_cloth_b", bx, by, BOOK_W, BOOK_H);
+        openBook(g, "book_cover_guide", bx, by, BOOK_W, BOOK_H);
         for (int side = 0; side < 2; side++) {
             int i = spread + side;
             if (i >= leaves.size()) break;

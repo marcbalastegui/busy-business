@@ -161,6 +161,10 @@ Pedido por Marc el 13 dic; plan aprobado el 14 dic ("hazla así").
 - **Pan nuevo mezclado con el que caduca**: los objetos no llevan fecha; la pantalla del almacén deduce la edad por el orden de los montones, y una entrega añadida a un montón viejo lo hacía parecer todo viejo. Ahora cada vez que se escribe el almacén (y al abrirlo) cada lote va en sus propios montones, del más viejo al más nuevo (`ShopService.layOut`). Las cuentas ya estaban bien: los libros solo tiraban el pan viejo.
 - Prueba de juego del carretero ampliada: el pan de ayer y el de hoy quedan en montones separados.
 
+## Hecho el 15 dic: texturas de la guía y encargos de diseño
+- **Texturas de la guía** (Daemon): objeto, tapa y marcapáginas en tela ciruela con cantoneras de latón. Conectadas: `book_cover_guide.png.mcmeta` (nine-slice 27×27, bordes 4/4/7/7) y `GuideScreen` usa `book_cover_guide` y `tab_guide`. Capturas revisadas.
+- **Encargos de diseño** para Claude Designer: `docs/PROMPT_DISENO_PRODUCTORAS.md` (cuatro edificios, bloques de trabajo, ropa de los trabajadores, logos, lista de contactos y nombres), `docs/PROMPT_DISENO_QUIOSCO.md` (quiosco, su mesa, el aldeano viejo, las dos lupas y su interfaz) y `docs/PROMPT_DISENO_TRAMPOSOS.md` (ladrón, marcas de la lupa exclusiva y castigo a la vista). El del carretero sigue en `docs/PROMPT_TEXTURAS_GUIA.md`.
+
 ## Siguiente paso
 Orden de Marc (14 dic): **libro guía (hecho) → lo visual de la fase 1 (hecho el 14 y 15 dic: clientes que hacen cola y compran, carretero con mula) → la aldea viva** (por detallar con Marc antes de programar).
 Nuevo (Marc, 15 dic): **las productoras** van después de los arreglos, y la **lupa del analista** (normal y exclusiva, del quiosco) está aprobada (`DESIGN.md` 5). La fiabilidad de los productores solo la enseña la lupa exclusiva.
@@ -181,6 +185,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-15**: texturas de la guía conectadas; encargos de diseño de productoras, quiosco y lupas, y tramposos. Claude Code.
 - **2026-12-15**: decisiones de Marc en `DESIGN.md` 5: lupa del analista (normal y exclusiva, del quiosco) y productoras. Claude Code.
 - **2026-12-15**: arreglos: vaivén de los clientes, letreros de compra y descarga, lotes del almacén en montones propios. Claude Code.
 - **2026-12-15**: el carretero con la mula que trae las entregas si estás cerca. Claude Code.
