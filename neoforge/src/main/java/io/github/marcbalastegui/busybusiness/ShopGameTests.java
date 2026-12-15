@@ -802,10 +802,13 @@ public final class ShopGameTests {
         }
         var entry = ShopWorld.get(level).shops().get(counter);
         StoreroomBlockEntity room = helper.getBlockEntity(new BlockPos(2, 1, 1));
-        int before = room.countItem(Items.BREAD);
-        // The books know the storeroom (dawn reads it), and this morning's delivery, with someone watching, is the
-        // shop's but still on the mule.
-        entry.shop.stock("minecraft:bread", before - entry.shop.stockOf("minecraft:bread"));
+        // Yesterday's 5 loaves in the storeroom (the books know them: dawn reads it), and this morning's delivery,
+        // with someone watching, the shop's but still on the mule.
+        room.setItem(0, new ItemStack(Items.BREAD, 5));
+        int before = 5;
+        entry.shop.remove("minecraft:bread", entry.shop.stockOf("minecraft:bread"));
+        entry.shop.stock("minecraft:bread", 5);
+        entry.shop.closeDay();
         entry.shop.stock("minecraft:bread", 10);
         entry.onCart.put("minecraft:bread", 10);
         io.github.marcbalastegui.busybusiness.world.Carters.startDistances = new int[] {5}; // the floor is 9 by 9
@@ -826,6 +829,12 @@ public final class ShopGameTests {
             helper.assertTrue(room.countItem(Items.BREAD) == before + 10,
                     "the bread is in the storeroom: " + room.countItem(Items.BREAD));
             helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Carters.onTheWay(counter), "and he has gone");
+            // The new bread is not topped up onto yesterday's: each day's bread in its own stack, oldest first.
+            java.util.List<Integer> stacks = new java.util.ArrayList<>();
+            for (int i = 0; i < room.getContainerSize(); i++) {
+                if (room.getItem(i).is(Items.BREAD)) stacks.add(room.getItem(i).getCount());
+            }
+            helper.assertTrue(stacks.equals(java.util.List.of(5, 10)), "yesterday's and today's apart: " + stacks);
             io.github.marcbalastegui.busybusiness.world.Carters.startDistances = new int[] {18, 12, 8, 5};
         });
     }

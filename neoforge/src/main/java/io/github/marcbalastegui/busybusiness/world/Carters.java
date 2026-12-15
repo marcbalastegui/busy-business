@@ -238,6 +238,14 @@ public final class Carters {
                     level.playSound(null, t.dropAt, SoundEvents.BARREL_OPEN, SoundSource.BLOCKS, 0.7f, 1f);
                 }
                 if (t.seconds >= UNLOAD_SECONDS) {
+                    // What he leaves, over the storeroom (Marc, 15 Dec: it has to be seen).
+                    Vec3 label = Vec3.atCenterOf(t.dropAt).add(0, 1.6, 0);
+                    for (var e : s.onCart.entrySet()) {
+                        Labels.show(level, label, Component.translatable("busybusiness.label.delivered", e.getValue(),
+                                ShopService.item(e.getKey()).getDescription())
+                                .withStyle(net.minecraft.ChatFormatting.GOLD));
+                        label = label.add(0, 0.3, 0);
+                    }
                     ShopService.unloadCart(level, world, s);
                     level.playSound(null, t.dropAt, SoundEvents.BARREL_CLOSE, SoundSource.BLOCKS, 0.7f, 1f);
                     level.playSound(null, t.dropAt, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.6f, 0.8f);

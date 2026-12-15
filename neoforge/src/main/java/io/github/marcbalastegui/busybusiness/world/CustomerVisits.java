@@ -5,6 +5,7 @@ import io.github.marcbalastegui.busybusiness.core.shop.Shop;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -65,6 +66,8 @@ public final class CustomerVisits {
         Phase phase = Phase.WALKING;
         int seconds;
         BlockPos away;
+        /** Their place in the queue now (null while leaving). */
+        BlockPos spot;
 
         Visit(UUID villager, BlockPos counter, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension) {
             this.villager = villager;
@@ -163,6 +166,7 @@ public final class CustomerVisits {
             Villager villager = (Villager) level.getEntity(v.villager);
             v.seconds++;
             if (v.phase == Phase.LEAVING) {
+                v.spot = null;
                 if (v.seconds >= LEAVE_SECONDS) {
                     release(villager);
                     it.remove();
@@ -177,6 +181,7 @@ public final class CustomerVisits {
                 continue;
             }
             BlockPos spot = queue.get(place);
+            v.spot = spot;
             walk(villager, spot, 0);
             look(villager, s.counter);
             Vec3 at = villager.position(), centre = Vec3.atBottomCenterOf(spot);
@@ -214,15 +219,28 @@ public final class CustomerVisits {
     private static void served(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry s, Villager villager) {
         var visit = ShopService.sellAtCounter(level, world, s, villager.getUUID());
         Vec3 head = villager.position().add(0, villager.getBbHeight() + 0.3, 0);
+        Vec3 label = head.add(0, 0.3, 0);
         if (visit.boughtSomething()) {
+            // What they take and what they pay, over their head (Marc, 15 Dec: it has to be seen).
+            for (var e : visit.bought().entrySet()) {
+                long paid = e.getValue() * s.shop.offer(e.getKey()).orElse(0L);
+                Labels.show(level, label, Component.translatable("busybusiness.label.bought", e.getValue(),
+                        ShopService.item(e.getKey()).getDescription(), io.github.marcbalastegui.busybusiness.core.econ
+                                .Money.format(paid)).withStyle(net.minecraft.ChatFormatting.GREEN));
+                label = label.add(0, 0.3, 0);
+            }
             level.sendParticles(ParticleTypes.HAPPY_VILLAGER, head.x, head.y, head.z, 5, 0.3, 0.2, 0.3, 0);
             level.playSound(null, villager.blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.6f, 1f);
             level.playSound(null, s.counter, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.5f, 1.4f);
             villager.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         } else if (visit.disappointed()) {
+            Labels.show(level, label, Component.translatable("busybusiness.label.left_empty")
+                    .withStyle(net.minecraft.ChatFormatting.RED));
             level.sendParticles(ParticleTypes.ANGRY_VILLAGER, head.x, head.y, head.z, 2, 0.2, 0.1, 0.2, 0);
             level.playSound(null, villager.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.6f, 1f);
         } else {
+            Labels.show(level, label, Component.translatable("busybusiness.label.no_money")
+                    .withStyle(net.minecraft.ChatFormatting.GRAY));
             level.playSound(null, villager.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.6f, 1f);
         }
     }
@@ -249,6 +267,34 @@ public final class CustomerVisits {
         if (free.isEmpty()) return;
         Villager chosen = free.get(level.random.nextInt(free.size()));
         VISITS.add(new Visit(chosen.getUUID(), s.counter, level.dimension()));
+    }
+
+    /**
+     * Every tick: each customer keeps heading for their place, and stays put once there. A villager's own routine
+     * sends them for a stroll as soon as they reach where they were going; checked only once a second, that showed
+     * as a couple of steps away and back.
+     */
+    static void steer(ServerLevel level) {
+        for (Visit v : VISITS) {
+            if (v.dimension != level.dimension() || v.spot == null) continue;
+            if (!(level.getEntity(v.villager) instanceof Villager villager)) continue;
+            Vec3 at = villager.position(), centre = Vec3.atBottomCenterOf(v.spot);
+            boolean there = Math.abs(at.x - centre.x) < 0.45 && Math.abs(at.z - centre.z) < 0.45
+                    && Math.abs(at.y - centre.y) < 0.7;
+            if (there) {
+                // Standing in the queue: no wandering off, just facing the counter.
+                villager.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+                villager.getNavigation().stop();
+                Vec3 m = villager.getDeltaMovement();
+                villager.setDeltaMovement(0, m.y, 0);
+            } else {
+                var target = villager.getBrain().getMemory(MemoryModuleType.WALK_TARGET);
+                if (target.isEmpty() || !target.get().getTarget().currentBlockPosition().equals(v.spot)) {
+                    walk(villager, v.spot, 0);
+                }
+            }
+            look(villager, v.counter);
+        }
     }
 
     /** A spot a few blocks away from the counter, on the customer's side, to walk off to. */

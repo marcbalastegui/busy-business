@@ -277,6 +277,27 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
   - **Un libro guía**: un objeto con la explicación completa de cada trámite y de cada concepto (licencia, recibo, recargo, hipoteca, preaviso...).
     - **Hecho el 14 dic** con el plan propuesto por Claude y aprobado por Marc: la **Guía del emprendedor**, que el gestor da **gratis** al darse de alta y otra vez si se pierde. Índice, capítulos en el orden en que se juega y glosario. Las cifras se leen de los ajustes del mod, no se escriben a mano.
 
+- **La lupa del analista** (decidido por Marc el 15 dic, sobre una propuesta de Claude). Un objeto que enseña lo que normalmente no se ve:
+  1. **Sobre cada aldeano**: oficio, bolsa, lo que le falta en casa y lo que piensa de tu tienda (habitual, desconfía, boicot).
+  2. **Sobre el mostrador**: ventas y clientes de hoy, presencia, alcance de la zona y reputación.
+  3. **Sobre el almacén**: caducidad por montón y lo que viene en el carro. Además, **con la lupa en la otra mano y clic derecho** apuntando al almacén, una **línea verde** lo une a su mostrador (o caja); apuntando al mostrador, a sus almacenes.
+  4. **Sobre un productor**: lo que produce al día, lo que le queda libre y si tiene contrato contigo. Su fiabilidad, con un matiz que Marc explicará.
+  5. **El carretero**: cuándo llega la próxima entrega, qué trae y de quién.
+  6. **Resumen de la aldea** (tesorería, bolsa media, lonja, qué sobra y qué falta) **solo al pulsar una tecla**, porque ocupa la pantalla.
+  7. **Modo seguir**: se marca un aldeano y durante un día se apunta todo lo que hace con dinero.
+  - *Por decidir*: cómo se consigue la lupa.
+- **Las gafas del quiosco** (idea de Marc, 15 dic): unas gafas exclusivas para **cazar a aldeanos morosos, proveedores engañosos y ladrones**. Se compran en el **quiosco**, una estructura nueva de las aldeas, a un **aldeano viejo que tiene de todo**, con gafas y barba gris o blanca. *Por detallar*: qué enseñan exactamente y qué se puede hacer con lo que se descubre.
+- **Las productoras** (decidido por Marc el 15 dic, con propuestas de Claude aceptadas): edificios de la aldea con aldeanos trabajadores que producen mucho, por ejemplo grandes granjas interiores. Se les puede contratar como proveedor; en la gestoría es caro, pero con más cantidad, mejores contratos y más estabilidad.
+  1. **Contrato por volumen con descuento**: cuanto más compras, más barata la unidad, con una compra mínima semanal que se paga aunque no se llegue.
+  2. **Muy fiables, pero con averías visibles** (plaga, incendio en el horno) que avisan días antes.
+  3. **Necesitan cosas de la aldea**: trabajadores (aldeanos sin oficio que pasan a trabajar allí), materia prima (trigo para el horno) y una parcela.
+  4. **Compiten con los productores sueltos**: si contratas con la productora, el productor de siempre vende menos y su bolsa baja.
+  5. **Todos los tipos**: granja interior (trigo, zanahorias, patatas), horno industrial (pan), cantera (piedra) y herrería grande (herramientas), cada uno con su bloque de trabajo y su edificio.
+  6. **El jugador puede llegar a tenerlas**: comprar una o construirla en su parcela, y pasar de comprador a proveedor de otras tiendas (enlaza con el mayorista de la fase 4).
+  7. **Su carretero**: un carro más grande con dos mulas.
+  - **Ya están en las aldeas, en las más grandes.**
+  - **En la gestoría**, los proveedores se ven como una **lista de contactos**: los productores sueltos con su cara y las productoras con su logo y el nombre de la empresa.
+
 ## 6. Preguntas abiertas
 - Todas las **cifras**.
 - Duración del año en días de juego.

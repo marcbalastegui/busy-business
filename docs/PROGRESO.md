@@ -155,8 +155,15 @@ Pedido por Marc el 13 dic; plan aprobado el 14 dic ("hazla así").
 - **Sin textura propia**: se ve como el comerciante ambulante de Minecraft. Hacerle un aspecto de carretero es un encargo de texturas aparte.
 - Prueba de juego nueva (18 en total): con alguien mirando, el carretero sale, llega al almacén, descarga y el pan está dentro.
 
+## Hecho el 15 dic: arreglos tras la prueba de Marc
+- **Vaivén de los clientes**: al llegar a su sitio, la rutina del aldeano lo mandaba a pasear y un segundo después volvía a la cola (dos pasos adelante, dos atrás). Ahora se le sujeta en su sitio cada tick (`CustomerVisits.steer`).
+- **Se ve lo que pasa** (`world/Labels`): sobre el cliente que compra flota unos segundos "2 Pan · 1.00 esm." en verde; "Se va sin comprar" en rojo; "No le llega el dinero" en gris. Sobre el almacén, lo que descarga el carretero ("+10 Pan", en dorado). Textos en es, ca y en.
+- **Pan nuevo mezclado con el que caduca**: los objetos no llevan fecha; la pantalla del almacén deduce la edad por el orden de los montones, y una entrega añadida a un montón viejo lo hacía parecer todo viejo. Ahora cada vez que se escribe el almacén (y al abrirlo) cada lote va en sus propios montones, del más viejo al más nuevo (`ShopService.layOut`). Las cuentas ya estaban bien: los libros solo tiraban el pan viejo.
+- Prueba de juego del carretero ampliada: el pan de ayer y el de hoy quedan en montones separados.
+
 ## Siguiente paso
 Orden de Marc (14 dic): **libro guía (hecho) → lo visual de la fase 1 (hecho el 14 y 15 dic: clientes que hacen cola y compran, carretero con mula) → la aldea viva** (por detallar con Marc antes de programar).
+Nuevo (Marc, 15 dic): **las productoras** van después de los arreglos, y la **lupa del analista** y las **gafas del quiosco** están aprobadas (`DESIGN.md` 5). Falta que Marc explique el matiz de la fiabilidad de los productores y diga cómo se consigue la lupa.
 0. Marc prueba la casa de las oficinas en un mundo nuevo (lista en el mensaje del 13 dic, noche). Las aldeas zombi se quedan sin ella (confirmado).
 0. Marc prueba el día de la aldea (lista en el mensaje del 13 dic, noche: irse lejos 10 días y volver).
 0. Marc prueba los empleados y el libro de caja en el juego (lista en el mensaje del 13 dic, noche) y decide las dos propuestas de `DESIGN.md` 4.10 (el mostrador da el libro; página completa el día que se va el contable).
@@ -174,6 +181,8 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-15**: decisiones de Marc en `DESIGN.md` 5: lupa del analista, gafas del quiosco y productoras. Claude Code.
+- **2026-12-15**: arreglos: vaivén de los clientes, letreros de compra y descarga, lotes del almacén en montones propios. Claude Code.
 - **2026-12-15**: el carretero con la mula que trae las entregas si estás cerca. Claude Code.
 - **2026-12-14**: los clientes de la cola compran de verdad (DESIGN 4.3) sin comprar dos veces el mismo día. Claude Code.
 - **2026-12-14**: arreglo: no se podía hablar con el gestor de una aldea sin gestoría abierta (fallo de la guía, `guideIfMissing`); prueba de juego nueva, 17 en total. Claude Code.

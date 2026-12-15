@@ -436,6 +436,7 @@ public final class ShopService {
         ShopWorld world = ShopWorld.get(level);
         Optional<ShopWorld.ShopEntry> entry = shopNear(world, pos);
         if (entry.isEmpty() || entry.get().shop == null) return Map.of();
+        layOut(level, world, entry.get()); // the player may have moved things about since: by age again
         Map<String, Integer> before = new HashMap<>();
         Map<String, io.github.marcbalastegui.busybusiness.block.StoreroomMenu.Fresh> out = new LinkedHashMap<>();
         for (StoreroomBlockEntity s : storerooms(level, world, entry.get())) {
@@ -603,6 +604,7 @@ public final class ShopService {
             }
             if (missing > 0) entry.shop.remove(g, missing); // should not happen: the room was counted at dawn
         }
+        layOut(level, world, entry);
     }
 
     /** What the books say should be in the storerooms: the stock, less what is still on the carter's mule. */
@@ -623,6 +625,61 @@ public final class ShopService {
         if (entry.shop != null && loaded(level, entry.counter)) writeStorerooms(level, world, entry);
         else entry.storeroomsBehind = true;
         world.setDirty();
+    }
+
+    /**
+     * Lays each good out in the storerooms by age: every batch of the books in stacks of its own, oldest first in
+     * the order the counter empties them. The items carry no date, so the storeroom's screen tells each stack's age
+     * by its place; a delivery topped up onto a stack about to go off made the whole stack look old (Marc, 15 Dec).
+     * Units the books do not know yet (put in by the player since dawn) go last, as the newest.
+     */
+    static void layOut(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry entry) {
+        if (entry.shop == null) return;
+        List<StoreroomBlockEntity> rooms = storerooms(level, world, entry);
+        Map<String, Integer> physical = countStorerooms(level, world, entry);
+        for (var e : physical.entrySet()) {
+            String g = e.getKey();
+            int life = BusyBusiness.CATALOG.shelfLife(g);
+            if (life <= 0) continue; // does not go off: its order does not matter
+            // The batches that are in the storerooms: the books, less the newest units still on the cart.
+            List<Integer> groups = new ArrayList<>();
+            int inRooms = Math.max(0, entry.shop.stockOf(g) - entry.onCart.getOrDefault(g, 0));
+            int counted = 0;
+            for (var b : entry.shop.batchesOf(g, life)) {
+                int take = Math.min(b.units(), inRooms - counted);
+                if (take <= 0) break;
+                groups.add(take);
+                counted += take;
+            }
+            int units = e.getValue();
+            if (units > counted) groups.add(units - counted); // new to the books
+            // Free the good's slots, then fill them and the empty ones in order.
+            List<int[]> free = new ArrayList<>(); // room index, slot
+            for (int r = 0; r < rooms.size(); r++) {
+                StoreroomBlockEntity room = rooms.get(r);
+                for (int i = 0; i < room.getContainerSize(); i++) {
+                    ItemStack stack = room.getItem(i);
+                    if (!stack.isEmpty() && goodId(stack).equals(g)) room.setItem(i, ItemStack.EMPTY);
+                    if (room.getItem(i).isEmpty()) free.add(new int[]{r, i});
+                }
+            }
+            ItemStack like = new ItemStack(item(g));
+            int next = 0;
+            int left = units;
+            for (int group : groups) {
+                int n = Math.min(group, left);
+                left -= n;
+                while (n > 0 && next < free.size()) {
+                    int[] at = free.get(next++);
+                    int put = Math.min(n, like.getMaxStackSize());
+                    rooms.get(at[0]).setItem(at[1], like.copyWithCount(put));
+                    n -= put;
+                }
+                left += n; // no slot left for it: goes in below, sharing stacks
+            }
+            if (left > 0) putAway(rooms, like, left);
+            rooms.forEach(StoreroomBlockEntity::setChanged);
+        }
     }
 
     /** Puts up to {@code units} of {@code like} into the storerooms: returns how many went in. */
@@ -721,7 +778,10 @@ public final class ShopService {
     // ---- the day
 
     public static void onLevelTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || level.getGameTime() % CHECK_EVERY_TICKS != 0) return;
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        CustomerVisits.steer(level); // every tick: customers keep to their place in the queue
+        Labels.tick(level);
+        if (level.getGameTime() % CHECK_EVERY_TICKS != 0) return;
         ShopWorld world = ShopWorld.get(level);
         if (world.shops.isEmpty()) return;
         StaffService.tick(level, world);

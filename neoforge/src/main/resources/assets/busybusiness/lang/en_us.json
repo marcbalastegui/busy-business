@@ -706,5 +706,9 @@
   "busybusiness.guide.book.accountant.text": "Without an accountant the page only gives income and expenses. With one it comes out whole: sales by good against the exchange price, goods received and gone bad, what was asked for and not taken, customers' remarks and notices.",
   "busybusiness.guide.book.week.title": "Weekly summary",
   "busybusiness.guide.book.week.text": "Every seven days, a page adding up the week: earnings, spending, the instalment, taxes and whether the company is making or losing money. It is the page to read.",
-  "busybusiness.carter.name": "Carter"
+  "busybusiness.carter.name": "Carter",
+  "busybusiness.label.bought": "%s %s · %s em.",
+  "busybusiness.label.left_empty": "Leaves without buying",
+  "busybusiness.label.no_money": "Can't afford it",
+  "busybusiness.label.delivered": "+%s %s"
 }
