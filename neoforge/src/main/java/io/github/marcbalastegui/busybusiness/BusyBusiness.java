@@ -33,6 +33,7 @@ public final class BusyBusiness {
         ModContent.register(modEventBus);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::screens);
+            modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::renderers);
         }
         modEventBus.addListener(io.github.marcbalastegui.busybusiness.network.Network::register);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.ShopService::onLevelTick);
