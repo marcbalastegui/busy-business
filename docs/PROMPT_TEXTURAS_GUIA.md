@@ -1,4 +1,6 @@
-# Prompt para las texturas de la guía del emprendedor
+# Prompt para las texturas de la guía del emprendedor y del carretero
+
+Son dos encargos independientes: se pueden pegar juntos o por separado. El del carretero está al final.
 
 Para pegar en el chat de Claude que dibuja las texturas (Daemon o el que use la skill `pixelart-minecraft`). Adjunta también las capturas `neoforge/run-preview/screenshots/es_es_x3_guide.png` y `es_es_x3_guide_chapter.png`, y `docs/gui/Libreta_GUI.png` como referencia de estilo.
 
@@ -28,3 +30,37 @@ Entrega los PNG con esos nombres exactos y una línea por archivo con lo que has
 ---
 
 **Para Claude Code, cuando lleguen:** copiarlos a `neoforge/src/main/resources/assets/busybusiness/textures/...`, añadir `book_cover_guide.png.mcmeta` (nine-slice 27×27, bordes 4/4/7/7, como `book_cover_cloth_b.png.mcmeta`) y en `client/GuideScreen.java` cambiar `"book_cover_cloth_b"` por `"book_cover_guide"` y `"tab_cloth_b"` por `"tab_guide"`. Luego `runGuiPreview` y revisar las capturas `guide*`.
+
+---
+---
+
+# El carretero
+
+Para pegar en el mismo chat. Adjunta como referencia de estilo la ropa de nuestros aldeanos (`neoforge/src/main/resources/assets/busybusiness/textures/entity/villager/profession/clerk.png`, `banker.png`, `mayor.png`) y, si la tienes a mano, la textura de Minecraft `textures/entity/wandering_trader.png` (está dentro del jar del juego).
+
+---
+
+Necesito la textura del **carretero** del mod de Minecraft **Busy Business** (NeoForge 1.21.1, mod de empresa en las aldeas, estilo vanilla+ de época; nada moderno).
+
+**Qué es:** cada mañana los productores de la aldea mandan sus entregas a la tienda del jugador. Si el jugador está cerca, las trae un carretero andando y llevando de la cuerda una **mula de carga** (la mula de Minecraft con cofres, que no se toca). Llega al almacén, descarga unos segundos y se va. Es un trabajador humilde de la aldea, no un mercader: ropa de faena, nada de túnica azul ni capa.
+
+**Lo que hay que dibujar** (PNG con transparencia, píxel a píxel, sin antialias, paleta vanilla):
+
+| Archivo | Tamaño | Qué es |
+|---|---|---|
+| `textures/entity/carter.png` | 64×64 | El carretero entero, con la **misma plantilla UV que el comerciante ambulante de Minecraft** (`wandering_trader.png`: el modelo de aldeano, con cabeza, nariz, cuerpo, brazos cruzados, piernas y la capa de ropa encima). Es una textura completa, no una capa de oficio: lleva la piel, la cara y la ropa juntas. |
+
+**Idea de aspecto (propuesta, cámbiala si se te ocurre algo mejor y lo justificas):**
+- Piel y cara de aldeano normal, con la nariz grande de siempre.
+- **Sombrero de paja de ala ancha** o gorra de lana.
+- **Camisa de lino** clara con las mangas remangadas, **chaleco o delantal de cuero** marrón con un bolsillo, y un **pañuelo** al cuello (rojo apagado o verde).
+- **Pantalones de tela basta** y botas oscuras.
+- Opcional: una **cuerda enrollada** colgando del cinturón o una **fusta** pequeña. Nada que pase de la silueta del modelo.
+- Colores terrosos (marrones, ocres, lino), para que se distinga del gestor (abrigo oscuro), del banquero y del alcalde, y del comerciante ambulante (azul).
+
+Entrega el PNG con ese nombre exacto y unas líneas con lo que has decidido. Si puedes, una imagen de cómo se ve de frente y de espaldas en el modelo.
+
+---
+
+**Para Claude Code, cuando llegue:** el carretero es un comerciante ambulante (`WanderingTrader`) con el nombre traducible `busybusiness.carter.name`, que el cliente ya recibe. Hay que registrar en el cliente un renderizador que, para un comerciante con ese nombre, use `busybusiness:textures/entity/carter.png` en lugar de la textura normal, sin tocar a los comerciantes de verdad. Luego probar en el juego que el carretero sale con su ropa y el comerciante normal sigue igual.
+

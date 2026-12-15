@@ -163,7 +163,7 @@ Pedido por Marc el 13 dic; plan aprobado el 14 dic ("hazla así").
 
 ## Siguiente paso
 Orden de Marc (14 dic): **libro guía (hecho) → lo visual de la fase 1 (hecho el 14 y 15 dic: clientes que hacen cola y compran, carretero con mula) → la aldea viva** (por detallar con Marc antes de programar).
-Nuevo (Marc, 15 dic): **las productoras** van después de los arreglos, y la **lupa del analista** y las **gafas del quiosco** están aprobadas (`DESIGN.md` 5). Falta que Marc explique el matiz de la fiabilidad de los productores y diga cómo se consigue la lupa.
+Nuevo (Marc, 15 dic): **las productoras** van después de los arreglos, y la **lupa del analista** (normal y exclusiva, del quiosco) está aprobada (`DESIGN.md` 5). La fiabilidad de los productores solo la enseña la lupa exclusiva.
 0. Marc prueba la casa de las oficinas en un mundo nuevo (lista en el mensaje del 13 dic, noche). Las aldeas zombi se quedan sin ella (confirmado).
 0. Marc prueba el día de la aldea (lista en el mensaje del 13 dic, noche: irse lejos 10 días y volver).
 0. Marc prueba los empleados y el libro de caja en el juego (lista en el mensaje del 13 dic, noche) y decide las dos propuestas de `DESIGN.md` 4.10 (el mostrador da el libro; página completa el día que se va el contable).
@@ -181,7 +181,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
-- **2026-12-15**: decisiones de Marc en `DESIGN.md` 5: lupa del analista, gafas del quiosco y productoras. Claude Code.
+- **2026-12-15**: decisiones de Marc en `DESIGN.md` 5: lupa del analista (normal y exclusiva, del quiosco) y productoras. Claude Code.
 - **2026-12-15**: arreglos: vaivén de los clientes, letreros de compra y descarga, lotes del almacén en montones propios. Claude Code.
 - **2026-12-15**: el carretero con la mula que trae las entregas si estás cerca. Claude Code.
 - **2026-12-14**: los clientes de la cola compran de verdad (DESIGN 4.3) sin comprar dos veces el mismo día. Claude Code.
