@@ -41,6 +41,8 @@ public final class BusyBusiness {
         // Holding a boundary stone shows the land it marks, green or red (DESIGN.md 4.7).
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.StoneMarks::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.AgencyService::onEntityInteract);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Carters::onEntityInteract);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Carters::onEntityJoin);
         // Touch the core once at startup: if the core jar were missing, this fails loudly here.
         LOGGER.info("Busy Business loaded (core: {} goods, {} professions)",
                 CATALOG.goods().size(), CATALOG.professions().size());

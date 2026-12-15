@@ -118,6 +118,11 @@ public final class ShopWorld extends SavedData {
          * up to date (books into the storerooms, not the other way round) the next time it is loaded.
          */
         public boolean storeroomsBehind;
+        /**
+         * Goods delivered this morning that are still on the carter's mule (DESIGN.md 4.8): they are the shop's in
+         * its books, but not in the storerooms until the carter unloads them. Saved, so a restart loses nothing.
+         */
+        public final Map<String, Integer> onCart = new java.util.LinkedHashMap<>();
 
         ShopEntry(BlockPos counter, UUID owner, String ownerName, String customName) {
             this.counter = counter;
@@ -223,6 +228,11 @@ public final class ShopWorld extends SavedData {
             t.putInt("roomSlots", s.roomSlots);
             t.putInt("junkSlots", s.junkSlots);
             t.putBoolean("behind", s.storeroomsBehind);
+            if (!s.onCart.isEmpty()) {
+                CompoundTag cart = new CompoundTag();
+                s.onCart.forEach(cart::putInt);
+                t.put("cart", cart);
+            }
             ss.add(t);
         }
         tag.put("shops", ss);
@@ -303,6 +313,8 @@ public final class ShopWorld extends SavedData {
             s.roomSlots = t.contains("roomSlots") ? t.getInt("roomSlots") : -1;
             s.junkSlots = t.getInt("junkSlots");
             s.storeroomsBehind = t.getBoolean("behind");
+            CompoundTag cart = t.getCompound("cart");
+            for (String g : cart.getAllKeys()) s.onCart.put(g, cart.getInt(g));
             w.shops.put(s.counter, s);
             VillageEntry v = s.bell == null ? null : w.villages.get(s.bell);
             if (v != null && s.shop != null) v.village.addShop(s.shop);

@@ -148,8 +148,15 @@ Pedido por Marc el 13 dic; plan aprobado el 14 dic ("hazla así").
 - Prueba de juego: con la tienda abierta, un cliente llega al mostrador, otro espera detrás y se vende pan (dinero en la caja y pan fuera del almacén). 4 pruebas nuevas del núcleo (153 en total).
 - **Arreglo del guardado**: los libros de caja y el banco se guardaban como un solo texto, y en una partida larga pasaban del límite de 64 KB de Minecraft y el mundo no se guardaba. Ahora un texto largo se guarda en trozos; los mundos viejos se leen igual.
 
+## Hecho el 15 dic: el carretero con la mula (fase 1, lo visual)
+- `world/Carters`: si hay un jugador a menos de 48 bloques de la tienda al amanecer, las entregas de ese día se quedan **en el carro** (`ShopEntry.onCart`, se guarda con el mundo): son de la tienda en sus libros, pero no están en el almacén. Llega un **carretero** (un comerciante ambulante sin tratos, llamado Carretero / Traginer / Carter) con una **mula de carga atada**, desde unos 18 bloques por el lado de la campana, a la altura de la tienda. Junto al almacén descarga 3 s (partículas del género y ruido de barril), el género entra en el almacén y él se va y desaparece.
+- Antes de dejarse ver busca, invisible, un sitio de salida desde el que pueda llegar andando (18, 12, 8 o 5 bloques). Si no encuentra ninguno, si tarda más de 60 s, si se va el jugador, si cae la noche o si muere, el género entra igual, como antes. Nunca se pierde nada.
+- Lo que se vende mientras viene se descuenta primero del carro. Hablar con él no hace nada. Si el servidor se reinicia a medio camino, el carretero y la mula no vuelven y el género entra al momento.
+- **Sin textura propia**: se ve como el comerciante ambulante de Minecraft. Hacerle un aspecto de carretero es un encargo de texturas aparte.
+- Prueba de juego nueva (18 en total): con alguien mirando, el carretero sale, llega al almacén, descarga y el pan está dentro.
+
 ## Siguiente paso
-Orden de Marc (14 dic): **libro guía (hecho) → lo visual de la fase 1 (aldeanos que andan al mostrador y hacen cola, carretero con mula) → la aldea viva.**
+Orden de Marc (14 dic): **libro guía (hecho) → lo visual de la fase 1 (hecho el 14 y 15 dic: clientes que hacen cola y compran, carretero con mula) → la aldea viva** (por detallar con Marc antes de programar).
 0. Marc prueba la casa de las oficinas en un mundo nuevo (lista en el mensaje del 13 dic, noche). Las aldeas zombi se quedan sin ella (confirmado).
 0. Marc prueba el día de la aldea (lista en el mensaje del 13 dic, noche: irse lejos 10 días y volver).
 0. Marc prueba los empleados y el libro de caja en el juego (lista en el mensaje del 13 dic, noche) y decide las dos propuestas de `DESIGN.md` 4.10 (el mostrador da el libro; página completa el día que se va el contable).
@@ -157,9 +164,9 @@ Orden de Marc (14 dic): **libro guía (hecho) → lo visual de la fase 1 (aldean
 Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la aldea viva (registro de noticias, ficha del aldeano, pregonero, periódico...) va después.
 1. Marc prueba los proveedores en el juego (lista en el mensaje del 13 dic).
 0. Marc prueba los mojones en verde y rojo (lista en el mensaje del 13 dic, noche).
-0. Marc prueba las pantallas de la tienda y los papeles (listas en los mensajes del 14 dic: almacén, libreta, carta, contrato) y hace los commits pendientes.
+0. Marc prueba las pantallas de la tienda y los papeles (listas en los mensajes del 14 dic: almacén, libreta, carta, contrato). Los commits están todos en GitHub salvo el del carretero.
 0. Marc revisa los textos de la guía (`docs/GUIA_TEXTOS.md`) y encarga las texturas (`docs/PROMPT_TEXTURAS_GUIA.md`).
-3. Con los empleados y la casa de las oficinas, la fase 1 está en el juego salvo lo visual (aldeanos que andan, carretero). Propuesta: una partida entera en el simulador (sección 3 de punta a punta) cuando Marc haya probado lo de ahora. Decide Marc.
+3. La fase 1 está entera en el juego, también lo visual. Propuesta: una partida entera en el simulador (sección 3 de punta a punta) cuando Marc haya probado lo de ahora. Decide Marc.
 
 ## Pendiente de Marc
 - La nota de Obsidian ya recoge (14 dic, Claude Code) la casa de las oficinas, los mojones, el día de la aldea, los clientes, el trato justo hasta x1,25, el libro guía, las pantallas de la tienda y los papeles, y las preguntas de la licencia y del nombre de las aldeas. Las interfaces de las oficinas y los empleados ya estaban.
@@ -167,6 +174,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-15**: el carretero con la mula que trae las entregas si estás cerca. Claude Code.
 - **2026-12-14**: los clientes de la cola compran de verdad (DESIGN 4.3) sin comprar dos veces el mismo día. Claude Code.
 - **2026-12-14**: arreglo: no se podía hablar con el gestor de una aldea sin gestoría abierta (fallo de la guía, `guideIfMissing`); prueba de juego nueva, 17 en total. Claude Code.
 - **2026-12-14**: clientes que andan al mostrador y hacen cola; arreglo del guardado de textos largos. Claude Code.

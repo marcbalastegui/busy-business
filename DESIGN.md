@@ -211,6 +211,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 - **Almacén lleno** (decidido por Marc): lo que no cabe no se entrega, ni se cobra, ni se indemniza. El mostrador lo avisa.
 - **Proveedor que muere, se va o cambia de oficio** (decidido por Marc): el contrato termina sin coste; se cobra lo ya entregado y ese dinero va a la tesorería.
 - **El carretero que se ve llegar**, con lo visual al final. De momento el género aparece en el almacén al amanecer y la pantalla del mostrador cuenta lo que hicieron los proveedores.
+  - **Hecho el 15 dic**: si estás cerca al amanecer, la entrega llega en la mula de un carretero que la descarga en el almacén; si no, aparece como antes. Por ahora se ve como el comerciante ambulante (sin textura propia).
 
 ### 4.9 Libro de caja
 - **Decidido por Marc el 13 dic**: la página del día cuenta los **clientes**, los aldeanos distintos que pasaron por la tienda, compraran o no. El mostrador lo enseña en el ticket de ayer ("23 clientes").

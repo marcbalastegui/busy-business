@@ -143,7 +143,7 @@ public final class CustomerVisits {
      * Where a villager can stand at this column: the block itself, one up or one down. A low block (a carpet, like
      * the stall's, or a bottom slab) is something to stand on inside the same block, not a step up.
      */
-    private static BlockPos standable(ServerLevel level, BlockPos pos) {
+    static BlockPos standable(ServerLevel level, BlockPos pos) {
         for (BlockPos p : List.of(pos, pos.above(), pos.below())) {
             var feet = level.getBlockState(p).getCollisionShape(level, p);
             boolean low = feet.isEmpty() || feet.max(Direction.Axis.Y) <= 0.5;

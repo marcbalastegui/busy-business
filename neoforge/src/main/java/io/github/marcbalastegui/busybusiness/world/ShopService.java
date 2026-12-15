@@ -467,6 +467,11 @@ public final class ShopService {
     }
 
     /** The storerooms that belong to this shop: within reach of its counter and nearer to it than to any other. */
+    /** The storerooms of a shop (the carter needs one to unload at). */
+    static List<StoreroomBlockEntity> storeroomsOf(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry entry) {
+        return storerooms(level, world, entry);
+    }
+
     private static List<StoreroomBlockEntity> storerooms(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry entry) {
         List<StoreroomBlockEntity> out = new ArrayList<>();
         for (BlockPos p : BlockPos.betweenClosed(entry.counter.offset(-SHOP_RADIUS, -SHOP_RADIUS, -SHOP_RADIUS),
@@ -496,6 +501,9 @@ public final class ShopService {
     /** Morning: what the player put in or took out since yesterday goes into the shop's books. */
     private static void readStorerooms(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry entry) {
         Map<String, Integer> physical = countStorerooms(level, world, entry);
+        // What is still on the carter's mule is the shop's too: it is not missing from the storerooms.
+        trimCart(entry);
+        entry.onCart.forEach((g, n) -> physical.merge(g, n, Integer::sum));
         Set<String> goods = new HashSet<>(physical.keySet());
         goods.addAll(entry.shop.storedGoods());
         for (String g : goods) {
@@ -567,8 +575,9 @@ public final class ShopService {
     private static void writeStorerooms(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry entry) {
         List<StoreroomBlockEntity> rooms = storerooms(level, world, entry);
         Map<String, Integer> physical = countStorerooms(level, world, entry);
+        trimCart(entry); // what is on the mule stays there until the carter unloads it
         for (var e : physical.entrySet()) {
-            int excess = e.getValue() - entry.shop.stockOf(e.getKey());
+            int excess = e.getValue() - inStorerooms(entry, e.getKey());
             for (StoreroomBlockEntity s : rooms) {
                 for (int i = 0; i < s.getContainerSize() && excess > 0; i++) {
                     ItemStack stack = s.getItem(i);
@@ -583,7 +592,7 @@ public final class ShopService {
         // What the suppliers delivered comes in (the books say more than the storerooms hold).
         Set<String> goods = new HashSet<>(entry.shop.storedGoods());
         for (String g : goods) {
-            int missing = entry.shop.stockOf(g) - physical.getOrDefault(g, 0);
+            int missing = inStorerooms(entry, g) - physical.getOrDefault(g, 0);
             if (missing <= 0) continue;
             ItemStack like = new ItemStack(item(g));
             missing -= putAway(rooms, like, missing);
@@ -594,6 +603,26 @@ public final class ShopService {
             }
             if (missing > 0) entry.shop.remove(g, missing); // should not happen: the room was counted at dawn
         }
+    }
+
+    /** What the books say should be in the storerooms: the stock, less what is still on the carter's mule. */
+    private static int inStorerooms(ShopWorld.ShopEntry entry, String good) {
+        return entry.shop.stockOf(good) - entry.onCart.getOrDefault(good, 0);
+    }
+
+    /** What was sold or went bad comes off the mule first: the cart never holds more than the books. */
+    private static void trimCart(ShopWorld.ShopEntry entry) {
+        entry.onCart.replaceAll((g, n) -> Math.min(n, entry.shop.stockOf(g)));
+        entry.onCart.values().removeIf(n -> n <= 0);
+    }
+
+    /** The carter unloads (or there is no carter to wait for): the goods on the cart go into the storerooms. */
+    static void unloadCart(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry entry) {
+        if (entry.onCart.isEmpty()) return;
+        entry.onCart.clear();
+        if (entry.shop != null && loaded(level, entry.counter)) writeStorerooms(level, world, entry);
+        else entry.storeroomsBehind = true;
+        world.setDirty();
     }
 
     /** Puts up to {@code units} of {@code like} into the storerooms: returns how many went in. */
@@ -706,6 +735,7 @@ public final class ShopService {
             }
         }
         CustomerVisits.tick(level, world, daytime);
+        Carters.tick(level, world, daytime);
         long today = level.getDayTime() / 24000L;
         for (ShopWorld.VillageEntry v : world.villages.values()) catchUp(level, world, v, today);
     }
@@ -818,6 +848,19 @@ public final class ShopService {
             List<SupplyNotice> supply = v.suppliers.morning(today,
                     new Random(level.getSeed() ^ v.bell.asLong() * 17 ^ today * 101L));
             SupplyService.notes(v, byShop, supply);
+            // With someone watching the shop this morning, the day's deliveries come on the carter's mule
+            // (DESIGN.md 4.8, hybrid): they are the shop's now, and reach the storerooms when he unloads.
+            if (d == days - 1) {
+                for (SupplyNotice n : supply) {
+                    if (n.kind() != SupplyNotice.Kind.DELIVERED || n.amount() <= 0) continue;
+                    v.suppliers.contract(n.contract()).ifPresent(c -> {
+                        ShopWorld.ShopEntry s = byShop.get(c.shop());
+                        if (s != null && loaded(level, s.counter) && Carters.watched(level, s)) {
+                            s.onCart.merge(c.goodId(), (int) n.amount(), Integer::sum);
+                        }
+                    });
+                }
+            }
             staffNotices.addAll(v.staff.settle(today));
             v.village.simulateDay(new Random(level.getSeed() ^ v.bell.asLong() * 31 ^ v.village.day()));
             Map<Shop, ShopDayLedger> pages = new LinkedHashMap<>();

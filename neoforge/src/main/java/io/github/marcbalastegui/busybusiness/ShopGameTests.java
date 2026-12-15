@@ -770,6 +770,66 @@ public final class ShopGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "floor", batch = "busybusiness_18", timeoutTicks = 1600)
+    public static void theCarterBringsTheDeliveryWhenSomeoneIsWatching(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(1000);
+        freshVillage(helper, 4, 4);
+        var bounds = helper.getBounds();
+        int sx = (int) bounds.getXsize(), sz = (int) bounds.getZsize();
+        for (int x = 0; x < sx; x++) {
+            for (int z = 0; z < sz; z++) {
+                boolean edge = x == 0 || z == 0 || x == sx - 1 || z == sz - 1;
+                if (edge) {
+                    helper.setBlock(x, 1, z, Blocks.BARRIER);
+                    helper.setBlock(x, 2, z, Blocks.BARRIER);
+                    helper.setBlock(x, 3, z, Blocks.BARRIER);
+                } else if (helper.getBlockState(new BlockPos(x, 0, z)).isAir()) {
+                    helper.setBlock(x, 0, z, Blocks.STONE);
+                }
+            }
+        }
+        Villager clerk = villager(helper, 7, 2, ModContent.CLERK.get());
+        Villager banker = villager(helper, 8, 4, ModContent.BANKER.get());
+        Villager mayor = villager(helper, 8, 6, ModContent.MAYOR.get());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos counter = breadShopOnAStall(helper, player, clerk, banker, mayor, "Carro");
+        var near = helper.absoluteVec(new net.minecraft.world.phys.Vec3(4, 1, 0.5));
+        player.moveTo(near.x, near.y, near.z);
+        // The stall's boundary stones stand round the storeroom: clear a way to it.
+        for (BlockPos p : java.util.List.of(new BlockPos(3, 1, 1), new BlockPos(2, 1, 2), new BlockPos(3, 1, 2))) {
+            helper.setBlock(p, Blocks.AIR);
+        }
+        var entry = ShopWorld.get(level).shops().get(counter);
+        StoreroomBlockEntity room = helper.getBlockEntity(new BlockPos(2, 1, 1));
+        int before = room.countItem(Items.BREAD);
+        // The books know the storeroom (dawn reads it), and this morning's delivery, with someone watching, is the
+        // shop's but still on the mule.
+        entry.shop.stock("minecraft:bread", before - entry.shop.stockOf("minecraft:bread"));
+        entry.shop.stock("minecraft:bread", 10);
+        entry.onCart.put("minecraft:bread", 10);
+        io.github.marcbalastegui.busybusiness.world.Carters.startDistances = new int[] {5}; // the floor is 9 by 9
+        boolean[] seen = {false, false};
+        java.util.List<String> phases = new java.util.ArrayList<>();
+        helper.onEachTick(() -> {
+            if (io.github.marcbalastegui.busybusiness.world.Carters.onTheWay(counter)) seen[0] = true;
+            String phase = io.github.marcbalastegui.busybusiness.world.Carters.phase(counter);
+            if (phase != null && !phases.contains(phase)) phases.add(phase);
+            if ("UNLOADING".equals(phase)) seen[1] = true;
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(seen[0], "a carter set off: "
+                    + io.github.marcbalastegui.busybusiness.world.Carters.lastProblem + "; bounds " + sx + "x" + sz);
+            helper.assertTrue(seen[1], "he walked up to the storeroom and unloaded there: " + phases + " "
+                    + io.github.marcbalastegui.busybusiness.world.Carters.lastProblem);
+            helper.assertTrue(entry.onCart.isEmpty(), "the mule is unloaded");
+            helper.assertTrue(room.countItem(Items.BREAD) == before + 10,
+                    "the bread is in the storeroom: " + room.countItem(Items.BREAD));
+            helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Carters.onTheWay(counter), "and he has gone");
+            io.github.marcbalastegui.busybusiness.world.Carters.startDistances = new int[] {18, 12, 8, 5};
+        });
+    }
+
     @GameTest(template = "floor", batch = "busybusiness_6")
     public static void theDesksAreJobSites(GameTestHelper helper) {
         Block[] desks = {ModContent.AGENCY_DESK.get(), ModContent.BANK_DESK.get(), ModContent.TOWN_HALL_DESK.get()};
