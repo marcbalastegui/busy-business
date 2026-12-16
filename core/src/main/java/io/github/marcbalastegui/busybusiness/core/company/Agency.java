@@ -263,7 +263,7 @@ public final class Agency {
         if (suppliers == null) throw new IllegalStateException("No suppliers in this village");
         return submit(c, Paper.Kind.CONTRACT, today,
                 () -> commission(Math.round(dailyUnits * 7 * suppliers.wholesalePrice(goodId)
-                        * tuning.contractCommissionRate())),
+                        * tuning.contractCommissionRate() * suppliers.commissionFactor(producer))),
                 () -> 0L,
                 () -> suppliers.sign(c.id(), shop, producer, goodId, dailyUnits, weeks, dayOf(c)),
                 List.of(weeks, (int) Math.round(dailyUnits * 100)),

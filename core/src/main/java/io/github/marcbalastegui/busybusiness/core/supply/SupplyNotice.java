@@ -33,6 +33,16 @@ public record SupplyNotice(int day, Kind kind, UUID contract, long amount) {
         /** There was no room in the storeroom: these units were not delivered, nor charged (amount: units). */
         NO_ROOM,
         /** The producer died, left or changed trade: the contract ends without cost. */
-        PRODUCER_GONE
+        PRODUCER_GONE,
+        /** A producer company could only make part of it today (amount: units missed). */
+        DELIVERY_SHORT,
+        /** The buyer did not take the weekly minimum of a producer company: the rest is charged (amount: cents). */
+        MINIMUM_CHARGED,
+        /** A producer company announces a breakdown (amount: days until it starts). */
+        BREAKDOWN_AHEAD,
+        /** The breakdown starts: no deliveries (amount: days it lasts). */
+        BREAKDOWN,
+        /** The breakdown is over. */
+        BREAKDOWN_OVER
     }
 }

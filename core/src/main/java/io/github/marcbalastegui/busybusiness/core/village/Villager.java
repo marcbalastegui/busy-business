@@ -12,6 +12,7 @@ import java.util.UUID;
 /**
  * A villager with their own purse (DESIGN.md 4.1): they earn from their trade and spend in the shops.
  * What they keep at home ("pantry") is what makes the market saturate: someone with a full pantry does not buy.
+ * Food is kept in meals, under the bread's id, whatever they ate (DESIGN.md 5).
  */
 public final class Villager {
     private final UUID id;
@@ -116,8 +117,8 @@ public final class Villager {
         purse -= cents;
     }
 
-    void receive(String goodId, int units) {
-        pantry.merge(goodId, (double) units, Double::sum);
+    void receive(String goodId, double units) {
+        pantry.merge(goodId, units, Double::sum);
     }
 
     /** Uses up one day of every need. */

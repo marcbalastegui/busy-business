@@ -13,6 +13,7 @@ public final class Catalog {
     private final Map<String, Good> goods = new LinkedHashMap<>();
     private final Map<String, Profession> professions = new LinkedHashMap<>();
     private final List<Production> productions = new ArrayList<>();
+    private final List<ProducerType> producerTypes = new ArrayList<>();
 
     public Catalog addGood(Good good) {
         goods.put(good.id(), good);
@@ -44,6 +45,36 @@ public final class Catalog {
         return productions.stream()
                 .filter(p -> p.professionId().equals(professionId) && p.goodId().equals(goodId))
                 .mapToDouble(Production::unitsPerDay).sum();
+    }
+
+    /** Declares a kind of producer company (its profession and goods must already be in the catalogue). */
+    public Catalog addProducerType(ProducerType type) {
+        if (!professions.containsKey(type.professionId())) {
+            throw new IllegalArgumentException("Unknown profession " + type.professionId());
+        }
+        type.outputs().forEach(o -> good(o.goodId()));
+        if (type.input() != null) good(type.input().goodId());
+        producerTypes.add(type);
+        return this;
+    }
+
+    public List<ProducerType> producerTypes() {
+        return Collections.unmodifiableList(producerTypes);
+    }
+
+    public Optional<ProducerType> producerType(String id) {
+        return producerTypes.stream().filter(t -> t.id().equals(id)).findFirst();
+    }
+
+    /** Whether someone of this profession makes this good, on their own or in a producer company. */
+    public boolean makes(String professionId, String goodId) {
+        return production(professionId, goodId) > 0 || producerTypes.stream()
+                .anyMatch(t -> t.professionId().equals(professionId) && t.output(goodId).isPresent());
+    }
+
+    /** Everything that can be eaten, in catalogue order. */
+    public List<Good> foods() {
+        return goods.values().stream().filter(g -> g.meals() > 0).toList();
     }
 
     public List<Production> productions() {

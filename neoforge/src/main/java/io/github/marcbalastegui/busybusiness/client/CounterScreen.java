@@ -302,7 +302,7 @@ public final class CounterScreen extends Screen {
 
     private static int noteColour(String kind) {
         return switch (kind) {
-            case "delivered", "resumed" -> OfficeUi.MONEY_IN;
+            case "delivered", "resumed", "breakdown_over" -> OfficeUi.MONEY_IN;
             case "billed", "ended" -> OfficeUi.LABEL;
             default -> OfficeUi.MONEY_OUT;
         };

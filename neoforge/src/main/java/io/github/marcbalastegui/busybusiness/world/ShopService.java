@@ -852,7 +852,10 @@ public final class ShopService {
                 .filter(s -> v.bell.equals(s.bell) && s.shop != null).toList();
         // Villagers are only counted when their village is in view: far away, nobody would be seen, and after a
         // few days everyone would be taken for dead.
-        if (loaded(level, v.bell)) countVillagers(level, v);
+        if (loaded(level, v.bell)) {
+            countVillagers(level, v);
+            ProducerBuildings.openCompanies(level, v, today(v));
+        }
         for (ShopWorld.ShopEntry s : shops) {
             if (loaded(level, s.counter)) {
                 if (s.storeroomsBehind) writeStorerooms(level, world, s); // the books are ahead: they go in

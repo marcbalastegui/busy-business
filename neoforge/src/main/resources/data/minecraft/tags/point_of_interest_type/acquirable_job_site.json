@@ -3,6 +3,10 @@
   "values": [
     "busybusiness:agency_desk",
     "busybusiness:bank_desk",
-    "busybusiness:town_hall_desk"
+    "busybusiness:town_hall_desk",
+    "busybusiness:farm_station",
+    "busybusiness:bakery_station",
+    "busybusiness:quarry_station",
+    "busybusiness:forge_station"
   ]
 }

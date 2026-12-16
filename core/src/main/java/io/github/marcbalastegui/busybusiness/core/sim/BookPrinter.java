@@ -16,10 +16,13 @@ import java.util.Map;
 final class BookPrinter {
     private BookPrinter() {}
 
-    private static final Map<String, String> GOODS = Map.of(
-            "minecraft:bread", "pan", "minecraft:wheat_seeds", "semillas", "minecraft:iron_hoe", "azadas",
-            "minecraft:shears", "tijeras", "minecraft:coal", "carbón", "minecraft:iron_ingot", "hierro",
-            "minecraft:paper", "papel", "minecraft:ink_sac", "tinta");
+    private static final Map<String, String> GOODS = Map.ofEntries(
+            Map.entry("minecraft:bread", "pan"), Map.entry("minecraft:wheat_seeds", "semillas"),
+            Map.entry("minecraft:iron_hoe", "azadas"), Map.entry("minecraft:shears", "tijeras"),
+            Map.entry("minecraft:coal", "carbón"), Map.entry("minecraft:iron_ingot", "hierro"),
+            Map.entry("minecraft:paper", "papel"), Map.entry("minecraft:ink_sac", "tinta"),
+            Map.entry("minecraft:carrot", "zanahorias"), Map.entry("minecraft:potato", "patatas"),
+            Map.entry("minecraft:wheat", "trigo"), Map.entry("minecraft:cobblestone", "piedra"));
 
     private static final Map<String, String> PROFESSIONS = Map.of(
             "minecraft:farmer", "granjero", "minecraft:toolsmith", "herrero", "minecraft:armorer", "armero",
@@ -90,6 +93,11 @@ final class BookPrinter {
             case "book.notice.supply.rescinded_unpaid" -> "Proveedor: rescinde el contrato por impago";
             case "book.notice.supply.register_cleared" -> "Proveedor: fuera del registro de morosos";
             case "book.notice.supply.ended" -> "Proveedor: contrato terminado";
+            case "book.notice.supply.breakdown_ahead" -> "Proveedor: avería dentro de " + a.get(0) + " días";
+            case "book.notice.supply.breakdown" -> "Proveedor: avería, " + a.get(0) + " días sin entregas";
+            case "book.notice.supply.breakdown_over" -> "Proveedor: avería arreglada";
+            case "book.notice.supply.minimum_charged" -> "Proveedor: cobra el mínimo semanal, "
+                    + Money.format(Long.parseLong(a.get(0))) + " de más";
             default -> c.toString();
         };
     }

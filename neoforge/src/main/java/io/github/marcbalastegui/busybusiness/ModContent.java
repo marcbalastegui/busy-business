@@ -2,6 +2,7 @@ package io.github.marcbalastegui.busybusiness;
 
 import com.google.common.collect.ImmutableSet;
 import io.github.marcbalastegui.busybusiness.block.BoundaryStoneBlock;
+import io.github.marcbalastegui.busybusiness.block.StationBlock;
 import io.github.marcbalastegui.busybusiness.block.WorkDeskBlock;
 import io.github.marcbalastegui.busybusiness.item.BankbookItem;
 import io.github.marcbalastegui.busybusiness.item.PaperItem;
@@ -89,6 +90,52 @@ public final class ModContent {
                     poi -> poi.is(TOWN_HALL_DESK_POI.getKey()), ImmutableSet.of(), ImmutableSet.of(),
                     SoundEvents.VILLAGER_WORK_CARTOGRAPHER));
 
+    // The producers' work blocks and trades (DESIGN.md 5). Their workers come with the buildings, with the trade for
+    // good; a jobless villager takes a free one, as with any work block.
+
+    public static final DeferredBlock<StationBlock> FARM_STATION = BLOCKS.register("farm_station",
+            () -> new StationBlock("farm", BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS)));
+    public static final DeferredHolder<PoiType, PoiType> FARM_STATION_POI = stationPoi("farm_station", FARM_STATION);
+    public static final DeferredHolder<VillagerProfession, VillagerProfession> FARM_HAND =
+            stationTrade("farm_hand", FARM_STATION_POI, SoundEvents.VILLAGER_WORK_FARMER);
+
+    public static final DeferredBlock<StationBlock> BAKERY_STATION = BLOCKS.register("bakery_station",
+            () -> new StationBlock("bakery", BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS)));
+    public static final DeferredHolder<PoiType, PoiType> BAKERY_STATION_POI = stationPoi("bakery_station", BAKERY_STATION);
+    public static final DeferredHolder<VillagerProfession, VillagerProfession> BAKER =
+            stationTrade("baker", BAKERY_STATION_POI, SoundEvents.VILLAGER_WORK_BUTCHER);
+
+    public static final DeferredBlock<StationBlock> QUARRY_STATION = BLOCKS.register("quarry_station",
+            () -> new StationBlock("quarry", BlockBehaviour.Properties.ofFullCopy(Blocks.SPRUCE_PLANKS)));
+    public static final DeferredHolder<PoiType, PoiType> QUARRY_STATION_POI = stationPoi("quarry_station", QUARRY_STATION);
+    public static final DeferredHolder<VillagerProfession, VillagerProfession> QUARRYMAN =
+            stationTrade("quarryman", QUARRY_STATION_POI, SoundEvents.VILLAGER_WORK_MASON);
+
+    public static final DeferredBlock<StationBlock> FORGE_STATION = BLOCKS.register("forge_station",
+            () -> new StationBlock("forge", BlockBehaviour.Properties.ofFullCopy(Blocks.DARK_OAK_PLANKS)));
+    public static final DeferredHolder<PoiType, PoiType> FORGE_STATION_POI = stationPoi("forge_station", FORGE_STATION);
+    public static final DeferredHolder<VillagerProfession, VillagerProfession> FOUNDRY_HAND =
+            stationTrade("foundry_hand", FORGE_STATION_POI, SoundEvents.VILLAGER_WORK_TOOLSMITH);
+
+    private static DeferredHolder<PoiType, PoiType> stationPoi(String name, DeferredBlock<StationBlock> block) {
+        return POI_TYPES.register(name,
+                () -> new PoiType(ImmutableSet.copyOf(block.get().getStateDefinition().getPossibleStates()), 1, 1));
+    }
+
+    private static DeferredHolder<VillagerProfession, VillagerProfession> stationTrade(String name,
+            DeferredHolder<PoiType, PoiType> station, net.minecraft.sounds.SoundEvent sound) {
+        return PROFESSIONS.register(name, () -> new VillagerProfession(name, poi -> poi.is(station.getKey()),
+                poi -> poi.is(station.getKey()), ImmutableSet.of(), ImmutableSet.of(), sound));
+    }
+
+    private static final DeferredRegister<net.minecraft.world.level.levelgen.structure.pools.StructurePoolElementType<?>>
+            PIECES = DeferredRegister.create(Registries.STRUCTURE_POOL_ELEMENT, BusyBusiness.MOD_ID);
+    /** A village building dug into the ground (the quarry). */
+    public static final DeferredHolder<net.minecraft.world.level.levelgen.structure.pools.StructurePoolElementType<?>,
+            net.minecraft.world.level.levelgen.structure.pools.StructurePoolElementType<
+                    io.github.marcbalastegui.busybusiness.world.SunkPoolElement>> SUNK_PIECE = PIECES.register("sunk",
+            () -> () -> io.github.marcbalastegui.busybusiness.world.SunkPoolElement.CODEC);
+
     /** A boundary stone, one at each corner of the land to buy (DESIGN.md 4.7). */
     public static final DeferredBlock<BoundaryStoneBlock> BOUNDARY_STONE = BLOCKS.register("boundary_stone",
             () -> new BoundaryStoneBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.STONE).noOcclusion()));
@@ -128,6 +175,10 @@ public final class ModContent {
         ITEMS.registerSimpleBlockItem(AGENCY_DESK);
         ITEMS.registerSimpleBlockItem(BANK_DESK);
         ITEMS.registerSimpleBlockItem(TOWN_HALL_DESK);
+        ITEMS.registerSimpleBlockItem(FARM_STATION);
+        ITEMS.registerSimpleBlockItem(BAKERY_STATION);
+        ITEMS.registerSimpleBlockItem(QUARRY_STATION);
+        ITEMS.registerSimpleBlockItem(FORGE_STATION);
         ITEMS.registerSimpleBlockItem(BOUNDARY_STONE);
         ITEMS.registerSimpleBlockItem(COUNTER);
         ITEMS.registerSimpleBlockItem(STOREROOM);
@@ -146,6 +197,7 @@ public final class ModContent {
         POI_TYPES.register(modBus);
         PROFESSIONS.register(modBus);
         MENUS.register(modBus);
+        PIECES.register(modBus);
         modBus.addListener(ModContent::addToCreativeTab);
     }
 
@@ -154,6 +206,10 @@ public final class ModContent {
             event.accept(AGENCY_DESK);
             event.accept(BANK_DESK);
             event.accept(TOWN_HALL_DESK);
+            event.accept(FARM_STATION);
+            event.accept(BAKERY_STATION);
+            event.accept(QUARRY_STATION);
+            event.accept(FORGE_STATION);
             event.accept(BOUNDARY_STONE);
             event.accept(COUNTER);
             event.accept(STOREROOM);

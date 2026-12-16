@@ -16,5 +16,6 @@ public record SupplyState(List<ContractState> contracts, Map<String, Double> rel
     public record ContractState(UUID id, UUID buyer, UUID shop, UUID producer, String goodId, double dailyUnits,
                                 double buildUp, int startDay, int endDay, String status, boolean noticeGiven,
                                 long accruedValue, long accruedIndemnity, int delivered, double missed,
-                                List<UUID> bills, List<UUID> paidToProducer) {}
+                                List<UUID> bills, List<UUID> paidToProducer,
+                                double periodServed, double periodRefused) {}
 }

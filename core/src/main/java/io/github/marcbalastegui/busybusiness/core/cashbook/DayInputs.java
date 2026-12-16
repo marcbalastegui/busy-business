@@ -115,6 +115,9 @@ public record DayInputs(int day, List<ShopDay> shops, List<PassbookEntry> passbo
             } else if (n.kind() == SupplyNotice.Kind.DELIVERY_MISSED) {
                 units.computeIfAbsent(good, g -> new int[1]);
                 missed.merge(good, c.get().dailyUnits(), Double::sum);
+            } else if (n.kind() == SupplyNotice.Kind.DELIVERY_SHORT) {
+                units.computeIfAbsent(good, g -> new int[1]);
+                missed.merge(good, (double) n.amount(), Double::sum);
             }
         }
         List<ShopSection.Received> out = new ArrayList<>();

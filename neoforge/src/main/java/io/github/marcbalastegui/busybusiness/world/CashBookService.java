@@ -195,7 +195,9 @@ public final class CashBookService {
                     : n.key().contains("sector") || n.key().contains("licence")
                     ? Component.translatable("busybusiness.sector." + d) : Component.literal(args.get(0));
         }
-        return Component.translatable("busybusiness." + n.key(), money(amount), detail);
+        // A breakdown's number is days, not money.
+        Object shown = n.key().contains(".breakdown") ? amount : money(amount);
+        return Component.translatable("busybusiness." + n.key(), shown, detail);
     }
 
     static CashBookPayload.Page week(WeekSummary w) {

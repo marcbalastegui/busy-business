@@ -193,7 +193,8 @@ public final class SupplyService {
             if (c.isEmpty()) continue;
             ShopWorld.ShopEntry s = byShop.get(c.get().shop());
             if (s == null) continue;
-            Object amount = n.kind() == SupplyNotice.Kind.BILLED ? Money.format(n.amount()) : n.amount();
+            Object amount = n.kind() == SupplyNotice.Kind.BILLED || n.kind() == SupplyNotice.Kind.MINIMUM_CHARGED
+                    ? Money.format(n.amount()) : n.amount();
             String kind = n.kind().name().toLowerCase(Locale.ROOT);
             Component full = Component.translatable("busybusiness.supply.note." + kind,
                     n.day(), amount, PageData.goodName(c.get().goodId()), trade(v, c.get().producer()));

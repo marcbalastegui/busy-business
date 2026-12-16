@@ -15,7 +15,10 @@ import io.github.marcbalastegui.busybusiness.core.village.Village;
 import io.github.marcbalastegui.busybusiness.core.save.BankState;
 import io.github.marcbalastegui.busybusiness.core.save.PendingPaperState;
 import io.github.marcbalastegui.busybusiness.core.save.RegisterState;
+import io.github.marcbalastegui.busybusiness.core.save.ProducersState;
 import io.github.marcbalastegui.busybusiness.core.save.SupplyState;
+import io.github.marcbalastegui.busybusiness.core.producer.ProducerTuning;
+import io.github.marcbalastegui.busybusiness.core.producer.Producers;
 import io.github.marcbalastegui.busybusiness.core.supply.Suppliers;
 import io.github.marcbalastegui.busybusiness.core.supply.SupplyTuning;
 import io.github.marcbalastegui.busybusiness.core.save.TownHallState;
@@ -64,6 +67,8 @@ public final class ShopWorld extends SavedData {
         public final TownHall townHall;
         /** The village's producers as suppliers (DESIGN.md 4.8). */
         public final Suppliers suppliers;
+        /** The village's producer companies, which sell through the suppliers' contracts (DESIGN.md 5). */
+        public final Producers producers;
         /** The village's employees (DESIGN.md 4.10). */
         public final Staff staff;
         /** What happened with employees between dawns (fired at the agency, a shop closed), for the books. */
@@ -86,6 +91,8 @@ public final class ShopWorld extends SavedData {
             townHall.useStallsWhereWanted(); // in the game a stall goes where the counter is
             this.suppliers = new Suppliers(village, BusyBusiness.CATALOG, bank, defaulters, square,
                     SupplyTuning.defaults());
+            this.producers = new Producers(village, BusyBusiness.CATALOG, ProducerTuning.defaults());
+            suppliers.setProducers(producers);
             this.staff = new Staff(village, bank, StaffTuning.defaults());
         }
     }
@@ -201,6 +208,7 @@ public final class ShopWorld extends SavedData {
             t.put("unseen", unseen);
             Nbt.putText(t, "bank", Nbt.json(v.bank.snapshot()));
             Nbt.putText(t, "townHall", Nbt.json(v.townHall.snapshot()));
+            Nbt.putText(t, "producers", Nbt.json(v.producers.snapshot()));
             Nbt.putText(t, "supply", Nbt.json(v.suppliers.snapshot()));
             Nbt.putText(t, "staff", Nbt.json(v.staff.snapshot()));
             if (v.agency != null) {
@@ -290,6 +298,10 @@ public final class ShopWorld extends SavedData {
             // The bank first: the town hall and the companies find their bills in it.
             if (t.contains("bank")) v.bank.restore(Nbt.json(Nbt.getText(t, "bank"), BankState.class));
             if (t.contains("townHall")) savedTownHalls.put(bell, Nbt.getText(t, "townHall"));
+            // The companies before their contracts, which name them.
+            if (t.contains("producers")) {
+                v.producers.restore(Nbt.json(Nbt.getText(t, "producers"), ProducersState.class));
+            }
             if (t.contains("supply")) savedSupply.put(bell, Nbt.getText(t, "supply"));
             if (t.contains("staff")) savedStaff.put(bell, Nbt.getText(t, "staff"));
             if (t.hasUUID("clerk")) v.clerk = t.getUUID("clerk");

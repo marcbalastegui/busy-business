@@ -13,7 +13,7 @@ import java.util.function.Function;
 import io.github.marcbalastegui.busybusiness.core.save.SupplyState;
 
 /**
- * A supply contract on sealed paper (DESIGN.md 4.8): one producer, one good, a daily quantity, a term.
+ * A supply contract on sealed paper (DESIGN.md 4.8): one producer (villager or company), one good, a daily quantity, a term.
  * Market price only, delivered every morning to the shop's storeroom, billed weekly by direct debit.
  * The daily quantity may have decimals (0.5 hoes a day): the producer builds it up and delivers each
  * whole unit as soon as it is complete (one hoe every two days).
@@ -40,6 +40,9 @@ public final class SupplyContract {
     private long accruedIndemnity;
     private int delivered;
     private double missed;
+    /** Units since the last bill: delivered or lost through the producer's fault, and lost through the buyer's. */
+    private double periodServed;
+    private double periodRefused;
     private final List<Bill> bills = new ArrayList<>();
     private final List<Bill> paidToProducer = new ArrayList<>();
 
@@ -58,7 +61,7 @@ public final class SupplyContract {
     public UUID id() { return id; }
     public UUID buyer() { return buyer; }
     public Shop shop() { return shop; }
-    /** The producer villager's id. */
+    /** The id of the producer villager, or of the producer company (DESIGN.md 5). */
     public UUID producer() { return producer; }
     public String goodId() { return goodId; }
     public double dailyUnits() { return dailyUnits; }
@@ -85,8 +88,11 @@ public final class SupplyContract {
     }
 
     /** A day of work: adds the daily quantity and returns the whole units ready to deliver. */
-    int produceDay() {
-        buildUp += dailyUnits;
+    int produceDay() { return produceDay(1); }
+
+    /** A day on which the producer could only make this share (0..1) of the daily quantity. */
+    int produceDay(double share) {
+        buildUp += dailyUnits * share;
         int whole = (int) Math.floor(buildUp + 1e-9);
         buildUp -= whole;
         return whole;
@@ -94,11 +100,13 @@ public final class SupplyContract {
 
     void recordDelivery(int units, long value) {
         delivered += units;
+        periodServed += units;
         accruedValue += value;
     }
 
     void recordMissed(double units, long indemnity) {
         missed += units;
+        periodServed += units;
         accruedIndemnity += indemnity;
     }
 
@@ -107,8 +115,16 @@ public final class SupplyContract {
         long due = Math.max(0, accruedValue - accruedIndemnity);
         accruedValue = 0;
         accruedIndemnity = 0;
+        periodServed = 0;
+        periodRefused = 0;
         return due;
     }
+
+    /** Units the buyer had no room for, or that stopped because they had not paid. */
+    void recordRefused(double units) { periodRefused += units; }
+
+    double periodServed() { return periodServed; }
+    double periodRefused() { return periodRefused; }
 
     void addBill(Bill bill) { bills.add(bill); }
 
@@ -117,7 +133,8 @@ public final class SupplyContract {
     SupplyState.ContractState snapshot() {
         return new SupplyState.ContractState(id, buyer, shop.id(), producer, goodId, dailyUnits, buildUp, startDay,
                 endDay, status.name(), noticeGiven, accruedValue, accruedIndemnity, delivered, missed,
-                bills.stream().map(Bill::id).toList(), paidToProducer.stream().map(Bill::id).toList());
+                bills.stream().map(Bill::id).toList(), paidToProducer.stream().map(Bill::id).toList(),
+                periodServed, periodRefused);
     }
 
     static SupplyContract restore(SupplyState.ContractState s, Shop shop, Function<UUID, Optional<Bill>> bill) {
@@ -130,6 +147,8 @@ public final class SupplyContract {
         c.accruedIndemnity = s.accruedIndemnity();
         c.delivered = s.delivered();
         c.missed = s.missed();
+        c.periodServed = s.periodServed();
+        c.periodRefused = s.periodRefused();
         s.bills().forEach(id -> bill.apply(id).ifPresent(c.bills::add));
         s.paidToProducer().forEach(id -> bill.apply(id).ifPresent(c.paidToProducer::add));
         return c;

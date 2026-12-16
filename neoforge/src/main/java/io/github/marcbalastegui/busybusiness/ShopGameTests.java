@@ -7,6 +7,7 @@ import io.github.marcbalastegui.busybusiness.core.staff.Employee;
 import io.github.marcbalastegui.busybusiness.core.staff.Role;
 import io.github.marcbalastegui.busybusiness.world.AgencyService;
 import io.github.marcbalastegui.busybusiness.world.BankService;
+import io.github.marcbalastegui.busybusiness.world.ProducerBuildings;
 import io.github.marcbalastegui.busybusiness.world.ShopService;
 import io.github.marcbalastegui.busybusiness.world.ShopWorld;
 import io.github.marcbalastegui.busybusiness.world.StaffService;
@@ -284,7 +285,7 @@ public final class ShopGameTests {
                 "3 loaves in the storeroom, not " + room.getItem(0));
         helper.assertTrue(!world.shops().get(counter).supplyNotes.isEmpty(), "the counter tells what came");
 
-        for (int i = 0; i < room.getContainerSize(); i++) room.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+        for (int i = 0; i < room.getContainerSize(); i++) room.setItem(i, new ItemStack(Items.DIRT, 64));
         int before = contract.delivered();
         ShopService.liveDays(level, world, v, 1, 0.0);
         helper.assertTrue(contract.delivered() == before, "a full storeroom takes nothing in");
@@ -527,7 +528,7 @@ public final class ShopGameTests {
         BlockPos counter = breadShopOnAStall(helper, player, clerk, banker, mayor, "Lejos");
         StoreroomBlockEntity room = helper.getBlockEntity(new BlockPos(2, 1, 1));
         room.setItem(0, new ItemStack(Items.BREAD, 20));
-        room.setItem(5, new ItemStack(Items.COBBLESTONE, 64)); // not a good: it keeps its slot
+        room.setItem(5, new ItemStack(Items.DIRT, 64)); // not a good: it keeps its slot
         player.getInventory().add(new ItemStack(Items.EMERALD, 30));
         helper.assertTrue(BankService.deposit(level, banker, player, 30).ok(), "money in");
         helper.assertTrue(StaffService.hire(level, clerk, player, "shop_assistant", worker.getUUID().toString(), counter)
@@ -560,7 +561,7 @@ public final class ShopGameTests {
                 + countBread(room) + " instead of " + books);
         helper.assertTrue(entry.shop.stockOf("minecraft:bread") == books, "and what was sold does not come back");
         helper.assertTrue(!entry.storeroomsBehind, "up to date");
-        helper.assertTrue(room.getItem(5).is(Items.COBBLESTONE), "other things stay");
+        helper.assertTrue(room.getItem(5).is(Items.DIRT), "other things stay");
         helper.succeed();
     }
 
@@ -615,6 +616,19 @@ public final class ShopGameTests {
                 .map(p -> (net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece) p).toList();
     }
 
+    /** The producers' buildings of a village, by type. */
+    private static java.util.Map<String, net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece> producers(
+            net.minecraft.world.level.levelgen.structure.StructureStart start, GameTestHelper helper) {
+        java.util.Map<String, net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece> out =
+                new java.util.TreeMap<>();
+        for (var p : start.getPieces()) {
+            if (!(p instanceof net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece pe)) continue;
+            String type = ProducerBuildings.typeOf(pe.getElement());
+            if (type != null) helper.assertTrue(out.put(type, pe) == null, "never two of the same producer: " + type);
+        }
+        return out;
+    }
+
     @GameTest(template = "floor", batch = "busybusiness_13")
     public static void everyVillageHasOneOffice(GameTestHelper helper) {
         var level = helper.getLevel();
@@ -625,6 +639,8 @@ public final class ShopGameTests {
                 net.minecraft.world.level.levelgen.structure.BuiltinStructures.VILLAGE_SNOWY);
         int villages = 0;
         int withOffice = 0;
+        int withProducer = 0;
+        java.util.Set<String> kinds = new java.util.TreeSet<>();
         int abandoned = 0;
         StringBuilder missing = new StringBuilder();
         for (int t = 0; t < types.size(); t++) {
@@ -641,9 +657,16 @@ public final class ShopGameTests {
                 if (zombie) {
                     abandoned++;
                     helper.assertTrue(n == 0, "no office in an abandoned village");
+                    helper.assertTrue(producers(start, helper).isEmpty(), "no producers in an abandoned village");
                     continue;
                 }
                 villages++;
+                var made = producers(start, helper).keySet();
+                helper.assertTrue(made.size() <= 2, "two producers at most: " + made);
+                int people = ProducerBuildings.adults(start.getPieces());
+                helper.assertTrue(made.isEmpty() || people >= 12, "only big villages have producers: " + people);
+                if (!made.isEmpty()) withProducer++;
+                kinds.addAll(made);
                 if (n == 1) withOffice++;
                 else missing.append(' ').append(types.get(t).location().getPath()).append(chunk);
             }
@@ -651,6 +674,9 @@ public final class ShopGameTests {
         helper.assertTrue(villages + abandoned >= 90, "the villages were worked out: " + (villages + abandoned));
         helper.assertTrue(withOffice == villages,
                 withOffice + " of " + villages + " villages have an office; without:" + missing);
+        helper.assertTrue(withProducer >= villages / 10 && withProducer <= villages / 2,
+                withProducer + " of " + villages + " villages have a producer");
+        helper.assertTrue(kinds.size() == 4, "the four producers come up: " + kinds);
         helper.succeed();
     }
 
@@ -685,6 +711,134 @@ public final class ShopGameTests {
                 ModContent.MAYOR.get())), "a clerk, a banker and a mayor inside: " + trades);
         inside.forEach(v -> v.discard()); // the test world is kept: no villagers left behind
         helper.succeed();
+    }
+
+    /**
+     * Builds a producer as the world would, with the rest of its village around it: every block is where the plan
+     * says, nothing would fall or come loose when touched, its people are inside, and the village's books open the
+     * company and save it.
+     */
+    private static void producerComesWithItsPeople(GameTestHelper helper, String type, int people) {
+        var level = helper.getLevel();
+        net.minecraft.world.level.levelgen.structure.StructureStart start = null;
+        net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece piece = null;
+        for (int i = 0; i < 400 && piece == null; i++) {
+            start = village(level, net.minecraft.world.level.levelgen.structure.BuiltinStructures.VILLAGE_SNOWY,
+                    new net.minecraft.world.level.ChunkPos(5000 + i * 23, 5000));
+            if (start.isValid()) piece = producers(start, helper).get(type);
+        }
+        helper.assertTrue(piece != null, "a village with a " + type);
+        var box = piece.getBoundingBox();
+        var generator = level.getChunkSource().getGenerator();
+        var village = start;
+        var around = net.minecraft.world.phys.AABB.of(box).inflate(40);
+        net.minecraft.world.level.ChunkPos.rangeClosed(
+                new net.minecraft.world.level.ChunkPos(box.minX() >> 4, box.minZ() >> 4),
+                new net.minecraft.world.level.ChunkPos(box.maxX() >> 4, box.maxZ() >> 4)).forEach(cp -> {
+            level.getChunk(cp.x, cp.z);
+            level.getEntitiesOfClass(Villager.class, around).forEach(v -> v.discard()); // of an earlier run
+        });
+        net.minecraft.world.level.ChunkPos.rangeClosed(
+                new net.minecraft.world.level.ChunkPos(box.minX() >> 4, box.minZ() >> 4),
+                new net.minecraft.world.level.ChunkPos(box.maxX() >> 4, box.maxZ() >> 4)).forEach(cp ->
+            village.placeInChunk(level, level.structureManager(), generator, level.getRandom(),
+                    new net.minecraft.world.level.levelgen.structure.BoundingBox(cp.getMinBlockX(),
+                            level.getMinBuildHeight(), cp.getMinBlockZ(), cp.getMaxBlockX(), level.getMaxBuildHeight(),
+                            cp.getMaxBlockZ()), cp));
+
+        // The plan against the world.
+        var template = level.getStructureManager().getOrCreate(net.minecraft.resources.ResourceLocation
+                .fromNamespaceAndPath(BusyBusiness.MOD_ID, "village/" + type));
+        var turned = new net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings()
+                .setRotation(piece.getRotation());
+        BlockPos corner = piece.getPosition().below("quarry".equals(type) ? 2 : 0);
+        java.util.List<String> wrong = new java.util.ArrayList<>();
+        int planned = 0;
+        for (Block b : net.minecraft.core.registries.BuiltInRegistries.BLOCK) {
+            if (b == Blocks.JIGSAW) continue;
+            for (var info : template.filterBlocks(corner, turned, b, true)) {
+                planned++;
+                var there = level.getBlockState(info.pos());
+                if (there != info.state()) wrong.add(info.pos().subtract(corner).toShortString() + " " + there + " not " + info.state());
+                else if (!there.isAir() && Block.updateFromNeighbourShapes(there, level, info.pos()) != there) {
+                    wrong.add(info.pos().subtract(corner).toShortString() + " loose: " + there + " -> "
+                            + Block.updateFromNeighbourShapes(there, level, info.pos()));
+                }
+                if (PoiTypes.forState(there).filter(x -> x.is(PoiTypeTags.ACQUIRABLE_JOB_SITE)).isPresent()
+                        && !(there.getBlock() instanceof io.github.marcbalastegui.busybusiness.block.StationBlock)) {
+                    wrong.add("another trade's work block: " + there);
+                }
+            }
+        }
+        helper.assertTrue(planned > 600, "the plan was read: " + planned);
+        helper.assertTrue(wrong.isEmpty(), type + ", " + wrong.size() + " wrong: " + wrong);
+
+        // Its people, with the trade for good.
+        String trade = BusyBusiness.CATALOG.producerType(type).orElseThrow().professionId();
+        var workers = level.getEntitiesOfClass(Villager.class, net.minecraft.world.phys.AABB.of(box)).stream()
+                .filter(v -> net.minecraft.core.registries.BuiltInRegistries.VILLAGER_PROFESSION.getKey(
+                        v.getVillagerData().getProfession()).toString().equals(trade)).toList();
+        helper.assertTrue(workers.size() == people, people + " workers inside: " + workers.size());
+        helper.assertTrue(workers.stream().allMatch(v -> v.getVillagerXp() > 0), "their trade stays");
+
+        // The village is written down with the world, read back and still knows its producer.
+        var context = net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext.fromLevel(level);
+        var read = net.minecraft.world.level.levelgen.structure.StructureStart.loadStaticStart(context,
+                start.createTag(context, start.getChunkPos()), level.getSeed());
+        helper.assertTrue(read != null && producers(read, helper).containsKey(type), "the building is saved as what it is");
+
+        // With the bell of that village in view, the books open the company.
+        BlockPos bell = new BlockPos(box.minX(), box.maxY() + 3, box.minZ());
+        ShopWorld world = ShopWorld.get(level);
+        world.forgetVillage(bell);
+        level.setBlockAndUpdate(bell, Blocks.BELL.defaultBlockState());
+        level.getChunk(start.getChunkPos().x, start.getChunkPos().z).setStartForStructure(start.getStructure(), read);
+        level.getChunk(bell).addReferenceForStructure(start.getStructure(), start.getChunkPos().toLong());
+        Villager clerk = EntityType.VILLAGER.create(level);
+        clerk.setVillagerData(clerk.getVillagerData().setProfession(ModContent.CLERK.get()));
+        clerk.moveTo(bell.getX() + 0.5, bell.getY() + 1, bell.getZ() + 0.5);
+        level.addFreshEntity(clerk);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        var signed = AgencyService.register(level, clerk, player.getUUID(), name("Vecina"), "food");
+        helper.assertTrue(signed.ok(), "company: " + signed);
+        var v = world.villages().get(bell);
+        helper.assertTrue(v != null, "the village of that bell");
+        helper.assertTrue(v.producers.companies().isEmpty(), "not known before the first dawn");
+        ShopService.liveDays(level, world, v, 1, null);
+        var company = v.producers.ofType(type).orElse(null);
+        helper.assertTrue(company != null, "the company is open");
+        helper.assertTrue(v.producers.workers(company).size() == people, "with its workers in the books");
+        String good = company.type().outputs().get(0).goodId();
+        helper.assertTrue(v.suppliers.freeCapacity(company.id(), good) > 0, "it has " + good + " to sell");
+        ShopService.liveDays(level, world, v, 2, null);
+        helper.assertTrue(v.producers.ofType(type).orElseThrow() == company, "opened only once");
+        ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+        var again = back.villages().get(bell).producers.ofType(type).orElseThrow();
+        helper.assertTrue(again.id().equals(company.id()) && again.nameIndex() == company.nameIndex(), "saved with the world");
+
+        level.getEntitiesOfClass(Villager.class, around).forEach(x -> x.discard());
+        world.forgetVillage(bell);
+        helper.succeed();
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_19")
+    public static void theFarmComesWithItsPeople(GameTestHelper helper) {
+        producerComesWithItsPeople(helper, "farm", 3);
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_20")
+    public static void theBakeryComesWithItsPeople(GameTestHelper helper) {
+        producerComesWithItsPeople(helper, "bakery", 2);
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_21")
+    public static void theQuarryComesWithItsPeople(GameTestHelper helper) {
+        producerComesWithItsPeople(helper, "quarry", 3);
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_22")
+    public static void theForgeComesWithItsPeople(GameTestHelper helper) {
+        producerComesWithItsPeople(helper, "forge", 3);
     }
 
     private static int countBread(StoreroomBlockEntity room) {
@@ -841,8 +995,11 @@ public final class ShopGameTests {
 
     @GameTest(template = "floor", batch = "busybusiness_6")
     public static void theDesksAreJobSites(GameTestHelper helper) {
-        Block[] desks = {ModContent.AGENCY_DESK.get(), ModContent.BANK_DESK.get(), ModContent.TOWN_HALL_DESK.get()};
-        VillagerProfession[] trades = {ModContent.CLERK.get(), ModContent.BANKER.get(), ModContent.MAYOR.get()};
+        Block[] desks = {ModContent.AGENCY_DESK.get(), ModContent.BANK_DESK.get(), ModContent.TOWN_HALL_DESK.get(),
+                ModContent.FARM_STATION.get(), ModContent.BAKERY_STATION.get(), ModContent.QUARRY_STATION.get(),
+                ModContent.FORGE_STATION.get()};
+        VillagerProfession[] trades = {ModContent.CLERK.get(), ModContent.BANKER.get(), ModContent.MAYOR.get(),
+                ModContent.FARM_HAND.get(), ModContent.BAKER.get(), ModContent.QUARRYMAN.get(), ModContent.FOUNDRY_HAND.get()};
         for (int i = 0; i < desks.length; i++) {
             var poi = PoiTypes.forState(desks[i].defaultBlockState());
             helper.assertTrue(poi.isPresent(), desks[i] + " should be a point of interest");

@@ -303,6 +303,24 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
   7. **Su carretero**: un carro más grande con dos mulas.
   - **Ya están en las aldeas, en las más grandes.** Dos caminos (Marc, 15 dic): las **aldeas nuevas** pueden traerlas al generarse, y en **cualquier aldea** el ayuntamiento **funda una cuando crece**, buscando un sitio libre. "Grande" se decide por **número de aldeanos** (cifra por equilibrar).
   - **En la gestoría**, los proveedores se ven como una **lista de contactos**: los productores sueltos con su cara y las productoras con su logo y el nombre de la empresa.
+  - **Decidido por Marc el 15 dic** (al empezar a programarlas):
+    - **Edificios de 13 × 11** con su zona de carga, donde espera el carro (los de Daemon, `docs/edificios/`).
+    - **La granja interior vende trigo, zanahorias y patatas.** El trigo es la materia prima del horno industrial. Las zanahorias y las patatas pasan a ser **comida**: un aldeano come pan, zanahorias o patatas, y compiten entre sí.
+    - **La cantera es también mina: piedra, carbón y hierro.** La piedra la compra el **ayuntamiento para sus obras**; el carbón y el hierro, los herreros (hoy nadie los produce).
+    - **Orden**: 1) núcleo y simulador; 2) bloques de trabajo, oficios y edificios en las aldeas grandes; 3) contactos de la gestoría y contrato; 4) fundarlas cuando la aldea crece y el carro de dos mulas. Que el jugador tenga una, en la fase 4.
+  - **Propuestas de Claude para el núcleo (15 dic), todas las cifras provisionales.** Programadas el 16 dic con el visto bueno de Marc para empezar con ellas (`ProducerTuning` y `DefaultCatalog`):
+    - **Una de cada tipo por aldea**, con **2 a 4 trabajadores**, cada uno con su oficio nuevo (peón de granja, panadero, cantero y herrero de taller). Producen por trabajador y día: granja 16 trigo, 6 zanahorias y 6 patatas; horno 10 panes; cantera 32 piedra, 4 carbón y 1 hierro; herrería 0,5 azadas y 0,5 tijeras.
+    - **El horno gasta 3 trigos por pan** (la receta de Minecraft) y se los compra a la granja de la aldea. Sin granja o sin trigo, hace menos pan: el 30 % de lo suyo con trigo de fuera, que paga a precio entero.
+    - **Comida**: un pan vale una comida; una zanahoria o una patata, **media**. El aldeano compra lo que le salga más barato por comida; a igual precio, según el antojo del día. Zanahoria y patata: valor base 0,25 y caducan a los 8 días. Trigo 0,10 y piedra (adoquín) 0,05, de Materiales.
+    - **Tramos de precio por lo que compras a la semana**, contado en "lotes" (8 de pan, zanahorias o patatas; 16 de trigo; 64 de piedra; 4 de carbón; 1 de hierro o de herramienta): desde 4 lotes, −5 %; desde 10, −10 %; desde 16, −15 %. Cuenta lo comprado de verdad esa semana, no lo que pone el contrato. *Cambiado el 16 dic*: con lotes de 16 y tramos de 12 y 28, el mínimo de hierro era más de lo que da la cantera y los descuentos altos del pan no se alcanzaban nunca. Sin descuento, el precio es el mismo que el del productor suelto.
+    - **Mínimo semanal**: 2 lotes. Si una semana se entrega menos por culpa tuya (almacén lleno o recibo sin pagar), se cobra el mínimo igual. Si es culpa de la productora, no.
+    - **Contratarla cuesta más**: la comisión de la gestoría es el triple que la de un productor suelto.
+    - **Fiabilidad del 99 %**, pero con **averías** (plaga, horno roto, derrumbe, fragua apagada): de vez en cuando se anuncia una **3 días antes**, con un aviso en el libro de caja, y durante **3 días** no entrega (con la indemnización del contrato).
+    - **El dinero**: lo que cobra la productora se reparte entre sus trabajadores, con el impuesto de la aldea, como el de un productor suelto.
+    - **Obras con piedra**: la tesorería que pasa de la reserva compra primero piedra a la cantera, a precio de mercado, hasta lo que la cantera tenga libre. El resto se gasta como hasta ahora.
+    - **Aldea grande**: 20 aldeanos o más. Para fundar una productora hacen falta al menos 2 aldeanos sin oficio.
+    - **Al generarse la aldea, el umbral es 12 adultos** (y 16 para una segunda), sin contar a los trabajadores de la productora. *Cambiado el 16 dic tras medirlo*: las aldeas de Minecraft tienen unos 12 adultos y casi ninguna llega a 20. Así trae productora 1 de cada 4 aldeas nuevas.
+  - **El foso de la cantera va hundido** en el suelo (decidido por Marc el 16 dic).
 
 ## 6. Preguntas abiertas
 - Todas las **cifras**.

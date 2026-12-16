@@ -38,7 +38,7 @@
 - Simulador: `.\gradlew.bat :core:simulate`
 - Compilar el mod: `.\gradlew.bat :neoforge:build` (el jar sale en `neoforge/build/libs/`)
 - Abrir el juego de desarrollo: `.\gradlew.bat :neoforge:runClient`
-- Pruebas de juego sin abrir ventana: `.\gradlew.bat :neoforge:runGameTestServer`. Monta un mundo con campana, aldeanos, oficinas y tiendas y pasa días. Debe acabar con `All 15 required tests passed :)`. Si una falla, la de la panadería puede fallar también (cuenta los aldeanos que deja la otra): arregla primero la otra.
+- Pruebas de juego sin abrir ventana: `.\gradlew.bat :neoforge:runGameTestServer`. Monta un mundo con campana, aldeanos, oficinas y tiendas y pasa días. Debe acabar con `All 22 required tests passed :)`. Si una falla, la de la panadería o la de la cola pueden fallar también (estorban los aldeanos que deja la otra): arregla primero la otra.
 - Vista previa de las pantallas: `.\gradlew.bat :neoforge:runGuiPreview` (288 capturas en `neoforge/run-preview/screenshots/`).
 
 ## Entorno (comprobado el 11 dic)
@@ -165,10 +165,41 @@ Pedido por Marc el 13 dic; plan aprobado el 14 dic ("hazla así").
 - **Texturas de la guía** (Daemon): objeto, tapa y marcapáginas en tela ciruela con cantoneras de latón. Conectadas: `book_cover_guide.png.mcmeta` (nine-slice 27×27, bordes 4/4/7/7) y `GuideScreen` usa `book_cover_guide` y `tab_guide`. Capturas revisadas.
 - **Encargos de diseño** para Claude Designer: `docs/PROMPT_DISENO_PRODUCTORAS.md` (cuatro edificios, bloques de trabajo, ropa de los trabajadores, logos, lista de contactos y nombres), `docs/PROMPT_DISENO_QUIOSCO.md` (quiosco, su mesa, el aldeano viejo, las dos lupas y su interfaz) y `docs/PROMPT_DISENO_TRAMPOSOS.md` (ladrón, marcas de la lupa exclusiva y castigo a la vista). El del carretero sigue en `docs/PROMPT_TEXTURAS_GUIA.md`.
 
+## Hecho el 16 dic: las productoras en el núcleo (paso 1 de 4)
+Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: no hay edificios, oficios ni contactos.
+- `core/producer` (`Producers`, `ProducerCompany`, `ProducerTuning`) y los cuatro tipos en `DefaultCatalog`. Venden con los contratos de siempre (`Suppliers.setProducers`): tramos, mínimo semanal, comisión triple, averías anunciadas, entrega parcial si faltan trabajadores o trigo, y cierre tras 7 días sin nadie. El horno paga su trigo a la granja; lo demás se reparte entre los trabajadores.
+- **Comida**: pan, zanahorias y patatas compiten por las mismas comidas (`Village.chooseOffer`). La despensa se guarda en comidas, con la clave del pan, así que los mundos guardados valen.
+- **Obras con piedra**: la tesorería compra la piedra libre de la cantera.
+- **Guardado** (`ProducersState`) hecho en el núcleo; **falta conectarlo al mundo** en el paso 2 (`ShopWorld`).
+- Avisos nuevos con textos en es, ca y en para el mostrador y el libro de caja.
+- Pruebas: 175 del núcleo y 18 de juego, en verde. Los escenarios antiguos del simulador dan las mismas cifras.
+- **Lo que ya cambia en el juego**: zanahorias, patatas, trigo y adoquín son mercancía. Salen en la pizarra de su sector y un almacén los cuenta como género. A los aldeanos se les pueden vender zanahorias y patatas; trigo y adoquín no los compra ningún aldeano.
+
+**Lo que ha visto el simulador** (28 aldeanos, 120 días, media de 5 semillas, sin alquiler ni sueldos):
+- Pan del horno, margen 503,75; pan de los granjeros, 460,32. Sale a cuenta sin arrasar.
+- El productor suelto lo nota: la bolsa del granjero acaba en 14,50 en vez de 28,75.
+- La piedra devuelve a la aldea cerca del 85 % de lo que se va en obras.
+- Carbón y hierro de la cantera suben el margen a 740,99.
+- **Sin decidir: las averías benefician a la tienda que sube precios con la lonja** (margen 494,5 con averías y 446,4 sin ellas, 20 semillas). Con precios fijos no (441,4 y 445,3). La escasez sube la lonja, y cobrar ese precio cuenta como trato justo.
+
+## Hecho el 16 dic: los edificios de las productoras (paso 2 de 4)
+**Sin probar en el juego por Marc.** Solo salen en aldeas nuevas (las ya generadas no cambian).
+- **Cuatro bloques de trabajo y cuatro oficios** (`ModContent`, `block/StationBlock`), con los nombres en es, ca y en. Están en la pestaña creativa y no tienen receta (no está decidida).
+- **Los edificios**: `tools/producer_buildings.py` lee el diseño de Daemon (`docs/edificios/fuente/producers.py`, no se copia) y escribe `structure/village/{farm,bakery,quarry,forge}.nbt`, con un trabajador por bloque de trabajo (3; el horno, 2) y el estandarte de su gremio. Los trabajadores llevan 1 punto de experiencia para que Minecraft no les quite el oficio.
+- **Arreglos al diseño** (en el script): puerta lateral del horno y de la herrería tapada por un jarrón y un estante (movidos); farolillos del horno y la herrería colgados del aire (ahora de una viga); portillos de la cantera abiertos, porque los aldeanos no saben abrirlos.
+- **El foso hundido** (decidido por Marc) necesita una pieza propia, `world/SunkPoolElement`: las calles ocupan la capa del suelo de las parcelas y una pieza normal que baje de ahí no se coloca nunca.
+- **En qué aldeas** (`world/ProducerBuildings`, llamado desde `JigsawPlacerMixin`): una cuando ya hay 12 adultos colocados y la segunda con 16. Medido en 192 aldeas: 48 traen una (1 de cada 4) y 1 trae dos. Con 20 casi ninguna: la aldea normal tiene unos 12 adultos y la mayor de 94 tenía 21.
+- **La empresa** se abre en las cuentas de la aldea en su primer día con la campana cargada, si alguien trabaja allí. Se guarda con el mundo (`ShopWorld`, clave `producers`).
+- Para verlo: usar el bloque de trabajo dice la empresa y sus trabajadores; `/busybusiness village` también las enseña.
+- Pruebas: 175 del núcleo y 22 de juego, en verde (6 veces seguidas). Las 4 nuevas construyen cada edificio dentro de su aldea y comparan bloque a bloque.
+- Visto al medir: 2 de 192 aldeas se quedan sin casa de oficinas. Va antes que las productoras, así que no es por ellas.
+
 ## Siguiente paso
+**Productoras, paso 3**: la lista de contactos de la gestoría y el contrato con una productora (`SupplyService` solo ofrece aún aldeanos sueltos). Maqueta: `docs/gui/Contactos_GUI.png`.
+
 Orden de Marc (14 dic): **libro guía (hecho) → lo visual de la fase 1 (hecho el 14 y 15 dic: clientes que hacen cola y compran, carretero con mula) → la aldea viva** (por detallar con Marc antes de programar).
 Nuevo (Marc, 15 dic): **las productoras** van después de los arreglos, y la **lupa del analista** (normal y exclusiva, del quiosco) está aprobada (`DESIGN.md` 5). La fiabilidad de los productores solo la enseña la lupa exclusiva.
-0. **Entrega de diseño de Daemon (15 dic)**: está en `docs/ENTREGA_DISENO_15DIC.md`, sin commit. Trae productoras (4 edificios en `docs/edificios/fuente/producers.py`, bloques de trabajo, ropa, logos y nombres), el quiosco con las lupas, los tramposos y la textura del carretero. Nada está conectado al código todavía. El carretero ya lleva su ropa (`entity/carter.png`, 15 dic): `client/CarterRenderer` sustituye el dibujo del comerciante ambulante y elige la textura del carretero cuando el nombre es la clave `busybusiness.carter.name`; los demás comerciantes se ven como siempre. Falta que Marc lo vea en el juego. Decisiones pendientes de Marc: las productoras de 13×11 con zona de carga o de 11×11 con el carro en la calle; el foso de la cantera (bajar la pieza o rellenarlo); y las 5 propuestas de mecánica de los tramposos (sección 3 de la entrega).
+0. **Entrega de diseño de Daemon (15 dic)**: está en `docs/ENTREGA_DISENO_15DIC.md`, sin commit. Trae productoras (4 edificios en `docs/edificios/fuente/producers.py`, bloques de trabajo, ropa, logos y nombres), el quiosco con las lupas, los tramposos y la textura del carretero. Nada está conectado al código todavía. El carretero ya lleva su ropa (`entity/carter.png`, 15 dic): `client/CarterRenderer` sustituye el dibujo del comerciante ambulante y elige la textura del carretero cuando el nombre es la clave `busybusiness.carter.name`; los demás comerciantes se ven como siempre. Falta que Marc lo vea en el juego. Las productoras son de 13×11 con zona de carga (decidido el 15 dic). El foso de la cantera va hundido (16 dic). Pendientes de Marc: las 5 propuestas de mecánica de los tramposos (sección 3 de la entrega).
 0. Marc prueba la casa de las oficinas en un mundo nuevo (lista en el mensaje del 13 dic, noche). Las aldeas zombi se quedan sin ella (confirmado).
 0. Marc prueba el día de la aldea (lista en el mensaje del 13 dic, noche: irse lejos 10 días y volver).
 0. Marc prueba los empleados y el libro de caja en el juego (lista en el mensaje del 13 dic, noche) y decide las dos propuestas de `DESIGN.md` 4.10 (el mostrador da el libro; página completa el día que se va el contable).
@@ -186,6 +217,8 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-16**: los edificios de las productoras en las aldeas nuevas, con sus bloques de trabajo, oficios y empresas; 4 pruebas de juego nuevas (22 en total). Claude Code.
+- **2026-12-16**: las productoras en el núcleo y en el simulador, comida por raciones y obras con piedra; 22 pruebas nuevas (175 en total). Claude Code.
 - **2026-12-15**: texturas de la guía conectadas; encargos de diseño de productoras, quiosco y lupas, y tramposos. Claude Code.
 - **2026-12-15**: decisiones de Marc en `DESIGN.md` 5: lupa del analista (normal y exclusiva, del quiosco) y productoras. Claude Code.
 - **2026-12-15**: arreglos: vaivén de los clientes, letreros de compra y descarga, lotes del almacén en montones propios. Claude Code.

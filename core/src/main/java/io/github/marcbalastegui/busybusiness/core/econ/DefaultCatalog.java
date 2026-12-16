@@ -17,7 +17,7 @@ public final class DefaultCatalog {
 
     public static Catalog create() {
         Catalog c = new Catalog()
-                .addGood(new Good("minecraft:bread", FOOD, Money.emeralds(0.5), 4)) // goes bad after 4 days
+                .addGood(new Good("minecraft:bread", FOOD, Money.emeralds(0.5), 4, 1)) // goes bad after 4 days
                 .addGood(new Good("minecraft:wheat_seeds", MATERIALS, Money.emeralds(0.1)))
                 .addGood(new Good("minecraft:iron_hoe", TOOLS, Money.emeralds(3)))
                 .addGood(new Good("minecraft:shears", TOOLS, Money.emeralds(2.5)))
@@ -30,7 +30,12 @@ public final class DefaultCatalog {
                 .addGood(new Good("minecraft:flint", MATERIALS, Money.emeralds(0.1)))
                 .addGood(new Good("minecraft:leather", MATERIALS, Money.emeralds(0.6)))
                 .addGood(new Good("minecraft:clay_ball", MATERIALS, Money.emeralds(0.1)))
-                .addGood(new Good("minecraft:glass_bottle", MATERIALS, Money.emeralds(0.2)));
+                .addGood(new Good("minecraft:glass_bottle", MATERIALS, Money.emeralds(0.2)))
+                // From the producer companies (DESIGN.md 5, provisional figures). Half a meal each.
+                .addGood(new Good("minecraft:carrot", FOOD, Money.emeralds(0.25), 8, 0.5))
+                .addGood(new Good("minecraft:potato", FOOD, Money.emeralds(0.25), 8, 0.5))
+                .addGood(new Good("minecraft:wheat", MATERIALS, Money.emeralds(0.1)))
+                .addGood(new Good("minecraft:cobblestone", MATERIALS, Money.emeralds(0.05)));
 
         Need eat = new Need("minecraft:bread", 1.0, 3, 100);
 
@@ -92,14 +97,35 @@ public final class DefaultCatalog {
         // Villagers without a trade yet (vanilla "none"): odd jobs, like the nitwit. Both can be hired.
         c.addProfession(new Profession("minecraft:none", Money.emeralds(0.6), List.of(eat)));
 
-        // What villagers can supply to businesses (DESIGN.md 4.8). Coal, iron, paper, ink, string, flint,
-        // clay and bottles have no producer in the village yet.
+        // Workers of the producer companies: they earn like a jobless villager, and share what the company sells.
+        for (String worker : new String[]{"farm_hand", "baker", "quarryman", "foundry_hand"}) {
+            c.addProfession(new Profession("busybusiness:" + worker, Money.emeralds(0.6), List.of(eat)));
+        }
+
+        // What villagers can supply to businesses (DESIGN.md 4.8). Paper, ink, string, flint, clay and bottles
+        // have no producer in the village yet; coal and iron only come from a quarry.
         c.addProduction(new Production("minecraft:farmer", "minecraft:bread", 8));
         c.addProduction(new Production("minecraft:farmer", "minecraft:wheat_seeds", 6));
         c.addProduction(new Production("minecraft:toolsmith", "minecraft:iron_hoe", 0.5));
         c.addProduction(new Production("minecraft:toolsmith", "minecraft:shears", 0.5));
         // Hides from the butcher's work: the leatherworker's raw material, bought through your company.
         c.addProduction(new Production("minecraft:butcher", "minecraft:leather", 2));
+
+        // The producer companies (DESIGN.md 5). Lots are sized so that every discount can be reached.
+        c.addProducerType(new ProducerType("farm", "busybusiness:farm_hand", List.of(
+                new ProducerType.Output("minecraft:wheat", 16, 16),
+                new ProducerType.Output("minecraft:carrot", 6, 8),
+                new ProducerType.Output("minecraft:potato", 6, 8)), null));
+        c.addProducerType(new ProducerType("bakery", "busybusiness:baker", List.of(
+                new ProducerType.Output("minecraft:bread", 10, 8)),
+                new ProducerType.Input("minecraft:wheat", 3)));
+        c.addProducerType(new ProducerType("quarry", "busybusiness:quarryman", List.of(
+                new ProducerType.Output("minecraft:cobblestone", 32, 64),
+                new ProducerType.Output("minecraft:coal", 4, 4),
+                new ProducerType.Output("minecraft:iron_ingot", 1, 1)), null));
+        c.addProducerType(new ProducerType("forge", "busybusiness:foundry_hand", List.of(
+                new ProducerType.Output("minecraft:iron_hoe", 0.5, 1),
+                new ProducerType.Output("minecraft:shears", 0.5, 1)), null));
         return c;
     }
 }

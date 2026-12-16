@@ -27,6 +27,7 @@ import java.util.random.RandomGenerator;
  * and the lonja updates its reference prices.
  */
 public final class Village {
+    /** The food need: met with bread or with any other food of the catalogue, counted in meals. */
     public static final String FOOD = "minecraft:bread";
     /** The profession of a villager without a trade (and of any trade the catalog does not know yet). */
     public static final String JOBLESS = "minecraft:none";
@@ -41,6 +42,7 @@ public final class Village {
     private long treasury;
     private long publicWorksSpent;
     private long luxurySpent;
+    private WorksSupplier worksSupplier = budget -> { };
     /**
      * Shops each villager already went to today at their counter, with the player there (DESIGN.md 4.3): the day's
      * shopping does not take them there again. Not saved: after a restart, at worst a villager goes twice in a day.
@@ -56,6 +58,16 @@ public final class Village {
     public record CounterVisit(Map<String, Integer> bought, boolean disappointed) {
         public boolean boughtSomething() { return !bought.isEmpty(); }
     }
+
+    /** Someone in the village who sells material for the public works (the quarry, DESIGN.md 5). */
+    @FunctionalInterface
+    public interface WorksSupplier {
+        /** Sells up to {@code budget} cents of material, if it has any. */
+        void sell(long budget);
+    }
+
+    /** What villagers can get for a need at a shop: the good, its price and how much of the need a unit covers. */
+    private record Offer(Shop shop, String good, long price, double covers) {}
 
     public Village(String name, Catalog catalog, Tuning tuning) {
         this.name = name;
@@ -77,6 +89,15 @@ public final class Village {
     public long publicWorksSpent() { return publicWorksSpent; }
     /** Everything villagers have spent on non-essentials so far, in cents. */
     public long luxurySpent() { return luxurySpent; }
+
+    public void setWorksSupplier(WorksSupplier supplier) { this.worksSupplier = supplier; }
+
+    /** A villager takes another trade, keeping their purse, opinions and what they still need at home. */
+    public void changeTrade(UUID villagerId, String professionId) {
+        var profession = catalog.profession(professionId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown profession " + professionId));
+        villagers.replaceAll(v -> v.id().equals(villagerId) ? Villager.restore(v.snapshot(), profession) : v);
+    }
 
     public void addVillager(Villager villager) { villagers.add(villager); }
     public void addShop(Shop shop) { shops.add(shop); }
@@ -274,32 +295,36 @@ public final class Village {
                 continue;
             }
             if (missing < 1) continue;
-            int want = (int) Math.floor(missing);
-            wanted.merge(good, (double) want, Double::sum);
-
             boolean urgent = have < need.unitsPerDay();
-            long reference = lonja.price(good);
-            long fair = fairPrice(good);
 
             for (Shop s : shops) {
-                if (s.sells(good) && s.covers(catalog.good(good).sector()) && s.isOpenForBusiness() && reaches.test(s) && !attended.test(s)) {
+                String listed = listedFor(s, need);
+                if (listed != null && s.covers(catalog.good(good).sector()) && s.isOpenForBusiness() && reaches.test(s) && !attended.test(s)) {
                     // Nobody at the counter: no change of opinion, as on holidays (DESIGN.md 4.10).
-                    s.today().recordMissed(good, ShopDayLedger.Missed.CLOSED);
-                    s.today().recordReaction(ShopDayLedger.Reaction.FOUND_CLOSED, good, v.profession().id());
+                    s.today().recordMissed(listed, ShopDayLedger.Missed.CLOSED);
+                    s.today().recordReaction(ShopDayLedger.Reaction.FOUND_CLOSED, listed, v.profession().id());
                     s.today().recordCustomer(v.id());
                 }
             }
-            Optional<Shop> chosen = chooseShop(v, good, isOpen);
+            Optional<Offer> chosen = chooseOffer(v, need, urgent, isOpen);
             if (chosen.isEmpty()) {
+                int want = (int) Math.floor(missing);
+                wanted.merge(good, (double) want, Double::sum);
                 unserved.merge(good, (double) want, Double::sum);
-                noteNobodyServed(v, good, isOpen);
+                noteNobodyServed(v, need, isOpen);
                 continue;
             }
-            Shop shop = chosen.get();
-            long price = offerOf(shop, good).get();
+            // From here on, the good they chose (for food, maybe carrots instead of bread) and its own units.
+            Shop shop = chosen.get().shop();
+            good = chosen.get().good();
+            long price = chosen.get().price();
+            double covers = chosen.get().covers();
+            int want = (int) Math.floor(missing / covers);
+            wanted.merge(good, (double) want, Double::sum);
+            long reference = lonja.price(good);
+            long fair = fairPrice(good);
             boolean regular = v.opinionOf(shop.id()) >= tuning.regularOpinion();
-            long maxPrice = maxPriceFor(v, need, urgent, regular);
-            if (price > maxPrice) {
+            if (price > maxPriceFor(v, need, chosen.get(), urgent)) {
                 unserved.merge(good, (double) want, Double::sum);
                 shop.today().recordMissed(good, ShopDayLedger.Missed.TOO_EXPENSIVE);
                 shop.today().recordReaction(ShopDayLedger.Reaction.TOO_EXPENSIVE, good, v.profession().id());
@@ -309,7 +334,7 @@ public final class Village {
             }
             // Paying above the reference price: only buy a couple of days' worth (regulars fill up anyway).
             if (price > reference && !regular) {
-                want = Math.min(want, Math.max(1, (int) Math.ceil(need.unitsPerDay() * tuning.overpricedDays())));
+                want = Math.min(want, Math.max(1, (int) Math.ceil(need.unitsPerDay() * tuning.overpricedDays() / covers)));
             }
             int affordable = (int) Math.min(want, v.purse() / price);
             if (affordable <= 0) {
@@ -319,7 +344,7 @@ public final class Village {
             }
             int sold = shop.sell(good, affordable);
             v.pay(sold * price);
-            v.receive(good, sold);
+            v.receive(need.goodId(), sold * covers);
             bought.merge(good, sold, Integer::sum);
             if (sold < want) unserved.merge(good, (double) (want - sold), Double::sum);
             judgeDeal(v, shop, good, price, fair);
@@ -334,7 +359,48 @@ public final class Village {
 
     /** Whether this villager makes this good themselves (and so never buys it). */
     private boolean selfSupplies(Villager v, String good) {
-        return catalog.production(v.profession().id(), good) > 0;
+        String trade = v.profession().id();
+        // Whoever makes any food eats their own (the farm hand, carrots and potatoes).
+        if (good.equals(FOOD)) return catalog.foods().stream().anyMatch(f -> catalog.makes(trade, f.id()));
+        return catalog.makes(trade, good);
+    }
+
+    /** The goods that meet a need: any food for food, and otherwise only the good itself. */
+    private List<String> goodsFor(Need need) {
+        if (!need.goodId().equals(FOOD)) return List.of(need.goodId());
+        return catalog.foods().stream().map(g -> g.id()).toList();
+    }
+
+    /** The first good for this need on a shop's price board (in stock if possible), or null. */
+    private String listedFor(Shop shop, Need need) {
+        List<String> listed = goodsFor(need).stream().filter(shop::sells).toList();
+        return listed.stream().filter(g -> offerOf(shop, g).isPresent()).findFirst()
+                .orElse(listed.isEmpty() ? null : listed.get(0));
+    }
+
+    /**
+     * What a villager goes for. With several foods on sale they compete: first those at a price they accept, then
+     * those in a shop they trust, then the cheapest per meal. Between equals, each villager's fancy of the day.
+     */
+    private Optional<Offer> chooseOffer(Villager v, Need need, boolean urgent,
+                                        java.util.function.Predicate<Shop> isOpen) {
+        List<Offer> offers = new ArrayList<>();
+        for (String good : goodsFor(need)) {
+            double covers = need.goodId().equals(FOOD) ? catalog.good(good).meals() : 1;
+            chooseShop(v, good, isOpen)
+                    .ifPresent(s -> offers.add(new Offer(s, good, offerOf(s, good).orElseThrow(), covers)));
+        }
+        return offers.stream().min(Comparator
+                .comparing((Offer o) -> o.price() > maxPriceFor(v, need, o, urgent))
+                .thenComparing(o -> v.opinionOf(o.shop().id()) <= tuning.distrustOpinion())
+                .thenComparingDouble(o -> o.price() / o.covers())
+                .thenComparingInt(o -> fancy(v, o.good())));
+    }
+
+    /** A villager's whim for a good today: fixed for the day, so the same seed gives the same result. */
+    private int fancy(Villager v, String good) {
+        long mixed = (v.id().hashCode() * 31L + day) * 31L + good.hashCode();
+        return new java.util.Random(mixed).nextInt();
     }
 
     /**
@@ -355,10 +421,12 @@ public final class Village {
     }
 
     /** Nobody sold it to them: either nobody had it, or the only shops with it are boycotted. */
-    private void noteNobodyServed(Villager v, String good, java.util.function.Predicate<Shop> isOpen) {
-        String sector = catalog.good(good).sector();
+    private void noteNobodyServed(Villager v, Need need, java.util.function.Predicate<Shop> isOpen) {
+        String sector = catalog.good(need.goodId()).sector();
         for (Shop s : shops) {
             if (!s.covers(sector) || !s.isOpenForBusiness() || !isOpen.test(s)) continue;
+            String listed = listedFor(s, need);
+            String good = listed == null ? need.goodId() : listed;
             if (offerOf(s, good).isPresent()) {
                 s.today().recordMissed(good, ShopDayLedger.Missed.DISTRUST);
                 s.today().recordReaction(ShopDayLedger.Reaction.WONT_COME_BACK, good, v.profession().id());
@@ -368,7 +436,7 @@ public final class Village {
                 s.today().recordMissed(good, ShopDayLedger.Missed.OUT_OF_STOCK);
                 s.today().recordReaction(ShopDayLedger.Reaction.OUT_OF_STOCK, good, v.profession().id());
                 s.today().recordCustomer(v.id());
-                if (s.sells(good)) v.changeOpinion(s.id(), tuning.outOfStockOpinion());
+                if (listed != null) v.changeOpinion(s.id(), tuning.outOfStockOpinion());
             }
         }
     }
@@ -400,8 +468,9 @@ public final class Village {
      * The most a villager will pay. Anchored to the fair price. Someone who has gone hungry accepts
      * more each day (capped by Tuning.hungerToleranceCap); regular customers accept a bit more.
      */
-    private long maxPriceFor(Villager v, Need need, boolean urgent, boolean regular) {
-        long anchor = fairPrice(need.goodId());
+    private long maxPriceFor(Villager v, Need need, Offer offer, boolean urgent) {
+        boolean regular = v.opinionOf(offer.shop().id()) >= tuning.regularOpinion();
+        long anchor = fairPrice(offer.good());
         double tolerance = urgent ? tuning.urgentTolerance() : tuning.normalTolerance();
         if (need.goodId().equals(FOOD) && v.daysWithoutFood() > 0) {
             tolerance = Math.min(tuning.hungerToleranceCap(),
@@ -442,12 +511,16 @@ public final class Village {
         }
     }
 
-    /** The treasury keeps a reserve and spends the rest on the village (walls, lamps, festivals). */
+    /**
+     * The treasury keeps a reserve and spends the rest on the village (walls, lamps, festivals): first on stone, if
+     * a quarry sells it, so that money goes back to its workers; what is left leaves the economy.
+     */
     private void payPublicWorks() {
-        if (treasury > tuning.treasuryReserve()) {
-            publicWorksSpent += treasury - tuning.treasuryReserve();
-            treasury = tuning.treasuryReserve();
-        }
+        long budget = treasury - tuning.treasuryReserve();
+        if (budget <= 0) return;
+        publicWorksSpent += budget;
+        treasury = tuning.treasuryReserve();
+        worksSupplier.sell(budget);
     }
 
     private Map<String, Integer> countOffered() {

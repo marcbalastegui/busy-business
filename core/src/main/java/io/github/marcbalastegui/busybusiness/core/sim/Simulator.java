@@ -74,6 +74,7 @@ public final class Simulator {
         printLand(catalog, tuning);
         printAgency(catalog, tuning);
         printTrades(catalog, tuning);
+        printProducers(catalog, tuning);
     }
 
     /** A village like Minecraft's, with all the trades (DESIGN.md 4.1), 60 days. */
@@ -97,6 +98,59 @@ public final class Simulator {
             if (r.materialsSold() > 0) System.out.println("   materiales vendidos: " + r.materialsByGood());
         }
         System.out.println("(ambas tiendas rellenan cada mañana lo que la aldea usa en un día más un 20 %, comprado al 60 %)");
+    }
+
+    /** A big village with producer companies (DESIGN.md 5), 120 days: where the shop buys changes. */
+    public static List<ProducerScenario> producerScenarios() {
+        String bread = "minecraft:bread", carrot = "minecraft:carrot", potato = "minecraft:potato",
+                coal = "minecraft:coal", iron = "minecraft:iron_ingot";
+        return List.of(
+                new ProducerScenario("Sin productoras, pan de los granjeros").withoutCompanies()
+                        .fromVillagers(bread, 21),
+                new ProducerScenario("Pan de los granjeros").fromVillagers(bread, 18),
+                new ProducerScenario("Pan del horno").fromCompany(bread, 18),
+                new ProducerScenario("Pan del horno, sin averías").fromCompany(bread, 18).breakdownChance(0),
+                new ProducerScenario("Pan: mitad horno, mitad granjeros").fromCompany(bread, 9)
+                        .fromVillagers(bread, 9),
+                new ProducerScenario("Horno 9, zanahorias 9 y patatas 9").fromCompany(bread, 9)
+                        .fromCompany(carrot, 9).fromCompany(potato, 9),
+                new ProducerScenario("Pan del horno, carbón y hierro").fromCompany(bread, 18)
+                        .fromCompany(coal, 11).fromCompany(iron, 1.6));
+    }
+
+    static void printProducers(Catalog catalog, Tuning tuning) {
+        System.out.println("\n== PRODUCTORAS: aldea grande (28 aldeanos), 120 días, media de " + SWEEP_SEEDS.length
+                + " semillas ==");
+        System.out.printf("%-40s %8s %8s %8s %7s %7s %7s %7s %7s %7s %7s %7s %8s %8s%n", "escenario", "ventas",
+                "compras", "margen", "tirado", "fallado", "averías", "hambre", "granj.", "peón", "panad.",
+                "cantero", "obras", "piedra");
+        for (int i = 0; i < producerScenarios().size(); i++) {
+            List<ProducerScenario.Result> runs = new ArrayList<>();
+            for (long seed : SWEEP_SEEDS) runs.add(producerScenarios().get(i).seed(seed).run(catalog, tuning));
+            System.out.printf("%-40s %8s %8s %8s %7.0f %7.0f %7.1f %7.2f %7s %7s %7s %7s %8s %8s%n",
+                    runs.get(0).name(), money(runs, r -> r.takings()), money(runs, r -> r.bills()),
+                    money(runs, r -> r.profit()), mean(runs, r -> r.spoiled()), mean(runs, r -> r.missed()),
+                    mean(runs, r -> r.breakdownDays()), mean(runs, r -> r.hungry()),
+                    purse(runs, "minecraft:farmer"), purse(runs, "busybusiness:farm_hand"),
+                    purse(runs, "busybusiness:baker"), purse(runs, "busybusiness:quarryman"),
+                    money(runs, r -> r.works()), money(runs, r -> r.stone()));
+            System.out.println("   vendido (semilla 42): " + runs.get(0).sold());
+        }
+        System.out.println("(margen = ventas menos compras, sin alquiler ni sueldos; las cuatro últimas bolsas son la media al final)");
+    }
+
+    private static double mean(List<ProducerScenario.Result> runs,
+                               java.util.function.ToDoubleFunction<ProducerScenario.Result> f) {
+        return runs.stream().mapToDouble(f).average().orElse(0);
+    }
+
+    private static String money(List<ProducerScenario.Result> runs,
+                                java.util.function.ToDoubleFunction<ProducerScenario.Result> f) {
+        return Money.format(Math.round(mean(runs, f)));
+    }
+
+    private static String purse(List<ProducerScenario.Result> runs, String trade) {
+        return runs.get(0).purses().containsKey(trade) ? money(runs, r -> r.purses().get(trade)) : "-";
     }
 
     /** The bakery's start through the agency (DESIGN.md 3), 60 days. */

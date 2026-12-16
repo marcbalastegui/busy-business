@@ -65,6 +65,11 @@ public final class DebugCommands {
         trades.forEach((trade, count) -> source.sendSuccess(() -> BusyBusiness.CATALOG.profession(trade).isPresent()
                 ? Component.translatable("commands.busybusiness.village.trade", trade, count)
                 : Component.translatable("commands.busybusiness.village.trade_unknown", trade, count), false));
+        for (var c : found.get().producers.companies()) {
+            source.sendSuccess(() -> Component.translatable("commands.busybusiness.village.producer",
+                    io.github.marcbalastegui.busybusiness.world.ProducerBuildings.name(c),
+                    found.get().producers.workers(c).size()), false);
+        }
         for (Good g : BusyBusiness.CATALOG.goods()) {
             source.sendSuccess(() -> Component.translatable("commands.busybusiness.village.lonja",
                     BuiltInRegistries.ITEM.get(ResourceLocation.parse(g.id())).getDescription(),

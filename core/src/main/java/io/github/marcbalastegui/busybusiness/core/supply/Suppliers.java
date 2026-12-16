@@ -6,6 +6,9 @@ import io.github.marcbalastegui.busybusiness.core.bank.Concept;
 import io.github.marcbalastegui.busybusiness.core.bank.DefaulterRegistry;
 import io.github.marcbalastegui.busybusiness.core.bank.Location;
 import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
+import io.github.marcbalastegui.busybusiness.core.econ.ProducerType;
+import io.github.marcbalastegui.busybusiness.core.producer.ProducerCompany;
+import io.github.marcbalastegui.busybusiness.core.producer.Producers;
 import io.github.marcbalastegui.busybusiness.core.shop.Shop;
 import io.github.marcbalastegui.busybusiness.core.village.Village;
 import io.github.marcbalastegui.busybusiness.core.village.Villager;
@@ -43,6 +46,7 @@ public final class Suppliers {
     /** (buyer, producer source) pairs on the register, and the day they last owed nothing (or -1). */
     private final Map<String, Integer> listedSettledSince = new LinkedHashMap<>();
     private final List<Bill> handledFailures = new ArrayList<>();
+    private Producers producers;
     private Dock dock = (contract, units) -> units;
 
     /**
@@ -67,6 +71,19 @@ public final class Suppliers {
         this.tuning = tuning;
     }
 
+    /** The village's producer companies sell through these contracts too (DESIGN.md 5). */
+    public void setProducers(Producers producers) {
+        this.producers = producers;
+        producers.connect(this::promised, this::wholesalePrice);
+    }
+
+    /** The village's producer companies, or null if it was not given any. */
+    public Producers producers() { return producers; }
+
+    private Optional<ProducerCompany> company(UUID id) {
+        return producers == null ? Optional.empty() : producers.company(id);
+    }
+
     public List<SupplyContract> contracts() { return Collections.unmodifiableList(contracts); }
 
     public java.util.Optional<SupplyContract> contract(UUID id) {
@@ -82,6 +99,9 @@ public final class Suppliers {
 
     /** Chance this producer delivers on a given day. Fixed per villager (derived from their id). */
     public double reliability(UUID producer) {
+        if (company(producer).isPresent()) {
+            return reliability.getOrDefault(producer, producers.tuning().reliability());
+        }
         return reliability.computeIfAbsent(producer, id -> {
             Random r = new Random(id.getMostSignificantBits() ^ id.getLeastSignificantBits());
             return tuning.minReliability() + r.nextDouble() * (tuning.maxReliability() - tuning.minReliability());
@@ -101,17 +121,40 @@ public final class Suppliers {
      * (DESIGN.md 4.1, producers feed their own needs first), minus running contracts.
      */
     public double freeCapacity(UUID producer, String goodId) {
+        Optional<ProducerCompany> company = company(producer);
+        if (company.isPresent()) return producers.freeCapacity(company.get(), goodId);
         Villager v = village.villager(producer).orElseThrow(() -> new IllegalArgumentException("Unknown villager"));
         double capacity = catalog.production(v.profession().id(), goodId);
         double ownUse = v.profession().needs().stream()
                 .filter(n -> n.goodId().equals(goodId)).mapToDouble(n -> n.unitsPerDay()).sum();
-        double promised = contracts.stream()
-                .filter(c -> c.isRunning() && c.producer().equals(producer) && c.goodId().equals(goodId))
-                .mapToDouble(SupplyContract::dailyUnits).sum();
-        return Math.max(0, capacity - ownUse - promised);
+        return Math.max(0, capacity - ownUse - promised(producer, goodId));
     }
 
-    /** Villagers who could supply this good today, with their free capacity, most capacity first. */
+    /** Units a day of this good the producer has committed in running contracts. */
+    private double promised(UUID producer, String goodId) {
+        return contracts.stream()
+                .filter(c -> c.isRunning() && c.producer().equals(producer) && c.goodId().equals(goodId))
+                .mapToDouble(SupplyContract::dailyUnits).sum();
+    }
+
+    /** The smallest daily quantity this producer signs for: a producer company has a weekly minimum. */
+    public double minDailyUnits(UUID producer, String goodId) {
+        return company(producer).flatMap(c -> c.type().output(goodId))
+                .map(o -> o.lot() * producers.tuning().minWeeklyLots() / 7.0).orElse(MIN_DAILY_UNITS);
+    }
+
+    /** Volume discount for buying this much a day from this producer (0 for a single villager). */
+    public double discount(UUID producer, String goodId, double dailyUnits) {
+        return company(producer).flatMap(c -> c.type().output(goodId))
+                .map(o -> producers.tuning().discount(dailyUnits * 7 / o.lot())).orElse(0.0);
+    }
+
+    /** The agency charges this many times its usual commission for a contract with this producer. */
+    public double commissionFactor(UUID producer) {
+        return company(producer).isPresent() ? producers.tuning().commissionFactor() : 1;
+    }
+
+    /** Villagers (not producer companies) who could supply this good today, with their free capacity, most capacity first. */
     public List<UUID> producersOf(String goodId) {
         return village.villagers().stream()
                 .map(Villager::id)
@@ -150,6 +193,10 @@ public final class Suppliers {
         if (dailyUnits < MIN_DAILY_UNITS - 1e-9) {
             throw new IllegalArgumentException("dailyUnits must be at least " + MIN_DAILY_UNITS);
         }
+        // A quantity typed in hundredths may fall just short of the minimum.
+        if (dailyUnits < minDailyUnits(producer, goodId) - 0.01) {
+            throw new IllegalArgumentException("This producer does not sell so little");
+        }
         if (weeks < 1) throw new IllegalArgumentException("weeks must be at least 1");
         if (!shop.covers(catalog.good(goodId).sector())) {
             throw new IllegalArgumentException("The shop's licence does not cover " + goodId);
@@ -175,7 +222,9 @@ public final class Suppliers {
 
     public List<SupplyNotice> morning(int today, RandomGenerator random) {
         List<SupplyNotice> notices = new ArrayList<>();
+        List<Producers.Happening> happenings = producers == null ? List.of() : producers.morning(today, random);
         for (SupplyContract c : contracts) {
+            if (c.isRunning()) tellHappenings(c, today, happenings, notices);
             payProducer(c, today, notices);
             followBills(c, today, notices);
             if (producerGone(c, today, notices)) continue;
@@ -194,9 +243,26 @@ public final class Suppliers {
     private void payProducer(SupplyContract c, int today, List<SupplyNotice> notices) {
         for (Bill b : c.newlyPaidBills()) {
             // A producer who is gone cannot be paid: the money stays in the village, in the treasury.
-            if (village.villager(c.producer()).isPresent()) village.payVillager(c.producer(), b.amountDue());
+            Optional<ProducerCompany> company = company(c.producer());
+            if (company.isPresent()) producers.receive(company.get(), b.amountDue());
+            else if (village.villager(c.producer()).isPresent()) village.payVillager(c.producer(), b.amountDue());
             else village.addToTreasury(b.amountDue());
             notices.add(new SupplyNotice(today, SupplyNotice.Kind.PAID, c.id(), b.amountDue()));
+        }
+    }
+
+    private void tellHappenings(SupplyContract c, int today, List<Producers.Happening> happenings,
+                                List<SupplyNotice> notices) {
+        for (Producers.Happening h : happenings) {
+            if (!h.company().equals(c.producer())) continue;
+            switch (h.event()) {
+                case BREAKDOWN_AHEAD -> notices.add(new SupplyNotice(today, SupplyNotice.Kind.BREAKDOWN_AHEAD, c.id(),
+                        producers.tuning().breakdownNotice()));
+                case BREAKDOWN -> notices.add(new SupplyNotice(today, SupplyNotice.Kind.BREAKDOWN, c.id(),
+                        producers.tuning().breakdownDays()));
+                case BREAKDOWN_OVER -> notices.add(new SupplyNotice(today, SupplyNotice.Kind.BREAKDOWN_OVER, c.id(), 0));
+                case CLOSED -> { } // told as PRODUCER_GONE
+            }
         }
     }
 
@@ -227,7 +293,7 @@ public final class Suppliers {
      * was delivered is billed, and that is all.
      */
     private boolean producerGone(SupplyContract c, int today, List<SupplyNotice> notices) {
-        if (!c.isRunning()) return false;
+        if (!c.isRunning() || company(c.producer()).isPresent()) return false;
         Optional<Villager> v = village.villager(c.producer());
         if (v.isPresent() && catalog.production(v.get().profession().id(), c.goodId()) > 0) return false;
         long due = c.takeAccrued();
@@ -243,18 +309,36 @@ public final class Suppliers {
     }
 
     private void deliver(SupplyContract c, int today, RandomGenerator random, List<SupplyNotice> notices) {
-        if (c.status() != SupplyContract.Status.ACTIVE || today <= c.startDay() || today > c.endDay()) return;
+        if (!c.isRunning() || today <= c.startDay() || today > c.endDay()) return;
+        if (c.status() == SupplyContract.Status.SUSPENDED) {
+            c.recordRefused(c.dailyUnits());
+            return;
+        }
         long price = wholesalePrice(c.goodId());
-        if (random.nextDouble() < reliability(c.producer())) {
-            int units = c.produceDay();
+        Optional<ProducerCompany> company = company(c.producer());
+        // A producer company short of workers or raw material shares what it makes among its contracts.
+        double making = company.map(p -> producers.outputToday(p, c.goodId()) / promised(c.producer(), c.goodId()))
+                .orElse(1.0);
+        double share = making > 1 - 1e-9 ? 1 : making;
+        if (share > 0 && random.nextDouble() < reliability(c.producer())) {
+            int units = c.produceDay(share);
             if (units > 0) {
                 int fitted = Math.max(0, Math.min(units, dock.take(c, units)));
                 if (fitted > 0) {
                     c.shop().stock(c.goodId(), fitted);
                     c.recordDelivery(fitted, fitted * price);
+                    company.ifPresent(p -> producers.recordMade(p, fitted));
                     notices.add(new SupplyNotice(today, SupplyNotice.Kind.DELIVERED, c.id(), fitted));
                 }
-                if (fitted < units) notices.add(new SupplyNotice(today, SupplyNotice.Kind.NO_ROOM, c.id(), units - fitted));
+                if (fitted < units) {
+                    c.recordRefused(units - fitted);
+                    notices.add(new SupplyNotice(today, SupplyNotice.Kind.NO_ROOM, c.id(), units - fitted));
+                }
+            }
+            if (share < 1) {
+                double lost = c.dailyUnits() * (1 - share);
+                c.recordMissed(lost, Math.round(lost * price * tuning.indemnityRate()));
+                notices.add(new SupplyNotice(today, SupplyNotice.Kind.DELIVERY_SHORT, c.id(), Math.round(lost)));
             }
         } else {
             // The day's work is lost; the indemnity is on what was due that day.
@@ -269,12 +353,33 @@ public final class Suppliers {
         if (!c.isRunning() || today <= c.startDay()) return;
         boolean billingDay = (today - c.startDay()) % tuning.billingDays() == 0;
         if (!billingDay && today < c.endDay()) return;
-        long due = c.takeAccrued();
+        long due = company(c.producer()).map(p -> companyDue(c, p, today, notices)).orElseGet(c::takeAccrued);
         if (due <= 0) return;
         Bill bill = bank.addBill(c.buyer(), source(c.producer()), Concept.of("supply.entry.bill", c.goodId()), due,
                 today + 1);
         c.addBill(bill);
         notices.add(new SupplyNotice(today, SupplyNotice.Kind.BILLED, c.id(), due));
+    }
+
+    /**
+     * A producer company's bill: the volume discount goes by what was really bought since the last bill (not by what
+     * the contract says), and what the buyer failed to take of the minimum is charged at full price. Days the
+     * company itself failed count as bought.
+     */
+    private long companyDue(SupplyContract c, ProducerCompany company, int today, List<SupplyNotice> notices) {
+        ProducerType.Output output = company.type().output(c.goodId()).orElseThrow();
+        int days = (today - c.startDay() - 1) % tuning.billingDays() + 1;
+        double served = c.periodServed();
+        double minimum = (double) output.lot() * producers.tuning().minWeeklyLots() * days / 7;
+        long unbought = (long) Math.floor(Math.min(minimum - served, c.periodRefused()) + 1e-6);
+        double rate = producers.tuning().discount(served * 7 / days / output.lot());
+        long due = Math.round(c.takeAccrued() * (1 - rate));
+        if (unbought > 0) {
+            long extra = unbought * wholesalePrice(c.goodId());
+            notices.add(new SupplyNotice(today, SupplyNotice.Kind.MINIMUM_CHARGED, c.id(), extra));
+            due += extra;
+        }
+        return due;
     }
 
     /** A buyer comes off a producer's listing some days after paying what they owed. */
