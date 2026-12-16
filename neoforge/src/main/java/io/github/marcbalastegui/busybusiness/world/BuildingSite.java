@@ -92,6 +92,21 @@ final class BuildingSite {
                 .findFirst();
     }
 
+    /** Whether this very piece of ground is free and level enough to build at its height (a building that grows). */
+    static boolean fits(ServerLevel level, Site s, int height, List<BoundingBox> taken) {
+        for (int x = s.corner.getX(); x < s.corner.getX() + s.width; x++) {
+            for (int z = s.corner.getZ(); z < s.corner.getZ() + s.depth; z++) {
+                int cx = x, cz = z;
+                if (taken.stream().anyMatch(b -> b.intersects(cx, cz, cx, cz))) return false;
+                int y = freeGround(level, x, z, s.corner.getY(), height);
+                if (y == NO || y > s.corner.getY() + 1 || y < s.corner.getY() - 2) return false;
+            }
+        }
+        return level.getEntitiesOfClass(LivingEntity.class, new AABB(s.corner.getX() - 1, s.corner.getY() - DEPTH,
+                s.corner.getZ() - 1, s.corner.getX() + s.width + 1, s.corner.getY() + height,
+                s.corner.getZ() + s.depth + 1)).isEmpty();
+    }
+
     /** The turn that puts the front (north in the templates) towards the bell, which is this way. */
     private static Rotation facing(double dx, double dz) {
         if (Math.abs(dx) > Math.abs(dz)) return dx > 0 ? Rotation.CLOCKWISE_90 : Rotation.COUNTERCLOCKWISE_90;
@@ -152,7 +167,7 @@ final class BuildingSite {
 
     private static boolean isLog(BlockState s) { return s.is(BlockTags.OVERWORLD_NATURAL_LOGS); }
 
-    private static boolean isWildLeaf(BlockState s) {
+    static boolean isWildLeaf(BlockState s) {
         return s.is(BlockTags.LEAVES) && s.hasProperty(LeavesBlock.PERSISTENT) && !s.getValue(LeavesBlock.PERSISTENT);
     }
 

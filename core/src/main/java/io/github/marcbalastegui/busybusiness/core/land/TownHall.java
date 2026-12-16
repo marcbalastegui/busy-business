@@ -96,7 +96,9 @@ public final class TownHall {
         return Zone.OUTSKIRTS;
     }
 
+    /** The market is always the centre, wherever it found room: everybody goes there. */
     public Zone zoneOf(Plot plot) {
+        if (plot.inMarket()) return Zone.CENTRE;
         return zoneOf(plot.centreX(), plot.centreZ());
     }
 
@@ -188,7 +190,7 @@ public final class TownHall {
      * block land too, unless stalls go where they are wanted (the game), where only land someone holds counts.
      */
     public boolean landTaken(int xa, int za, int xb, int zb) {
-        return plots.stream().anyMatch(p -> (p.holder() != null || (!stallsWhereWanted && p.kind() == Plot.Kind.STALL))
+        return plots.stream().anyMatch(p -> (p.holder() != null || p.inMarket() || (!stallsWhereWanted && p.kind() == Plot.Kind.STALL))
                 && p.overlaps(xa, za, xb, zb));
     }
 
@@ -204,25 +206,50 @@ public final class TownHall {
         plots.removeIf(p -> p.kind() == Plot.Kind.STALL && p.holder() == null && p.bills().isEmpty());
     }
 
+    /** The market has one more stall on this land. From the first one on, only the market's stalls are rented. */
+    public Plot addMarketStall(int xa, int za, int xb, int zb) {
+        Plot stall = new Plot(Plot.MARKET + id + ":" + marketStalls().size(), Plot.Kind.STALL, xa, za, xb, zb);
+        plots.add(stall);
+        return stall;
+    }
+
+    public List<Plot> marketStalls() {
+        return plots.stream().filter(Plot::inMarket).toList();
+    }
+
+    public boolean hasMarket() {
+        return plots.stream().anyMatch(Plot::inMarket);
+    }
+
     /** Stalls the square has room for today: one for every {@code villagersPerStall} villagers, at least the minimum. */
     public int stallCount() {
+        if (hasMarket()) return marketStalls().size();
         return Math.max(tuning.minStalls(), village.villagers().size() / tuning.villagersPerStall());
     }
 
     /** Stalls nobody rents today. */
     public int freeStalls() {
+        if (hasMarket()) return (int) marketStalls().stream().filter(p -> p.holder() == null).count();
         return (int) Math.max(0, stallCount() - stalls().stream().filter(p -> p.holder() != null).count());
     }
 
     /**
      * Rents a stall set up where the company wants it (in the game: around its counter). It must be in the centre
-     * and on land nobody holds, and the square must have a stall free. Rent is billed weekly from today.
+     * and on land nobody holds, and the square must have a stall free. In a village with a market, it has to be one of
+     * the market's stalls. Rent is billed weekly from today.
      *
      * @throws IllegalArgumentException if any of that fails or the company owes the town hall
      */
     public Plot rentStallAt(UUID company, int xa, int za, int xb, int zb, int today) {
         if (owes(company)) throw new IllegalArgumentException("The company owes the town hall money");
         if (freeStalls() <= 0) throw new IllegalArgumentException("No free stall");
+        if (hasMarket()) {
+            Plot stall = marketStalls().stream().filter(p -> p.overlaps(xa, za, xb, zb)).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Stalls are in the market"));
+            if (stall.holder() != null) throw new IllegalArgumentException("That land is already taken");
+            stall.take(company, 0, today);
+            return stall;
+        }
         if (zoneOf((xa + xb) / 2.0, (za + zb) / 2.0) != Zone.CENTRE) {
             throw new IllegalArgumentException("Stalls are in the centre");
         }

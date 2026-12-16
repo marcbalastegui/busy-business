@@ -250,6 +250,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-16**: paso 2 empezado, el **mercado** en el juego (`world/Market.java`): se monta solo, crece con la aldea y el puesto del jugador es una de sus paradas. Pendiente de que Marc lo pruebe. Faltan las tiendas de los vecinos. 1 prueba del núcleo y 1 de juego nuevas. Encargo de diseño en `docs/PROMPT_DISENO_VECINOS.md`. Claude Code.
 - **2026-12-16**: nuevo rumbo (Ecosystem) decidido con Marc en cuatro rondas, y paso 1 en el núcleo: tiendas de vecinos, hambre por escalones, emigración, familias, nombres y herencia. Claude Code.
 - **2026-12-16**: tercer paso del quiosco, resumen de la aldea y modo seguir; capítulo de la lupa en la guía; 6 pruebas del núcleo y 1 de juego nuevas. Claude Code.
 - **2026-12-16**: segundo paso del quiosco, lo que se ve con la lupa y la línea verde; 1 prueba del núcleo y 1 de juego nuevas. Claude Code.

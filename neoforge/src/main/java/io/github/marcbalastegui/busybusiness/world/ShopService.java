@@ -207,6 +207,7 @@ public final class ShopService {
     static void refreshVillageShops(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {
         world.shops.values().stream().filter(s -> v.bell.equals(s.bell)).toList()
                 .forEach(s -> refreshShop(level, world, s));
+        Market.dress(level, v);
     }
 
     /** The company that owns this shop, if it has one. */
@@ -789,6 +790,7 @@ public final class ShopService {
         Labels.tick(level);
         if (level.getGameTime() % CHECK_EVERY_TICKS != 0) return;
         ShopWorld world = ShopWorld.get(level);
+        Market.tick(level, world);
         if (world.shops.isEmpty()) return;
         StaffService.tick(level, world);
         boolean daytime = level.getDayTime() % 24000L < DAYTIME_TICKS;
@@ -863,6 +865,7 @@ public final class ShopService {
             countVillagers(level, v);
             ProducerBuildings.openCompanies(level, v, today(v));
             ProducerBuildings.foundIfGrown(level, v, today(v));
+            Market.growIfNeeded(level, v);
         }
         for (ShopWorld.ShopEntry s : shops) {
             if (loaded(level, s.counter)) {

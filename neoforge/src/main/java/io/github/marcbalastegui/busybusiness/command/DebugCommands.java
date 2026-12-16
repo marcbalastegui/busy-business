@@ -38,6 +38,7 @@ public final class DebugCommands {
                 .then(Commands.literal("day").executes(ctx -> day(ctx.getSource())))
                 .then(Commands.literal("village").executes(ctx -> village(ctx.getSource())))
                 .then(Commands.literal("kiosk").executes(ctx -> kiosk(ctx.getSource())))
+                .then(Commands.literal("market").executes(ctx -> market(ctx.getSource())))
                 .then(Commands.literal("found").then(Commands.argument("type",
                                 com.mojang.brigadier.arguments.StringArgumentType.word())
                         .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
@@ -59,6 +60,23 @@ public final class DebugCommands {
             return 0;
         }
         source.sendSuccess(() -> Component.translatable("commands.busybusiness.kiosk.yes", at.get().toShortString()), true);
+        return 1;
+    }
+
+    /** Puts the market up now in the nearest village, without waiting for it. */
+    private static int market(CommandSourceStack source) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        var site = io.github.marcbalastegui.busybusiness.world.Market.build(source.getLevel(), village.get());
+        if (site.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.market.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.market.yes",
+                site.get().origin.toShortString()), true);
         return 1;
     }
 

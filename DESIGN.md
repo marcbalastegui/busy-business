@@ -179,7 +179,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 
 **El ayuntamiento y el terreno en el juego** (plan propuesto por Claude y aprobado por Marc el 13 dic; cifras provisionales):
 - **Mesa del ayuntamiento**: bloque de trabajo con receta. Un aldeano sin oficio la coge y se hace **alcalde** (nombre decidido por Marc). Hablar con él enseña la tesorería, los precios del suelo, los puestos libres y el terreno de tu empresa, con botones para alquilar o dejar un puesto y comprar o revender una parcela.
-- **El puesto se monta donde pones el mostrador** (decidido por Marc): un 3×3 con el mostrador en medio, a 24 bloques o menos de la campana y sin pisar terreno de nadie. Sigue habiendo un puesto por cada 8 aldeanos (mínimo 2).
+- **El puesto se monta donde pones el mostrador** (decidido por Marc; **cambiado el 16 dic**: es una parada del mercado, ver 6; esto vale solo en aldeas sin mercado): un 3×3 con el mostrador en medio, a 24 bloques o menos de la campana y sin pisar terreno de nadie. Sigue habiendo un puesto por cada 8 aldeanos (mínimo 2).
 - **Mojón**: bloque con receta. Uno en cada esquina; el alcalde encuentra el rectángulo y dice zona, precio e impuesto. No se puede comprar si un lado mide menos de 5 o más de 16, si pisa terreno de otro o si dentro hay una cama, un bloque de trabajo o la campana. Los mojones son solo marcas: romper uno no quita la parcela.
 - **Sin protección en la fase 1** (decidido por Marc): cualquiera puede construir y romper en tu terreno.
 - **El mostrador solo vende en suelo propio o alquilado**: fuera de él, la pantalla lo dice y no vende. Las tiendas de antes de la gestoría dejan de vender.
@@ -418,6 +418,22 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 - **Gibberish man**: dice tonterías, pero de vez en cuando te manda misiones.
 - **Creepy man**: su casa está bloqueada; si consigues entrar, huele mal.
 - **Excursionistas**: en la montaña te encuentras a aldeanos de ruta, haciendo camping.
+
+### El mercado (idea de Marc, 16 dic)
+Las tiendas de los vecinos son **paraditas pequeñas, todas juntas, como en un mercado medieval**, con toldos de rayas rojas y blancas y **una pared detrás de los vendedores**. Maqueta de Claude: `docs/gui/Mercado_maqueta.png`.
+- **El puesto que alquila el jugador es una parada más del mercado**, al lado de los vecinos (decidido por Marc el 16 dic). Cambia lo de "el puesto se monta donde pones el mostrador" (4.7). Para elegir sitio, se compra terreno.
+- **Ya en el juego** (programado el 16 dic; el detalle y las cifras son propuestas de Claude, sin confirmar):
+  - Dos filas enfrentadas con un pasillo. **Crece con la aldea**: 4 paradas, 6 desde 16 vecinos y 8 desde 26, si el terreno de al lado está libre.
+  - La parada libre es solo la estructura de madera, con un cartel de "Puesto libre" y el alquiler. Al alquilarla se ponen el toldo y el farol, y al dejarla se quitan. Lo que haya puesto el jugador se queda.
+  - Se alquila al alcalde **sin necesitar antes un mostrador**. Cada parada tiene un hueco de 3 × 3 para el mostrador y el almacén. Cuesta lo mismo que antes y cuenta siempre como centro (pasan todos los clientes).
+  - Se monta solo, en el terreno libre más cercano a la campana, cuando el jugador empieza a tratar con la aldea. Vale para aldeas ya hechas. Para probarlo: `/busybusiness market`.
+  - **Si no hay sitio**, la aldea sigue como antes: el puesto se monta alrededor del mostrador. Los puestos ya alquilados se quedan donde están.
+  - Medido en 10 aldeas reales de los cinco biomas: cabe en 9, con la entrada a entre 12 y 37 bloques de la campana en 8 de ellas y a 56 en la otra.
+- **Por hacer** (propuestas de Claude, sin confirmar):
+  - Las tiendas de los vecinos en sus paradas, con su género de verdad encima del mostrador; si se agota, se vacía. Si una quiebra, pierde el toldo.
+  - El día de mercado, los vendedores de fuera ocupan las paradas libres.
+  - Que las aldeas nuevas se generen ya con el mercado.
+  - Estilo distinto por bioma, con los edificios del paso 8.
 
 ### Tipos de aldeano (ideas de Marc, 16 dic, sin detallar)
 **Idea central: cada tipo de aldeano tiene una función propia que lo distingue de los demás**, como los mobs de Minecraft: hasta el murciélago sirve para saber que hay una cueva cerca. Si un tipo no tiene propósito, no entra.

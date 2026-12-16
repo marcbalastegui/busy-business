@@ -73,6 +73,10 @@ public final class ShopWorld extends SavedData {
         public final Producers producers;
         /** The buildings of the producers founded after the village was made, by type (DESIGN.md 5). */
         public final Map<String, ProducerBuildings.Place> founded = new java.util.TreeMap<>();
+        /** The village's market, or null while it has none (DESIGN.md 6). */
+        public Market.Site market;
+        /** The day its place was last looked for (not saved). */
+        long marketTried = -1;
         /** The village's employees (DESIGN.md 4.10). */
         public final Staff staff;
         /** What happened with employees between dawns (fired at the agency, a shop closed), for the books. */
@@ -229,6 +233,14 @@ public final class ShopWorld extends SavedData {
                 });
                 t.put("founded", founded);
             }
+            if (v.market != null) {
+                CompoundTag m = new CompoundTag();
+                m.putLong("origin", v.market.origin.asLong());
+                m.putInt("turn", v.market.rotation.ordinal());
+                m.putInt("pairs", v.market.pairs);
+                m.putIntArray("dressed", List.copyOf(v.market.dressed));
+                t.put("market", m);
+            }
             Nbt.putText(t, "supply", Nbt.json(v.suppliers.snapshot()));
             Nbt.putText(t, "staff", Nbt.json(v.staff.snapshot()));
             if (v.agency != null) {
@@ -332,6 +344,12 @@ public final class ShopWorld extends SavedData {
                 CompoundTag f = founded.getCompound(type);
                 v.founded.put(type, new ProducerBuildings.Place(BlockPos.of(f.getLong("origin")),
                         net.minecraft.world.level.block.Rotation.values()[f.getInt("turn") & 3]));
+            }
+            if (t.contains("market")) {
+                CompoundTag m = t.getCompound("market");
+                v.market = new Market.Site(BlockPos.of(m.getLong("origin")),
+                        net.minecraft.world.level.block.Rotation.values()[m.getInt("turn") & 3], m.getInt("pairs"));
+                for (int i : m.getIntArray("dressed")) v.market.dressed.add(i);
             }
             if (t.contains("supply")) savedSupply.put(bell, Nbt.getText(t, "supply"));
             if (t.contains("staff")) savedStaff.put(bell, Nbt.getText(t, "staff"));

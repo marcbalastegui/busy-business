@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -91,6 +92,34 @@ class TownHallTest {
         assertThrows(IllegalArgumentException.class, () -> townHall.rentStallAt(company, 10, -9, 12, -7, 1),
                 "no free stall left");
         townHall.buy(company, 10, 10, 15, 15, 1); // a stall nobody rents does not block buying land
+    }
+
+    @Test
+    void aVillageWithAMarketRentsItsStallsAndNoOthers() {
+        townHall.useStallsWhereWanted();
+        bank.deposit(company, 0, Money.emeralds(200));
+        Plot first = townHall.addMarketStall(40, 40, 42, 42); // further than the centre reaches
+        townHall.addMarketStall(44, 40, 46, 42);
+        assertEquals(2, townHall.stallCount());
+        assertEquals(2, townHall.freeStalls());
+        assertThrows(IllegalArgumentException.class, () -> townHall.rentStallAt(company, 5, 5, 7, 7, 1),
+                "stalls are in the market now");
+        assertSame(first, townHall.rentStallAt(company, 40, 40, 42, 42, 1));
+        assertEquals(1, townHall.freeStalls());
+        assertThrows(IllegalArgumentException.class, () -> townHall.rentStallAt(company, 40, 40, 42, 42, 1),
+                "somebody has it");
+        var shop = new io.github.marcbalastegui.busybusiness.core.shop.Shop("Tienda", DefaultCatalog.FOOD);
+        townHall.placeShop(company, shop, first);
+        assertEquals(Zone.CENTRE, townHall.zoneOf(first), "everybody goes to the market");
+        assertThrows(IllegalArgumentException.class, () -> townHall.buy(company, 44, 40, 49, 45, 1),
+                "a free stall is not land for sale");
+        var back = new TownHall(townHall.id(), village, bank, registry, new Location(0, 0), land);
+        back.useStallsWhereWanted();
+        back.restore(townHall.snapshot(), id -> id.equals(shop.id()) ? shop : null);
+        assertEquals(townHall.snapshot(), back.snapshot());
+        assertEquals(1, back.freeStalls(), "the market is still there after a save");
+        townHall.evict(first, 3);
+        assertEquals(2, townHall.freeStalls(), "a stall given up is free again");
     }
 
     @Test

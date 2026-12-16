@@ -319,10 +319,11 @@ public final class TownHallScreen extends Screen {
         if (!data.hasCompany()) {
             wrapped(g, Component.translatable("busybusiness.town_hall.short.no_company"), dx, w, py + 66, INK, 4);
         } else if (data.counters().isEmpty()) {
-            wrapped(g, Component.translatable("busybusiness.town_hall.short.no_counter"), dx, w, py + 66, INK, 4);
+            wrapped(g, Component.translatable(data.freeStalls() > 0
+                    ? "busybusiness.town_hall.short.no_counter" : "busybusiness.town_hall.error.no_stall"), dx, w, py + 66, INK, 4);
         } else {
             TownHallPayload.Counter c = data.counters().get(counter);
-            row(g, Component.translatable("busybusiness.town_hall.deed.counter"), c.x() + ", " + c.z(), dx, w, py + 62, INK);
+            row(g, Component.translatable("busybusiness.town_hall.deed.place"), c.x() + ", " + c.z(), dx, w, py + 62, INK);
             row(g, Component.translatable("busybusiness.town_hall.deed.zone"), zone(c.zone()).getString(), dx, w, py + 73, INK);
             row(g, Component.translatable("busybusiness.town_hall.deed.commission"), Money.format(c.commission()), dx, w,
                     py + 84, INK);

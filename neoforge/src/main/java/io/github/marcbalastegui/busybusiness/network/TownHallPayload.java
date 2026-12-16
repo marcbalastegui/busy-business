@@ -31,7 +31,7 @@ import java.util.List;
  * @param land          every piece of land held in the village
  * @param points        villagers' beds and workstations (and the like), which no plot may cover
  * @param deeds         the rectangles of the player's boundary stones, as deeds to sign
- * @param counters      the player's counters in the village that have no premises
+ * @param counters      the stalls to rent: the market's or, without one, round the player's counters
  * @param message       the answer to what the player just did (empty if nothing)
  */
 public record TownHallPayload(int mayor, Component title, long treasury, int bellX, int bellZ, int centreRadius,
@@ -67,7 +67,7 @@ public record TownHallPayload(int mayor, Component title, long treasury, int bel
     public record Deed(int x1, int z1, int x2, int z2, String zone, long price, long tax, long commission,
                        int readyDay, Component why) {}
 
-    /** One of the player's counters without premises: where a stall could be set up. */
+    /** A free stall of the market or, without a market, one of the player's counters without premises. */
     public record Counter(long pos, int x, int z, String zone, long commission, int readyDay) {}
 
     public static final Type<TownHallPayload> TYPE =

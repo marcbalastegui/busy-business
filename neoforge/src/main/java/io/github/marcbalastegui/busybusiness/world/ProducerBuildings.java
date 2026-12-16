@@ -331,6 +331,7 @@ public final class ProducerBuildings {
         }
         v.founded.forEach((type, place) -> taken.add(BoundingBox.fromCorners(place.origin(),
                 place.origin().offset(new BlockPos(12, 0, 10).rotate(place.rotation()))).inflatedBy(APART)));
+        if (v.market != null) taken.add(v.market.box());
         ShopWorld world = ShopWorld.get(level);
         for (ShopWorld.VillageEntry other : world.villages().values()) {
             other.townHall.plots().stream().filter(p -> p.holder() != null)

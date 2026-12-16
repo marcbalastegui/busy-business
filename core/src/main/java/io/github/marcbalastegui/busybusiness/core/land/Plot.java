@@ -15,6 +15,8 @@ import java.util.UUID;
 public final class Plot {
     public enum Kind { PLOT, STALL }
 
+    static final String MARKET = "market:";
+
     private final String id;
     private final Kind kind;
     private final int x1, z1, x2, z2;
@@ -38,6 +40,8 @@ public final class Plot {
     /** Stable id: also the id of the plot as a loan's collateral. */
     public String id() { return id; }
     public Kind kind() { return kind; }
+    /** One of the fixed stalls of the village's market (DESIGN.md 6). */
+    public boolean inMarket() { return kind == Kind.STALL && id.startsWith(MARKET); }
     public int x1() { return x1; }
     public int z1() { return z1; }
     public int x2() { return x2; }

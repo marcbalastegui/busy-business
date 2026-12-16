@@ -47,6 +47,7 @@ public final class ShopGameTests {
         helper.getLevel().players().forEach(p -> p.setPos(0.5, p.getY(), 0.5));
         ShopWorld.get(helper.getLevel()).forgetVillage(helper.absolutePos(new BlockPos(x, 1, z)));
         helper.setBlock(x, 1, z, Blocks.BELL);
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false; // only where a test asks for one
     }
 
     private static Villager villager(GameTestHelper helper, int x, int z, VillagerProfession profession) {
@@ -1022,6 +1023,70 @@ public final class ShopGameTests {
         ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
         helper.assertTrue(back.villages().get(bell).founded.equals(v.founded), "saved with the world");
 
+        level.getEntitiesOfClass(Villager.class, meadow).forEach(x -> x.discard());
+        world.forgetVillage(bell);
+        helper.succeed();
+    }
+
+    /** A market on open ground: a stall is rented without a counter, gets its awning, sells, and the market grows. */
+    @GameTest(template = "floor", batch = "busybusiness_29", timeoutTicks = 400)
+    public static void aStallOfTheMarketIsRentedAndTheMarketGrows(GameTestHelper helper) {
+        var level = helper.getLevel();
+        int cx = 9000, cz = 8000, reach = 70;
+        for (int x = (cx - reach) >> 4; x <= (cx + reach) >> 4; x++) {
+            for (int z = (cz - reach) >> 4; z <= (cz + reach) >> 4; z++) level.getChunk(x, z);
+        }
+        int ground = level.getMinBuildHeight() + 4, top = ground + 6;
+        var meadow = new net.minecraft.world.phys.AABB(cx - reach, ground - 4, cz - reach, cx + reach, ground + 30, cz + reach);
+        level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, meadow, e -> !(e instanceof ServerPlayer)).forEach(e -> e.discard());
+        for (BlockPos p : BlockPos.betweenClosed(cx - 56, ground, cz - 56, cx + 56, top + 12, cz + 56)) {
+            var want = (p.getY() < top ? p.getY() == top - 1 ? Blocks.GRASS_BLOCK : Blocks.DIRT : Blocks.AIR).defaultBlockState();
+            if (level.getBlockState(p) != want) level.setBlock(p, want, 2 | 16);
+        }
+        BlockPos bell = new BlockPos(cx, top, cz);
+        ShopWorld world = ShopWorld.get(level);
+        world.forgetVillage(bell);
+        level.setBlockAndUpdate(bell, Blocks.BELL.defaultBlockState());
+        VillagerProfession[] trades = {ModContent.CLERK.get(), ModContent.BANKER.get(), ModContent.MAYOR.get()};
+        java.util.List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 18; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(i < 3 ? trades[i] : VillagerProfession.NITWIT));
+            x.moveTo(cx - 2 + i % 5, top, cz - 2 + i / 5);
+            if (i < 8) level.addFreshEntity(x);
+            people.add(x);
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        helper.assertTrue(AgencyService.register(level, people.get(0), player.getUUID(), name("Parada"), "food").ok(), "company");
+        BankService.openAccount(level, people.get(1), player);
+        player.getInventory().add(new net.minecraft.world.item.ItemStack(Items.EMERALD, 64));
+        BankService.deposit(level, people.get(1), player, 64);
+        var v = world.villages().get(bell);
+        var site = io.github.marcbalastegui.busybusiness.world.Market.build(level, v).orElseThrow();
+        helper.assertTrue(site.pairs() == 2 && v.townHall.freeStalls() == 4, "four stalls for a small village");
+        BlockPos stall = site.stall(0), awning = stall.above(4);
+        helper.assertTrue(level.getBlockState(awning).isAir(), "bare timber while nobody has it");
+        var elsewhere = TownHallService.rentStall(level, people.get(2), player, bell.offset(3, 0, 0));
+        helper.assertTrue(!elsewhere.ok(), "only the market's stalls");
+        var rented = TownHallService.rentStall(level, people.get(2), player, stall);
+        helper.assertTrue(rented.ok() && v.townHall.freeStalls() == 3, "rented without a counter: " + rented.message().getString());
+        helper.assertTrue(level.getBlockState(awning).is(net.minecraft.tags.BlockTags.WOOL), "its awning goes up");
+        level.setBlockAndUpdate(stall, ModContent.COUNTER.get().defaultBlockState());
+        ShopService.registerCounter(level, stall, player.getUUID(), "Probe", null);
+        ShopService.liveDays(level, world, v, 1, 0.0);
+        helper.assertTrue(world.shops().get(stall).shop != null && world.shops().get(stall).shop.hasPremises(),
+                "a counter in the stall has its premises");
+        for (int i = 8; i < 18; i++) level.addFreshEntity(people.get(i));
+        ShopService.liveDays(level, world, v, 1, 0.0);
+        helper.assertTrue(site.pairs() == 3 && v.townHall.stallCount() == 6, "eighteen villagers: two more stalls, " + site.pairs());
+        ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+        var again = back.villages().get(bell);
+        helper.assertTrue(again.market.pairs() == 3 && again.market.origin.equals(site.origin)
+                && again.market.rotation == site.rotation && again.townHall.freeStalls() == 5, "saved with the world");
+        v.townHall.evict(v.townHall.marketStalls().get(0), 3);
+        ShopService.liveDays(level, world, v, 1, 0.0);
+        helper.assertTrue(level.getBlockState(awning).isAir(), "given up, the awning comes down");
+        helper.assertTrue(level.getBlockState(stall).is(ModContent.COUNTER.get()), "but what the player put there stays");
         level.getEntitiesOfClass(Villager.class, meadow).forEach(x -> x.discard());
         world.forgetVillage(bell);
         helper.succeed();

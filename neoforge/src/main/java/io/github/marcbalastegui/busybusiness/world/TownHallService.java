@@ -137,7 +137,14 @@ public final class TownHallService {
                         why == null ? Component.empty()
                                 : Component.translatable("busybusiness.town_hall.why." + why, LAND.minSide(), LAND.maxSide())));
             }
+            for (Plot p : hall.marketStalls()) {
+                if (p.holder() != null) continue;
+                BlockPos at = new BlockPos(p.x1() + 1, 0, p.z1() + 1);
+                counters.add(new TownHallPayload.Counter(at.asLong(), at.getX(), at.getZ(), zoneKey(hall.zoneOf(p)),
+                        Math.round(COMPANY.stallCommission() * commissionFactor), readyDay));
+            }
             for (ShopWorld.ShopEntry s : d.world().shops.values()) {
+                if (hall.hasMarket()) break; // there the stalls are the market's, with a counter or without
                 if (!s.owner.equals(player.getUUID()) || !d.v().bell.equals(s.bell) || s.shop == null
                         || s.shop.hasPremises()) continue;
                 counters.add(new TownHallPayload.Counter(s.counter.asLong(), s.counter.getX(), s.counter.getZ(),
@@ -203,9 +210,18 @@ public final class TownHallService {
         return r;
     }
 
-    /** Rents a stall set up around this counter (a 3x3 with the counter in the middle). */
+    /**
+     * Rents the market's stall at this place or, in a village without a market, one set up around this counter (a 3x3
+     * with the counter in the middle).
+     */
     public static Result rentStall(ServerLevel level, Villager mayor, ServerPlayer player, BlockPos counter) {
         return withCompany(level, mayor, player, (d, c) -> {
+            if (d.hall().hasMarket()) {
+                return d.hall().marketStalls().stream()
+                        .filter(p -> p.overlaps(counter.getX(), counter.getZ(), counter.getX(), counter.getZ())).findFirst()
+                        .map(p -> paperResult(d.v().agency.rentStallAt(c, p.x1(), p.z1(), p.x2(), p.z2(), d.today())))
+                        .orElseGet(() -> fail("busybusiness.town_hall.error.market"));
+            }
             ShopWorld.ShopEntry s = d.world().shops.get(counter);
             if (s == null || !s.owner.equals(player.getUUID()) || !d.v().bell.equals(s.bell) || s.shop == null) {
                 return fail("busybusiness.town_hall.error.not_your_counter");
@@ -274,6 +290,7 @@ public final class TownHallService {
         if (f.contains("already has a")) return "busybusiness.staff.error.role_taken";
         if (f.contains("needs one of the company's shops")) return "busybusiness.town_hall.error.not_your_counter";
         if (f.contains("No free stall")) return "busybusiness.town_hall.error.no_stall";
+        if (f.contains("in the market")) return "busybusiness.town_hall.error.market";
         if (f.contains("centre")) return "busybusiness.town_hall.error.centre";
         if (f.contains("already taken")) return "busybusiness.town_hall.why.taken";
         if (f.contains("owes this producer")) return "busybusiness.supply.error.owes";
