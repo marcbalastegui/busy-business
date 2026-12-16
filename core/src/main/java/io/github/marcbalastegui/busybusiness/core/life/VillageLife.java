@@ -1,0 +1,369 @@
+package io.github.marcbalastegui.busybusiness.core.life;
+
+import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
+import io.github.marcbalastegui.busybusiness.core.producer.Producers;
+import io.github.marcbalastegui.busybusiness.core.save.LifeState;
+import io.github.marcbalastegui.busybusiness.core.shop.Shop;
+import io.github.marcbalastegui.busybusiness.core.village.Village;
+import io.github.marcbalastegui.busybusiness.core.village.VillageDayReport;
+import io.github.marcbalastegui.busybusiness.core.village.Villager;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.function.ToDoubleBiFunction;
+import java.util.random.RandomGenerator;
+
+/**
+ * A village that lives on its own (DESIGN.md 6): its people have names and families, some of them keep stores, and
+ * hunger has consequences. It sits on top of {@link Village}, which still runs the economy of each day: call
+ * {@link #morning} before {@link Village#simulateDay} and {@link #evening} after it.
+ */
+public final class VillageLife {
+    static final String FARMER = "minecraft:farmer";
+
+    private final Village village;
+    private final LifeTuning tuning;
+    private final String culture;
+    private final Stores stores;
+    private final Map<UUID, Person> people = new LinkedHashMap<>();
+    private final List<LifeEvent> events = new ArrayList<>();
+    private boolean started;
+    private int beds = Integer.MAX_VALUE;
+    private double harvest = 1;
+    /** Days in a row with too few farmers. */
+    private int emptyFields;
+    /** Who may leave their trade for a store; the Minecraft layer rules out some (the mayor, the banker...). */
+    private Predicate<UUID> canKeep = id -> true;
+
+    public VillageLife(Village village, Catalog catalog, LifeTuning tuning, String culture, Producers producers,
+                       ToDoubleBiFunction<UUID, String> promised) {
+        this.village = village;
+        this.tuning = tuning;
+        this.culture = culture;
+        this.stores = new Stores(village, catalog, tuning, producers, promised);
+        village.setWorkFactor(this::workOf);
+    }
+
+    public Stores stores() { return stores; }
+    public Collection<Person> people() { return Collections.unmodifiableCollection(people.values()); }
+    public Optional<Person> person(UUID id) { return Optional.ofNullable(people.get(id)); }
+    public long children() { return people.values().stream().filter(Person::isChild).count(); }
+
+    /** Beds in the village, counted by the Minecraft layer. Without one, they sleep badly; without a spare one, no child is born. */
+    public void setBeds(int beds) { this.beds = beds; }
+    /** How the fields do: 1 as always, 0 nothing (a drought). */
+    public void setHarvest(double harvest) {
+        this.harvest = Math.max(0, Math.min(1, harvest));
+        village.setFieldsFeed(this.harvest >= tuning.failedHarvest());
+    }
+
+    /** How much food comes from outside: 1 as always, 0 none (the roads are cut). */
+    public void setRoads(double open) { stores.roads = Math.max(0, Math.min(1, open)); }
+    public void setCanKeep(Predicate<UUID> canKeep) { this.canKeep = canKeep; }
+
+    /** How much of their work this villager does today, 0..1. */
+    public double workOf(Villager v) {
+        int hunger = person(v.id()).map(Person::hunger).orElse(0);
+        double work = hunger >= tuning.sickAt() ? tuning.sickWork() : hunger >= tuning.weakAt() ? tuning.weakWork() : 1;
+        return hasBed(v.id()) ? work : work * tuning.tiredWork();
+    }
+
+    /** Beds go to whoever has been in the village longest. */
+    public boolean hasBed(UUID id) {
+        return people.size() <= beds || !people.containsKey(id)
+                || people.keySet().stream().limit(beds).anyMatch(id::equals);
+    }
+
+    // ---------------------------------------------------------------- the day
+
+    /** Before the village's day: everybody has a name, and the keepers fill their shelves. */
+    public List<LifeEvent> morning(int day, RandomGenerator random) {
+        events.clear();
+        meetEverybody(day, random);
+        if (!started) {
+            started = true;
+            firstCouples(random);
+            stores.openFirst(day, canKeep, random);
+        }
+        for (LocalStore s : stores.all()) {
+            if (s.isForSale()) continue;
+            // An ill keeper opens now and then: closing would leave the village, and themselves, without food.
+            boolean ill = people.get(s.keeper).ill;
+            s.shop.setStaffed(!ill);
+            s.shop.setPlayerPresence(ill ? tuning.sickWork() : 1);
+        }
+        stores.morning(day, harvest, this::workOf);
+        return List.copyOf(events);
+    }
+
+    /**
+     * After the village's day.
+     *
+     * @param playerNear whether the player was around: far from them, nobody dies
+     */
+    public List<LifeEvent> evening(int day, VillageDayReport report, boolean playerNear, RandomGenerator random) {
+        events.clear();
+        for (LocalStore s : stores.evening(day, report)) {
+            note(day, LifeEvent.Kind.STORE_BROKE, people.get(s.keeper), null, s.id());
+            stores.close(s);
+        }
+        hunger(day, playerNear);
+        shareFood();
+        fields(day);
+        auctions(day, random);
+        stores.fillGap(day, canKeep, random)
+                .ifPresent(s -> note(day, LifeEvent.Kind.STORE_OPENED, people.get(s.keeper), null, s.id()));
+        families(day, random);
+        return List.copyOf(events);
+    }
+
+    private void note(int day, LifeEvent.Kind kind, Person who, UUID other, UUID store) {
+        events.add(new LifeEvent(day, kind, who == null ? null : who.id(), who == null ? "" : who.name(), other, store));
+    }
+
+    /** Villagers who turned up get a name; those who are no longer there are let go of. */
+    private void meetEverybody(int day, RandomGenerator random) {
+        for (Villager v : village.villagers()) {
+            if (people.containsKey(v.id())) continue;
+            people.put(v.id(), new Person(v.id(), freshName(random), Names.surname(culture, random), null, null, 0));
+        }
+        for (Person p : List.copyOf(people.values())) {
+            if (!p.isChild() && village.villager(p.id()).isEmpty()) depart(day, p, heirOf(p).orElse(null));
+        }
+        feedChildren();
+    }
+
+    /** A first name nobody in the village has, if there is one left. */
+    private String freshName(RandomGenerator random) {
+        String name = Names.given(culture, random);
+        for (int i = 0; i < 40 && isTaken(name); i++) name = Names.given(culture, random);
+        return name;
+    }
+
+    private boolean isTaken(String given) { return people.values().stream().anyMatch(p -> p.given().equals(given)); }
+
+    // ---------------------------------------------------------------- hunger
+
+    private void hunger(int day, boolean playerNear) {
+        boolean someoneLeft = false;
+        for (Villager v : List.copyOf(village.villagers())) {
+            Person p = people.get(v.id());
+            if (p == null) continue; // left with their partner a moment ago
+            boolean ate = v.daysWithoutFood() == 0;
+            p.hunger = ate ? Math.max(0, p.hunger - 1) : p.hunger + 1;
+            p.calmDays = ate ? p.calmDays + 1 : 0;
+            int days = p.hunger;
+            if (days >= tuning.sickAt() && !p.ill) note(day, LifeEvent.Kind.FELL_ILL, p, null, null);
+            p.ill = days >= tuning.sickAt();
+            if (days >= tuning.dieAt() && playerNear) {
+                note(day, LifeEvent.Kind.DIED, p, p.partner, null);
+                depart(day, p, heirOf(p).orElse(null));
+            } else if (days >= tuning.leaveAt() && !ate) {
+                // One family a night: the others wait to see whether there is enough for them now.
+                if (!someoneLeft) someoneLeft = leave(day, p);
+                // Far from the player the crisis stops here, so there is always time to do something.
+                if (!playerNear) p.hunger = Math.min(p.hunger, tuning.leaveAt());
+            }
+        }
+        feedChildren();
+    }
+
+    /** With hardly anybody farming, the one who earns least leaves their trade for the fields. */
+    private void fields(int day) {
+        long farmers = village.villagers().stream()
+                .filter(v -> v.profession().id().equals(FARMER) && !v.worksFullTime()).count();
+        boolean few = farmers * tuning.fieldHands() < village.villagers().size();
+        emptyFields = few && harvest >= tuning.failedHarvest() ? emptyFields + 1 : 0;
+        if (emptyFields < tuning.fieldDays()) return;
+        village.villagers().stream()
+                .filter(v -> v.employer() == null && !v.profession().id().equals(FARMER) && canKeep.test(v.id()))
+                .min(Comparator.comparingLong(v -> v.profession().dailyIncome())).map(Villager::id).ifPresent(id -> {
+                    village.changeTrade(id, FARMER);
+                    note(day, LifeEvent.Kind.TOOK_TO_THE_FIELDS, people.get(id), null, null);
+                    emptyFields = 0;
+                });
+    }
+
+    /** Mutual aid (DESIGN.md 6): whoever has food to spare gives a meal to somebody who went without, family first. */
+    private void shareFood() {
+        Set<UUID> gave = new HashSet<>();
+        for (Villager h : village.villagers().stream().filter(v -> v.daysWithoutFood() > 0)
+                .sorted(Comparator.comparingInt((Villager v) -> people.get(v.id()).hunger).reversed()).toList()) {
+            Person me = people.get(h.id());
+            village.villagers().stream()
+                    .filter(g -> !gave.contains(g.id()) && g.daysWithoutFood() == 0 && g.atHome(Village.FOOD) >= 2)
+                    .max(Comparator.comparing((Villager g) -> isFamily(me, g.id()))
+                            .thenComparingDouble(g -> g.atHome(Village.FOOD)))
+                    .ifPresent(g -> {
+                        if (village.shareFood(g.id(), h.id(), 1)) gave.add(g.id());
+                    });
+        }
+    }
+
+    private boolean isFamily(Person me, UUID other) {
+        return other.equals(me.partner) || me.isCloseFamilyOf(people.get(other));
+    }
+
+    /** They leave with their partner and children, unless only the ones who hold out are left. */
+    private boolean leave(int day, Person p) {
+        List<Person> family = new ArrayList<>(List.of(p));
+        if (p.partner != null) family.add(people.get(p.partner));
+        if (village.villagers().size() - family.size() < tuning.holdOut()) return false;
+        for (Person child : List.copyOf(people.values())) {
+            if (child.isChild() && family.stream().anyMatch(x -> child.isChildOf(x.id()))) people.remove(child.id());
+        }
+        for (Person x : family) x.partner = null;
+        for (Person x : family) {
+            note(day, LifeEvent.Kind.LEFT, x, p.id(), null);
+            depart(day, x, null);
+        }
+        return true;
+    }
+
+    private Optional<Person> heirOf(Person p) {
+        if (p.partner != null && village.villager(p.partner).isPresent()) return Optional.of(people.get(p.partner));
+        return people.values().stream().filter(c -> !c.isChild() && c.isChildOf(p.id())
+                && village.villager(c.id()).isPresent()).findFirst();
+    }
+
+    /** Takes somebody out of the village. Without an heir, their savings go with them and their store is sold. */
+    private void depart(int day, Person p, Person heir) {
+        Optional<LocalStore> store = stores.of(p.id());
+        if (heir != null && village.villager(p.id()).isPresent()) village.give(p.id(), heir.id(), Long.MAX_VALUE);
+        if (p.partner != null && people.containsKey(p.partner)) people.get(p.partner).partner = null;
+        people.remove(p.id());
+        village.removeVillager(p.id());
+        store.ifPresent(s -> {
+            boolean free = heir != null && village.villager(heir.id()).map(v -> v.employer() == null).orElse(false);
+            if (free) {
+                stores.passTo(s, heir.id());
+                note(day, LifeEvent.Kind.STORE_INHERITED, heir, p.id(), s.id());
+            } else {
+                stores.putUpForSale(s, day);
+                note(day, LifeEvent.Kind.STORE_FOR_SALE, p, null, s.id());
+            }
+        });
+    }
+
+    private void auctions(int day, RandomGenerator random) {
+        for (LocalStore s : List.copyOf(stores.all())) {
+            if (!s.isForSale() || day < s.auctionEnds) continue;
+            Optional<UUID> buyer = stores.auction(s, canKeep, random);
+            if (buyer.isPresent()) {
+                note(day, LifeEvent.Kind.STORE_SOLD, people.get(buyer.get()), null, s.id());
+            } else {
+                stores.close(s);
+                note(day, LifeEvent.Kind.STORE_GONE, null, null, s.id());
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- families
+
+    private List<Person> singles(RandomGenerator random) {
+        List<Person> out = new ArrayList<>(people.values().stream()
+                .filter(p -> !p.isChild() && p.partner == null).toList());
+        Collections.shuffle(out, new java.util.Random(random.nextLong()));
+        return out;
+    }
+
+    private void firstCouples(RandomGenerator random) {
+        List<Person> singles = singles(random);
+        int couples = (int) Math.round(singles.size() * tuning.startingCouples() / 2);
+        for (int i = 0; i < couples; i++) join(singles.get(2 * i), singles.get(2 * i + 1));
+    }
+
+    private void join(Person a, Person b) {
+        a.partner = b.id();
+        b.partner = a.id();
+    }
+
+    private void families(int day, RandomGenerator random) {
+        for (Person child : List.copyOf(people.values())) {
+            if (!child.isChild() || --child.childDays > 0) continue;
+            // A child who has grown up starts without a trade and without money.
+            village.addVillager(new Villager(child.id(), village.jobless(), 0));
+            note(day, LifeEvent.Kind.GREW_UP, child, null, null);
+        }
+        List<Person> singles = singles(random);
+        for (int i = 0; i + 1 < singles.size(); i += 2) {
+            Person a = singles.get(i), b = singles.get(i + 1);
+            if (a.isCloseFamilyOf(b) || random.nextDouble() >= tuning.coupleChance()) continue;
+            join(a, b);
+            note(day, LifeEvent.Kind.COUPLE, a, b.id(), null);
+        }
+        for (Person a : List.copyOf(people.values())) {
+            if (a.partner == null || a.id().compareTo(a.partner) > 0) continue; // each couple once
+            Person b = people.get(a.partner);
+            long raising = people.values().stream().filter(c -> c.isChild() && c.isChildOf(a.id())).count();
+            if (Math.min(a.calmDays, b.calmDays) < tuning.calmDays() || raising >= tuning.maxChildren()
+                    || people.size() >= beds || random.nextDouble() >= tuning.birthChance()) continue;
+            Person child = new Person(new UUID(random.nextLong(), random.nextLong()), freshName(random),
+                    (random.nextBoolean() ? a : b).surname(), a.id(), b.id(), tuning.childDays());
+            people.put(child.id(), child);
+            note(day, LifeEvent.Kind.BORN, child, a.id(), null);
+        }
+        feedChildren();
+    }
+
+    /** Each child eats at their parents' table, or at the best stocked one if they have nobody left. */
+    private void feedChildren() {
+        Map<UUID, Double> meals = new LinkedHashMap<>();
+        for (Person c : people.values()) {
+            if (!c.isChild()) continue;
+            List<UUID> table = village.villagers().stream().map(Villager::id).filter(c::isChildOf).toList();
+            if (table.isEmpty()) {
+                table = village.villagers().stream().max(Comparator.comparingDouble(v -> v.atHome(Village.FOOD)))
+                        .map(Villager::id).stream().toList();
+            }
+            for (UUID parent : table) meals.merge(parent, tuning.childMeals() / table.size(), Double::sum);
+        }
+        for (Villager v : village.villagers()) village.setChildrenMeals(v.id(), meals.getOrDefault(v.id(), 0.0));
+    }
+
+    // ---------------------------------------------------------------- saving
+
+    public LifeState snapshot() {
+        return new LifeState(culture, started, emptyFields,
+                people.values().stream().map(p -> new LifeState.PersonState(p.id(), p.given(), p.surname(), p.parentA,
+                        p.parentB, p.partner, p.childDays, p.hunger, p.calmDays, p.ill)).toList(),
+                stores.all().stream().map(s -> new LifeState.StoreState(s.shop.snapshot(), s.openedDay, s.keeper,
+                        s.markup, s.badDays, s.unpaidWeeks, s.auctionEnds, Map.copyOf(s.costs))).toList(),
+                Map.copyOf(stores.underWay), Map.copyOf(stores.gaps));
+    }
+
+    /** Puts back what was saved, on a village just restored (its villagers remember who they work for). */
+    public void restore(LifeState s) {
+        started = s.started();
+        emptyFields = s.emptyFields();
+        for (var p : s.people()) {
+            Person x = new Person(p.id(), p.given(), p.surname(), p.parentA(), p.parentB(), p.childDays());
+            x.partner = p.partner();
+            x.hunger = p.hunger();
+            x.calmDays = p.calmDays();
+            x.ill = p.ill();
+            people.put(x.id(), x);
+        }
+        for (var t : s.stores()) {
+            LocalStore x = new LocalStore(Shop.restore(t.shop()), t.openedDay(), t.keeper(), t.markup());
+            x.badDays = t.badDays();
+            x.unpaidWeeks = t.unpaidWeeks();
+            x.auctionEnds = t.auctionEnds();
+            x.costs.putAll(t.costs());
+            stores.restore(x);
+        }
+        stores.underWay.putAll(s.underWay());
+        stores.gaps.putAll(s.gaps());
+        feedChildren();
+    }
+}

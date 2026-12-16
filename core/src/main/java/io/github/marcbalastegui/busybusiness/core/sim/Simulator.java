@@ -8,6 +8,8 @@ import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
 import io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog;
 import io.github.marcbalastegui.busybusiness.core.econ.Money;
 import io.github.marcbalastegui.busybusiness.core.econ.Tuning;
+import io.github.marcbalastegui.busybusiness.core.life.LifeEvent;
+import io.github.marcbalastegui.busybusiness.core.life.LifeTuning;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -75,6 +77,50 @@ public final class Simulator {
         printAgency(catalog, tuning);
         printTrades(catalog, tuning);
         printProducers(catalog, tuning);
+        printLife(catalog, tuning);
+    }
+
+    /** Villages without a player for a year (DESIGN.md 6). */
+    public static List<LifeScenario> lifeScenarios() {
+        return List.of(
+                new LifeScenario("Pequeña, 7 adultos", LifeScenario.villageOf(7)),
+                new LifeScenario("Normal, 12 adultos", LifeScenario.villageOf(12)),
+                new LifeScenario("Mediana, 18 adultos", LifeScenario.villageOf(18)),
+                new LifeScenario("Grande, 28 adultos", LifeScenario.villageOf(28)),
+                new LifeScenario("Normal, con 20 camas libres", LifeScenario.villageOf(12)).spareBeds(20),
+                new LifeScenario("Normal, 10 días de sequía", LifeScenario.villageOf(12)).drought(100, 10),
+                new LifeScenario("Normal, 40 días de sequía", LifeScenario.villageOf(12)).drought(100, 40),
+                new LifeScenario("Sequía y aislada, 40 días", LifeScenario.villageOf(12)).drought(100, 40).roadsCut(),
+                new LifeScenario("La misma, con el jugador", LifeScenario.villageOf(12)).drought(100, 40).roadsCut()
+                        .playerNear());
+    }
+
+    static void printLife(Catalog catalog, Tuning tuning) {
+        System.out.println("\n== LA ALDEA VIVE SOLA: 365 días sin jugador, media de 20 semillas ==");
+        System.out.printf("%-32s %7s %7s %7s %7s %7s %7s %7s %7s %7s %7s %7s %7s %7s %7s%n", "escenario", "adultos",
+                "mínimo", "niños", "hambre", "hamb.f", "servido", "bolsa", "tiendas", "quiebra", "abre", "nacen",
+                "se van", "mueren", "vende/h");
+        for (int i = 0; i < lifeScenarios().size(); i++) {
+            List<LifeScenario.Result> runs = new ArrayList<>();
+            for (long seed = 1; seed <= 20; seed++) {
+                runs.add(lifeScenarios().get(i).seed(seed).run(catalog, tuning, LifeTuning.defaults()));
+            }
+            System.out.printf("%-32s %7.1f %7d %7.1f %7.2f %7.2f %6.0f%% %7.2f %7.1f %7.1f %7.1f %7.1f %7.1f %7.1f %7.1f%n",
+                    runs.get(0).name(), avg(runs, r -> r.adults()),
+                    runs.stream().mapToInt(LifeScenario.Result::lowest).min().orElse(0),
+                    avg(runs, r -> r.children()), avg(runs, r -> r.hungry()), avg(runs, r -> r.hungryEnd()),
+                    avg(runs, r -> r.served() * 100), avg(runs, r -> r.purse() / Money.SCALE),
+                    avg(runs, r -> r.stores()), avg(runs, r -> r.count(LifeEvent.Kind.STORE_BROKE)),
+                    avg(runs, r -> r.count(LifeEvent.Kind.STORE_OPENED)), avg(runs, r -> r.count(LifeEvent.Kind.BORN)),
+                    avg(runs, r -> r.count(LifeEvent.Kind.LEFT)), avg(runs, r -> r.count(LifeEvent.Kind.DIED)),
+                    avg(runs, r -> r.count(LifeEvent.Kind.STORE_SOLD) + r.count(LifeEvent.Kind.STORE_INHERITED)));
+        }
+        System.out.println("(mínimo: la aldea con menos adultos de todas; hamb.f: hambrientos al día el último mes)");
+    }
+
+    private static double avg(List<LifeScenario.Result> runs,
+                              java.util.function.ToDoubleFunction<LifeScenario.Result> f) {
+        return runs.stream().mapToDouble(f).average().orElse(0);
     }
 
     /** A village like Minecraft's, with all the trades (DESIGN.md 4.1), 60 days. */

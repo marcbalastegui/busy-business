@@ -423,8 +423,23 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 - La aldea funciona sola, pero **justita**: pocas tiendas, caras o con huecos que el jugador pueda cubrir.
 - **Las fincas, después del comercio entre aldeas**, porque necesitan transporte.
 
-### Orden de trabajo propuesto por Claude (sin confirmar)
-1. **La aldea vive sola** (núcleo y simulador): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.
+### Paso 1, la aldea vive sola: propuestas de Claude (programadas el 16 dic, sin confirmar)
+Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego todavía no cambia nada, salvo lo marcado.
+- **Qué tiendas hay**: con menos de 10 adultos, una de comida; desde 10, también un **almacén general** (materiales y herramientas); desde 26, una **segunda tienda de comida**, que compite con la primera. *Cambia lo hablado ("dos o tres de cosas distintas")*: una tienda solo de herramientas quebraba unas 15 veces al año, porque casi no se gastan.
+- **El tendero** es un aldeano que deja su oficio (nunca un granjero). Compra primero a los productores de la aldea, al mismo precio que el jugador, y lo que falta llega de fuera: comida cada día (4 raciones más 0,2 por vecino) y lo demás en un carro cada 3 días. Cada uno cobra entre el precio justo y un 25 % más. Paga alquiler al ayuntamiento (5 a la semana, menos en aldeas de menos de 12 adultos).
+- **Quiebra** con 7 días sin género ni dinero, o 2 semanas sin pagar el alquiler. A los 14 días puede abrir otro vecino con 6 esmeraldas ahorradas. Si nadie vende comida, a los 3 días, y **el ayuntamiento pone lo que le falte** (la colecta).
+- **Herencia**: pareja, si no hijos. Sin herederos, la tienda cierra 3 días y la compra el vecino con más ahorros, desde 4 esmeraldas. La puja del jugador llega con el paso 2.
+- **Hambre**: cada día sin comer suma uno y **cada día comiendo resta uno**, no se borra de golpe. Los escalones son los decididos (2, 4, 6 y 10). Se va **una familia por noche**, y siempre resisten 4 adultos. Un tendero enfermo abre a ratos.
+- **Ayuda mutua**: cada noche, quien tiene comida de sobra da una ración a quien no ha comido, primero a su familia.
+- **Si casi nadie cultiva**, al tercer día el vecino que menos gana se hace granjero. Los granjeros comen de lo suyo, salvo con la cosecha perdida.
+- **Familias**: 6 de cada 10 empiezan emparejados. Un hijo nace si la pareja lleva 7 días comiendo y hay cama libre; come media ración y crece en 14 días. Sin cama se trabaja peor (80 %).
+- **Fidelidad a la tienda** (*afecta ya a las tiendas del jugador*): si dos tiendas tienen precios parecidos (hasta un 10 %), cada aldeano va a la que mejor opinión le merece, y no siempre a la más barata por un céntimo.
+- **Sequía y caminos cortados**: el núcleo ya los admite, pero nada los provoca todavía.
+
+**Lo medido** (365 días sin jugador, 20 aldeas de cada): de 7 a 28 adultos se mantienen y crecen hasta llenar las camas, con menos de un hambriento al día. Tras 40 días de sequía bajan hasta 4 vecinos y casi todas han vuelto a su tamaño al acabar el año. Con sequía, caminos cortados y el jugador allí sin hacer nada, la aldea muere.
+
+### Orden de trabajo (aprobado por Marc el 16 dic)
+1. **La aldea vive sola** (núcleo y simulador; hecho): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.
 2. **Eso mismo en el juego**: nombres, tiendas que se ven e intercambios con dinero de verdad.
 3. **El jugador como vecino**: opinión y fama, encargos para un tendero, rumores, y lo que abre cada nivel.
 4. **Ayuntamiento propio**: edificio, calendario, día de mercado, fogata, cementerio y crónica. Desbloquea la lupa exclusiva.
@@ -436,6 +451,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 Los rasgos de cada cultura se guardan como datos desde el paso 1, aunque se noten del todo en el 8. Los personajes se pueden adelantar.
 
 ## 7. Preguntas abiertas
+- ¿Los aldeanos mueren de viejos? Hoy solo se muere de hambre o por un ataque, así que la aldea llena sus camas y ya no nace nadie. El cementerio y las herencias casi no se usarían.
 - **Cambio de nombre**: mirar si "Ecosystem" está libre en CurseForge y Modrinth. Decidir si cambia también el identificador interno (`busybusiness`): los mundos de ahora perderían los bloques y datos del mod.
 - Todas las **cifras**.
 - Duración del año en días de juego.

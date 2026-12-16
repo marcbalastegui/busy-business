@@ -217,7 +217,9 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
 ## Siguiente paso
-**Nuevo rumbo (Marc, 16 dic)**: el mod pasará a llamarse **Ecosystem** y las aldeas tienen que funcionar sin el jugador. Sus ideas, los choques con lo ya hecho y un orden propuesto están en `DESIGN.md` 6. Marc ha cerrado las cuatro rondas de ideas; falta que confirme el orden de 8 pasos. No se ha programado nada.
+**Nuevo rumbo (Marc, 16 dic)**: el mod pasará a llamarse **Ecosystem** y las aldeas tienen que funcionar sin el jugador. Sus ideas, los choques con lo ya hecho y un orden propuesto están en `DESIGN.md` 6. Marc ha cerrado las cuatro rondas de ideas y aprobado el orden de 8 pasos.
+1. **Hecho en el núcleo**: la aldea vive sola (`core/life`: `VillageLife`, `Stores`, `Person`, `Names`, `LifeTuning`; `save/LifeState`; `sim/LifeScenario` y la última tabla de `:core:simulate`). 9 pruebas nuevas. En el juego no está conectado.
+2. **Siguiente**: llevarlo al juego (nombres, tiendas que se ven, intercambios con dinero de verdad). `VillageLife.morning` va antes de `Village.simulateDay` y `evening` después.
 
 **Las productoras están enteras en código.** Toca que Marc pruebe los pasos 2, 3 y 4 en el juego.
 
@@ -248,6 +250,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-16**: nuevo rumbo (Ecosystem) decidido con Marc en cuatro rondas, y paso 1 en el núcleo: tiendas de vecinos, hambre por escalones, emigración, familias, nombres y herencia. Claude Code.
 - **2026-12-16**: tercer paso del quiosco, resumen de la aldea y modo seguir; capítulo de la lupa en la guía; 6 pruebas del núcleo y 1 de juego nuevas. Claude Code.
 - **2026-12-16**: segundo paso del quiosco, lo que se ve con la lupa y la línea verde; 1 prueba del núcleo y 1 de juego nuevas. Claude Code.
 - **2026-12-16**: primer paso del quiosco (edificio, quiosquero, lupa a la venta) y pruebas de juego sin restos de jugadores de otras pruebas. Claude Code.

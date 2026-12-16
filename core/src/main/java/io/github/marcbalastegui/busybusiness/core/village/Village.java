@@ -32,6 +32,9 @@ public final class Village {
     /** The profession of a villager without a trade (and of any trade the catalog does not know yet). */
     public static final String JOBLESS = "minecraft:none";
 
+    /** Prices up to this much above the cheapest are as good as the same (provisional). */
+    private static final double SIMILAR_PRICE = 1.10;
+
     private final String name;
     private final Catalog catalog;
     private final Tuning tuning;
@@ -43,6 +46,9 @@ public final class Village {
     private long publicWorksSpent;
     private long luxurySpent;
     private WorksSupplier worksSupplier = budget -> { };
+    /** How well each villager works today, 0..1 of their trade's income: hunger and bad nights lower it. */
+    private java.util.function.ToDoubleFunction<Villager> workFactor = v -> 1;
+    private boolean fieldsFeed = true;
     /**
      * Shops each villager already went to today at their counter, with the player there (DESIGN.md 4.3): the day's
      * shopping does not take them there again. Not saved: after a restart, at worst a villager goes twice in a day.
@@ -97,11 +103,52 @@ public final class Village {
 
     public void setWorksSupplier(WorksSupplier supplier) { this.worksSupplier = supplier; }
 
+    public void setWorkFactor(java.util.function.ToDoubleFunction<Villager> factor) { this.workFactor = factor; }
+
+    /** One villager gives another some of the food they have at home (DESIGN.md 6, mutual aid). */
+    public boolean shareFood(UUID from, UUID to, double meals) {
+        Villager giver = villager(from).orElseThrow(), taker = villager(to).orElseThrow();
+        if (meals <= 0 || giver.atHome(FOOD) < meals) return false;
+        giver.receive(FOOD, -meals);
+        taker.receive(FOOD, meals);
+        return true;
+    }
+
+    /** Money from one purse to another (an inheritance, a collection). Returns what was really given. */
+    public long give(UUID from, UUID to, long cents) {
+        Villager giver = villager(from).orElseThrow(), taker = villager(to).orElseThrow();
+        long given = Math.max(0, Math.min(cents, giver.purse()));
+        giver.pay(given);
+        taker.earn(given);
+        return given;
+    }
+
+    /** A villager puts their own money into something. Returns false (and takes nothing) if they are short. */
+    public boolean spend(UUID villagerId, long cents) {
+        Villager v = villager(villagerId).orElseThrow();
+        if (cents < 0 || v.purse() < cents) return false;
+        v.pay(cents);
+        return true;
+    }
+
+    /** Whether those who make food still get their own from the fields: not in a drought. */
+    public void setFieldsFeed(boolean fieldsFeed) { this.fieldsFeed = fieldsFeed; }
+
+    /** Meals a day this villager gives to children. */
+    public void setChildrenMeals(UUID villagerId, double mealsPerDay) {
+        villager(villagerId).ifPresent(v -> v.setChildrenMeals(mealsPerDay));
+    }
+
     /** A villager takes another trade, keeping their purse, opinions and what they still need at home. */
     public void changeTrade(UUID villagerId, String professionId) {
         var profession = catalog.profession(professionId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown profession " + professionId));
         villagers.replaceAll(v -> v.id().equals(villagerId) ? Villager.restore(v.snapshot(), profession) : v);
+    }
+
+    /** The trade of those without a trade. */
+    public io.github.marcbalastegui.busybusiness.core.econ.Profession jobless() {
+        return catalog.profession(JOBLESS).orElseThrow();
     }
 
     public void addVillager(Villager villager) { villagers.add(villager); }
@@ -240,7 +287,7 @@ public final class Village {
 
     /** The goods this villager is short of at home and has to buy, the most pressing first. */
     public List<String> lacks(UUID villagerId) {
-        return villager(villagerId).map(v -> v.profession().needs().stream()
+        return villager(villagerId).map(v -> v.needs().stream()
                 .filter(n -> !selfSupplies(v, n.goodId()) && n.targetStock() - v.atHome(n.goodId()) >= 1)
                 .sorted(Comparator.comparingInt(Need::priority).reversed()).map(Need::goodId).toList()).orElse(List.of());
     }
@@ -276,7 +323,7 @@ public final class Village {
     private Map<String, Double> missingAtHome() {
         Map<String, Double> out = new LinkedHashMap<>();
         for (Villager v : villagers) {
-            for (Need n : v.profession().needs()) {
+            for (Need n : v.needs()) {
                 double missing = Math.floor(n.targetStock() - v.atHome(n.goodId()));
                 if (!selfSupplies(v, n.goodId()) && missing >= 1) out.merge(n.goodId(), missing, Double::sum);
             }
@@ -334,7 +381,7 @@ public final class Village {
         for (Villager v : villagers) {
             if (v.worksFullTime()) continue; // paid a wage by their employer instead (DESIGN.md 4.10)
             double spread = 1 + (random.nextDouble() * 2 - 1) * tuning.incomeSpread();
-            long income = Math.round(v.profession().dailyIncome() * spread);
+            long income = Math.round(v.profession().dailyIncome() * spread * workFactor.applyAsDouble(v));
             long tax = Math.round(income * tuning.taxRate());
             v.earn(income - tax);
             if (income - tax > 0) note(v, Diary.Kind.TRADE, null, 0, null, income - tax);
@@ -386,7 +433,7 @@ public final class Village {
                 : s -> s.attendance() >= 1
                 || openForMe.computeIfAbsent(s.id(), k -> random.nextDouble() < s.attendance());
         java.util.function.Predicate<Shop> isOpen = s -> reaches.test(s) && attended.test(s);
-        List<Need> needs = new ArrayList<>(v.profession().needs());
+        List<Need> needs = new ArrayList<>(v.needs());
         needs.sort(Comparator.comparingInt(Need::priority).reversed());
         for (Need need : needs) {
             String good = need.goodId();
@@ -466,10 +513,10 @@ public final class Village {
     }
 
     /** Whether this villager makes this good themselves (and so never buys it). */
-    private boolean selfSupplies(Villager v, String good) {
+    public boolean selfSupplies(Villager v, String good) {
         String trade = v.profession().id();
         // Whoever makes any food eats their own (the farm hand, carrots and potatoes).
-        if (good.equals(FOOD)) return catalog.foods().stream().anyMatch(f -> catalog.makes(trade, f.id()));
+        if (good.equals(FOOD)) return fieldsFeed && catalog.foods().stream().anyMatch(f -> catalog.makes(trade, f.id()));
         return catalog.makes(trade, good);
     }
 
@@ -513,19 +560,24 @@ public final class Village {
 
     /**
      * Where a villager goes for a good. Shops they boycott are out. Among the rest they prefer shops
-     * they do not distrust; only if none of those has it do they go to one they distrust. Cheapest wins.
+     * they do not distrust; only if none of those has it do they go to one they distrust. Cheapest wins, but
+     * nobody changes shop for a few cents: at much the same price they go to the one they like best, and between
+     * equals each villager has their own usual shop.
      */
     private Optional<Shop> chooseShop(Villager v, String good, java.util.function.Predicate<Shop> isOpen) {
-        Comparator<Shop> cheapest = Comparator.comparingLong(s -> offerOf(s, good).get());
+        Comparator<Shop> usual = Comparator.comparingDouble((Shop s) -> v.opinionOf(s.id())).reversed()
+                .thenComparingInt(s -> new java.util.Random(v.id().hashCode() * 31L + s.id().hashCode()).nextInt());
         List<Shop> open = shops.stream()
                 .filter(s -> offerOf(s, good).isPresent())
                 .filter(isOpen)
                 .filter(s -> v.opinionOf(s.id()) > tuning.boycottOpinion())
                 .toList();
-        Optional<Shop> trusted = open.stream()
-                .filter(s -> v.opinionOf(s.id()) > tuning.distrustOpinion())
-                .min(cheapest);
-        return trusted.isPresent() ? trusted : open.stream().min(cheapest);
+        List<Shop> trusted = open.stream().filter(s -> v.opinionOf(s.id()) > tuning.distrustOpinion()).toList();
+        List<Shop> among = trusted.isEmpty() ? open : trusted;
+        long cheapest = among.stream().mapToLong(s -> offerOf(s, good).get()).min().orElse(0);
+        long similar = Math.max(cheapest, Math.min(Math.round(cheapest * SIMILAR_PRICE),
+                Math.round(fairPrice(good) * tuning.normalTolerance())));
+        return among.stream().filter(s -> offerOf(s, good).get() <= similar).min(usual);
     }
 
     /** Nobody sold it to them: either nobody had it, or the only shops with it are boycotted. */
@@ -570,7 +622,7 @@ public final class Village {
      * A fair price: the higher of the reference price and the base value, so a lonja dragged down
      * by unsold stock does not make a normal price look abusive.
      */
-    private long fairPrice(String good) {
+    public long fairPrice(String good) {
         return Math.max(lonja.price(good), catalog.good(good).baseValue());
     }
 

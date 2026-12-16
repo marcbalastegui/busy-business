@@ -1,0 +1,18 @@
+package io.github.marcbalastegui.busybusiness.core.save;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** The people of a village and the stores they run, to save and load (DESIGN.md 6). */
+public record LifeState(String culture, boolean started, int emptyFields, List<PersonState> people, List<StoreState> stores,
+                        Map<String, Double> underWay, Map<Integer, Integer> gaps) {
+
+    /** Parents and partner are null when there are none. */
+    public record PersonState(UUID id, String given, String surname, UUID parentA, UUID parentB, UUID partner,
+                              int childDays, int hunger, int calmDays, boolean ill) {}
+
+    /** @param keeper null while it is for sale */
+    public record StoreState(ShopState shop, int openedDay, UUID keeper, double markup, int badDays, int unpaidWeeks,
+                             int auctionEnds, Map<String, Long> costs) {}
+}

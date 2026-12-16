@@ -97,6 +97,12 @@ public final class Shop {
         return true;
     }
 
+    /** Puts money into the till (what the owner starts with). */
+    public void addToTill(long cents) {
+        if (cents < 0) throw new IllegalArgumentException("cents must not be negative");
+        till += cents;
+    }
+
     /** What to save. The day's ledger is not saved: the game saves between days. */
     public io.github.marcbalastegui.busybusiness.core.save.ShopState snapshot() {
         java.util.List<io.github.marcbalastegui.busybusiness.core.save.ShopState.Batch> out = new java.util.ArrayList<>();

@@ -22,6 +22,7 @@ public final class Villager {
     /** Opinion of each shop, -100..+100, keyed by shop id. Missing means 0 (never been there). */
     private final Map<UUID, Double> opinions = new LinkedHashMap<>();
     private int daysWithoutFood;
+    private double childrenMeals;
     private UUID employer;
     private boolean fullTime;
 
@@ -65,6 +66,15 @@ public final class Villager {
     public UUID id() { return id; }
     public Profession profession() { return profession; }
     public long purse() { return purse; }
+
+    /** What they use up: their trade's needs, with the food of the children they feed. */
+    public java.util.List<Need> needs() {
+        if (childrenMeals <= 0) return profession.needs();
+        return profession.needs().stream().map(n -> n.goodId().equals(Village.FOOD)
+                ? new Need(n.goodId(), n.unitsPerDay() + childrenMeals, n.stockDays(), n.priority()) : n).toList();
+    }
+
+    void setChildrenMeals(double mealsPerDay) { this.childrenMeals = Math.max(0, mealsPerDay); }
     public int daysWithoutFood() { return daysWithoutFood; }
 
     public double atHome(String goodId) {
@@ -123,7 +133,7 @@ public final class Villager {
 
     /** Uses up one day of every need. */
     void consumeDay(String foodGoodId) {
-        for (Need need : profession.needs()) {
+        for (Need need : needs()) {
             double left = atHome(need.goodId()) - need.unitsPerDay();
             if (need.goodId().equals(foodGoodId)) {
                 daysWithoutFood = left < 0 ? daysWithoutFood + 1 : 0;
