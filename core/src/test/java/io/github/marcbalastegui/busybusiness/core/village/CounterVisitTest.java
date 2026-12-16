@@ -55,6 +55,20 @@ class CounterVisitTest {
     }
 
     @Test
+    void whatAVillagerLacksIsWhatTheyWouldBuy() {
+        Village village = village(1);
+        village.addVillager(new Villager(new UUID(0, 9), catalog.profession("minecraft:farmer").orElseThrow(), 100));
+        UUID id = new UUID(0, 0);
+        assertEquals(java.util.List.of(BREAD), village.lacks(id), "an empty pantry");
+        assertFalse(village.lacks(new UUID(0, 9)).contains(BREAD), "a farmer makes their own");
+        Shop shop = bakery(1.0, 50);
+        village.addShop(shop);
+        village.visitCounter(id, shop, new Random(1));
+        assertTrue(village.lacks(id).isEmpty(), "bought: nothing missing");
+        assertTrue(village.lacks(new UUID(7, 7)).isEmpty(), "nobody by that name");
+    }
+
+    @Test
     void whatWasBoughtAtTheCounterIsNotBoughtAgainThatDay() {
         // Two identical villages: in one the customers buy at the counter first, in the other only the day runs.
         Village counter = village(4);

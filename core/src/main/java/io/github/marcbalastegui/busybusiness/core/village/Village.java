@@ -195,8 +195,14 @@ public final class Village {
         Villager v = found.get();
         if (visitedToday.getOrDefault(v.id(), java.util.Set.of()).contains(shop.id())) return false;
         if (v.opinionOf(shop.id()) <= tuning.boycottOpinion()) return false;
-        return v.profession().needs().stream().anyMatch(n -> !selfSupplies(v, n.goodId())
-                && shop.covers(catalog.good(n.goodId()).sector()) && n.targetStock() - v.atHome(n.goodId()) >= 1);
+        return lacks(villagerId).stream().anyMatch(good -> shop.covers(catalog.good(good).sector()));
+    }
+
+    /** The goods this villager is short of at home and has to buy, the most pressing first. */
+    public List<String> lacks(UUID villagerId) {
+        return villager(villagerId).map(v -> v.profession().needs().stream()
+                .filter(n -> !selfSupplies(v, n.goodId()) && n.targetStock() - v.atHome(n.goodId()) >= 1)
+                .sorted(Comparator.comparingInt(Need::priority).reversed()).map(Need::goodId).toList()).orElse(List.of());
     }
 
     /**

@@ -81,4 +81,7 @@ public final class StoreroomMenu extends ChestMenu {
         }
         return out;
     }
+
+    /** Whether a good with this many days left (and this shelf life) should be sold soon. */
+    public static boolean goesOffSoon(int daysLeft, int life) { return daysLeft <= 2 || daysLeft * 2 <= life; }
 }

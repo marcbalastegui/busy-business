@@ -1260,4 +1260,95 @@ public final class ShopGameTests {
         helper.assertTrue(with * 6 >= villages && with * 2 <= villages, "some villages have a kiosk: " + with + " of " + villages);
         helper.succeed();
     }
+
+    /** What the player sees through the magnifier looking at this spot: the cards as plain text, small ones left out. */
+    private static String through(ServerPlayer player, net.minecraft.world.phys.Vec3 at) {
+        player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, at);
+        StringBuilder out = new StringBuilder();
+        var page = new io.github.marcbalastegui.busybusiness.network.MagnifierPayload(
+                io.github.marcbalastegui.busybusiness.world.Magnifier.cards(player));
+        var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),
+                player.level().registryAccess());
+        io.github.marcbalastegui.busybusiness.network.MagnifierPayload.CODEC.encode(buf, page);
+        if (!io.github.marcbalastegui.busybusiness.network.MagnifierPayload.CODEC.decode(buf).equals(page)) {
+            return "the cards do not reach the player whole: " + page;
+        }
+        for (var c : page.cards()) {
+            if (c.small()) continue;
+            for (var r : c.rows()) {
+                out.append('[').append(r.icon()).append(r.items()).append(' ');
+                if (r.text().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t) {
+                    out.append(t.getKey().replace("busybusiness.magnifier.", ""))
+                            .append(java.util.Arrays.toString(t.getArgs()));
+                } else {
+                    out.append(r.text().getString());
+                }
+                out.append(']');
+            }
+        }
+        return out.toString();
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_27")
+    public static void theMagnifierShowsWhatIsHidden(GameTestHelper helper) {
+        var level = helper.getLevel();
+        freshVillage(helper, 4, 4);
+        Villager farmer = villager(helper, 6, 3, VillagerProfession.FARMER);
+        Villager clerk = villager(helper, 7, 2, ModContent.CLERK.get());
+        Villager banker = villager(helper, 5, 5, ModContent.BANKER.get());
+        Villager mayor = villager(helper, 5, 6, ModContent.MAYOR.get());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos counter = breadShopOnAStall(helper, player, clerk, banker, mayor, "Lupa");
+        for (BlockPos p : BlockPos.betweenClosed(1, 1, 2, 2, 1, 3)) { // stall stones stand in the way
+            helper.setBlock(p.immutable(), Blocks.AIR);
+        }
+        player.setPos(net.minecraft.world.phys.Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1, 1, 3))));
+        ShopWorld world = ShopWorld.get(level);
+        var v = villageOf(world, player);
+        var shop = world.shops().get(counter).shop;
+
+        String seen = through(player, farmer.getEyePosition());
+        helper.assertTrue(seen.contains("[purse[minecraft:emerald] 5.00]"), "the farmer's purse: " + seen);
+        helper.assertTrue(seen.contains("[needs") && seen.contains("opinion.unknown"), "needs and opinion: " + seen);
+        helper.assertTrue(seen.contains("[[minecraft:bread] makes"), "what they make: " + seen);
+
+        seen = through(player, net.minecraft.world.phys.Vec3.atCenterOf(counter));
+        helper.assertTrue(seen.contains("sold[0]") && seen.contains("customers[0]") && seen.contains("presence[")
+                && seen.contains("reach[") && seen.contains("reputation[0]"), "the counter: " + seen);
+        BlockPos room = helper.absolutePos(new BlockPos(2, 1, 1));
+        seen = through(player, net.minecraft.world.phys.Vec3.atCenterOf(room));
+        helper.assertTrue(seen.contains("fresh[64]") && seen.contains("no_delivery"), "64 loaves just put in: " + seen);
+
+        player.getInventory().add(new ItemStack(Items.EMERALD, 30));
+        helper.assertTrue(BankService.deposit(level, banker, player, 30).ok(), "money in");
+        helper.assertTrue(SupplyService.sign(level, clerk, player, farmer.getUUID(), "minecraft:bread", counter, 3, 2)
+                .ok(), "a contract");
+        seen = through(player, farmer.getEyePosition());
+        helper.assertTrue(seen.contains("contract[3]"), "the farmer brings 3 a day: " + seen);
+        ShopService.liveDays(level, world, v, 1, 0.0);
+        seen = through(player, net.minecraft.world.phys.Vec3.atCenterOf(room));
+        helper.assertTrue(seen.contains("[cart[minecraft:bread] in_hours["), "more bread at dawn: " + seen);
+        int stock = shop.stockOf("minecraft:bread");
+        for (int i = 0; i < 9 && !seen.contains("today["); i++) {
+            ShopService.liveDays(level, world, v, 1, 0.0);
+            seen = through(player, net.minecraft.world.phys.Vec3.atCenterOf(room));
+        }
+        helper.assertTrue(stock > 0 && seen.contains("today["), "the old bread goes off tonight: " + seen);
+
+        var link = io.github.marcbalastegui.busybusiness.world.Magnifier.link(player, room);
+        helper.assertTrue(link != null && link.counter().equals(counter) && link.storerooms().equals(java.util.List.of(room)),
+                "the line from the storeroom: " + link);
+        helper.assertTrue(link.equals(io.github.marcbalastegui.busybusiness.world.Magnifier.link(player, counter)),
+                "and from the counter, the same");
+
+        // Somebody else sees the shop's reputation, but not its figures nor its storeroom.
+        ServerPlayer other = helper.makeMockServerPlayerInLevel();
+        other.setPos(player.position());
+        player.setPos(player.position().add(5, 0, 3)); // out of the way
+        helper.assertTrue(!other.getUUID().equals(world.shops().get(counter).owner), "two different players");
+        seen = through(other, net.minecraft.world.phys.Vec3.atCenterOf(counter));
+        helper.assertTrue(seen.contains("reputation[") && !seen.contains("sold["), "another player: " + seen);
+        helper.assertTrue(through(other, net.minecraft.world.phys.Vec3.atCenterOf(room)).isEmpty(), "nothing inside");
+        helper.succeed();
+    }
 }

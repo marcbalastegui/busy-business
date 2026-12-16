@@ -115,7 +115,7 @@ public final class StoreroomScreen extends AbstractContainerScreen<StoreroomMenu
 
     static String dot(int daysLeft, int life) {
         if (daysLeft == 0) return "fresh_today";
-        if (daysLeft <= 2 || daysLeft * 2 <= life) return "fresh_soon";
+        if (StoreroomMenu.goesOffSoon(daysLeft, life)) return "fresh_soon";
         return "fresh_good";
     }
 }

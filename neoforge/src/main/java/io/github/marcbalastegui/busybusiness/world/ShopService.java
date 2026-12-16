@@ -300,7 +300,7 @@ public final class ShopService {
                 reach = (int) Math.round(entry.shop.reach() * 100);
             }
         }
-        int presence = (int) Math.round(Math.min(1.0, entry.presenceTicks / (double) DAYTIME_TICKS) * 100);
+        int presence = presencePercent(entry);
         boolean open = entry.shop != null;
         return new CounterPayload(pos, title, lines, state, day,
                 entry.lastPage == null ? 0 : entry.lastPage.customers(), sales, comments, premises, zone, reach, presence,
@@ -309,6 +309,11 @@ public final class ShopService {
                 Component.translatable("busybusiness.counter.presence_today", presence),
                 open ? sectorList(entry.shop.sectors()) : Component.empty(),
                 entry.lastPage == null ? List.of() : entry.lastPage.lines());
+    }
+
+    /** How much of today the owner has been at the counter, in percent. */
+    static int presencePercent(ShopWorld.ShopEntry entry) {
+        return (int) Math.round(Math.min(1.0, entry.presenceTicks / (double) DAYTIME_TICKS) * 100);
     }
 
     /** The counter's "Cash book" button: hands the book over if the owner does not carry it, and opens it. */

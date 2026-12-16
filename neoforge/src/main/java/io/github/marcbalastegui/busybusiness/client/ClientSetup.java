@@ -1,8 +1,11 @@
 package io.github.marcbalastegui.busybusiness.client;
 
+import io.github.marcbalastegui.busybusiness.BusyBusiness;
 import io.github.marcbalastegui.busybusiness.ModContent;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 
 /** What only the player's side registers: the screens of the mod's menus and the carter's looks. */
@@ -11,6 +14,12 @@ public final class ClientSetup {
 
     public static void screens(RegisterMenuScreensEvent event) {
         event.register(ModContent.STOREROOM_MENU.get(), StoreroomScreen::new);
+    }
+
+    public static void layers(RegisterGuiLayersEvent event) {
+        // Under everything else on the screen: the cards are part of the world.
+        event.registerBelowAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "magnifier"),
+                MagnifierView::render);
     }
 
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {

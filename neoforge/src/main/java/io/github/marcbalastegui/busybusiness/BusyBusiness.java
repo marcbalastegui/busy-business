@@ -34,12 +34,17 @@ public final class BusyBusiness {
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::screens);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::renderers);
+            modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::layers);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierView::onRenderLevel);
         }
         modEventBus.addListener(io.github.marcbalastegui.busybusiness.network.Network::register);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.ShopService::onLevelTick);
         // The village office goes into the villages before any world is generated (DESIGN.md 4.11).
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.OfficeBuilding::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Kiosk::onVillagerTrades);
+        // The analyst's magnifier shows what is hidden (DESIGN.md 5).
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Magnifier::onPlayerTick);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Magnifier::onUseBlock);
         // Holding a boundary stone shows the land it marks, green or red (DESIGN.md 4.7).
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.StoneMarks::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.AgencyService::onEntityInteract);

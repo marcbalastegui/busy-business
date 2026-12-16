@@ -385,6 +385,12 @@ public final class Carters {
         return false;
     }
 
+    /** The counter this carter or mule is bringing goods to, or null if it is none of ours. */
+    static BlockPos bringingTo(Entity e) {
+        return TRIPS.values().stream().filter(t -> t.carter == e || t.mules.contains(e)).map(t -> t.counter)
+                .findFirst().orElse(null);
+    }
+
     /** Whether a trip is under way to this counter (for the game tests). */
     public static boolean onTheWay(BlockPos counter) {
         return TRIPS.containsKey(counter);

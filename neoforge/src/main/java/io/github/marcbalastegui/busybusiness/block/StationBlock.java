@@ -21,6 +21,9 @@ public final class StationBlock extends Block {
         this.typeId = typeId;
     }
 
+    /** The producer type of the core's catalogue that works here. */
+    public String typeId() { return typeId; }
+
     @Override
     protected MapCodec<? extends Block> codec() { return simpleCodec(p -> new StationBlock(typeId, p)); }
 
