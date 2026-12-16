@@ -17,11 +17,12 @@ import java.util.List;
  * @param minWeeklyLots      least a contract buys a week, charged even if the buyer does not take it
  * @param commissionFactor   the agency's commission for these contracts is this many times the usual one
  * @param closeAfterEmptyDays days without a single worker until the company closes
+ * @param foundingWait       days the town hall waits after a company opens before it founds another
  */
 public record ProducerTuning(int minWorkers, int maxWorkers, int bigVillage, double reliability,
                              double breakdownChance, int breakdownNotice, int breakdownDays, double outsideInput,
                              List<Discount> discounts, int minWeeklyLots, double commissionFactor,
-                             int closeAfterEmptyDays) {
+                             int closeAfterEmptyDays, int foundingWait) {
     public record Discount(int fromLots, double rate) {}
 
     public ProducerTuning {
@@ -30,7 +31,7 @@ public record ProducerTuning(int minWorkers, int maxWorkers, int bigVillage, dou
 
     public static ProducerTuning defaults() {
         return new ProducerTuning(2, 4, 20, 0.99, 1 / 60.0, 3, 3, 0.3,
-                List.of(new Discount(4, 0.05), new Discount(10, 0.10), new Discount(16, 0.15)), 2, 3, 7);
+                List.of(new Discount(4, 0.05), new Discount(10, 0.10), new Discount(16, 0.15)), 2, 3, 7, 14);
     }
 
     /** The discount for buying this many lots a week. */

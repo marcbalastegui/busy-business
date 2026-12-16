@@ -717,6 +717,37 @@ public final class ShopGameTests {
         helper.succeed();
     }
 
+    /** Every block of a producer's building is where its plan says, and none would fall or come loose when touched. */
+    private static void planAgainstWorld(GameTestHelper helper, String type, BlockPos origin,
+                                         net.minecraft.world.level.block.Rotation rotation) {
+        var level = helper.getLevel();
+        var template = level.getStructureManager().getOrCreate(net.minecraft.resources.ResourceLocation
+                .fromNamespaceAndPath(BusyBusiness.MOD_ID, "village/" + type));
+        var turned = new net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings()
+                .setRotation(rotation);
+        BlockPos corner = origin.below("quarry".equals(type) ? 2 : 0);
+        java.util.List<String> wrong = new java.util.ArrayList<>();
+        int planned = 0;
+        for (Block b : net.minecraft.core.registries.BuiltInRegistries.BLOCK) {
+            if (b == Blocks.JIGSAW) continue;
+            for (var info : template.filterBlocks(corner, turned, b, true)) {
+                planned++;
+                var there = level.getBlockState(info.pos());
+                if (there != info.state()) wrong.add(info.pos().subtract(corner).toShortString() + " " + there + " not " + info.state());
+                else if (!there.isAir() && Block.updateFromNeighbourShapes(there, level, info.pos()) != there) {
+                    wrong.add(info.pos().subtract(corner).toShortString() + " loose: " + there + " -> "
+                            + Block.updateFromNeighbourShapes(there, level, info.pos()));
+                }
+                if (PoiTypes.forState(there).filter(x -> x.is(PoiTypeTags.ACQUIRABLE_JOB_SITE)).isPresent()
+                        && !(there.getBlock() instanceof io.github.marcbalastegui.busybusiness.block.StationBlock)) {
+                    wrong.add("another trade's work block: " + there);
+                }
+            }
+        }
+        helper.assertTrue(planned > 600, "the plan was read: " + planned);
+        helper.assertTrue(wrong.isEmpty(), type + ", " + wrong.size() + " wrong: " + wrong);
+    }
+
     /**
      * Builds a producer as the world would, with the rest of its village around it: every block is where the plan
      * says, nothing would fall or come loose when touched, its people are inside, and the village's books open the
@@ -750,32 +781,7 @@ public final class ShopGameTests {
                             level.getMinBuildHeight(), cp.getMinBlockZ(), cp.getMaxBlockX(), level.getMaxBuildHeight(),
                             cp.getMaxBlockZ()), cp));
 
-        // The plan against the world.
-        var template = level.getStructureManager().getOrCreate(net.minecraft.resources.ResourceLocation
-                .fromNamespaceAndPath(BusyBusiness.MOD_ID, "village/" + type));
-        var turned = new net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings()
-                .setRotation(piece.getRotation());
-        BlockPos corner = piece.getPosition().below("quarry".equals(type) ? 2 : 0);
-        java.util.List<String> wrong = new java.util.ArrayList<>();
-        int planned = 0;
-        for (Block b : net.minecraft.core.registries.BuiltInRegistries.BLOCK) {
-            if (b == Blocks.JIGSAW) continue;
-            for (var info : template.filterBlocks(corner, turned, b, true)) {
-                planned++;
-                var there = level.getBlockState(info.pos());
-                if (there != info.state()) wrong.add(info.pos().subtract(corner).toShortString() + " " + there + " not " + info.state());
-                else if (!there.isAir() && Block.updateFromNeighbourShapes(there, level, info.pos()) != there) {
-                    wrong.add(info.pos().subtract(corner).toShortString() + " loose: " + there + " -> "
-                            + Block.updateFromNeighbourShapes(there, level, info.pos()));
-                }
-                if (PoiTypes.forState(there).filter(x -> x.is(PoiTypeTags.ACQUIRABLE_JOB_SITE)).isPresent()
-                        && !(there.getBlock() instanceof io.github.marcbalastegui.busybusiness.block.StationBlock)) {
-                    wrong.add("another trade's work block: " + there);
-                }
-            }
-        }
-        helper.assertTrue(planned > 600, "the plan was read: " + planned);
-        helper.assertTrue(wrong.isEmpty(), type + ", " + wrong.size() + " wrong: " + wrong);
+        planAgainstWorld(helper, type, piece.getPosition(), piece.getRotation());
 
         // Its people, with the trade for good.
         String trade = BusyBusiness.CATALOG.producerType(type).orElseThrow().professionId();
@@ -910,6 +916,115 @@ public final class ShopGameTests {
         helper.succeed();
     }
 
+    /**
+     * A village on open ground that grows past twenty: the town hall founds a producer by itself, in a free place.
+     * Then the rest by command, none on top of what was there: a house, a company's land, marked land, a cellar.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_24", timeoutTicks = 400)
+    public static void theTownHallFoundsProducersOnFreeGround(GameTestHelper helper) {
+        var level = helper.getLevel();
+        int reach = 70, cx = 8000, cz = 8000;
+        for (int x = (cx - reach) >> 4; x <= (cx + reach) >> 4; x++) {
+            for (int z = (cz - reach) >> 4; z <= (cz + reach) >> 4; z++) level.getChunk(x, z);
+        }
+        int ground = level.getMinBuildHeight() + 4; // the test world is flat: bedrock, two of dirt, grass
+        // The world is kept between runs: back to a meadow, with more earth under it than a flat world has.
+        var meadow = new net.minecraft.world.phys.AABB(cx - reach, ground - 4, cz - reach, cx + reach, ground + 30, cz + reach);
+        level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, meadow, e -> !(e instanceof ServerPlayer)).forEach(e -> e.discard());
+        int top = ground + 6;
+        for (BlockPos p : BlockPos.betweenClosed(cx - 56, ground, cz - 56, cx + 56, top + 16, cz + 56)) {
+            var want = (p.getY() < top ? p.getY() == top - 1 ? Blocks.GRASS_BLOCK : Blocks.DIRT : Blocks.AIR).defaultBlockState();
+            if (level.getBlockState(p) != want) level.setBlock(p, want, 2 | 16);
+        }
+        BlockPos bell = new BlockPos(cx, top, cz);
+        ShopWorld world = ShopWorld.get(level);
+        world.forgetVillage(bell);
+        level.setBlockAndUpdate(bell, Blocks.BELL.defaultBlockState());
+        // Some slope, to be levelled; grass and flowers, to be cleared.
+        for (int x = -50; x <= 50; x++) {
+            level.setBlock(new BlockPos(cx + x, top, cz + 14), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
+            level.setBlock(new BlockPos(cx + x, top, cz - 14), Blocks.POPPY.defaultBlockState(), 2 | 16);
+        }
+        // A player's hut to the east and a cellar (dug under untouched grass) to the west.
+        for (int z = -30; z <= 30; z += 3) level.setBlock(new BlockPos(cx + 14, top, cz + z), Blocks.OAK_PLANKS.defaultBlockState(), 2);
+        for (int z = -30; z <= 30; z += 3) level.setBlock(new BlockPos(cx - 14, top - 3, cz + z), Blocks.AIR.defaultBlockState(), 2);
+
+        // Wild trees all over the north side, but for a log cabin with a roof of leaves somebody put there.
+        for (int x = -48; x <= 48; x += 6) {
+            for (int up = 0; up < 5; up++) level.setBlock(new BlockPos(cx + x, top + up, cz - 20), Blocks.OAK_LOG.defaultBlockState(), 2 | 16);
+            boolean cabin = x == 0;
+            for (BlockPos p : BlockPos.betweenClosed(cx + x - 1, top + 5, cz - 21, cx + x + 1, top + 5, cz - 19)) {
+                level.setBlock(p, Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, cabin), 2 | 16);
+            }
+        }
+
+        java.util.List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 21; i++) {
+            Villager v = EntityType.VILLAGER.create(level);
+            if (i == 0) v.setVillagerData(v.getVillagerData().setProfession(ModContent.CLERK.get()));
+            if (i > 0 && i <= 10) v.setVillagerData(v.getVillagerData().setProfession(VillagerProfession.NITWIT));
+            v.moveTo(cx - 3 + i % 7, top, cz - 3 + i / 7);
+            level.addFreshEntity(v);
+            people.add(v);
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        helper.assertTrue(AgencyService.register(level, people.get(0), player.getUUID(), name("Crece"), "food").ok(), "company");
+        var v = world.villages().get(bell);
+        // Two more of the company's plots: the nearest free ground to the south.
+        v.townHall.rentStallAt(v.agency.companyOf(player.getUUID()).orElseThrow().id(), cx - 2, cz + 10, cx + 2, cz + 12, 1);
+
+        ShopService.liveDays(level, world, v, 1, null);
+        helper.assertTrue(v.producers.companies().size() == 1 && v.founded.size() == 1,
+                "one founded at the first dawn: " + v.founded + ", " + v.village.villagers().size() + " villagers");
+        var company = v.producers.companies().get(0);
+        helper.assertTrue(!company.type().id().equals("bakery"), "not a bakery without wheat");
+        var workers = v.producers.workers(company);
+        helper.assertTrue(workers.size() == 4, "four of the ten jobless: " + workers.size());
+        for (var w : workers) {
+            var mc = (Villager) level.getEntity(w.id());
+            helper.assertTrue(net.minecraft.core.registries.BuiltInRegistries.VILLAGER_PROFESSION.getKey(
+                    mc.getVillagerData().getProfession()).toString().equals(company.type().professionId())
+                    && mc.getVillagerXp() > 0, "in their new trade in the game too");
+        }
+        ShopService.liveDays(level, world, v, 3, null);
+        helper.assertTrue(v.founded.size() == 1, "not another so soon: " + v.founded.keySet());
+
+        for (var t : BusyBusiness.CATALOG.producerTypes()) {
+            if (v.founded.containsKey(t.id())) continue;
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.ProducerBuildings.foundNow(level, v, t.id())
+                    .isPresent(), "room for a " + t.id() + " too");
+        }
+        java.util.List<net.minecraft.world.level.levelgen.structure.BoundingBox> boxes = new java.util.ArrayList<>();
+        v.founded.forEach((type, place) -> {
+            planAgainstWorld(helper, type, place.origin(), place.rotation());
+            var template = level.getStructureManager().getOrCreate(net.minecraft.resources.ResourceLocation
+                    .fromNamespaceAndPath(BusyBusiness.MOD_ID, "village/" + type));
+            var box = template.getBoundingBox(new net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings()
+                    .setRotation(place.rotation()), place.origin());
+            helper.assertTrue(boxes.stream().noneMatch(b -> b.intersects(box)), type + " on top of another");
+            boxes.add(box);
+            helper.assertTrue(!v.townHall.landTaken(box.minX(), box.minZ(), box.maxX(), box.maxZ()), type + " on a company's land");
+            // The front looks at the bell: the entrance is nearer to it than the back.
+            BlockPos front = place.origin().offset(new BlockPos(5, 0, 0).rotate(place.rotation()));
+            BlockPos back = place.origin().offset(new BlockPos(5, 0, 10).rotate(place.rotation()));
+            helper.assertTrue(front.distSqr(bell) < back.distSqr(bell), type + " turns its back on the square");
+        });
+        for (int z = -30; z <= 30; z += 3) {
+            helper.assertTrue(level.getBlockState(new BlockPos(cx + 14, top, cz + z)).is(Blocks.OAK_PLANKS), "the hut still stands");
+            int at = z;
+            helper.assertTrue(boxes.stream().noneMatch(b -> b.intersects(cx - 14, cz + at, cx - 14, cz + at)), "nothing over the cellar");
+        }
+        for (int up = 0; up < 5; up++) {
+            helper.assertTrue(level.getBlockState(new BlockPos(cx, top + up, cz - 20)).is(Blocks.OAK_LOG), "the cabin still stands");
+        }
+        ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+        helper.assertTrue(back.villages().get(bell).founded.equals(v.founded), "saved with the world");
+
+        level.getEntitiesOfClass(Villager.class, meadow).forEach(x -> x.discard());
+        world.forgetVillage(bell);
+        helper.succeed();
+    }
+
     private static int countBread(StoreroomBlockEntity room) {
         int n = 0;
         for (int i = 0; i < room.getContainerSize(); i++) {
@@ -995,6 +1110,16 @@ public final class ShopGameTests {
 
     @GameTest(template = "floor", batch = "busybusiness_18", timeoutTicks = 1600)
     public static void theCarterBringsTheDeliveryWhenSomeoneIsWatching(GameTestHelper helper) {
+        carterDelivers(helper, "");
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_25", timeoutTicks = 1600)
+    public static void aProducersCartComesWithTwoMules(GameTestHelper helper) {
+        carterDelivers(helper, "bakery");
+    }
+
+    /** A delivery from a carter with his mule or, from a producer company, with its cart and two mules. */
+    private static void carterDelivers(GameTestHelper helper, String company) {
         var level = helper.getLevel();
         level.setDayTime(1000);
         freshVillage(helper, 4, 4);
@@ -1034,6 +1159,8 @@ public final class ShopGameTests {
         entry.shop.closeDay();
         entry.shop.stock("minecraft:bread", 10);
         entry.onCart.put("minecraft:bread", 10);
+        entry.cartCompany = company;
+        java.util.Set<String> trips = new java.util.TreeSet<>();
         io.github.marcbalastegui.busybusiness.world.Carters.startDistances = new int[] {5}; // the floor is 9 by 9
         boolean[] seen = {false, false};
         java.util.List<String> phases = new java.util.ArrayList<>();
@@ -1042,6 +1169,9 @@ public final class ShopGameTests {
             String phase = io.github.marcbalastegui.busybusiness.world.Carters.phase(counter);
             if (phase != null && !phases.contains(phase)) phases.add(phase);
             if ("UNLOADING".equals(phase)) seen[1] = true;
+            if (phase != null && !phase.equals("SCOUTING")) {
+                trips.add(io.github.marcbalastegui.busybusiness.world.Carters.describe(counter));
+            }
         });
         helper.succeedWhen(() -> {
             helper.assertTrue(seen[0], "a carter set off: "
@@ -1052,6 +1182,19 @@ public final class ShopGameTests {
             helper.assertTrue(room.countItem(Items.BREAD) == before + 10,
                     "the bread is in the storeroom: " + room.countItem(Items.BREAD));
             helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Carters.onTheWay(counter), "and he has gone");
+            helper.assertTrue(trips.stream().allMatch(t -> t.startsWith(company.isEmpty() ? "1 mules, no cart"
+                    : "2 mules, cart ")), "with what he should: " + trips);
+            for (String t : trips) {
+                if (company.isEmpty()) continue;
+                double behind = Double.parseDouble(t.substring("2 mules, cart ".length(), t.indexOf(" behind")));
+                int mule = Integer.parseInt(t.replaceAll(".*furthest mule (\\d+),.*", "$1"));
+                helper.assertTrue(mule <= 8, "the mules keep up with the carter: " + trips);
+                helper.assertTrue(behind < 3.5, "the cart keeps up with the mules: " + trips);
+            }
+            var left = level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class,
+                    new net.minecraft.world.phys.AABB(counter).inflate(40), e -> e instanceof net.minecraft.world.entity.Display.BlockDisplay
+                            || e instanceof net.minecraft.world.entity.animal.horse.Mule);
+            helper.assertTrue(left.isEmpty(), "nothing left behind: " + left);
             // The new bread is not topped up onto yesterday's: each day's bread in its own stack, oldest first.
             java.util.List<Integer> stacks = new java.util.ArrayList<>();
             for (int i = 0; i < room.getContainerSize(); i++) {

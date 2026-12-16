@@ -36,7 +36,31 @@ public final class DebugCommands {
                 .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("simulate").executes(ctx -> simulate(ctx.getSource())))
                 .then(Commands.literal("day").executes(ctx -> day(ctx.getSource())))
-                .then(Commands.literal("village").executes(ctx -> village(ctx.getSource()))));
+                .then(Commands.literal("village").executes(ctx -> village(ctx.getSource())))
+                .then(Commands.literal("found").then(Commands.argument("type",
+                                com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                BusyBusiness.CATALOG.producerTypes().stream().map(t -> t.id()), b))
+                        .executes(ctx -> found(ctx.getSource(),
+                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "type"))))));
+    }
+
+    /** Founds a producer now in the nearest village with a company, however small it is. */
+    private static int found(CommandSourceStack source, String type) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        var place = BusyBusiness.CATALOG.producerType(type).isEmpty() ? java.util.Optional.<io.github.marcbalastegui.busybusiness.world.ProducerBuildings.Place>empty()
+                : io.github.marcbalastegui.busybusiness.world.ProducerBuildings.foundNow(source.getLevel(), village.get(), type);
+        if (place.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.found.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.found.yes",
+                place.get().origin().toShortString()), true);
+        return 1;
     }
 
     /** Lives one day now in every village with a shop, as if the owners had minded their counters all day. */

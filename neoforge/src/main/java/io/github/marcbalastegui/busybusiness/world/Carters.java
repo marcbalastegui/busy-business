@@ -31,7 +31,8 @@ import java.util.UUID;
  * village to the storeroom, where he unloads them. Nobody watching, or anything going wrong (he gets stuck, the shop
  * is unloaded, night falls), and the goods simply go in, as before.
  * <p>
- * The carter is a wandering trader in looks (no trades) leading a mule with chests. Neither is saved: they are
+ * The carter is a wandering trader in looks (no trades) leading a mule with chests. What a producer company sends
+ * comes on a {@link Cart} with two mules, from its building if that is near. None of them is saved: they are
  * tagged, and any tagged one found when the world loads is removed. The goods on the cart are saved with the shop.
  */
 public final class Carters {
@@ -51,29 +52,53 @@ public final class Carters {
     /** Seconds walking away before leaving. */
     static final int LEAVE_SECONDS = 8;
 
+    /** From further than this, a producer's cart sets off from the edge of the village like any other. */
+    static final int BAY_REACH = 40;
+
+    /** A mule further than this from the carter has been left behind: he waits for it... */
+    static final double MULE_BEHIND = 6;
+    /** ...this many seconds, and then it catches up at once (it was stuck somewhere). */
+    static final int WAIT_FOR_MULES = 4;
+
     private enum Phase { SCOUTING, COMING, UNLOADING, LEAVING }
 
     private static final class Trip {
         final ServerLevel level;
         final BlockPos counter;
         final WanderingTrader carter;
-        final Mule mule;
+        final List<Mule> mules;
+        /** The producers' cart, once it has set off; null for a carter with a single mule. */
+        Cart cart;
         final BlockPos dropAt;
         /** Places to set off from, best first: the carter tries them, unseen, until one has a way through. */
         final List<BlockPos> starts;
         BlockPos home;
         Phase phase = Phase.SCOUTING;
         int seconds;
+        int waited;
 
-        Trip(ServerLevel level, BlockPos counter, WanderingTrader carter, Mule mule, BlockPos dropAt,
+        Trip(ServerLevel level, BlockPos counter, WanderingTrader carter, List<Mule> mules, BlockPos dropAt,
              List<BlockPos> starts) {
             this.level = level;
             this.counter = counter;
             this.carter = carter;
-            this.mule = mule;
+            this.mules = mules;
             this.dropAt = dropAt;
             this.starts = starts;
             this.home = starts.get(0);
+        }
+
+        /** The middle of the mules: the goods, or what pulls the cart. */
+        Vec3 team() {
+            Vec3 sum = Vec3.ZERO;
+            for (Mule m : mules) sum = sum.add(m.position());
+            return sum.scale(1.0 / mules.size());
+        }
+
+        void leave() {
+            carter.discard();
+            mules.forEach(Entity::discard);
+            if (cart != null) cart.discard();
         }
     }
 
@@ -101,10 +126,14 @@ public final class Carters {
             ShopWorld.ShopEntry s = world.shops.get(t.counter);
             if (step(level, world, s, t)) {
                 it.remove();
-                t.carter.discard();
-                t.mule.discard();
+                t.leave();
             }
         }
+    }
+
+    /** Every tick: the carts roll behind their mules. */
+    static void steer(ServerLevel level) {
+        for (Trip t : TRIPS.values()) if (t.level == level && t.cart != null) t.cart.follow(level, t.team());
     }
 
     /** Sends a carter with the goods. False if there is nowhere for him to come from or to go to. */
@@ -121,10 +150,23 @@ public final class Carters {
         }
         if (dropAt == null) return why("nowhere to stand by the storeroom");
         List<BlockPos> starts = startPoints(level, s, dropAt);
+        if (!s.cartCompany.isEmpty()) {
+            // Two mules and a cart need more room than a man with one: the places that have it first, at the shop's
+            // level (a flat roof has room too). Before those, the company's own door.
+            int level0 = dropAt.getY();
+            starts.sort(java.util.Comparator.comparing(p -> !roomForTheCart(level, p)
+                    || Math.abs(p.getY() - level0) > 1));
+            starts.addAll(0, atItsDoor(level, world, s, dropAt).stream().filter(p -> roomForTheCart(level, p)).toList());
+        }
         if (starts.isEmpty()) return why("no open ground round " + dropAt.toShortString());
         WanderingTrader carter = EntityType.WANDERING_TRADER.create(level);
-        Mule mule = EntityType.MULE.create(level);
-        if (carter == null || mule == null) return why("no carter");
+        if (carter == null) return why("no carter");
+        List<Mule> mules = new ArrayList<>();
+        for (int i = 0; i < (s.cartCompany.isEmpty() ? 1 : 2); i++) {
+            Mule mule = EntityType.MULE.create(level);
+            if (mule == null) return why("no mule");
+            mules.add(mule);
+        }
         var range = carter.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE);
         if (range != null) range.setBaseValue(48); // to find his way from further than a trader looks
         carter.moveTo(Vec3.atBottomCenterOf(starts.get(0)));
@@ -134,18 +176,57 @@ public final class Carters {
         carter.setInvisible(true); // unseen until he has found his way
         carter.setSilent(true);
         carter.getPersistentData().putBoolean(TAG, true);
-        mule.moveTo(Vec3.atBottomCenterOf(starts.get(0)));
-        mule.setTamed(true);
-        mule.setChest(true);
-        mule.setPersistenceRequired();
-        mule.setInvisible(true);
-        mule.setSilent(true);
-        mule.setNoAi(true);
-        mule.getPersistentData().putBoolean(TAG, true);
         level.addFreshEntity(carter);
-        level.addFreshEntity(mule);
-        TRIPS.put(s.counter, new Trip(level, s.counter, carter, mule, dropAt, starts));
+        for (Mule mule : mules) {
+            mule.moveTo(Vec3.atBottomCenterOf(starts.get(0)));
+            mule.setTamed(true);
+            mule.setChest(mules.size() == 1); // with a cart, the goods go on it
+            mule.setPersistenceRequired();
+            // It comes into the world once he has found his way: unseen mules would push him about meanwhile.
+            mule.getPersistentData().putBoolean(TAG, true);
+        }
+        TRIPS.put(s.counter, new Trip(level, s.counter, carter, mules, dropAt, starts));
         return true;
+    }
+
+    /**
+     * Spots outside the loading bay of the company that sends the goods, if its building is near and in view. Not
+     * in the bay: a mule is wider than the way between its wall and its posts.
+     */
+    private static List<BlockPos> atItsDoor(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry s, BlockPos dropAt) {
+        ShopWorld.VillageEntry v = s.bell == null ? null : world.villages.get(s.bell);
+        if (v == null || !ShopService.loadedCheck.test(level, s.bell)) return List.of();
+        ProducerBuildings.Place place = ProducerBuildings.placesOf(level, v).get(s.cartCompany);
+        if (place == null) return List.of();
+        List<BlockPos> out = new ArrayList<>();
+        for (BlockPos p : ProducerBuildings.outsideTheBay(place, s.cartCompany)) {
+            if (!p.closerThan(dropAt, BAY_REACH) || !ShopService.loadedCheck.test(level, p)) continue;
+            BlockPos stand = CustomerVisits.standable(level, p);
+            if (stand != null) out.add(stand);
+        }
+        return out;
+    }
+
+    private static boolean roomForTheCart(ServerLevel level, BlockPos p) {
+        return level.noCollision(new net.minecraft.world.phys.AABB(p).inflate(1.2, 0, 1.2).move(0, 1, 0))
+                && level.noCollision(new net.minecraft.world.phys.AABB(p).inflate(0.7, 0, 0.7));
+    }
+
+    /** The mules keep up: he waits for one left behind and, if it is stuck, it is brought to him. True if he waits. */
+    private static boolean waitForMules(Trip t) {
+        boolean behind = false;
+        for (Mule m : t.mules) {
+            boolean far = m.distanceToSqr(t.carter) > MULE_BEHIND * MULE_BEHIND;
+            if (far && t.waited >= WAIT_FOR_MULES) {
+                m.moveTo(t.carter.position());
+                far = false;
+            }
+            if (!m.isLeashed()) m.setLeashedTo(t.carter, true);
+            behind |= far;
+        }
+        t.waited = behind ? t.waited + 1 : 0;
+        if (behind) t.carter.getNavigation().stop();
+        return behind;
     }
 
     /**
@@ -179,7 +260,7 @@ public final class Carters {
 
     /** Moves a trip on. True when it is over (the goods are in and he has gone, or something went wrong). */
     private static boolean step(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry s, Trip t) {
-        boolean lost = s == null || !t.carter.isAlive() || !t.mule.isAlive();
+        boolean lost = s == null || !t.carter.isAlive() || t.mules.stream().anyMatch(m -> !m.isAlive());
         if (lost || !watched(level, s) && (t.phase == Phase.COMING || t.phase == Phase.SCOUTING)) {
             if (s != null) ShopService.unloadCart(level, world, s);
             return true;
@@ -191,17 +272,26 @@ public final class Carters {
                 // The path finder only plans for someone standing: give him a moment to land.
                 if (!t.carter.onGround() && t.seconds < 3) return false;
                 t.seconds = 0;
+                // Forget the stroll he may have begun: while there is one, Minecraft gives it back as the way there.
+                t.carter.getNavigation().stop();
                 var path = t.carter.getNavigation().createPath(t.dropAt, 1);
                 if (path != null && path.canReach()) {
                     t.phase = Phase.COMING;
                     t.seconds = 0;
                     t.carter.setInvisible(false);
                     t.carter.setSilent(false);
-                    t.mule.moveTo(t.carter.position().add(0.8, 0, 0.8));
-                    t.mule.setNoAi(false);
-                    t.mule.setInvisible(false);
-                    t.mule.setSilent(false);
-                    t.mule.setLeashedTo(t.carter, true);
+                    for (int i = 0; i < t.mules.size(); i++) {
+                        Mule mule = t.mules.get(i);
+                        double aside = i == 0 ? 0.8 : -0.8;
+                        mule.moveTo(t.carter.position().add(aside, 0, aside));
+                        if (!level.noCollision(mule)) mule.moveTo(t.carter.position()); // a wall there
+                        level.addFreshEntity(mule);
+                        mule.setLeashedTo(t.carter, true);
+                    }
+                    if (t.mules.size() > 1) {
+                        var first = path.getNodeCount() > 3 ? path.getNodePos(3) : t.dropAt;
+                        t.cart = new Cart(level, t.team(), Vec3.atBottomCenterOf(first));
+                    }
                     t.carter.getNavigation().moveTo(path, 0.6);
                 } else {
                     t.starts.remove(0);
@@ -212,11 +302,10 @@ public final class Carters {
                     }
                     t.home = t.starts.get(0);
                     t.carter.moveTo(Vec3.atBottomCenterOf(t.home));
-                    t.mule.moveTo(Vec3.atBottomCenterOf(t.home));
                 }
             }
             case COMING -> {
-                walk(t.carter, t.dropAt, 0.6);
+                if (!waitForMules(t)) walk(t.carter, t.dropAt, 0.6);
                 if (t.carter.blockPosition().closerThan(t.dropAt, 1.8)) {
                     t.phase = Phase.UNLOADING;
                     t.seconds = 0;
@@ -229,7 +318,7 @@ public final class Carters {
             }
             case UNLOADING -> {
                 t.carter.getLookControl().setLookAt(Vec3.atCenterOf(t.dropAt));
-                Vec3 at = t.mule.position().add(0, 1.0, 0);
+                Vec3 at = (t.cart != null ? t.cart.position() : t.team()).add(0, 1.0, 0);
                 for (String good : s.onCart.keySet()) {
                     level.sendParticles(new ItemParticleOption(ParticleTypes.ITEM,
                             new ItemStack(ShopService.item(good))), at.x, at.y, at.z, 4, 0.3, 0.2, 0.3, 0.05);
@@ -247,6 +336,7 @@ public final class Carters {
                         label = label.add(0, 0.3, 0);
                     }
                     ShopService.unloadCart(level, world, s);
+                    if (t.cart != null) t.cart.unload();
                     level.playSound(null, t.dropAt, SoundEvents.BARREL_CLOSE, SoundSource.BLOCKS, 0.7f, 1f);
                     level.playSound(null, t.dropAt, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.6f, 0.8f);
                     t.phase = Phase.LEAVING;
@@ -254,7 +344,7 @@ public final class Carters {
                 }
             }
             case LEAVING -> {
-                walk(t.carter, t.home, 0.6);
+                if (!waitForMules(t)) walk(t.carter, t.home, 0.6);
                 if (t.seconds >= LEAVE_SECONDS) {
                     Vec3 gone = t.carter.position().add(0, 0.5, 0);
                     level.sendParticles(ParticleTypes.POOF, gone.x, gone.y, gone.z, 6, 0.3, 0.4, 0.3, 0.02);
@@ -282,7 +372,8 @@ public final class Carters {
     public static void onEntityJoin(EntityJoinLevelEvent event) {
         Entity e = event.getEntity();
         if (!event.loadedFromDisk() || !e.getPersistentData().getBoolean(TAG)) return;
-        boolean ours = TRIPS.values().stream().anyMatch(t -> t.carter == e || t.mule == e);
+        boolean ours = TRIPS.values().stream().anyMatch(t -> t.carter == e || t.mules.contains(e)
+                || t.cart != null && t.cart.has(e));
         if (!ours) event.setCanceled(true);
     }
 
@@ -297,6 +388,15 @@ public final class Carters {
     /** Whether a trip is under way to this counter (for the game tests). */
     public static boolean onTheWay(BlockPos counter) {
         return TRIPS.containsKey(counter);
+    }
+
+    /** Mules, parts of the cart and where the carter set off from (for the game tests), or null with no trip. */
+    public static String describe(BlockPos counter) {
+        Trip t = TRIPS.get(counter);
+        return t == null ? null : t.mules.size() + " mules, " + (t.cart == null ? "no cart" : "cart "
+                + String.format(java.util.Locale.ROOT, "%.1f", t.cart.position().distanceTo(t.team())) + " behind")
+                + ", furthest mule " + (int) Math.ceil(t.mules.stream().mapToDouble(m -> m.distanceTo(t.carter)).max().orElse(0))
+                + ", from " + t.home.toShortString();
     }
 
     /** The phase of the trip to this counter, or null (for the game tests). */

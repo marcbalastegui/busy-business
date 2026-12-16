@@ -804,5 +804,8 @@
   "busybusiness.guide.supply.breakdown.title": "Avaria",
   "busybusiness.guide.supply.breakdown.text": "De tant en tant una productora s'atura: una plaga, un forn trencat, un esfondrament. Se sap %s dies abans i dura %s dies, en què no lliura i t'indemnitza. Aprofita l'avís per omplir el magatzem.",
   "busybusiness.supply.notice": "Donar preavís",
-  "busybusiness.supply.deliver_to": "Per a: %s"
+  "busybusiness.supply.deliver_to": "Per a: %s",
+  "busybusiness.producer.founded": "El poble creix: l'ajuntament ha fundat %s, a %s, %s.",
+  "commands.busybusiness.found.yes": "Productora fundada a %s.",
+  "commands.busybusiness.found.no": "No s'ha pogut: aquest tipus no existeix, el poble ja en té una o no hi ha lloc lliure a prop de la campana."
 }

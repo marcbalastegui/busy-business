@@ -96,7 +96,7 @@ public final class ProducerScenario {
         ProducerTuning d = ProducerTuning.defaults();
         Producers producers = new Producers(village, catalog, new ProducerTuning(d.minWorkers(), d.maxWorkers(),
                 d.bigVillage(), d.reliability(), breakdownChance, d.breakdownNotice(), d.breakdownDays(),
-                d.outsideInput(), d.discounts(), d.minWeeklyLots(), d.commissionFactor(), d.closeAfterEmptyDays()));
+                d.outsideInput(), d.discounts(), d.minWeeklyLots(), d.commissionFactor(), d.closeAfterEmptyDays(), d.foundingWait()));
         suppliers.setProducers(producers);
         if (companies) {
             for (var type : catalog.producerTypes()) producers.found(type.id(), 0, random);

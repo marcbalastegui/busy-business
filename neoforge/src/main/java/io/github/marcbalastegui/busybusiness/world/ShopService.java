@@ -780,6 +780,7 @@ public final class ShopService {
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         CustomerVisits.steer(level); // every tick: customers keep to their place in the queue
+        Carters.steer(level); // and the carts roll behind their mules
         Labels.tick(level);
         if (level.getGameTime() % CHECK_EVERY_TICKS != 0) return;
         ShopWorld world = ShopWorld.get(level);
@@ -855,6 +856,7 @@ public final class ShopService {
         if (loaded(level, v.bell)) {
             countVillagers(level, v);
             ProducerBuildings.openCompanies(level, v, today(v));
+            ProducerBuildings.foundIfGrown(level, v, today(v));
         }
         for (ShopWorld.ShopEntry s : shops) {
             if (loaded(level, s.counter)) {
@@ -919,6 +921,8 @@ public final class ShopService {
                     v.suppliers.contract(n.contract()).ifPresent(c -> {
                         ShopWorld.ShopEntry s = byShop.get(c.shop());
                         if (s != null && loaded(level, s.counter) && Carters.watched(level, s)) {
+                            if (s.onCart.isEmpty()) s.cartCompany = "";
+                            v.producers.company(c.producer()).ifPresent(p -> s.cartCompany = p.type().id());
                             s.onCart.merge(c.goodId(), (int) n.amount(), Integer::sum);
                         }
                     });

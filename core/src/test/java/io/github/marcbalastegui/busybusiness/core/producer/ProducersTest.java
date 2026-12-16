@@ -53,7 +53,7 @@ class ProducersTest {
         ProducerTuning d = ProducerTuning.defaults();
         start(new ProducerTuning(d.minWorkers(), d.maxWorkers(), d.bigVillage(), 1, breakdownChance,
                 d.breakdownNotice(), d.breakdownDays(), d.outsideInput(), d.discounts(), d.minWeeklyLots(),
-                d.commissionFactor(), d.closeAfterEmptyDays()));
+                d.commissionFactor(), d.closeAfterEmptyDays(), d.foundingWait()));
     }
 
     private void start(ProducerTuning tuning) {
@@ -112,6 +112,29 @@ class ProducersTest {
         start(0);
         for (int i = 0; i < 23; i++) village.changeTrade(new UUID(2, i), "minecraft:shepherd");
         assertFalse(producers.canFound("farm"), "only one jobless villager");
+    }
+
+    @Test
+    void theTownHallFoundsOneAtATimeAsTheVillageGrows() {
+        Random random = new Random(3);
+        for (int i = 19; i < 24; i++) village.removeVillager(new UUID(2, i));
+        assertTrue(producers.nextToFound(30, List.of(), id -> true, random).isEmpty(), "still small");
+        start(0);
+        assertTrue(producers.nextToFound(30, List.of(), id -> id.getLeastSignificantBits() == 1, random).isEmpty(),
+                "only one who can work");
+        for (int i = 0; i < 40; i++) {
+            assertFalse(producers.nextToFound(30, List.of(), id -> true, random).orElseThrow().equals("bakery"),
+                    "no bakery without a farm");
+        }
+        assertEquals("farm", producers.nextToFound(30, List.of("quarry", "forge"), id -> true, random).orElseThrow(),
+                "not one whose building stands already");
+        ProducerCompany farm = producers.found("farm", 30, id -> id.getLeastSignificantBits() >= 20, random);
+        assertTrue(producers.workers(farm).stream().allMatch(v -> v.id().getLeastSignificantBits() >= 20));
+        assertEquals(2, producers.workers(farm).size(), "it leaves two for others to hire");
+        int wait = producers.tuning().foundingWait();
+        assertTrue(producers.nextToFound(30 + wait - 1, List.of(), id -> true, random).isEmpty(), "too soon for another");
+        assertEquals("bakery", producers.nextToFound(30 + wait, List.of("quarry", "forge"), id -> true, random)
+                .orElseThrow(), "now there is wheat");
     }
 
     // ---- what they make

@@ -804,5 +804,8 @@
   "busybusiness.guide.supply.breakdown.title": "Avería",
   "busybusiness.guide.supply.breakdown.text": "De vez en cuando una productora se para: una plaga, un horno roto, un derrumbe. Se sabe %s días antes y dura %s días, en los que no entrega y te indemniza. Aprovecha el aviso para llenar el almacén.",
   "busybusiness.supply.notice": "Dar preaviso",
-  "busybusiness.supply.deliver_to": "Para: %s"
+  "busybusiness.supply.deliver_to": "Para: %s",
+  "busybusiness.producer.founded": "La aldea crece: el ayuntamiento ha fundado %s, en %s, %s.",
+  "commands.busybusiness.found.yes": "Productora fundada en %s.",
+  "commands.busybusiness.found.no": "No se ha podido: ese tipo no existe, la aldea ya tiene una o no hay sitio libre cerca de la campana."
 }

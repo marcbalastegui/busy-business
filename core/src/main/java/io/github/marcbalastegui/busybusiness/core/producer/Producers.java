@@ -7,10 +7,12 @@ import io.github.marcbalastegui.busybusiness.core.village.Village;
 import io.github.marcbalastegui.busybusiness.core.village.Villager;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.function.ToDoubleBiFunction;
 import java.util.function.ToLongFunction;
 import java.util.random.RandomGenerator;
@@ -71,9 +73,28 @@ public final class Producers {
     // ---------------------------------------------------------------- founding
 
     /** Whether the village is big enough, has no such company yet and has people to work in it. */
-    public boolean canFound(String typeId) {
+    public boolean canFound(String typeId) { return canFound(typeId, id -> true); }
+
+    private boolean canFound(String typeId, Predicate<UUID> canWork) {
         return catalog.producerType(typeId).isPresent() && ofType(typeId).isEmpty()
-                && village.villagers().size() >= tuning.bigVillage() && jobless().size() >= tuning.minWorkers();
+                && village.villagers().size() >= tuning.bigVillage() && jobless(canWork).size() >= tuning.minWorkers();
+    }
+
+    /**
+     * The company the town hall founds today, if the village has grown enough: one it does not have, some time after
+     * the last one opened. One that needs raw material waits until the village has who makes it.
+     *
+     * @param standing types whose building already stands, with or without a company in it
+     * @param canWork  who can be taken on, among the villagers without a trade
+     */
+    public Optional<String> nextToFound(int day, Collection<String> standing, Predicate<UUID> canWork,
+                                        RandomGenerator random) {
+        if (companies.stream().anyMatch(c -> day - c.foundedDay() < tuning.foundingWait())) return Optional.empty();
+        List<String> types = catalog.producerTypes().stream()
+                .filter(t -> !standing.contains(t.id()) && canFound(t.id(), canWork))
+                .filter(t -> t.input() == null || maker(t.input().goodId()).isPresent())
+                .map(ProducerType::id).toList();
+        return types.isEmpty() ? Optional.empty() : Optional.of(types.get(random.nextInt(types.size())));
     }
 
     /**
@@ -81,8 +102,13 @@ public final class Producers {
      * and beyond the minimum it leaves two jobless villagers for other businesses to hire.
      */
     public ProducerCompany found(String typeId, int day, RandomGenerator random) {
-        if (!canFound(typeId)) throw new IllegalArgumentException("Cannot found a " + typeId + " here");
-        List<UUID> free = jobless();
+        return found(typeId, day, id -> true, random);
+    }
+
+    /** The same, taking on only those {@code canWork} accepts. */
+    public ProducerCompany found(String typeId, int day, Predicate<UUID> canWork, RandomGenerator random) {
+        if (!canFound(typeId, canWork)) throw new IllegalArgumentException("Cannot found a " + typeId + " here");
+        List<UUID> free = jobless(canWork);
         int workers = Math.max(tuning.minWorkers(), Math.min(tuning.maxWorkers(), free.size() - 2));
         ProducerCompany c = open(new UUID(random.nextLong(), random.nextLong()), typeId, random.nextInt(NAMES), day);
         free.subList(0, workers).forEach(id -> village.changeTrade(id, c.type().professionId()));
@@ -99,10 +125,10 @@ public final class Producers {
         return c;
     }
 
-    private List<UUID> jobless() {
+    private List<UUID> jobless(Predicate<UUID> canWork) {
         return village.villagers().stream()
                 .filter(v -> v.profession().id().equals(Village.JOBLESS) && v.employer() == null)
-                .map(Villager::id).toList();
+                .map(Villager::id).filter(canWork).toList();
     }
 
     // ---------------------------------------------------------------- what they can make

@@ -69,6 +69,8 @@ public final class ShopWorld extends SavedData {
         public final Suppliers suppliers;
         /** The village's producer companies, which sell through the suppliers' contracts (DESIGN.md 5). */
         public final Producers producers;
+        /** The buildings of the producers founded after the village was made, by type (DESIGN.md 5). */
+        public final Map<String, ProducerBuildings.Place> founded = new java.util.TreeMap<>();
         /** The village's employees (DESIGN.md 4.10). */
         public final Staff staff;
         /** What happened with employees between dawns (fired at the agency, a shop closed), for the books. */
@@ -130,6 +132,8 @@ public final class ShopWorld extends SavedData {
          * its books, but not in the storerooms until the carter unloads them. Saved, so a restart loses nothing.
          */
         public final Map<String, Integer> onCart = new java.util.LinkedHashMap<>();
+        /** The type of the producer company that sends what is on the cart (two mules), or "" (one mule). */
+        public String cartCompany = "";
 
         ShopEntry(BlockPos counter, UUID owner, String ownerName, String customName) {
             this.counter = counter;
@@ -209,6 +213,16 @@ public final class ShopWorld extends SavedData {
             Nbt.putText(t, "bank", Nbt.json(v.bank.snapshot()));
             Nbt.putText(t, "townHall", Nbt.json(v.townHall.snapshot()));
             Nbt.putText(t, "producers", Nbt.json(v.producers.snapshot()));
+            if (!v.founded.isEmpty()) {
+                CompoundTag founded = new CompoundTag();
+                v.founded.forEach((type, place) -> {
+                    CompoundTag f = new CompoundTag();
+                    f.putLong("origin", place.origin().asLong());
+                    f.putInt("turn", place.rotation().ordinal());
+                    founded.put(type, f);
+                });
+                t.put("founded", founded);
+            }
             Nbt.putText(t, "supply", Nbt.json(v.suppliers.snapshot()));
             Nbt.putText(t, "staff", Nbt.json(v.staff.snapshot()));
             if (v.agency != null) {
@@ -240,6 +254,7 @@ public final class ShopWorld extends SavedData {
                 CompoundTag cart = new CompoundTag();
                 s.onCart.forEach(cart::putInt);
                 t.put("cart", cart);
+                t.putString("cartCompany", s.cartCompany);
             }
             ss.add(t);
         }
@@ -302,6 +317,12 @@ public final class ShopWorld extends SavedData {
             if (t.contains("producers")) {
                 v.producers.restore(Nbt.json(Nbt.getText(t, "producers"), ProducersState.class));
             }
+            CompoundTag founded = t.getCompound("founded");
+            for (String type : founded.getAllKeys()) {
+                CompoundTag f = founded.getCompound(type);
+                v.founded.put(type, new ProducerBuildings.Place(BlockPos.of(f.getLong("origin")),
+                        net.minecraft.world.level.block.Rotation.values()[f.getInt("turn") & 3]));
+            }
             if (t.contains("supply")) savedSupply.put(bell, Nbt.getText(t, "supply"));
             if (t.contains("staff")) savedStaff.put(bell, Nbt.getText(t, "staff"));
             if (t.hasUUID("clerk")) v.clerk = t.getUUID("clerk");
@@ -327,6 +348,7 @@ public final class ShopWorld extends SavedData {
             s.storeroomsBehind = t.getBoolean("behind");
             CompoundTag cart = t.getCompound("cart");
             for (String g : cart.getAllKeys()) s.onCart.put(g, cart.getInt(g));
+            s.cartCompany = t.getString("cartCompany");
             w.shops.put(s.counter, s);
             VillageEntry v = s.bell == null ? null : w.villages.get(s.bell);
             if (v != null && s.shop != null) v.village.addShop(s.shop);

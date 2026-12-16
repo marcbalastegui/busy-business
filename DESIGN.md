@@ -326,6 +326,12 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
     - La ficha enseña el precio **de cada lote** y no por unidad, porque una piedra vale 0,03 y el descuento no se vería.
     - Una **avería** anunciada se ve en la ficha de la productora, también antes de firmar.
     - Los **contratos firmados** están en la última pestaña de la libreta, y ahí se da el preaviso.
+  - **Fundarlas cuando la aldea crece y el carro de dos mulas, hecho el 16 dic.** *Propuestas de Claude, pendientes de Marc*:
+    - **Una cada 14 días como mucho**, contando desde que abrió la última. El tipo sale al azar entre los que faltan, pero el horno espera a que haya granja (sin trigo hace el 30 %).
+    - **No le cuesta nada** a la tesorería. Hoy el ayuntamiento gasta cada noche todo lo que pasa de la reserva, así que no puede ahorrar para una obra.
+    - **Sitio libre**: a menos de 48 bloques de la campana, lo más cerca posible, con la fachada hacia ella y terreno casi llano (allana hasta 1 bloque de más y 2 de menos). Tala árboles silvestres. **Nunca** encima de algo construido, de un sótano, de una parcela de empresa, de terreno marcado con mojones ni de casas y calles de la aldea. Si no hay sitio, lo vuelve a buscar cada día.
+    - El edificio aparece entero al amanecer, y se avisa por el chat a quien esté cerca o tenga empresa allí.
+    - **El carro** lo trae todo si esa mañana entrega alguna productora. Sale de la puerta de su edificio si está a menos de 40 bloques de la tienda, y vuelve vacío.
 
 ## 6. Preguntas abiertas
 - Todas las **cifras**.

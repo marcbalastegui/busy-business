@@ -804,5 +804,8 @@
   "busybusiness.guide.supply.breakdown.title": "Breakdown",
   "busybusiness.guide.supply.breakdown.text": "Now and then a producer company stops: a blight, a broken oven, a cave-in. It is known %s days ahead and lasts %s days, without deliveries but with an indemnity. Use the warning to fill your storeroom.",
   "busybusiness.supply.notice": "Give notice",
-  "busybusiness.supply.deliver_to": "To: %s"
+  "busybusiness.supply.deliver_to": "To: %s",
+  "busybusiness.producer.founded": "The village grows: the town hall has founded %s, at %s, %s.",
+  "commands.busybusiness.found.yes": "Producer founded at %s.",
+  "commands.busybusiness.found.no": "Not possible: no such type, the village has one already or there is no free ground near the bell."
 }

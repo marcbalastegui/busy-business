@@ -207,8 +207,17 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - Los marcapáginas de la gestoría están arriba a la izquierda en esta pantalla (como en la maqueta) y arriba a la derecha en Trámites y Personal. Por decidir si se igualan.
 - Pruebas: 177 del núcleo y 23 de juego, en verde.
 
+## Hecho el 16 dic: fundar productoras y el carro de dos mulas (paso 4 de 4)
+**Sin probar en el juego por Marc.** Visto por Claude en capturas de un mundo de verdad (semilla de "Mundo nuevo (2)").
+- **Fundar** (`Producers.nextToFound` en el núcleo, `ProducerBuildings.foundIfGrown` en el juego): al amanecer, con 20 adultos o más, 2 sin oficio y 14 días desde la última. Los aldeanos cambian de oficio de verdad. Lo fundado se guarda con el mundo (`ShopWorld`, clave `founded`).
+- **El sitio** lo busca `world/BuildingSite`, con mucha prudencia para no pisar nada del jugador. Medido en 12 aldeas reales: caben las cuatro en 7, al menos una en 10, unos 20 ms por búsqueda.
+- **`/busybusiness found <farm|bakery|quarry|forge>`**: funda una ya en la aldea con empresa más cercana, sea grande o no. Para probar.
+- **El carro** (`world/Cart`): Minecraft no tiene carros, así que está hecho con 21 bloques decorativos que se mueven juntos detrás de las mulas. No choca con nada ni se guarda.
+- **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
+- Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` falla alguna vez sin motivo (1 de cada 10, también antes de este paso): pendiente de mirar.
+
 ## Siguiente paso
-**Productoras, paso 4**: el ayuntamiento funda una cuando la aldea crece (busca sitio libre) y el carro de dos mulas. Antes, Marc prueba los pasos 2 y 3 en el juego.
+**Las productoras están enteras en código.** Toca que Marc pruebe los pasos 2, 3 y 4 en el juego. Después decide él: el quiosco y las lupas, o los tramposos (los dos ya tienen el diseño de Daemon).
 
 Orden de Marc (14 dic): **libro guía (hecho) → lo visual de la fase 1 (hecho el 14 y 15 dic: clientes que hacen cola y compran, carretero con mula) → la aldea viva** (por detallar con Marc antes de programar).
 Nuevo (Marc, 15 dic): **las productoras** van después de los arreglos, y la **lupa del analista** (normal y exclusiva, del quiosco) está aprobada (`DESIGN.md` 5). La fiabilidad de los productores solo la enseña la lupa exclusiva.
@@ -230,6 +239,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-16**: el ayuntamiento funda productoras cuando la aldea crece y su carro de dos mulas; 1 prueba del núcleo y 2 de juego nuevas (178 y 25). Claude Code.
 - **2026-12-16**: libreta de contactos de la gestoría y contratos con productoras; 2 pruebas del núcleo y 1 de juego nuevas (177 y 23 en total). Claude Code.
 - **2026-12-16**: arreglo: las aldeas grandes reservan parcela a su productora (antes 27 de 199 aldeas, ahora 46). Claude Code.
 - **2026-12-16**: los edificios de las productoras en las aldeas nuevas, con sus bloques de trabajo, oficios y empresas; 4 pruebas de juego nuevas (22 en total). Claude Code.
