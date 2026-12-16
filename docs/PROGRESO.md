@@ -214,7 +214,7 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **`/busybusiness found <farm|bakery|quarry|forge>`**: funda una ya en la aldea con empresa más cercana, sea grande o no. Para probar.
 - **El carro** (`world/Cart`): Minecraft no tiene carros, así que está hecho con 21 bloques decorativos que se mueven juntos detrás de las mulas. No choca con nada ni se guarda.
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
-- Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` falla alguna vez sin motivo (1 de cada 10, también antes de este paso): pendiente de mirar.
+- Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
 ## Siguiente paso
 **Las productoras están enteras en código.** Toca que Marc pruebe los pasos 2, 3 y 4 en el juego. Después decide él: el quiosco y las lupas, o los tramposos (los dos ya tienen el diseño de Daemon).

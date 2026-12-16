@@ -1056,8 +1056,8 @@ public final class ShopGameTests {
         }
         for (int i = 0; i < 4; i++) villager(helper, 6 + i % 2, 6 + i / 2, null);
         Villager clerk = villager(helper, 7, 2, ModContent.CLERK.get());
-        Villager banker = villager(helper, 8, 4, ModContent.BANKER.get());
-        Villager mayor = villager(helper, 8, 6, ModContent.MAYOR.get());
+        Villager banker = villager(helper, 5, 4, ModContent.BANKER.get());
+        Villager mayor = villager(helper, 5, 6, ModContent.MAYOR.get());
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         BlockPos counter = breadShopOnAStall(helper, player, clerk, banker, mayor, "Cola");
         // The counter faces into the test area, so the queue has room in front of it.
@@ -1066,6 +1066,13 @@ public final class ShopGameTests {
         // A stall stone stands in front of the counter: clear the queue's way.
         for (int z = 2; z <= 4; z++) helper.setBlock(1, 1, z, Blocks.AIR);
         ShopWorld.get(level).shops().get(counter).shop.setStaffed(true); // open all day, owner or not
+        // Everybody with nothing at home: what villagers start with is random, and those who lack nothing do not come.
+        var village = villageOf(ShopWorld.get(level), player).village;
+        for (var x : java.util.List.copyOf(village.villagers())) {
+            village.removeVillager(x.id());
+            village.addVillager(new io.github.marcbalastegui.busybusiness.core.village.Villager(x.id(), x.profession(),
+                    Money.emeralds(5)));
+        }
         var near = helper.absoluteVec(new net.minecraft.world.phys.Vec3(4, 1, 0.5)); // someone watching the shop
         player.moveTo(near.x, near.y, near.z);
         helper.assertTrue(level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(counter).inflate(20)).size() >= 7,
@@ -1138,8 +1145,8 @@ public final class ShopGameTests {
             }
         }
         Villager clerk = villager(helper, 7, 2, ModContent.CLERK.get());
-        Villager banker = villager(helper, 8, 4, ModContent.BANKER.get());
-        Villager mayor = villager(helper, 8, 6, ModContent.MAYOR.get());
+        Villager banker = villager(helper, 5, 4, ModContent.BANKER.get());
+        Villager mayor = villager(helper, 5, 6, ModContent.MAYOR.get());
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         BlockPos counter = breadShopOnAStall(helper, player, clerk, banker, mayor, "Carro");
         var near = helper.absoluteVec(new net.minecraft.world.phys.Vec3(4, 1, 0.5));
