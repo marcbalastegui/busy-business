@@ -7,6 +7,9 @@ import io.github.marcbalastegui.busybusiness.core.company.Company;
 import io.github.marcbalastegui.busybusiness.core.company.CompanyTuning;
 import io.github.marcbalastegui.busybusiness.core.econ.Good;
 import io.github.marcbalastegui.busybusiness.core.econ.Money;
+import io.github.marcbalastegui.busybusiness.core.econ.ProducerType;
+import io.github.marcbalastegui.busybusiness.core.producer.ProducerCompany;
+import io.github.marcbalastegui.busybusiness.core.producer.ProducerTuning;
 import io.github.marcbalastegui.busybusiness.core.shop.Shop;
 import io.github.marcbalastegui.busybusiness.core.supply.Suppliers;
 import io.github.marcbalastegui.busybusiness.core.supply.SupplyContract;
@@ -73,7 +76,7 @@ public final class SupplyService {
                     yield Component.empty();
                 }
                 yield sign(level, office, player, producer, p.good(), BlockPos.of(p.counter()),
-                        p.hundredths() / 100.0, p.weeks()).message();
+                        p.weeklyHundredths() / 700.0, p.weeks()).message();
             }
             case NOTICE -> giveNotice(level, office, player, p.contract()).message();
         };
@@ -89,8 +92,23 @@ public final class SupplyService {
         }
         Desk d = (Desk) found;
         giveCopies(level, d, player);
+        PacketDistributor.sendToPlayer(player, page(level, office, d, message));
+    }
+
+    /** What the player sees at this office, or null if it does not attend them. */
+    public static SupplyPayload page(ServerLevel level, net.minecraft.world.entity.npc.Villager office,
+                                     ServerPlayer player) {
+        return desk(level, office, player) instanceof Desk d ? page(level, office, d, Component.empty()) : null;
+    }
+
+    private static SupplyPayload page(ServerLevel level, net.minecraft.world.entity.npc.Villager office, Desk d,
+                                      Component message) {
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatable("busybusiness.supply.intro", Math.round(COMPANY.contractCommissionRate() * 100)));
+        lines.add(Component.translatable("busybusiness.supply.intro", Math.round(commission(d, 1) * 100)));
+        if (!d.v().producers.companies().isEmpty()) {
+            lines.add(Component.translatable("busybusiness.supply.intro_companies",
+                    Math.round(commission(d, d.v().producers.tuning().commissionFactor()) * 100)));
+        }
         if (d.agency().kind() == Agency.Kind.TOWN_HALL) {
             lines.add(Component.translatable("busybusiness.supply.town_hall", COMPANY.townHallDelayDays()));
         }
@@ -98,9 +116,9 @@ public final class SupplyService {
         for (SupplyContract c : d.suppliers().contracts()) {
             if (!c.buyer().equals(d.company().id())) continue;
             if (!c.isRunning() && c.endDay() < d.today() - 14) continue; // old ones drop off the list
-            contracts.add(new SupplyPayload.ContractOption(c.id().toString(), c.goodId(), units(c.dailyUnits()),
-                    trade(d.v(), c.producer()), c.endDay(), c.status().name().toLowerCase(Locale.ROOT),
-                    c.isRunning() && !c.noticeGiven(), contractLine(d.v(), c)));
+            contracts.add(new SupplyPayload.ContractOption(c.id().toString(), c.goodId(), units(c.dailyUnits() * 7),
+                    who(d.v(), c.producer()), c.startDay() + 1, c.endDay(), c.status().name().toLowerCase(Locale.ROOT),
+                    c.delivered(), c.owedSoFar(), c.isRunning() && !c.noticeGiven()));
         }
         List<SupplyPayload.ShopOption> shops = new ArrayList<>();
         List<Shop> companyShops = new ArrayList<>();
@@ -108,26 +126,53 @@ public final class SupplyService {
             if (s.shop == null || !d.v().bell.equals(s.bell) || !d.company().shops().contains(s.shop)) continue;
             companyShops.add(s.shop);
             shops.add(new SupplyPayload.ShopOption(s.counter.asLong(),
-                    Component.translatable("busybusiness.supply.shop", s.counter.toShortString())));
+                    Component.literal(s.counter.toShortString())));
         }
-        List<SupplyPayload.Offer> offers = new ArrayList<>();
-        for (Villager v : d.v().village.villagers()) {
-            for (Good g : BusyBusiness.CATALOG.goods()) {
-                if (companyShops.stream().noneMatch(s -> s.covers(g.sector()))) continue;
-                double free = d.suppliers().freeCapacity(v.id(), g.id());
-                if (free < Suppliers.MIN_DAILY_UNITS - 1e-9) continue;
-                long price = d.suppliers().wholesalePrice(g.id());
-                offers.add(new SupplyPayload.Offer(v.id().toString(), g.id(), trade(d.v(), v.id()), Component.translatable(
-                        "busybusiness.supply.offer", trade(d.v(), v.id()), where(level, v.id()),
-                        PageData.goodName(g.id()), units(free), Money.format(price)), free, price));
-            }
-        }
+        List<SupplyPayload.Contact> contacts = contacts(level, d, companyShops);
         if (shops.isEmpty()) lines.add(Component.translatable("busybusiness.supply.no_shop"));
-        else if (offers.isEmpty()) lines.add(Component.translatable("busybusiness.supply.no_offers"));
-        PacketDistributor.sendToPlayer(player, new SupplyPayload(office.getId(),
-                Component.translatable("busybusiness.supply.title", d.company().name()),
-                d.agency().kind() == Agency.Kind.TOWN_HALL, lines, offers, shops,
-                contracts, message));
+        else if (contacts.isEmpty()) lines.add(Component.translatable("busybusiness.supply.no_offers"));
+        return new SupplyPayload(office.getId(), d.agency().kind() == Agency.Kind.TOWN_HALL, lines, contacts, shops,
+                contracts, message);
+    }
+
+    /** The office's commission for a contract, as a share of its first week. */
+    private static double commission(Desk d, double factor) {
+        return COMPANY.contractCommissionRate() * factor
+                * (d.agency().kind() == Agency.Kind.TOWN_HALL ? COMPANY.townHallCommission() : 1);
+    }
+
+    /** Everybody in the village who makes something these shops may sell: the producer companies first. */
+    private static List<SupplyPayload.Contact> contacts(ServerLevel level, Desk d, List<Shop> shops) {
+        List<SupplyPayload.Contact> out = new ArrayList<>();
+        for (ProducerCompany c : d.v().producers.companies()) {
+            List<SupplyPayload.Offer> offers = new ArrayList<>();
+            for (ProducerType.Output o : c.type().outputs()) {
+                offer(d, shops, c.id(), BusyBusiness.CATALOG.good(o.goodId()), o.lot()).ifPresent(offers::add);
+            }
+            if (offers.isEmpty()) continue;
+            out.add(new SupplyPayload.Contact(c.id().toString(), who(d.v(), c.id()), Component.empty(),
+                    commission(d, d.suppliers().commissionFactor(c.id())), c.breakdownStart(), offers));
+        }
+        for (Villager v : d.v().village.villagers()) {
+            List<SupplyPayload.Offer> offers = new ArrayList<>();
+            for (Good g : BusyBusiness.CATALOG.goods()) offer(d, shops, v.id(), g, 0).ifPresent(offers::add);
+            if (offers.isEmpty()) continue;
+            out.add(new SupplyPayload.Contact(v.id().toString(), who(d.v(), v.id()), where(level, v.id()),
+                    commission(d, 1), -1, offers));
+        }
+        return out;
+    }
+
+    /** What this producer has of a good, if it makes it and the shops may sell it. A lot of 0 is a villager. */
+    private static Optional<SupplyPayload.Offer> offer(Desk d, List<Shop> shops, UUID producer, Good g, int lot) {
+        if (shops.stream().noneMatch(s -> s.covers(g.sector()))) return Optional.empty();
+        double offered = d.suppliers().offeredCapacity(producer, g.id());
+        if (offered < Suppliers.MIN_DAILY_UNITS - 1e-9) return Optional.empty();
+        ProducerTuning tuning = d.v().producers.tuning();
+        List<SupplyPayload.Tier> tiers = lot == 0 ? List.of() : tuning.discounts().stream()
+                .map(t -> new SupplyPayload.Tier(t.fromLots() * lot, t.rate())).toList();
+        return Optional.of(new SupplyPayload.Offer(g.id(), g.sector(), d.suppliers().freeCapacity(producer, g.id()),
+                offered, d.suppliers().wholesalePrice(g.id()), Math.max(1, lot), tuning.minWeeklyLots() * lot, tiers));
     }
 
     public static TownHallService.Result sign(ServerLevel level, net.minecraft.world.entity.npc.Villager office,
@@ -138,7 +183,9 @@ public final class SupplyService {
         Desk d = (Desk) found;
         if (weeks < 1 || weeks > MAX_WEEKS) return fail("busybusiness.supply.error.weeks", MAX_WEEKS);
         if (dailyUnits < Suppliers.MIN_DAILY_UNITS - 1e-9) return fail("busybusiness.supply.error.units");
-        if (d.v().village.villager(producer).isEmpty()) return fail("busybusiness.supply.error.producer");
+        if (d.v().village.villager(producer).isEmpty() && d.v().producers.company(producer).isEmpty()) {
+            return fail("busybusiness.supply.error.producer");
+        }
         ShopWorld.ShopEntry s = d.world().shops.get(counter);
         if (s == null || s.shop == null || !d.v().bell.equals(s.bell) || !d.company().shops().contains(s.shop)) {
             return fail("busybusiness.town_hall.error.not_your_counter");
@@ -179,6 +226,10 @@ public final class SupplyService {
                 tag.putInt("from", c.startDay() + 1);
                 tag.putInt("to", c.endDay());
                 tag.putString("trade", tradeKey(d.v(), c.producer()));
+                d.v().producers.company(c.producer()).ifPresent(p -> {
+                    tag.putString("producer", p.type().id());
+                    tag.putString("weekly", units(c.dailyUnits() * 7));
+                });
             });
             if (!player.getInventory().add(copy)) player.drop(copy, false);
             d.world().setDirty();
@@ -204,14 +255,6 @@ public final class SupplyService {
         }
     }
 
-    private static Component contractLine(ShopWorld.VillageEntry v, SupplyContract c) {
-        return Component.translatable("busybusiness.supply.contract", units(c.dailyUnits()),
-                PageData.goodName(c.goodId()), trade(v, c.producer()), c.endDay(), c.delivered(),
-                Component.translatable("busybusiness.supply.status." + c.status().name().toLowerCase(Locale.ROOT)),
-                c.noticeGiven() ? Component.translatable("busybusiness.supply.with_notice") : Component.empty());
-    }
-
-    /** The producer's trade as Minecraft names it ("Granjero"), or "someone who left" if gone. */
     /**
      * Reads a contract's paper copy: the contract as the village keeps it, with its price a week at today's market
      * price. A contract no village knows any more shows what the paper says, as ended.
@@ -230,31 +273,43 @@ public final class SupplyService {
             SupplyContract c = found.get();
             Optional<io.github.marcbalastegui.busybusiness.core.village.Villager> producer =
                     v.village.villager(c.producer());
-            String status = producer.isEmpty() ? "gone" : switch (c.status()) {
+            Optional<ProducerCompany> made = v.producers.company(c.producer());
+            String status = producer.isEmpty() && made.isEmpty() ? "gone" : switch (c.status()) {
                 case ACTIVE -> "active";
                 case SUSPENDED -> "suspended";
                 case ENDED -> "ended";
                 case RESCINDED_UNPAID -> "rescinded";
             };
-            long weekly = Math.round(v.suppliers.wholesalePrice(c.goodId()) * c.dailyUnits() * 7);
+            long weekly = Math.round(v.suppliers.wholesalePrice(c.goodId()) * c.dailyUnits() * 7
+                    * (1 - v.suppliers.discount(c.producer(), c.goodId(), c.dailyUnits())));
             PacketDistributor.sendToPlayer(player, new io.github.marcbalastegui.busybusiness.network.ContractPayload(
-                    company, c.goodId(), units(c.dailyUnits()), producer.map(p -> p.profession().id()).orElse(""),
+                    company, c.goodId(), units(c.dailyUnits() * (made.isPresent() ? 7 : 1)),
+                    producer.map(p -> p.profession().id()).orElse(""), made.map(p -> p.type().id()).orElse(""),
                     trade(v, c.producer()), c.startDay() + 1, c.endDay(), weekly, status));
             return;
         }
         String trade = tag.getString("trade");
         PacketDistributor.sendToPlayer(player, new io.github.marcbalastegui.busybusiness.network.ContractPayload(
-                company, tag.getString("good"), tag.getString("units"), "",
+                company, tag.getString("good"), tag.getString(tag.contains("weekly") ? "weekly" : "units"), "",
+                tag.getString("producer"),
                 trade.isEmpty() ? Component.translatable("busybusiness.supply.gone") : Component.translatable(trade),
                 tag.getInt("from"), tag.getInt("to"), 0, "ended"));
     }
 
+    private static SupplyPayload.Who who(ShopWorld.VillageEntry v, UUID producer) {
+        return new SupplyPayload.Who(v.producers.company(producer).map(c -> c.type().id()).orElse(""),
+                v.village.villager(producer).map(x -> x.profession().id()).orElse(""), trade(v, producer));
+    }
+
+    /** The producer's name: its trade as Minecraft names it ("Granjero") or the company's, or "someone who left". */
     static Component trade(ShopWorld.VillageEntry v, UUID producer) {
         String key = tradeKey(v, producer);
         return key.isEmpty() ? Component.translatable("busybusiness.supply.gone") : Component.translatable(key);
     }
 
     private static String tradeKey(ShopWorld.VillageEntry v, UUID producer) {
+        Optional<ProducerCompany> company = v.producers.company(producer);
+        if (company.isPresent()) return ProducerBuildings.nameKey(company.get());
         return v.village.villager(producer).map(x -> {
             ResourceLocation id = ResourceLocation.parse(x.profession().id());
             return "entity.minecraft.villager." + ("minecraft".equals(id.getNamespace()) ? id.getPath()

@@ -130,6 +130,11 @@ public final class Suppliers {
         return Math.max(0, capacity - ownUse - promised(producer, goodId));
     }
 
+    /** Units a day this producer has for businesses in all: what is free plus what it has promised already. */
+    public double offeredCapacity(UUID producer, String goodId) {
+        return freeCapacity(producer, goodId) + promised(producer, goodId);
+    }
+
     /** Units a day of this good the producer has committed in running contracts. */
     private double promised(UUID producer, String goodId) {
         return contracts.stream()

@@ -324,4 +324,22 @@ class AgencyTest {
         for (int d = 1; d <= ct.townHallDelayDays(); d++) morning(again, d);
         assertEquals(1, staff.activeEmployees(c.id()).size(), "the town hall finished the paper after loading");
     }
+
+    @Test
+    void aContractWaitingAtTheTownHallKeepsItsWeeklyAmountWhenSaved() {
+        Agency hall = new Agency(Agency.Kind.TOWN_HALL, null, village, catalog, bank, townHall, suppliers, staff,
+                registry, ct);
+        Company c = withAccount(hall, Money.emeralds(50));
+        Shop shop = new Shop("shop", DefaultCatalog.FOOD);
+        hall.signContract(c, shop, farmer, BREAD, 32 / 7.0, 1, 0);
+        var companies = hall.snapshot();
+        var pending = hall.pendingSnapshot();
+        Agency again = new Agency(Agency.Kind.TOWN_HALL, null, village, catalog, bank, townHall, suppliers, staff,
+                new CompanyRegistry(), ct);
+        companies.forEach(cs -> again.restore(cs, id -> null));
+        again.restorePending(pending, id -> shop);
+        for (int d = 1; d <= ct.townHallDelayDays(); d++) morning(again, d);
+        assertEquals(1, suppliers.contracts().size());
+        assertEquals(32, suppliers.contracts().get(0).dailyUnits() * 7, 1e-9, "32 a week, not 31.99");
+    }
 }

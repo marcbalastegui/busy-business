@@ -276,6 +276,8 @@ public final class TownHallService {
         if (f.contains("No free stall")) return "busybusiness.town_hall.error.no_stall";
         if (f.contains("centre")) return "busybusiness.town_hall.error.centre";
         if (f.contains("already taken")) return "busybusiness.town_hall.why.taken";
+        if (f.contains("owes this producer")) return "busybusiness.supply.error.owes";
+        if (f.contains("does not sell so little")) return "busybusiness.supply.error.minimum";
         if (f.contains("owes")) return "busybusiness.town_hall.owes";
         if (f.contains("no bank account")) return "busybusiness.bank.error.no_account";
         if (f.contains("Not enough money")) return "busybusiness.bank.error.balance";
@@ -284,7 +286,6 @@ public final class TownHallService {
         if (f.contains("sides")) return "busybusiness.town_hall.why.size";
         if (f.contains("cannot supply that much")) return "busybusiness.supply.error.too_much";
         if (f.contains("does not cover")) return "busybusiness.supply.error.sector";
-        if (f.contains("owes this producer")) return "busybusiness.supply.error.owes";
         if (f.contains("dailyUnits")) return "busybusiness.supply.error.units";
         return "busybusiness.town_hall.error.other";
     }

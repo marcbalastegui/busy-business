@@ -45,17 +45,23 @@ public final class ContractScreen extends Screen {
 
         // The deal: supplier >>> good x N / day >>> counter.
         g.fill(x0 + 10, y0 + 28, x0 + W - 12, y0 + 60, 0xFFE8D8B0);
-        g.pose().pushPose();
-        g.pose().translate(x0 + 18, y0 + 34, 0);
-        g.pose().scale(2, 2, 1);
-        CounterScreen.face(g, data.professionId(), 0, 0);
-        g.pose().popPose();
+        boolean company = !data.producer().isEmpty();
+        if (company) {
+            g.blitSprite(sprite("logo_" + data.producer()), x0 + 13, y0 + 32, 24, 24);
+        } else {
+            g.pose().pushPose();
+            g.pose().translate(x0 + 18, y0 + 34, 0);
+            g.pose().scale(2, 2, 1);
+            CounterScreen.face(g, data.professionId(), 0, 0);
+            g.pose().popPose();
+        }
         int x = x0 + 40;
         g.drawString(font, ">>>", x, y0 + 41, FAINT, false);
         x += font.width(">>>") + 4;
         g.renderItem(goodItem(data.goodId()), x, y0 + 36);
         x += 18;
-        String perDay = Component.translatable("busybusiness.contract.per_day", data.units()).getString();
+        String perDay = Component.translatable(company ? "busybusiness.contract.units_week"
+                : "busybusiness.contract.per_day", data.units()).getString();
         g.drawString(font, perDay, x, y0 + 41, INK, false);
         x += font.width(perDay) + 6;
         g.drawString(font, ">>>", x, y0 + 41, FAINT, false);
@@ -78,7 +84,7 @@ public final class ContractScreen extends Screen {
         signature(g, x0 + 16, sy + 13, 30);
         signLine(g, x0 + 14, sy + 20, 86);
         text(g, font, data.trade(), x0 + 120, sy, LABEL, 86);
-        if (!data.professionId().isEmpty()) g.blitSprite(paperSprite("mark_x"), x0 + 156, sy + 10, 9, 9);
+        if (company || !data.professionId().isEmpty()) g.blitSprite(paperSprite("mark_x"), x0 + 156, sy + 10, 9, 9);
         signLine(g, x0 + 120, sy + 20, 86);
 
         if (!data.running()) {

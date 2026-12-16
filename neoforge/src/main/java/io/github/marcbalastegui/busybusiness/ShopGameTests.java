@@ -845,6 +845,71 @@ public final class ShopGameTests {
         producerComesWithItsPeople(helper, "forge", 3);
     }
 
+    @GameTest(template = "floor", batch = "busybusiness_23")
+    public static void aProducerCompanySellsThroughTheAgency(GameTestHelper helper) {
+        var level = helper.getLevel();
+        freshVillage(helper, 4, 4);
+        for (int i = 0; i < 3; i++) villager(helper, 5 + i, 6, ModContent.BAKER.get());
+        Villager farmer = villager(helper, 7, 7, VillagerProfession.FARMER);
+        Villager clerk = villager(helper, 7, 2, ModContent.CLERK.get());
+        Villager banker = villager(helper, 1, 7, ModContent.BANKER.get());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos counter = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.setBlock(1, 1, 1, ModContent.COUNTER.get());
+        helper.setBlock(2, 1, 1, ModContent.STOREROOM.get());
+        StoreroomBlockEntity room = helper.getBlockEntity(new BlockPos(2, 1, 1));
+        ShopService.registerCounter(level, counter, player.getUUID(), "Tester", null);
+        helper.assertTrue(AgencyService.register(level, clerk, player.getUUID(), name("Tahona"), "food").ok(), "company");
+        helper.assertTrue(BankService.openAccount(level, banker, player).ok(), "account");
+        player.getInventory().add(new ItemStack(Items.EMERALD, 30));
+        helper.assertTrue(BankService.deposit(level, banker, player, 30).ok(), "money in");
+        ShopWorld world = ShopWorld.get(level);
+        var v = villageOf(world, player);
+        var bakery = v.producers.open(java.util.UUID.randomUUID(), "bakery", 2, v.village.day());
+        v.suppliers.setReliability(bakery.id(), 1.0);
+
+        // The contact book: the company first, with its minimum and its discounts; then the farmer.
+        var page = SupplyService.page(level, clerk, player);
+        helper.assertTrue(page.contacts().size() == 2, "the bakery and the farmer: " + page.contacts());
+        var contact = page.contacts().get(0);
+        helper.assertTrue(contact.who().company().equals("bakery") && contact.id().equals(bakery.id().toString()),
+                "the bakery first: " + contact);
+        var bread = contact.offers().get(0);
+        helper.assertTrue(bread.minWeekly() == 16 && bread.lot() == 8 && bread.tiers().size() == 3, "its terms: " + bread);
+        helper.assertTrue(Math.abs(bread.rate(32) - 0.05) < 1e-9 && bread.rate(31) == 0, "cheaper from 32 a week");
+        var alone = page.contacts().get(1);
+        helper.assertTrue(alone.id().equals(farmer.getUUID().toString()) && alone.offers().get(0).minWeekly() == 0,
+                "the farmer has no minimum: " + alone);
+        helper.assertTrue(Math.abs(contact.commission() - 3 * alone.commission()) < 1e-9, "the company's papers cost more");
+        var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), level.registryAccess());
+        io.github.marcbalastegui.busybusiness.network.SupplyPayload.CODEC.encode(buf, page);
+        helper.assertTrue(io.github.marcbalastegui.busybusiness.network.SupplyPayload.CODEC.decode(buf).equals(page),
+                "the page reaches the player whole");
+
+        var little = SupplyService.sign(level, clerk, player, bakery.id(), "minecraft:bread", counter, 8 / 7.0, 2);
+        helper.assertTrue(!little.ok() && little.message().toString().contains("supply.error.minimum"),
+                "8 a week is under the minimum: " + little.message());
+        var signed = SupplyService.sign(level, clerk, player, bakery.id(), "minecraft:bread", counter, 32 / 7.0, 2);
+        helper.assertTrue(signed.ok(), "32 loaves a week: " + signed.message().getString());
+        helper.assertTrue(player.getInventory().items.stream().filter(st -> st.is(ModContent.SUPPLY_CONTRACT.get()))
+                .map(io.github.marcbalastegui.busybusiness.item.PaperItem::data)
+                .anyMatch(t -> t.getString("weekly").equals("32") && t.getString("producer").equals("bakery")
+                        && t.getString("trade").equals("busybusiness.producer.bakery.name.2")), "the paper copy names it");
+        var mine = SupplyService.page(level, clerk, player).contracts();
+        helper.assertTrue(mine.size() == 1 && mine.get(0).weekly().equals("32")
+                && mine.get(0).who().company().equals("bakery"), "among the contracts: " + mine);
+
+        ShopService.liveDays(level, world, v, 3, 0.0); // a breakdown would take three days to come
+        var contract = v.suppliers.contracts().get(0);
+        helper.assertTrue(contract.delivered() == 9, "two mornings of 4.57 loaves: " + contract.delivered());
+        helper.assertTrue(countBread(room) == 9, "in the storeroom: " + countBread(room));
+        ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+        var again = back.villages().get(v.bell);
+        helper.assertTrue(again.suppliers.snapshot().equals(v.suppliers.snapshot())
+                && again.producers.company(contract.producer()).isPresent(), "saved with the world");
+        helper.succeed();
+    }
+
     private static int countBread(StoreroomBlockEntity room) {
         int n = 0;
         for (int i = 0; i < room.getContainerSize(); i++) {

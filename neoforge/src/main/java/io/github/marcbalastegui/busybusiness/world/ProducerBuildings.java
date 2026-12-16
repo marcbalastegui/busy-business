@@ -216,7 +216,11 @@ public final class ProducerBuildings {
 
     /** The company's name, in the player's language. */
     public static MutableComponent name(ProducerCompany c) {
-        return Component.translatable("busybusiness.producer." + c.type().id() + ".name." + c.nameIndex());
+        return Component.translatable(nameKey(c));
+    }
+
+    static String nameKey(ProducerCompany c) {
+        return "busybusiness.producer." + c.type().id() + ".name." + c.nameIndex();
     }
 
     /** What a work block says when used: the company that works at it, or what it is for. */

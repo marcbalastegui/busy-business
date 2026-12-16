@@ -8,10 +8,10 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * Player to server, at an agency or town hall: open the suppliers, sign a contract (producer, good, counter,
- * daily units in hundredths, weeks) or end one with notice ({@code contract}). Checked again there.
+ * units a week in hundredths, weeks) or end one with notice ({@code contract}). Checked again there.
  */
 public record SupplyActionPayload(Action action, int office, String producer, String good, long counter,
-                                  int hundredths, int weeks, String contract) implements CustomPacketPayload {
+                                  int weeklyHundredths, int weeks, String contract) implements CustomPacketPayload {
     public enum Action { OPEN, SIGN, NOTICE }
 
     public static SupplyActionPayload open(int office) {
@@ -29,7 +29,7 @@ public record SupplyActionPayload(Action action, int office, String producer, St
         buf.writeUtf(producer, 64);
         buf.writeUtf(good, 128);
         buf.writeLong(counter);
-        buf.writeVarInt(hundredths);
+        buf.writeVarInt(weeklyHundredths);
         buf.writeVarInt(weeks);
         buf.writeUtf(contract, 64);
     }

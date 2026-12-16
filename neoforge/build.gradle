@@ -42,7 +42,8 @@ neoForge {
             client()
             gameDirectory = project.file('run-preview')
             programArguments.addAll('--width', '1920', '--height', '1080')
-            systemProperty 'busybusiness.preview', 'true'
+            // Only some screens: "-Ppreview=supply.*,contract"
+            systemProperty 'busybusiness.preview', project.findProperty('preview') ?: 'true'
         }
         // Headless server used to check that the mod loads (used by Claude).
         gameTestServer {

@@ -244,7 +244,7 @@ public final class Agency {
                     if (t == null || t.size() < 3 || a.size() < 2) continue;
                     Shop shop = shopById.apply(UUID.fromString(t.get(0)));
                     if (shop != null) signContract(c.get(), shop, UUID.fromString(t.get(1)), t.get(2),
-                            a.get(1) / 100.0, a.get(0), s.submittedDay());
+                            a.size() > 2 ? a.get(2) / 700.0 : a.get(1) / 100.0, a.get(0), s.submittedDay());
                 }
                 case HIRE -> {
                     List<String> t = s.text();
@@ -266,7 +266,8 @@ public final class Agency {
                         * tuning.contractCommissionRate() * suppliers.commissionFactor(producer))),
                 () -> 0L,
                 () -> suppliers.sign(c.id(), shop, producer, goodId, dailyUnits, weeks, dayOf(c)),
-                List.of(weeks, (int) Math.round(dailyUnits * 100)),
+                // Also by the week: 32 a week is not a round number a day, and one less would lose the discount.
+                List.of(weeks, (int) Math.round(dailyUnits * 100), (int) Math.round(dailyUnits * 700)),
                 List.of(shop.id().toString(), producer.toString(), goodId));
     }
 

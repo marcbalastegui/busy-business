@@ -53,7 +53,9 @@ public class PaperItem extends Item {
                     : net.minecraft.core.registries.BuiltInRegistries.ITEM.get(good).getDescription();
             Component trade = tag.getString("trade").isEmpty() ? Component.translatable("busybusiness.supply.gone")
                     : Component.translatable(tag.getString("trade"));
-            tooltip.add(Component.translatable("busybusiness.contract.terms", tag.getString("units"), name, trade));
+            boolean weekly = tag.contains("weekly"); // with a producer company
+            tooltip.add(Component.translatable(weekly ? "busybusiness.contract.terms_week" : "busybusiness.contract.terms",
+                    tag.getString(weekly ? "weekly" : "units"), name, trade));
             tooltip.add(Component.translatable("busybusiness.contract.days", tag.getInt("from"), tag.getInt("to")));
         }
     }

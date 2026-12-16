@@ -83,6 +83,10 @@ public final class GuiPreview {
                     mc.resizeDisplay();
                 });
                 for (Shot shot : shots()) {
+                    String only = System.getProperty("busybusiness.preview"); // "true", or the names wanted
+                    if (!only.equals("true") && java.util.Arrays.stream(only.split(",")).noneMatch(shot.name()::matches)) {
+                        continue;
+                    }
                     steps.add(() -> {
                         mc.setScreen(shot.screen().get());
                         wait = SETTLE_TICKS;
@@ -195,7 +199,7 @@ public final class GuiPreview {
 
     private static io.github.marcbalastegui.busybusiness.network.ContractPayload contract(String status) {
         return new io.github.marcbalastegui.busybusiness.network.ContractPayload("Panadería Marc", "minecraft:bread",
-                "14", status.equals("gone") ? "" : "minecraft:farmer",
+                "14", status.equals("gone") ? "" : "minecraft:farmer", "",
                 t(status.equals("gone") ? "busybusiness.supply.gone" : "entity.minecraft.villager.farmer"),
                 10, 40, 560, status);
     }
@@ -245,6 +249,9 @@ public final class GuiPreview {
                 new io.github.marcbalastegui.busybusiness.network.LicencePayload(
                         "Compañía General de Panaderías del Norte", "materials", 200, "suspended"))));
         out.add(new Shot("contract", () -> new ContractScreen(contract("active"))));
+        out.add(new Shot("contract_company", () -> new ContractScreen(
+                new io.github.marcbalastegui.busybusiness.network.ContractPayload("Panadería Marc", "minecraft:bread",
+                        "32", "", "bakery", t("busybusiness.producer.bakery.name.0"), 10, 24, 1094, "active"))));
         out.add(new Shot("contract_gone", () -> new ContractScreen(contract("gone"))));
         out.add(new Shot("bankbook", () -> {
             BankbookScreen.loanTab = false;
@@ -279,7 +286,12 @@ public final class GuiPreview {
         out.add(new Shot("bank_closed", () -> new BankScreen(bank(BankPayload.Stage.NO_ACCOUNT, Component.empty()))));
         out.add(new Shot("agency_checklist", () -> new AgencyScreen(agency(true))));
         out.add(new Shot("agency_form", () -> new AgencyScreen(agency(false))));
-        out.add(new Shot("supply", () -> new SupplyScreen(supply())));
+        out.add(supply("supply", SupplyScreen.Filter.ALL, "bakery", false));
+        out.add(supply("supply_farm", SupplyScreen.Filter.ALL, "farm", false));
+        out.add(supply("supply_villager", SupplyScreen.Filter.FOOD, "f1", false));
+        out.add(supply("supply_sign", SupplyScreen.Filter.COMPANIES, "bakery", true));
+        out.add(supply("supply_sign_villager", SupplyScreen.Filter.ALL, "f2", true));
+        out.add(supply("supply_contracts", SupplyScreen.Filter.CONTRACTS, "c3", false));
         out.add(new Shot("staff", () -> new StaffScreen(staff(true))));
         out.add(new Shot("staff_town_hall", () -> new StaffScreen(staff(false))));
         out.add(new Shot("book_accountant", () -> new CashBookScreen(book(true))));
@@ -338,19 +350,52 @@ public final class GuiPreview {
     }
 
     private static SupplyPayload supply() {
-        Component farmer = t("entity.minecraft.villager.farmer");
-        Component smith = t("entity.minecraft.villager.toolsmith");
-        return new SupplyPayload(-1, t("busybusiness.supply.title", "Panadería Sol"), false,
-                List.of(t("busybusiness.supply.intro", 5)),
-                List.of(new SupplyPayload.Offer("00000000-0000-0000-0000-000000000001", "minecraft:bread", farmer,
-                                farmer, 4, 30),
-                        new SupplyPayload.Offer("00000000-0000-0000-0000-000000000002", "minecraft:iron_hoe", smith,
-                                smith, 0.5, 180)),
-                List.of(new SupplyPayload.ShopOption(0, t("busybusiness.supply.shop", "102, 64, 198"))),
-                List.of(new SupplyPayload.ContractOption("a", "minecraft:bread", "3", farmer, 24, "active", true, farmer),
-                        new SupplyPayload.ContractOption("b", "minecraft:wheat_seeds", "2,5", farmer, 31, "suspended", true, farmer),
-                        new SupplyPayload.ContractOption("c", "minecraft:shears", "0,5", smith, 9, "ended", false, smith)),
+        var farmer = new SupplyPayload.Who("", "minecraft:farmer", t("entity.minecraft.villager.farmer"));
+        var smith = new SupplyPayload.Who("", "minecraft:toolsmith", t("entity.minecraft.villager.toolsmith"));
+        var bakery = new SupplyPayload.Who("bakery", "", t("busybusiness.producer.bakery.name.0"));
+        var farm = new SupplyPayload.Who("farm", "", t("busybusiness.producer.farm.name.2"));
+        var quarry = new SupplyPayload.Who("quarry", "", t("busybusiness.producer.quarry.name.0"));
+        return new SupplyPayload(-1, false, List.of(t("busybusiness.supply.intro", 5),
+                        t("busybusiness.supply.intro_companies", 15)),
+                List.of(contact("bakery", bakery, 0.15, -1, offer("minecraft:bread", "food", 14, 20, 36, 8)),
+                        contact("farm", farm, 0.15, 17, offer("minecraft:wheat", "materials", 48, 48, 6, 16),
+                                offer("minecraft:carrot", "food", 18, 18, 15, 8),
+                                offer("minecraft:potato", "food", 12, 18, 15, 8)),
+                        contact("quarry", quarry, 0.15, -1, offer("minecraft:cobblestone", "materials", 96, 96, 3, 64),
+                                offer("minecraft:iron_ingot", "materials", 0.2, 3, 60, 1)),
+                        contact("f1", farmer, 0.05, -1, offer("minecraft:bread", "food", 4, 7, 36, 0),
+                                offer("minecraft:wheat_seeds", "materials", 5, 5, 6, 0)),
+                        contact("f2", farmer, 0.05, -1, offer("minecraft:bread", "food", 7, 7, 36, 0)),
+                        contact("s1", smith, 0.05, -1, offer("minecraft:iron_hoe", "tools", 0.5, 0.5, 180, 0))),
+                List.of(new SupplyPayload.ShopOption(0, Component.literal("-1102, 64, 2198"))),
+                List.of(new SupplyPayload.ContractOption("c1", "minecraft:shears", "3.5", smith, 2, 9, "ended", 4, 0, false),
+                        new SupplyPayload.ContractOption("c2", "minecraft:wheat_seeds", "17.5", farmer, 10, 31,
+                                "suspended", 12, 72, true),
+                        new SupplyPayload.ContractOption("c3", "minecraft:bread", "32", bakery, 10, 24, "active", 18, 648,
+                                true)),
                 t("busybusiness.supply.notice_given", 31));
+    }
+
+    private static SupplyPayload.Contact contact(String id, SupplyPayload.Who who, double commission, int breakdown,
+                                                 SupplyPayload.Offer... offers) {
+        return new SupplyPayload.Contact(id, who, who.isCompany() ? Component.empty() : Component.literal("118, 204"),
+                commission, breakdown, List.of(offers));
+    }
+
+    private static SupplyPayload.Offer offer(String good, String sector, double free, double offered, long price, int lot) {
+        return new SupplyPayload.Offer(good, sector, free, offered, price, Math.max(1, lot), 2 * lot, lot == 0 ? List.of()
+                : List.of(new SupplyPayload.Tier(4 * lot, 0.05), new SupplyPayload.Tier(10 * lot, 0.10),
+                new SupplyPayload.Tier(16 * lot, 0.15)));
+    }
+
+    private static Shot supply(String name, SupplyScreen.Filter filter, String chosen, boolean signing) {
+        return new Shot(name, () -> {
+            SupplyScreen.filter = filter;
+            SupplyScreen.chosen = chosen;
+            SupplyScreen s = new SupplyScreen(supply());
+            s.signing = signing;
+            return s;
+        });
     }
 
     private static StaffPayload staff(boolean withStaff) {

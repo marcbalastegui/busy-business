@@ -166,6 +166,16 @@ class ProducersTest {
     }
 
     @Test
+    void whatItOffersIsWhatIsFreePlusWhatItHasPromised() {
+        ProducerCompany farm = found("farm");
+        double all = suppliers.offeredCapacity(farm.id(), CARROT);
+        assertEquals(suppliers.freeCapacity(farm.id(), CARROT), all, 1e-9);
+        sign(farm, CARROT, 12);
+        assertEquals(all, suppliers.offeredCapacity(farm.id(), CARROT), 1e-9);
+        assertEquals(all - 12, suppliers.freeCapacity(farm.id(), CARROT), 1e-9);
+    }
+
+    @Test
     void theDiscountGoesByWhatIsReallyBought() {
         ProducerCompany farm = found("farm");
         bank.deposit(buyer, 0, Money.emeralds(500));

@@ -321,6 +321,11 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
     - **Aldea grande**: 20 aldeanos o más. Para fundar una productora hacen falta al menos 2 aldeanos sin oficio.
     - **Al generarse la aldea, el umbral es 12 adultos** (y 16 para una segunda), sin contar a los trabajadores de la productora. *Cambiado el 16 dic tras medirlo*: las aldeas de Minecraft tienen unos 12 adultos y casi ninguna llega a 20. Así trae productora cerca de 1 de cada 4 aldeas nuevas (46 de 199, medido con terreno real). Las de sabana, que son pequeñas, casi nunca (1 de 30).
   - **El foso de la cantera va hundido** en el suelo (decidido por Marc el 16 dic).
+  - **Contactos y contrato, hecho el 16 dic** sobre la maqueta de Daemon (`docs/gui/Contactos_GUI.png`). *Propuestas de Claude, pendientes de que Marc las vea en el juego*:
+    - Con una productora se firma **por semanas** (en pasos de un lote); con un aldeano, por días, como antes.
+    - La ficha enseña el precio **de cada lote** y no por unidad, porque una piedra vale 0,03 y el descuento no se vería.
+    - Una **avería** anunciada se ve en la ficha de la productora, también antes de firmar.
+    - Los **contratos firmados** están en la última pestaña de la libreta, y ahí se da el preaviso.
 
 ## 6. Preguntas abiertas
 - Todas las **cifras**.

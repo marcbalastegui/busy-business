@@ -8,6 +8,7 @@ import io.github.marcbalastegui.busybusiness.core.econ.Money;
 import io.github.marcbalastegui.busybusiness.core.econ.Tuning;
 import io.github.marcbalastegui.busybusiness.core.land.LandTuning;
 import io.github.marcbalastegui.busybusiness.core.staff.StaffTuning;
+import io.github.marcbalastegui.busybusiness.core.producer.ProducerTuning;
 import io.github.marcbalastegui.busybusiness.core.supply.SupplyTuning;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -48,7 +49,7 @@ final class GuideContent {
             chapter("shop", ModContent.COUNTER.get(), "counter", "storeroom", "expiry", "till", "board", "lonja",
                     "fair_price", "reputation", "customers", "presence"),
             chapter("supply", ModContent.SUPPLY_CONTRACT.get(), "contract", "delivery", "full_storeroom",
-                    "reliability", "notice", "default"),
+                    "reliability", "notice", "default", "company", "volume", "breakdown"),
             chapter("land", ModContent.BOUNDARY_STONE.get(), "stall", "plot", "zones", "stones", "tax", "treasury",
                     "default"),
             chapter("staff", Items.NAME_TAG, "hiring", "assistant", "collector", "accountant", "wages"),
@@ -63,6 +64,7 @@ final class GuideContent {
     private static final LandTuning L = LandTuning.defaults();
     private static final StaffTuning S = StaffTuning.defaults();
     private static final SupplyTuning P = SupplyTuning.defaults();
+    private static final ProducerTuning Q = ProducerTuning.defaults();
     private static final Tuning T = Tuning.defaults();
 
     private static String m(long cents) { return Money.format(cents); }
@@ -100,6 +102,9 @@ final class GuideContent {
                     pct(P.indemnityRate())}),
             Map.entry("supply.notice", () -> new Object[]{P.noticeDays()}),
             Map.entry("supply.default", () -> new Object[]{P.registerClearDays()}),
+            Map.entry("supply.company", () -> new Object[]{pct(C.contractCommissionRate() * Q.commissionFactor())}),
+            Map.entry("supply.volume", () -> new Object[]{pct(Q.discounts().getLast().rate())}),
+            Map.entry("supply.breakdown", () -> new Object[]{Q.breakdownNotice(), Q.breakdownDays()}),
             Map.entry("land.stall", () -> new Object[]{m(L.stallRent())}),
             Map.entry("land.plot", () -> new Object[]{L.minSide(), L.maxSide()}),
             Map.entry("land.zones", () -> new Object[]{L.centreRadius(), m(L.centrePrice()), L.quarterRadius(),

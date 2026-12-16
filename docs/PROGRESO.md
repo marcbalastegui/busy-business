@@ -196,8 +196,19 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - Pruebas: 175 del núcleo y 22 de juego, en verde (6 veces seguidas). Las 4 nuevas construyen cada edificio dentro de su aldea y comparan bloque a bloque.
 - Visto al medir: 2 de 192 aldeas se quedan sin casa de oficinas. Va antes que las productoras, así que no es por ellas.
 
+## Hecho el 16 dic: contactos de la gestoría y contrato con productoras (paso 3 de 4)
+**Sin probar en el juego por Marc.**
+- **La pantalla de proveedores es una libreta de contactos** (`client/SupplyScreen`): productoras con logo y nombre, aldeanos con su cara y lo que les queda libre. A la derecha, la ficha (volumen semanal, precio por tramos, mínimo, avería) y, al pulsar "Contratar", el contrato con cantidad, semanas, mostrador, coste y comisión. Seis pestañas: todos, empresas, comida, materiales, herramientas y tus contratos.
+- **El servidor** (`world/SupplyService`) ofrece y firma con productoras; la pantalla manda la cantidad por semana (`SupplyActionPayload.weeklyHundredths`). `SupplyPayload` es nuevo por dentro: contactos con sus ofertas y tramos.
+- **El papel del contrato** con una productora lleva su logo, su nombre y la cantidad por semana.
+- **Guía**: tres conceptos nuevos (productora, descuento y mínimo, avería).
+- **Arreglos**: un contrato que esperaba en el ayuntamiento al guardar el mundo perdía decimales (32 a la semana pasaban a 31,99 y se perdía el descuento); deber dinero a un productor salía como deuda con el ayuntamiento.
+- **Vista previa** de solo algunas pantallas: `gradlew :neoforge:runGuiPreview "-Ppreview=supply.*,contract_company"`.
+- Los marcapáginas de la gestoría están arriba a la izquierda en esta pantalla (como en la maqueta) y arriba a la derecha en Trámites y Personal. Por decidir si se igualan.
+- Pruebas: 177 del núcleo y 23 de juego, en verde.
+
 ## Siguiente paso
-**Productoras, paso 3**: la lista de contactos de la gestoría y el contrato con una productora (`SupplyService` solo ofrece aún aldeanos sueltos). Maqueta: `docs/gui/Contactos_GUI.png`.
+**Productoras, paso 4**: el ayuntamiento funda una cuando la aldea crece (busca sitio libre) y el carro de dos mulas. Antes, Marc prueba los pasos 2 y 3 en el juego.
 
 Orden de Marc (14 dic): **libro guía (hecho) → lo visual de la fase 1 (hecho el 14 y 15 dic: clientes que hacen cola y compran, carretero con mula) → la aldea viva** (por detallar con Marc antes de programar).
 Nuevo (Marc, 15 dic): **las productoras** van después de los arreglos, y la **lupa del analista** (normal y exclusiva, del quiosco) está aprobada (`DESIGN.md` 5). La fiabilidad de los productores solo la enseña la lupa exclusiva.
@@ -219,6 +230,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-16**: libreta de contactos de la gestoría y contratos con productoras; 2 pruebas del núcleo y 1 de juego nuevas (177 y 23 en total). Claude Code.
 - **2026-12-16**: arreglo: las aldeas grandes reservan parcela a su productora (antes 27 de 199 aldeas, ahora 46). Claude Code.
 - **2026-12-16**: los edificios de las productoras en las aldeas nuevas, con sus bloques de trabajo, oficios y empresas; 4 pruebas de juego nuevas (22 en total). Claude Code.
 - **2026-12-16**: las productoras en el núcleo y en el simulador, comida por raciones y obras con piedra; 22 pruebas nuevas (175 en total). Claude Code.
