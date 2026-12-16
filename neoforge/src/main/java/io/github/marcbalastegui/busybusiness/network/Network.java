@@ -28,6 +28,11 @@ public final class Network {
         r.playToClient(LicencePayload.TYPE, LicencePayload.CODEC, (p, ctx) -> ClientScreens.licence(p));
         r.playToClient(MagnifierPayload.TYPE, MagnifierPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.MagnifierView.show(p));
         r.playToClient(LinkPayload.TYPE, LinkPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.MagnifierView.link(p));
+        r.playToClient(OverviewPayload.TYPE, OverviewPayload.CODEC, (p, ctx) -> ClientScreens.overview(p));
+        r.playToClient(DiaryPayload.TYPE, DiaryPayload.CODEC, (p, ctx) -> ClientScreens.diary(p));
+        r.playToServer(MagnifierActionPayload.TYPE, MagnifierActionPayload.CODEC, (p, ctx) -> {
+            if (ctx.player() instanceof ServerPlayer player) io.github.marcbalastegui.busybusiness.world.Analyst.act(player, p);
+        });
         r.playToServer(StaffActionPayload.TYPE, StaffActionPayload.CODEC, (p, ctx) -> {
             if (ctx.player() instanceof ServerPlayer player) io.github.marcbalastegui.busybusiness.world.StaffService.act(player, p);
         });

@@ -36,6 +36,8 @@ public final class BusyBusiness {
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::renderers);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::layers);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierView::onRenderLevel);
+            modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::register);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::onTick);
         }
         modEventBus.addListener(io.github.marcbalastegui.busybusiness.network.Network::register);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.ShopService::onLevelTick);
@@ -45,6 +47,8 @@ public final class BusyBusiness {
         // The analyst's magnifier shows what is hidden (DESIGN.md 5).
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Magnifier::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Magnifier::onUseBlock);
+        // Before the offices open: crouching, the magnifier marks the clerk or the banker too.
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, io.github.marcbalastegui.busybusiness.world.Analyst::onEntityInteract);
         // Holding a boundary stone shows the land it marks, green or red (DESIGN.md 4.7).
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.StoneMarks::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.AgencyService::onEntityInteract);

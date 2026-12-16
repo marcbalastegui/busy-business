@@ -505,7 +505,7 @@ public final class ShopService {
     }
 
     /** Morning: what the player put in or took out since yesterday goes into the shop's books. */
-    private static void readStorerooms(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry entry) {
+    static void readStorerooms(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry entry) {
         Map<String, Integer> physical = countStorerooms(level, world, entry);
         // What is still on the carter's mule is the shop's too: it is not missing from the storerooms.
         trimCart(entry);
@@ -842,7 +842,8 @@ public final class ShopService {
             return new io.github.marcbalastegui.busybusiness.core.village.Village.CounterVisit(Map.of(), false);
         }
         readStorerooms(level, world, s);
-        var visit = v.village.visitCounter(villager, s.shop, new Random(level.getGameTime() ^ villager.hashCode()));
+        var visit = v.village.visitCounter(villager, s.shop, new Random(level.getGameTime() ^ villager.hashCode()),
+                Analyst.clock(level));
         writeStorerooms(level, world, s);
         world.setDirty();
         return visit;
@@ -935,6 +936,7 @@ public final class ShopService {
             }
             staffNotices.addAll(v.staff.settle(today));
             v.village.simulateDay(new Random(level.getSeed() ^ v.bell.asLong() * 31 ^ v.village.day()));
+            Analyst.dayClosed(level, v);
             Map<Shop, ShopDayLedger> pages = new LinkedHashMap<>();
             for (ShopWorld.ShopEntry s : shops) {
                 double presence = s.shop.attendance();

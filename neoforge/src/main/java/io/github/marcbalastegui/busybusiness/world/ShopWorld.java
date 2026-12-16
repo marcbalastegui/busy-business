@@ -11,8 +11,10 @@ import io.github.marcbalastegui.busybusiness.core.company.CompanyTuning;
 import io.github.marcbalastegui.busybusiness.core.land.LandTuning;
 import io.github.marcbalastegui.busybusiness.core.land.TownHall;
 import io.github.marcbalastegui.busybusiness.core.shop.Shop;
+import io.github.marcbalastegui.busybusiness.core.village.Diary;
 import io.github.marcbalastegui.busybusiness.core.village.Village;
 import io.github.marcbalastegui.busybusiness.core.save.BankState;
+import io.github.marcbalastegui.busybusiness.core.save.DiaryState;
 import io.github.marcbalastegui.busybusiness.core.save.PendingPaperState;
 import io.github.marcbalastegui.busybusiness.core.save.RegisterState;
 import io.github.marcbalastegui.busybusiness.core.save.ProducersState;
@@ -207,6 +209,10 @@ public final class ShopWorld extends SavedData {
             t.putLong("bell", v.bell.asLong());
             t.putLong("lastDay", v.lastDay);
             t.put("state", Nbt.village(v.village.snapshot()));
+            t.put("lonjaBefore", Nbt.longs(v.village.lonja().yesterday()));
+            if (!v.village.diaries().isEmpty()) {
+                Nbt.putText(t, "diaries", Nbt.json(v.village.diaries().stream().map(Diary::snapshot).toArray(DiaryState[]::new)));
+            }
             CompoundTag unseen = new CompoundTag();
             v.unseen.forEach((id, n) -> unseen.putInt(id.toString(), n));
             t.put("unseen", unseen);
@@ -310,6 +316,10 @@ public final class ShopWorld extends SavedData {
             BlockPos bell = BlockPos.of(t.getLong("bell"));
             VillageEntry v = new VillageEntry(bell, Village.restore(Nbt.village(t.getCompound("state")),
                     BusyBusiness.CATALOG, BusyBusiness.TUNING), w.defaulters);
+            v.village.lonja().restoreYesterday(Nbt.longs(t.getCompound("lonjaBefore")));
+            if (t.contains("diaries")) {
+                v.village.restoreDiaries(List.of(Nbt.json(Nbt.getText(t, "diaries"), DiaryState[].class)));
+            }
             // The bank first: the town hall and the companies find their bills in it.
             if (t.contains("bank")) v.bank.restore(Nbt.json(Nbt.getText(t, "bank"), BankState.class));
             if (t.contains("townHall")) savedTownHalls.put(bell, Nbt.getText(t, "townHall"));

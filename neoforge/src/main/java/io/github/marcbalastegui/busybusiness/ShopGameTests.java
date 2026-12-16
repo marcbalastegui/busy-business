@@ -1351,4 +1351,72 @@ public final class ShopGameTests {
         helper.assertTrue(through(other, net.minecraft.world.phys.Vec3.atCenterOf(room)).isEmpty(), "nothing inside");
         helper.succeed();
     }
+
+    /** Whether a message reaches the player as it was sent. */
+    private static <T> boolean arrives(ServerPlayer player,
+                                       net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, T> codec, T sent) {
+        var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),
+                player.level().registryAccess());
+        codec.encode(buf, sent);
+        return codec.decode(buf).equals(sent) && buf.readableBytes() == 0;
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_28")
+    public static void theMagnifierSumsUpTheVillageAndFollowsAVillager(GameTestHelper helper) {
+        var level = helper.getLevel();
+        freshVillage(helper, 4, 4);
+        Villager smith = villager(helper, 6, 3, VillagerProfession.TOOLSMITH);
+        Villager clerk = villager(helper, 7, 2, ModContent.CLERK.get());
+        Villager banker = villager(helper, 5, 5, ModContent.BANKER.get());
+        Villager mayor = villager(helper, 5, 6, ModContent.MAYOR.get());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos counter = breadShopOnAStall(helper, player, clerk, banker, mayor, "Resumen");
+        player.setPos(net.minecraft.world.phys.Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(3, 1, 3))));
+        ShopWorld world = ShopWorld.get(level);
+        var v = villageOf(world, player);
+        var shop = world.shops().get(counter).shop;
+
+        var page = io.github.marcbalastegui.busybusiness.world.Analyst.overview(player).orElseThrow();
+        helper.assertTrue(arrives(player, io.github.marcbalastegui.busybusiness.network.OverviewPayload.CODEC, page), "the village reaches the player whole");
+        helper.assertTrue(page.villagers() == v.village.villagers().size() && page.villagers() >= 4
+                && page.treasury() == v.village.treasury() && page.average() > 0, "its money: " + page);
+        helper.assertTrue(page.prices().size() == BusyBusiness.CATALOG.goods().size(), "every price");
+        helper.assertTrue(page.land().stream().anyMatch(l -> l.mine()), "the player's stall on the map");
+        helper.assertTrue(page.spare().stream().anyMatch(a -> a.good().equals("minecraft:bread")), "64 loaves are too many: " + page.spare());
+        helper.assertTrue(page.diary().getString().isEmpty(), "nobody followed yet");
+
+        helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, java.util.UUID.randomUUID()), "nobody by that name");
+        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, smith.getUUID()), "following the smith");
+        var diary = io.github.marcbalastegui.busybusiness.world.Analyst.diary(player).orElseThrow();
+        helper.assertTrue(!diary.closed() && diary.lines().isEmpty() && diary.purse() == diary.now(), "nothing yet: " + diary);
+
+        // A very dear loaf: the smith leaves without it, and the diary says so. A fair one another day is bought.
+        shop.setPrice("minecraft:bread", 9000);
+        shop.setStaffed(true);
+        ShopService.liveDays(level, world, v, 1, 1.0);
+        diary = io.github.marcbalastegui.busybusiness.world.Analyst.diary(player).orElseThrow();
+        helper.assertTrue(diary.closed() && diary.now() == v.village.villager(smith.getUUID()).orElseThrow().purse(),
+                "the whole day, to the cent: " + diary);
+        helper.assertTrue(diary.lines().stream().anyMatch(l -> l.cents() > 0) && diary.purchases() == 0, "earned, not bought: " + diary);
+        helper.assertTrue(arrives(player, io.github.marcbalastegui.busybusiness.network.DiaryPayload.CODEC, diary), "the diary reaches the player whole");
+
+        shop.setPrice("minecraft:bread", 50);
+        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, smith.getUUID()), "again");
+        for (int i = 0; i < 5; i++) ShopService.liveDays(level, world, v, 1, 1.0);
+        ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+        helper.assertTrue(back.villages().get(v.bell).village.diary(player.getUUID()).orElseThrow().entries()
+                .equals(v.village.diary(player.getUUID()).orElseThrow().entries()), "saved with the world");
+        helper.assertTrue(back.villages().get(v.bell).village.lonja().yesterday().equals(v.village.lonja().yesterday()),
+                "and yesterday's prices");
+
+        // Crouching and using the magnifier marks the clerk instead of opening the agency.
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(ModContent.MAGNIFIER.get()));
+        player.setShiftKeyDown(true);
+        var use = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract(player,
+                net.minecraft.world.InteractionHand.MAIN_HAND, clerk);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(use);
+        helper.assertTrue(use.isCanceled() && v.village.diary(player.getUUID()).orElseThrow().villager().equals(clerk.getUUID()),
+                "following the clerk");
+        helper.succeed();
+    }
 }

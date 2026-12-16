@@ -27,15 +27,7 @@ public final class TownHallScreen extends Screen {
 
     static Section lastSection = Section.LAND;
 
-    // The map's colours (watercolour zones, land held, the player's stones).
-    private static final int CENTRE = 0xFFE9CF96;
-    private static final int QUARTER = 0xFFD6DCA0;
-    private static final int OUTSKIRTS = 0xFFB9C98C;
-    private static final int CENTRE_EDGE = 0xFFA08048;
-    private static final int QUARTER_EDGE = 0xFF7A8A50;
-    private static final int HELD = 0xFFC9A87A;
-    private static final int HELD_EDGE = 0xFF5A4630;
-    private static final int MINE_EDGE = 0xFF1D6B2D;
+    // The player's stones on the map.
     private static final int STONES = 0xFFC0503C;
     private static final int STONES_EDGE = 0xFFA8301F;
 
@@ -46,12 +38,7 @@ public final class TownHallScreen extends Screen {
     private int plot;
     private int px;
     private int py;
-    // The map's area on screen and its scale.
-    private int mapX;
-    private int mapY;
-    private int mapW;
-    private int mapH;
-    private double k;
+    private VillageMap map;
 
     TownHallScreen(TownHallPayload data) {
         super(data.title());
@@ -72,11 +59,7 @@ public final class TownHallScreen extends Screen {
         clearWidgets();
         px = panelX(width);
         py = panelY(height);
-        mapX = px + 18;
-        mapY = py + 54;
-        mapW = 138;
-        mapH = 106;
-        k = Math.min(mapW, mapH) / 2.0 / (data.quarterRadius() + 6);
+        map = new VillageMap(px + 18, py + 54, 138, 106, data.bellX(), data.bellZ(), data.centreRadius(), data.quarterRadius());
         deed = Math.min(deed, Math.max(0, data.deeds().size() - 1));
         counter = Math.min(counter, Math.max(0, data.counters().size() - 1));
         plot = Math.min(plot, Math.max(0, myPlots().size() - 1));
@@ -181,43 +164,24 @@ public final class TownHallScreen extends Screen {
 
     // ---------------------------------------------------------------- the map
 
-    private int sx(double x) { return (int) Math.round(mapX + mapW / 2.0 + (x - data.bellX()) * k); }
-
-    private int sz(double z) { return (int) Math.round(mapY + mapH / 2.0 + (z - data.bellZ()) * k); }
-
-    /** A rectangle of blocks [x1..x2]×[z1..z2] on the map (at least 2 px). */
-    private int[] onMap(int x1, int z1, int x2, int z2) {
-        int a = sx(x1), b = sz(z1), c = Math.max(a + 2, sx(x2 + 1)), d = Math.max(b + 2, sz(z2 + 1));
-        return new int[]{a, b, c, d};
-    }
-
     private void drawMap(GuiGraphics g) {
         paper(g, px + 12, py + 36, 150, 146, false);
         text(g, font, Component.translatable("busybusiness.town_hall.map_title"), px + 20, py + 43, INK, 130);
-        g.enableScissor(mapX, mapY, mapX + mapW, mapY + mapH);
-        g.fill(mapX, mapY, mapX + mapW, mapY + mapH, OUTSKIRTS);
-        disc(g, data.quarterRadius(), QUARTER);
-        disc(g, data.centreRadius(), CENTRE);
-        ring(g, data.quarterRadius(), QUARTER_EDGE);
-        ring(g, data.centreRadius(), CENTRE_EDGE);
-        int cx = sx(data.bellX() + 0.5), cz = sz(data.bellZ() + 0.5);
-        g.hLine(sx(data.bellX() - data.quarterRadius()), sx(data.bellX() + data.quarterRadius()), cz, 0x66A08048);
-        g.vLine(cx, sz(data.bellZ() - data.quarterRadius()), sz(data.bellZ() + data.quarterRadius()), 0x66A08048);
+        g.enableScissor(map.x(), map.y(), map.x() + map.w(), map.y() + map.h());
+        map.ground(g);
         for (TownHallPayload.Point p : data.points()) {
-            int x = sx(p.x()), z = sz(p.z());
+            int x = map.sx(p.x()), z = map.sz(p.z());
             g.fill(x, z, x + 2, z + 2, 0xFF7A6A4A);
         }
         TownHallPayload.Land chosenPlot = section == Section.MINE && !myPlots().isEmpty() ? myPlots().get(plot) : null;
         for (TownHallPayload.Land l : data.land()) {
-            int[] r = onMap(l.x1(), l.z1(), l.x2(), l.z2());
-            g.fill(r[0], r[1], r[2], r[3], HELD);
-            diagonal(g, r, HELD_EDGE);
-            frame(g, r, l == chosenPlot ? 0xFFE0A020 : l.mine() ? MINE_EDGE : HELD_EDGE);
+            int[] r = map.onMap(l.x1(), l.z1(), l.x2(), l.z2());
+            map.held(g, r, l == chosenPlot ? 0xFFE0A020 : l.mine() ? VillageMap.MINE_EDGE : VillageMap.HELD_EDGE);
         }
         if (section == Section.LAND) {
             for (int i = 0; i < data.deeds().size(); i++) {
                 TownHallPayload.Deed d = data.deeds().get(i);
-                int[] r = onMap(d.x1(), d.z1(), d.x2(), d.z2());
+                int[] r = map.onMap(d.x1(), d.z1(), d.x2(), d.z2());
                 if (i == deed) hatch(g, r, STONES);
                 dashed(g, r, STONES_EDGE);
                 if (i == deed) {
@@ -229,15 +193,15 @@ public final class TownHallScreen extends Screen {
         } else if (section == Section.STALLS) {
             for (int i = 0; i < data.counters().size(); i++) {
                 TownHallPayload.Counter c = data.counters().get(i);
-                int[] r = onMap(c.x() - 1, c.z() - 1, c.x() + 1, c.z() + 1);
+                int[] r = map.onMap(c.x() - 1, c.z() - 1, c.x() + 1, c.z() + 1);
                 if (i == counter) hatch(g, r, STONES);
                 dashed(g, r, STONES_EDGE);
             }
         }
-        g.blitSprite(icon("bell"), cx - 3, cz - 3, 7, 7);
+        map.bell(g);
         g.disableScissor();
         // The legend: price per block of each zone.
-        int[] colours = {CENTRE, QUARTER, OUTSKIRTS};
+        int[] colours = {VillageMap.CENTRE, VillageMap.QUARTER, VillageMap.OUTSKIRTS};
         int lx = px + 20;
         for (int i = 0; i < 3 && i < data.zonePrices().size(); i++) {
             g.fill(lx, py + 166, lx + 7, py + 173, 0xFF5A4630);
@@ -246,35 +210,6 @@ public final class TownHallScreen extends Screen {
             g.drawString(font, price, lx + 9, py + 166, INK, false);
             lx += 46;
         }
-    }
-
-    /** A filled circle of {@code radius} blocks around the bell, row by row. */
-    private void disc(GuiGraphics g, int radius, int colour) {
-        double cx = sx(data.bellX() + 0.5), cz = sz(data.bellZ() + 0.5), r = radius * k;
-        for (int y = (int) Math.floor(cz - r); y <= (int) Math.ceil(cz + r); y++) {
-            double dy = y + 0.5 - cz;
-            if (Math.abs(dy) > r) continue;
-            double half = Math.sqrt(r * r - dy * dy);
-            g.fill((int) Math.round(cx - half), y, (int) Math.round(cx + half), y + 1, colour);
-        }
-    }
-
-    /** The dotted edge of a zone. */
-    private void ring(GuiGraphics g, int radius, int colour) {
-        double cx = sx(data.bellX() + 0.5), cz = sz(data.bellZ() + 0.5), r = radius * k;
-        int steps = (int) Math.max(24, Math.round(2 * Math.PI * r));
-        for (int i = 0; i < steps; i += 2) {
-            double t = 2 * Math.PI * i / steps;
-            int x = (int) Math.floor(cx + Math.cos(t) * r), y = (int) Math.floor(cz + Math.sin(t) * r);
-            g.fill(x, y, x + 1, y + 1, colour);
-        }
-    }
-
-    private static void frame(GuiGraphics g, int[] r, int colour) {
-        g.hLine(r[0], r[2] - 1, r[1], colour);
-        g.hLine(r[0], r[2] - 1, r[3] - 1, colour);
-        g.vLine(r[0], r[1], r[3] - 1, colour);
-        g.vLine(r[2] - 1, r[1], r[3] - 1, colour);
     }
 
     private static void dashed(GuiGraphics g, int[] r, int colour) {
@@ -296,15 +231,6 @@ public final class TownHallScreen extends Screen {
             for (int x = r[0]; x < r[2]; x++) {
                 if (((x + y) & 1) == 0) g.fill(x, y, x + 1, y + 1, colour);
             }
-        }
-    }
-
-    private static void diagonal(GuiGraphics g, int[] r, int colour) {
-        int w = r[2] - r[0], h = r[3] - r[1];
-        int n = Math.max(w, h);
-        for (int i = 0; i < n; i++) {
-            int x = r[0] + i * w / n, y = r[1] + i * h / n;
-            g.fill(x, y, x + 1, y + 1, colour);
         }
     }
 
@@ -434,11 +360,11 @@ public final class TownHallScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (super.mouseClicked(mouseX, mouseY, button)) return true;
-        if (!in((int) mouseX, (int) mouseY, mapX, mapY, mapW, mapH)) return false;
+        if (!in((int) mouseX, (int) mouseY, map.x(), map.y(), map.w(), map.h())) return false;
         if (section == Section.LAND) {
             for (int i = 0; i < data.deeds().size(); i++) {
                 TownHallPayload.Deed d = data.deeds().get(i);
-                if (inRect(mouseX, mouseY, onMap(d.x1(), d.z1(), d.x2(), d.z2()))) {
+                if (VillageMap.inRect(mouseX, mouseY, map.onMap(d.x1(), d.z1(), d.x2(), d.z2()))) {
                     deed = i;
                     init();
                     return true;
@@ -447,7 +373,7 @@ public final class TownHallScreen extends Screen {
         } else if (section == Section.STALLS) {
             for (int i = 0; i < data.counters().size(); i++) {
                 TownHallPayload.Counter c = data.counters().get(i);
-                if (inRect(mouseX, mouseY, onMap(c.x() - 1, c.z() - 1, c.x() + 1, c.z() + 1))) {
+                if (VillageMap.inRect(mouseX, mouseY, map.onMap(c.x() - 1, c.z() - 1, c.x() + 1, c.z() + 1))) {
                     counter = i;
                     init();
                     return true;
@@ -457,7 +383,7 @@ public final class TownHallScreen extends Screen {
             List<TownHallPayload.Land> mine = myPlots();
             for (int i = 0; i < mine.size(); i++) {
                 TownHallPayload.Land l = mine.get(i);
-                if (inRect(mouseX, mouseY, onMap(l.x1(), l.z1(), l.x2(), l.z2()))) {
+                if (VillageMap.inRect(mouseX, mouseY, map.onMap(l.x1(), l.z1(), l.x2(), l.z2()))) {
                     plot = i;
                     init();
                     return true;
@@ -467,17 +393,13 @@ public final class TownHallScreen extends Screen {
         return false;
     }
 
-    private static boolean inRect(double mx, double my, int[] r) {
-        return mx >= r[0] - 1 && mx < r[2] + 1 && my >= r[1] - 1 && my < r[3] + 1;
-    }
-
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         super.render(g, mouseX, mouseY, partialTick);
         List<Component> tip = new ArrayList<>();
-        if (in(mouseX, mouseY, mapX, mapY, mapW, mapH)) {
+        if (in(mouseX, mouseY, map.x(), map.y(), map.w(), map.h())) {
             for (TownHallPayload.Land l : data.land()) {
-                if (inRect(mouseX, mouseY, onMap(l.x1(), l.z1(), l.x2(), l.z2()))) {
+                if (VillageMap.inRect(mouseX, mouseY, map.onMap(l.x1(), l.z1(), l.x2(), l.z2()))) {
                     tip.add(l.holder());
                     tip.add(Component.translatable(l.stall() ? "busybusiness.town_hall.tip.stall"
                             : "busybusiness.town_hall.tip.plot", size(l), zone(l.zone())));

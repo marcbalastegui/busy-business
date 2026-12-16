@@ -16,6 +16,9 @@ public final class Lonja {
     private final Tuning tuning;
     private final Map<String, Long> reference = new HashMap<>();
 
+    /** The prices before the last update, to tell which way each one went. */
+    private final Map<String, Long> yesterday = new HashMap<>();
+
     public Lonja(Catalog catalog, Tuning tuning) {
         this.catalog = catalog;
         this.tuning = tuning;
@@ -28,6 +31,20 @@ public final class Lonja {
     /** Puts back saved reference prices; goods missing from the save keep their base value. */
     public void restore(Map<String, Long> saved) {
         saved.forEach((good, price) -> { if (reference.containsKey(good)) reference.put(good, price); });
+    }
+
+    /** The prices before the last day's update, in cents (to save them); empty before the first. */
+    public Map<String, Long> yesterday() { return Map.copyOf(yesterday); }
+
+    public void restoreYesterday(Map<String, Long> saved) {
+        yesterday.clear();
+        yesterday.putAll(saved);
+    }
+
+    /** Which way the price went the last day: 1 up, -1 down, 0 the same (or no day has passed). */
+    public int trend(String goodId) {
+        long now = price(goodId);
+        return Long.compare(now, yesterday.getOrDefault(goodId, now));
     }
 
     /** Reference price in cents. */
@@ -44,6 +61,7 @@ public final class Lonja {
      * @param offered units the shops had available today, per good
      */
     public void update(Map<String, Double> wanted, Map<String, Integer> offered) {
+        restoreYesterday(reference);
         for (Good good : catalog.goods()) {
             double w = wanted.getOrDefault(good.id(), 0.0);
             double o = offered.getOrDefault(good.id(), 0);

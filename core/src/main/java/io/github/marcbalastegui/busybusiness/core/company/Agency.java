@@ -10,6 +10,7 @@ import io.github.marcbalastegui.busybusiness.core.shop.Shop;
 import io.github.marcbalastegui.busybusiness.core.staff.Role;
 import io.github.marcbalastegui.busybusiness.core.staff.Staff;
 import io.github.marcbalastegui.busybusiness.core.supply.Suppliers;
+import io.github.marcbalastegui.busybusiness.core.village.Diary;
 import io.github.marcbalastegui.busybusiness.core.village.Village;
 
 import java.util.ArrayList;
@@ -338,7 +339,8 @@ public final class Agency {
                 Object result = action.get();
                 bank.pay(c.id(), day, Concept.of("company.entry.commission", paper.kind().name()
                         .toLowerCase(java.util.Locale.ROOT)), fee);
-                if (kind == Kind.AGENCY) village.payVillager(agent, fee);
+                if (kind == Kind.AGENCY) village.payVillager(agent, fee,
+                        Diary.Kind.FEE);
                 else village.addToTreasury(fee);
                 paper.done(result, fee);
             } catch (IllegalArgumentException e) {

@@ -10,6 +10,7 @@ import io.github.marcbalastegui.busybusiness.core.econ.ProducerType;
 import io.github.marcbalastegui.busybusiness.core.producer.ProducerCompany;
 import io.github.marcbalastegui.busybusiness.core.producer.Producers;
 import io.github.marcbalastegui.busybusiness.core.shop.Shop;
+import io.github.marcbalastegui.busybusiness.core.village.Diary;
 import io.github.marcbalastegui.busybusiness.core.village.Village;
 import io.github.marcbalastegui.busybusiness.core.village.Villager;
 
@@ -250,8 +251,9 @@ public final class Suppliers {
             // A producer who is gone cannot be paid: the money stays in the village, in the treasury.
             Optional<ProducerCompany> company = company(c.producer());
             if (company.isPresent()) producers.receive(company.get(), b.amountDue());
-            else if (village.villager(c.producer()).isPresent()) village.payVillager(c.producer(), b.amountDue());
-            else village.addToTreasury(b.amountDue());
+            else if (village.villager(c.producer()).isPresent()) {
+                village.payVillager(c.producer(), b.amountDue(), Diary.Kind.DELIVERY);
+            } else village.addToTreasury(b.amountDue());
             notices.add(new SupplyNotice(today, SupplyNotice.Kind.PAID, c.id(), b.amountDue()));
         }
     }

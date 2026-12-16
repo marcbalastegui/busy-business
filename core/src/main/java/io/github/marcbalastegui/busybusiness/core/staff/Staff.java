@@ -6,6 +6,7 @@ import io.github.marcbalastegui.busybusiness.core.bank.Concept;
 import io.github.marcbalastegui.busybusiness.core.bank.Location;
 import io.github.marcbalastegui.busybusiness.core.cashbook.CashBook;
 import io.github.marcbalastegui.busybusiness.core.shop.Shop;
+import io.github.marcbalastegui.busybusiness.core.village.Diary;
 import io.github.marcbalastegui.busybusiness.core.village.Village;
 import io.github.marcbalastegui.busybusiness.core.village.Villager;
 
@@ -213,7 +214,8 @@ public final class Staff {
         List<StaffNotice> notices = new ArrayList<>();
         for (Employee e : employees) {
             for (Bill b : e.newlyPaidBills()) {
-                if (village.villager(e.villager()).isPresent()) village.payVillager(e.villager(), b.amount());
+                if (village.villager(e.villager()).isPresent()) village.payVillager(e.villager(), b.amount(),
+                        Diary.Kind.WAGE);
                 else village.addToTreasury(b.amount());
                 notices.add(new StaffNotice(today, StaffNotice.Kind.PAID, e.id(), b.amount()));
             }

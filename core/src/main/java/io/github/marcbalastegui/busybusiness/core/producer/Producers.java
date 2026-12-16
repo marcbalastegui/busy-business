@@ -3,6 +3,7 @@ package io.github.marcbalastegui.busybusiness.core.producer;
 import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
 import io.github.marcbalastegui.busybusiness.core.econ.ProducerType;
 import io.github.marcbalastegui.busybusiness.core.save.ProducersState;
+import io.github.marcbalastegui.busybusiness.core.village.Diary;
 import io.github.marcbalastegui.busybusiness.core.village.Village;
 import io.github.marcbalastegui.busybusiness.core.village.Villager;
 
@@ -250,7 +251,7 @@ public final class Producers {
         }
         long each = cents / workers.size();
         long left = cents % workers.size();
-        for (Villager w : workers) village.payVillager(w.id(), each + (left-- > 0 ? 1 : 0));
+        for (Villager w : workers) village.payVillager(w.id(), each + (left-- > 0 ? 1 : 0), Diary.Kind.WAGE);
     }
 
     /** The town hall buys stone for its works: what the quarry has not promised, as far as the money goes. */

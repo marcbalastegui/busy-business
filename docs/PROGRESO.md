@@ -222,7 +222,7 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 **El quiosco y las lupas** (empezado el 16 dic), en tres pasos:
 1. **Hecho en código, sin probar por Marc**: el quiosco en 1 de cada 3 aldeas nuevas (`world/Kiosk`, plantilla de `tools/producer_buildings.py`), su mesa, el oficio de quiosquero y la lupa a la venta por 5 esmeraldas. `/busybusiness kiosk` levanta uno en una aldea ya hecha. Visto en un mundo real con la semilla de Marc: 18 de 51 aldeas lo tienen.
 2. **Hecho en código, sin probar por Marc**: las fichas de la lupa (aldeano, mostrador, almacén, productor, carretero) y la línea verde. `world/Magnifier` decide en el servidor qué se ve y `client/MagnifierView` lo dibuja sobre la pantalla. Visto en un mundo real, menos la ficha del carretero y la lupa en la mano izquierda.
-3. Pendiente: el resumen de la aldea con una tecla, el modo seguir y la lupa en la Guía del emprendedor.
+3. **Hecho en código, sin probar por Marc**: el resumen de la aldea (Tab con la lupa en la mano, `client/OverviewScreen`), el modo seguir (`core/village/Diary`, `client/DiaryScreen`) y el capítulo "La lupa" de la guía. `world/Analyst` prepara los datos en el servidor; el plano del ayuntamiento y el del resumen comparten `client/VillageMap`. Vistos en una aldea real, salvo el clic en una casa y las fichas de ayuda al pasar el ratón.
 
 La lupa exclusiva espera al día de mercado, que no existe. Los tramposos esperan a que Marc decida su mecánica.
 
@@ -246,6 +246,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-16**: tercer paso del quiosco, resumen de la aldea y modo seguir; capítulo de la lupa en la guía; 6 pruebas del núcleo y 1 de juego nuevas. Claude Code.
 - **2026-12-16**: segundo paso del quiosco, lo que se ve con la lupa y la línea verde; 1 prueba del núcleo y 1 de juego nuevas. Claude Code.
 - **2026-12-16**: primer paso del quiosco (edificio, quiosquero, lupa a la venta) y pruebas de juego sin restos de jugadores de otras pruebas. Claude Code.
 - **2026-12-16**: el ayuntamiento funda productoras cuando la aldea crece y su carro de dos mulas; 1 prueba del núcleo y 2 de juego nuevas (178 y 25). Claude Code.

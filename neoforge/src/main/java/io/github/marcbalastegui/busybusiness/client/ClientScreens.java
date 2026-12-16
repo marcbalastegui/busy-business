@@ -49,6 +49,14 @@ public final class ClientScreens {
         Minecraft.getInstance().setScreen(new ContractScreen(p));
     }
 
+    public static void overview(io.github.marcbalastegui.busybusiness.network.OverviewPayload p) {
+        Minecraft.getInstance().setScreen(new OverviewScreen(p));
+    }
+
+    public static void diary(io.github.marcbalastegui.busybusiness.network.DiaryPayload p) {
+        Minecraft.getInstance().setScreen(new DiaryScreen(p));
+    }
+
     public static void guide() {
         Minecraft.getInstance().setScreen(new GuideScreen());
     }

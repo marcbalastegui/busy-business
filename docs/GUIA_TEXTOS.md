@@ -173,3 +173,18 @@ Sin contable, la página solo dice ingresos y gastos. Con contable sale entera: 
 **Resumen semanal**
 Cada siete días, una página que suma la semana: lo ganado, lo gastado, la cuota, los impuestos y si la empresa gana o pierde. Es la página que hay que leer.
 
+
+## La lupa
+
+**Lupa**
+La vende el viejo del quiosco, en las aldeas que tienen uno, por %s esmeraldas. Con ella en la mano, mira a un aldeano, tu mostrador, tu almacén, una productora o al carretero: sale una ficha con lo que normalmente no se ve. Los vecinos cercanos que son clientes habituales, desconfían o te boicotean llevan una carita.
+
+**Línea verde**
+Con la lupa en la otra mano, usa un almacén: una línea verde lo une a su mostrador durante unos segundos. Desde el mostrador, enseña todos sus almacenes.
+
+**Resumen de la aldea**
+Con la lupa en la mano, pulsa %s: el plano de la aldea, su tesorería, lo que lleva de media cada vecino, los precios de la lonja (y si ayer subieron o bajaron) y lo que sobra y falta. Lo que falta es lo primero que comprarían.
+
+**Seguir a un aldeano**
+Agáchate y usa la lupa sobre un aldeano, o haz clic en su casa en el plano. Hasta el amanecer se apunta en un diario todo lo que entra y sale de su bolsa, y cuándo se va de tu tienda sin comprar y por qué. Solo se sigue a uno a la vez.
+

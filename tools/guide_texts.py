@@ -474,6 +474,50 @@ add("book.week.text",
     "company is making or losing money. It is the page to read.")
 
 
+# ---- 8. The magnifier
+add("lens.title", "La lupa", "La lupa", "The magnifier")
+add("lens.magnifier.title", "Lupa", "Lupa", "Magnifier")
+add("lens.magnifier.text",
+    "La vende el viejo del quiosco, en las aldeas que tienen uno, por %s esmeraldas. Con ella en la mano, mira a un "
+    "aldeano, tu mostrador, tu almacén, una productora o al carretero: sale una ficha con lo que normalmente no se "
+    "ve. Los vecinos cercanos que son clientes habituales, desconfían o te boicotean llevan una carita.",
+    "La ven el vell del quiosc, als pobles que en tenen un, per %s maragdes. Amb ella a la mà, mira un vilatà, el "
+    "teu taulell, el teu magatzem, una productora o el carreter: surt una fitxa amb el que normalment no es veu. Els "
+    "veïns propers que són clients habituals, desconfien o et boicotegen porten una careta.",
+    "The old man at the kiosk sells it, in villages that have one, for %s emeralds. With it in your hand, look at a "
+    "villager, your counter, your storeroom, a producer or the carter: a card shows what is normally hidden. "
+    "Villagers near by who are regulars, wary of you or boycotting you wear a little face.")
+add("lens.link.title", "Línea verde", "Línia verda", "Green line")
+add("lens.link.text",
+    "Con la lupa en la otra mano, usa un almacén: una línea verde lo une a su mostrador durante unos segundos. Desde "
+    "el mostrador, enseña todos sus almacenes.",
+    "Amb la lupa a l'altra mà, fes servir un magatzem: una línia verda l'uneix al seu taulell durant uns segons. Des "
+    "del taulell, ensenya tots els seus magatzems.",
+    "With the magnifier in your other hand, use a storeroom: a green line joins it to its counter for a few seconds. "
+    "From the counter, it shows all its storerooms.")
+add("lens.overview.title", "Resumen de la aldea", "Resum del poble", "Village at a glance")
+add("lens.overview.text",
+    "Con la lupa en la mano, pulsa %s: el plano de la aldea, su tesorería, lo que lleva de media cada vecino, los "
+    "precios de la lonja (y si ayer subieron o bajaron) y lo que sobra y falta. Lo que falta es lo primero que "
+    "comprarían.",
+    "Amb la lupa a la mà, prem %s: el plànol del poble, la seva tresoreria, el que porta de mitjana cada veí, els "
+    "preus de la llotja (i si ahir van pujar o baixar) i el que sobra i falta. El que falta és el primer que comprarien.",
+    "With the magnifier in your hand, press %s: the village's map, its treasury, what a villager carries on average, "
+    "the exchange prices (and whether they rose or fell yesterday) and what there is too much or too little of. "
+    "What is lacking is what they would buy first.")
+add("lens.diary.title", "Seguir a un aldeano", "Seguir un vilatà", "Following a villager")
+add("lens.diary.text",
+    "Agáchate y usa la lupa sobre un aldeano, o haz clic en su casa en el plano. Hasta el amanecer se apunta en un "
+    "diario todo lo que entra y sale de su bolsa, y cuándo se va de tu tienda sin comprar y por qué. Solo se sigue a "
+    "uno a la vez.",
+    "Ajup-te i fes servir la lupa sobre un vilatà, o fes clic a casa seva al plànol. Fins a l'alba s'apunta en un "
+    "diari tot el que entra i surt de la seva bossa, i quan se'n va de la teva botiga sense comprar i per què. "
+    "Només se'n segueix un alhora.",
+    "Crouch and use the magnifier on a villager, or click their house on the map. Until dawn, a diary writes down "
+    "everything that enters and leaves their purse, and when they leave your shop without buying and why. You can "
+    "only follow one at a time.")
+
+
 def main():
     for i, f in enumerate(["es_es", "ca_es", "en_us"]):
         p = os.path.join(LANG, f + ".json")

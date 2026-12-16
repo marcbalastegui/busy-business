@@ -51,6 +51,11 @@ public final class Village {
     /** What villagers bought at a counter today: it counts as wanted for the lonja at the end of the day. */
     private final Map<String, Double> boughtAtCounter = new HashMap<>();
 
+    /** The villagers players follow with the magnifier: one diary per player (DESIGN.md 5). Saved on their own. */
+    private final Map<UUID, Diary> diaries = new LinkedHashMap<>();
+    /** The time diaries write down: that of a visit to a counter; the rest is settled when the day closes. */
+    private int clock = Diary.NIGHT;
+
     /**
      * What a visit to a counter came to: the units bought of each good, and whether the customer left without
      * something they wanted from this shop (too dear, out of stock, or a shop they no longer trust).
@@ -132,6 +137,40 @@ public final class Village {
         return v;
     }
 
+    /**
+     * This player follows this villager from now until the day closes, instead of whoever they followed before.
+     *
+     * @param time minutes since midnight
+     */
+    public Diary follow(UUID player, UUID villagerId, int time) {
+        Villager v = villager(villagerId).orElseThrow(() -> new IllegalArgumentException("Unknown villager " + villagerId));
+        Diary d = new Diary(player, villagerId, day + 1, time, v.purse());
+        diaries.put(player, d);
+        return d;
+    }
+
+    /** The diary of whoever this player follows, or followed last. */
+    public Optional<Diary> diary(UUID player) { return Optional.ofNullable(diaries.get(player)); }
+
+    /** The player stops following whoever they followed in this village. */
+    public void forgetDiary(UUID player) { diaries.remove(player); }
+
+    public List<Diary> diaries() { return List.copyOf(diaries.values()); }
+
+    /** Puts back saved diaries. */
+    public void restoreDiaries(List<io.github.marcbalastegui.busybusiness.core.save.DiaryState> saved) {
+        diaries.clear();
+        for (var s : saved) diaries.put(s.follower(), Diary.restore(s));
+    }
+
+    private void note(Villager v, Diary.Kind kind, String good, int units, Shop shop, long cents) {
+        for (Diary d : diaries.values()) {
+            if (d.villager().equals(v.id())) {
+                d.add(new Diary.Entry(clock, kind, good, units, shop == null ? null : shop.id(), cents));
+            }
+        }
+    }
+
     public Optional<Villager> villager(UUID id) {
         return villagers.stream().filter(v -> v.id().equals(id)).findFirst();
     }
@@ -153,11 +192,12 @@ public final class Village {
         return true;
     }
 
-    public void payVillager(UUID villagerId, long cents) {
+    public void payVillager(UUID villagerId, long cents, Diary.Kind why) {
         if (cents <= 0) return;
         Villager v = villager(villagerId).orElseThrow(() -> new IllegalArgumentException("Unknown villager " + villagerId));
         long tax = Math.round(cents * tuning.taxRate());
         v.earn(cents - tax);
+        note(v, why, null, 0, null, cents - tax);
         treasury += tax;
     }
 
@@ -206,6 +246,62 @@ public final class Village {
     }
 
     /**
+     * What the homes of the village are short of and no shop has on sale, in units of each need (food in meals,
+     * under the bread's id, whatever food is on sale).
+     */
+    public Map<String, Integer> shortages() {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        missingAtHome().forEach((good, missing) -> {
+            int n = (int) Math.floor(missing - onSaleFor(good));
+            if (n >= 1) out.put(good, n);
+        });
+        return out;
+    }
+
+    /** What the shops have on sale beyond what the homes of the village are short of, in units of each good. */
+    public Map<String, Integer> leftovers() {
+        Map<String, Double> missing = missingAtHome();
+        Map<String, Integer> out = new LinkedHashMap<>();
+        countOffered().forEach((good, units) -> {
+            boolean food = catalog.foods().stream().anyMatch(f -> f.id().equals(good));
+            String need = food ? FOOD : good;
+            double spare = (onSaleFor(need) - missing.getOrDefault(need, 0.0)) / (food ? catalog.good(good).meals() : 1);
+            int n = (int) Math.min(units, Math.floor(spare));
+            if (n >= 1) out.put(good, n);
+        });
+        return out;
+    }
+
+    /** Whole units each need is short of, over all the homes that have to buy it. */
+    private Map<String, Double> missingAtHome() {
+        Map<String, Double> out = new LinkedHashMap<>();
+        for (Villager v : villagers) {
+            for (Need n : v.profession().needs()) {
+                double missing = Math.floor(n.targetStock() - v.atHome(n.goodId()));
+                if (!selfSupplies(v, n.goodId()) && missing >= 1) out.merge(n.goodId(), missing, Double::sum);
+            }
+        }
+        return out;
+    }
+
+    /** What is on sale for a need: for food, the meals of every food. */
+    private double onSaleFor(String need) {
+        Map<String, Integer> offered = countOffered();
+        if (!need.equals(FOOD)) return offered.getOrDefault(need, 0);
+        return catalog.foods().stream().mapToDouble(f -> offered.getOrDefault(f.id(), 0) * f.meals()).sum();
+    }
+
+    /** A visit at a time of day (minutes since midnight), for the diaries. */
+    public CounterVisit visitCounter(UUID villagerId, Shop shop, RandomGenerator random, int time) {
+        clock = time;
+        try {
+            return visitCounter(villagerId, shop, random);
+        } finally {
+            clock = Diary.NIGHT;
+        }
+    }
+
+    /**
      * A villager buys at a counter while the player is there (DESIGN.md 4.3, the hybrid purchases): the same
      * choices as the day's shopping, but only at this shop, now. It counts as their visit to the shop for today,
      * and what they take home is not bought again in the evening.
@@ -241,6 +337,7 @@ public final class Village {
             long income = Math.round(v.profession().dailyIncome() * spread);
             long tax = Math.round(income * tuning.taxRate());
             v.earn(income - tax);
+            if (income - tax > 0) note(v, Diary.Kind.TRADE, null, 0, null, income - tax);
             treasury += tax;
         }
 
@@ -261,6 +358,7 @@ public final class Village {
         settleOpinions();
         payPublicWorks();
         lonja.update(wanted, offered);
+        diaries.values().forEach(Diary::close);
         visitedToday.clear();
         boughtAtCounter.clear();
         long avgPurse = villagers.isEmpty() ? 0
@@ -309,6 +407,7 @@ public final class Village {
                     // Nobody at the counter: no change of opinion, as on holidays (DESIGN.md 4.10).
                     s.today().recordMissed(listed, ShopDayLedger.Missed.CLOSED);
                     s.today().recordReaction(ShopDayLedger.Reaction.FOUND_CLOSED, listed, v.profession().id());
+                    note(v, Diary.Kind.CLOSED, listed, 0, s, 0);
                     s.today().recordCustomer(v.id());
                 }
             }
@@ -334,6 +433,7 @@ public final class Village {
                 unserved.merge(good, (double) want, Double::sum);
                 shop.today().recordMissed(good, ShopDayLedger.Missed.TOO_EXPENSIVE);
                 shop.today().recordReaction(ShopDayLedger.Reaction.TOO_EXPENSIVE, good, v.profession().id());
+                note(v, Diary.Kind.TOO_DEAR, good, 0, shop, 0);
                 shop.today().recordCustomer(v.id());
                 v.changeOpinion(shop.id(), tuning.tooExpensiveOpinion());
                 continue;
@@ -345,11 +445,13 @@ public final class Village {
             int affordable = (int) Math.min(want, v.purse() / price);
             if (affordable <= 0) {
                 shop.today().recordCustomer(v.id()); // came, but could not pay for even one
+                note(v, Diary.Kind.NO_MONEY, good, 0, shop, 0);
                 unserved.merge(good, (double) want, Double::sum);
                 continue;
             }
             int sold = shop.sell(good, affordable);
             v.pay(sold * price);
+            note(v, Diary.Kind.BOUGHT, good, sold, shop, -sold * price);
             v.receive(need.goodId(), sold * covers);
             bought.merge(good, sold, Integer::sum);
             if (sold < want) unserved.merge(good, (double) (want - sold), Double::sum);
@@ -436,11 +538,13 @@ public final class Village {
             if (offerOf(s, good).isPresent()) {
                 s.today().recordMissed(good, ShopDayLedger.Missed.DISTRUST);
                 s.today().recordReaction(ShopDayLedger.Reaction.WONT_COME_BACK, good, v.profession().id());
+                note(v, Diary.Kind.DISTRUST, good, 0, s, 0);
                 s.today().recordCustomer(v.id());
             } else {
                 // "What customers asked for and you did not have" (DESIGN.md 4.9).
                 s.today().recordMissed(good, ShopDayLedger.Missed.OUT_OF_STOCK);
                 s.today().recordReaction(ShopDayLedger.Reaction.OUT_OF_STOCK, good, v.profession().id());
+                note(v, Diary.Kind.SOLD_OUT, good, 0, s, 0);
                 s.today().recordCustomer(v.id());
                 if (listed != null) v.changeOpinion(s.id(), tuning.outOfStockOpinion());
             }
@@ -493,6 +597,7 @@ public final class Village {
         long spend = Math.round(excess * tuning.luxuryRate());
         if (spend <= 0) return;
         v.pay(spend);
+        note(v, Diary.Kind.EXTRAS, null, 0, null, -spend);
         luxurySpent += spend;
     }
 

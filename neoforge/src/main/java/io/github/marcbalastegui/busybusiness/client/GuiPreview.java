@@ -265,6 +265,11 @@ public final class GuiPreview {
             BankbookScreen.loanTab = false;
             return new BankbookScreen(bankbook(true));
         }));
+        out.add(new Shot("guide_magnifier", () -> new GuideScreen(58)));
+        out.add(new Shot("overview", () -> new OverviewScreen(overview(true))));
+        out.add(new Shot("overview_empty", () -> new OverviewScreen(overview(false))));
+        out.add(new Shot("diary", () -> new DiaryScreen(diary(12))));
+        out.add(new Shot("diary_empty", () -> new DiaryScreen(diary(0))));
         out.add(new Shot("till", () -> new TillScreen(new io.github.marcbalastegui.busybusiness.network.TillPayload(
                 net.minecraft.core.BlockPos.ZERO, 12850))));
         out.add(new Shot("till_empty", () -> new TillScreen(new io.github.marcbalastegui.busybusiness.network.TillPayload(
@@ -465,6 +470,54 @@ public final class GuiPreview {
         }
         pages.add(new CashBookPayload.Page(t("busybusiness.book.week", 2, 8, 14), true, week));
         return new CashBookPayload(t("busybusiness.book.title", "Panadería Sol"), accountant, pages);
+    }
+
+    private static io.github.marcbalastegui.busybusiness.network.OverviewPayload overview(boolean full) {
+        List<io.github.marcbalastegui.busybusiness.network.OverviewPayload.Price> prices = new ArrayList<>();
+        int i = 0;
+        for (var good : io.github.marcbalastegui.busybusiness.BusyBusiness.CATALOG.goods()) {
+            prices.add(new io.github.marcbalastegui.busybusiness.network.OverviewPayload.Price(good.id(),
+                    good.baseValue(), full ? i++ % 3 - 1 : 0));
+        }
+        List<io.github.marcbalastegui.busybusiness.network.OverviewPayload.Amount> spare = new ArrayList<>(), lacks = new ArrayList<>();
+        List<io.github.marcbalastegui.busybusiness.network.OverviewPayload.Land> land = new ArrayList<>();
+        List<io.github.marcbalastegui.busybusiness.network.OverviewPayload.Home> homes = new ArrayList<>();
+        Component farmer = t("entity.minecraft.villager.farmer");
+        if (full) {
+            for (String g : List.of("wheat", "potato", "cobblestone", "carrot", "flint")) {
+                spare.add(new io.github.marcbalastegui.busybusiness.network.OverviewPayload.Amount("minecraft:" + g, 24, farmer));
+            }
+            for (String g : List.of("bread", "iron_ingot", "leather")) {
+                lacks.add(new io.github.marcbalastegui.busybusiness.network.OverviewPayload.Amount("minecraft:" + g, 7, farmer));
+            }
+            townHall().land().forEach(l -> land.add(new io.github.marcbalastegui.busybusiness.network.OverviewPayload.Land(
+                    l.x1(), l.z1(), l.x2(), l.z2(), l.mine(), l.holder())));
+            townHall().points().forEach(b -> homes.add(new io.github.marcbalastegui.busybusiness.network.OverviewPayload.Home(
+                    new java.util.UUID(0, homes.size()), b.x(), b.z(), farmer, homes.size() == 2)));
+        }
+        return new io.github.marcbalastegui.busybusiness.network.OverviewPayload(100, 200, 24, 48, 41200, 980, 16, prices,
+                spare, lacks, land, homes, full ? farmer : Component.empty(), full);
+    }
+
+    private static io.github.marcbalastegui.busybusiness.network.DiaryPayload diary(int n) {
+        Component shop = t("busybusiness.magnifier.diary.your_shop"), bread = t("item.minecraft.bread");
+        List<io.github.marcbalastegui.busybusiness.network.DiaryPayload.Line> lines = new ArrayList<>();
+        Object[][] rows = {
+                {430, "minecraft:bread", t("busybusiness.magnifier.diary.too_dear", shop, bread), 0},
+                {515, "minecraft:bread", t("busybusiness.magnifier.diary.bought", shop, 2, bread), -90},
+                {680, "minecraft:iron_hoe", t("busybusiness.magnifier.diary.sold_out", shop, t("item.minecraft.iron_hoe")), 0},
+                {-1, "busybusiness:supply_contract", t("busybusiness.magnifier.diary.delivery"), 560},
+                {-1, "minecraft:gold_ingot", t("busybusiness.magnifier.diary.wage"), 140},
+                {-1, "minecraft:emerald", t("busybusiness.magnifier.diary.trade"), 240},
+                {-1, "minecraft:iron_ingot", t("busybusiness.magnifier.diary.bought", "Compañía General de Panaderías", 3, t("item.minecraft.iron_ingot")), -1200},
+                {-1, "minecraft:cake", t("busybusiness.magnifier.diary.extras"), -35}};
+        for (int i = 0; i < n; i++) {
+            Object[] r = rows[i % rows.length];
+            lines.add(new io.github.marcbalastegui.busybusiness.network.DiaryPayload.Line((Integer) r[0], (String) r[1],
+                    (Component) r[2], (Integer) r[3]));
+        }
+        return new io.github.marcbalastegui.busybusiness.network.DiaryPayload(t("entity.minecraft.villager.farmer"), 14, 425,
+                620, 310, n > 0, lines, n / 8 + 1, n / 4);
     }
 
     private static TownHallPayload townHall() {

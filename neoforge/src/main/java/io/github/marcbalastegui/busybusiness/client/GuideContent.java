@@ -53,7 +53,8 @@ final class GuideContent {
             chapter("land", ModContent.BOUNDARY_STONE.get(), "stall", "plot", "zones", "stones", "tax", "treasury",
                     "default"),
             chapter("staff", Items.NAME_TAG, "hiring", "assistant", "collector", "accountant", "wages"),
-            chapter("book", ModContent.CASH_BOOK.get(), "day", "accountant", "week"));
+            chapter("book", ModContent.CASH_BOOK.get(), "day", "accountant", "week"),
+            chapter("lens", ModContent.MAGNIFIER.get(), "magnifier", "link", "overview", "diary"));
 
     private static Chapter chapter(String id, ItemLike icon, String... terms) {
         return new Chapter(id, new ItemStack(icon), List.of(terms));
@@ -115,5 +116,8 @@ final class GuideContent {
             Map.entry("staff.collector", () -> new Object[]{m(S.collectorWagePerTrip()), S.collectorInterval(),
                     S.maxCollectorInterval(), S.safeBlocks(), pct(S.maxRobbery())}),
             Map.entry("staff.accountant", () -> new Object[]{m(S.accountantWage())}),
+            Map.entry("lens.magnifier", () -> new Object[]{
+                    io.github.marcbalastegui.busybusiness.world.Kiosk.MAGNIFIER_PRICE}),
+            Map.entry("lens.overview", () -> new Object[]{MagnifierKey.KEY.getTranslatedKeyMessage()}),
             Map.entry("staff.wages", () -> new Object[]{S.billingDays()}));
 }
