@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * One village office per village (DESIGN.md 4.11). When a village picks what goes on a house plot, the office is
  * tried first until it has been placed (so it stands near the square), and after that it is never offered again.
- * Once the village is big, the producers' buildings are tried next (DESIGN.md 5).
+ * In a big village, the producers' buildings are tried next (DESIGN.md 5, {@link StructureMixin}).
  */
 @Mixin(targets = "net.minecraft.world.level.levelgen.structure.pools.JigsawPlacement$Placer")
 public abstract class JigsawPlacerMixin {

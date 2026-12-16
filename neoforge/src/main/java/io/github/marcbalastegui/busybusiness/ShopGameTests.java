@@ -640,6 +640,7 @@ public final class ShopGameTests {
         int villages = 0;
         int withOffice = 0;
         int withProducer = 0;
+        int big = 0;
         java.util.Set<String> kinds = new java.util.TreeSet<>();
         int abandoned = 0;
         StringBuilder missing = new StringBuilder();
@@ -666,6 +667,7 @@ public final class ShopGameTests {
                 int people = ProducerBuildings.adults(start.getPieces());
                 helper.assertTrue(made.isEmpty() || people >= 12, "only big villages have producers: " + people);
                 if (!made.isEmpty()) withProducer++;
+                if (people >= 12) big++;
                 kinds.addAll(made);
                 if (n == 1) withOffice++;
                 else missing.append(' ').append(types.get(t).location().getPath()).append(chunk);
@@ -676,6 +678,8 @@ public final class ShopGameTests {
                 withOffice + " of " + villages + " villages have an office; without:" + missing);
         helper.assertTrue(withProducer >= villages / 10 && withProducer <= villages / 2,
                 withProducer + " of " + villages + " villages have a producer");
+        helper.assertTrue(withProducer * 3 >= big * 2,
+                "most big villages have a producer: " + withProducer + " of " + big);
         helper.assertTrue(kinds.size() == 4, "the four producers come up: " + kinds);
         helper.succeed();
     }

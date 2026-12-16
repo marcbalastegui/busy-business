@@ -319,7 +319,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
     - **El dinero**: lo que cobra la productora se reparte entre sus trabajadores, con el impuesto de la aldea, como el de un productor suelto.
     - **Obras con piedra**: la tesorería que pasa de la reserva compra primero piedra a la cantera, a precio de mercado, hasta lo que la cantera tenga libre. El resto se gasta como hasta ahora.
     - **Aldea grande**: 20 aldeanos o más. Para fundar una productora hacen falta al menos 2 aldeanos sin oficio.
-    - **Al generarse la aldea, el umbral es 12 adultos** (y 16 para una segunda), sin contar a los trabajadores de la productora. *Cambiado el 16 dic tras medirlo*: las aldeas de Minecraft tienen unos 12 adultos y casi ninguna llega a 20. Así trae productora 1 de cada 4 aldeas nuevas.
+    - **Al generarse la aldea, el umbral es 12 adultos** (y 16 para una segunda), sin contar a los trabajadores de la productora. *Cambiado el 16 dic tras medirlo*: las aldeas de Minecraft tienen unos 12 adultos y casi ninguna llega a 20. Así trae productora cerca de 1 de cada 4 aldeas nuevas (46 de 199, medido con terreno real). Las de sabana, que son pequeñas, casi nunca (1 de 30).
   - **El foso de la cantera va hundido** en el suelo (decidido por Marc el 16 dic).
 
 ## 6. Preguntas abiertas

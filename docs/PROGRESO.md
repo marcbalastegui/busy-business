@@ -188,7 +188,9 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Los edificios**: `tools/producer_buildings.py` lee el diseño de Daemon (`docs/edificios/fuente/producers.py`, no se copia) y escribe `structure/village/{farm,bakery,quarry,forge}.nbt`, con un trabajador por bloque de trabajo (3; el horno, 2) y el estandarte de su gremio. Los trabajadores llevan 1 punto de experiencia para que Minecraft no les quite el oficio.
 - **Arreglos al diseño** (en el script): puerta lateral del horno y de la herrería tapada por un jarrón y un estante (movidos); farolillos del horno y la herrería colgados del aire (ahora de una viga); portillos de la cantera abiertos, porque los aldeanos no saben abrirlos.
 - **El foso hundido** (decidido por Marc) necesita una pieza propia, `world/SunkPoolElement`: las calles ocupan la capa del suelo de las parcelas y una pieza normal que baje de ahí no se coloca nunca.
-- **En qué aldeas** (`world/ProducerBuildings`, llamado desde `JigsawPlacerMixin`): una cuando ya hay 12 adultos colocados y la segunda con 16. Medido en 192 aldeas: 48 traen una (1 de cada 4) y 1 trae dos. Con 20 casi ninguna: la aldea normal tiene unos 12 adultos y la mayor de 94 tenía 21.
+- **En qué aldeas** (`world/ProducerBuildings`, llamado desde `JigsawPlacerMixin`): una con 12 adultos y la segunda con 16. Con 20 casi ninguna: la aldea normal tiene unos 12 adultos.
+- **Arreglado el 16 dic: salían en 1 de cada 7 aldeas.** Marc no las veía. Los adultos se contaban a medio repartir las parcelas, cuando ya era tarde, y la medida de "1 de cada 4" era en terreno plano. Ahora (`ProducerBuildings.layOut`, desde `mixin/StructureMixin`) la aldea se reparte una vez para contar y, si es grande, se vuelve a repartir reservando parcela; si así se queda con menos adultos del mínimo, se prueba en otra parcela (4 intentos para una, 2 para dos). Medido con terreno real y la semilla de "Mundo nuevo (2)": 46 de 199 aldeas (antes 27) y de las 59 grandes, 13 se quedan sin ella.
+- **Lo que cuesta**: calcular una aldea grande pasa a unos 1,7 s de mediana (6 s la peor), una sola vez y al generarla; una normal, 0,6 s. Para que no sea el doble, `mixin/NoiseHeightMixin` recuerda las alturas del terreno mientras se reparte. Medido con el juego abierto a la vez.
 - **La empresa** se abre en las cuentas de la aldea en su primer día con la campana cargada, si alguien trabaja allí. Se guarda con el mundo (`ShopWorld`, clave `producers`).
 - Para verlo: usar el bloque de trabajo dice la empresa y sus trabajadores; `/busybusiness village` también las enseña.
 - Pruebas: 175 del núcleo y 22 de juego, en verde (6 veces seguidas). Las 4 nuevas construyen cada edificio dentro de su aldea y comparan bloque a bloque.
@@ -217,6 +219,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-16**: arreglo: las aldeas grandes reservan parcela a su productora (antes 27 de 199 aldeas, ahora 46). Claude Code.
 - **2026-12-16**: los edificios de las productoras en las aldeas nuevas, con sus bloques de trabajo, oficios y empresas; 4 pruebas de juego nuevas (22 en total). Claude Code.
 - **2026-12-16**: las productoras en el núcleo y en el simulador, comida por raciones y obras con piedra; 22 pruebas nuevas (175 en total). Claude Code.
 - **2026-12-15**: texturas de la guía conectadas; encargos de diseño de productoras, quiosco y lupas, y tramposos. Claude Code.
