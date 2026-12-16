@@ -217,6 +217,8 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
 ## Siguiente paso
+**Nuevo rumbo (Marc, 16 dic)**: el mod pasará a llamarse **Ecosystem** y las aldeas tienen que funcionar sin el jugador. Sus ideas, los choques con lo ya hecho y un orden propuesto están en `DESIGN.md` 6. Marc ha cerrado las cuatro rondas de ideas; falta que confirme el orden de 8 pasos. No se ha programado nada.
+
 **Las productoras están enteras en código.** Toca que Marc pruebe los pasos 2, 3 y 4 en el juego.
 
 **El quiosco y las lupas** (empezado el 16 dic), en tres pasos:

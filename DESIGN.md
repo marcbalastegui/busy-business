@@ -4,7 +4,7 @@
 
 ## 1. Qué es
 
-Un mod de Minecraft (**NeoForge 1.21.1**, port a 26.x más adelante) donde **las aldeas tienen vida económica** y el jugador monta una empresa dentro de ellas. Es para el público, con licencia **MIT**. Nombre provisional: **Busy Business**.
+Un mod de Minecraft (**NeoForge 1.21.1**, port a 26.x más adelante) donde **las aldeas tienen vida económica** y el jugador monta una empresa dentro de ellas. Es para el público, con licencia **MIT**. Nombre nuevo, decidido por Marc el 16 dic: **Ecosystem** (hasta que se cambie en el código, sigue siendo Busy Business).
 
 - **El centro son las aldeas** y dar vida a sus aldeanos, que en vanilla no la tienen. La empresa es la forma de jugar con ese ecosistema.
 - **Un jugador primero.** El multijugador, más adelante.
@@ -252,7 +252,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 
 ### 4.11 En el mundo
 - Banco, gestoría y ayuntamiento: **edificio pequeño generado** en las aldeas con su aldeano y su bloque de trabajo dentro, **y** el bloque de trabajo suelto para montarlo uno mismo (funciona en mundos ya empezados y en aldeas de otros mods).
-- **Decidido por Marc el 13 dic**: **un solo edificio** con las tres mesas (gestoría, ayuntamiento y banco), **una sola versión** para todos los tipos de aldea y en **todas las aldeas**.
+- **Decidido por Marc el 13 dic**: **un solo edificio** con las tres mesas (gestoría, ayuntamiento y banco), **una sola versión** para todos los tipos de aldea y en **todas las aldeas**. *Marc lo cambia el 16 dic: ayuntamiento aparte y edificios por bioma (apartado 6), sin programar.*
   - Hecho así (13 dic): casa de 9×9 con cimientos de piedra, paredes de roble, tejado de abeto a dos aguas, las tres mesas al fondo con estanterías entre ellas y alfombra roja hasta la del ayuntamiento. Dentro hay un gestor, un alcalde y un banquero, ya con su oficio, que cogen su mesa.
   - Aparece **una vez en cada aldea**, cerca de la plaza: es lo primero que se intenta en cada parcela de casa hasta que se pone, y nunca dos veces.
   - **Las aldeas zombi (abandonadas) no lo tienen**: allí no trabaja nadie (propuesta de Claude, confirmada por Marc el 13 dic).
@@ -342,7 +342,101 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
     - El edificio aparece entero al amanecer, y se avisa por el chat a quien esté cerca o tenga empresa allí.
     - **El carro** lo trae todo si esa mañana entrega alguna productora. Sale de la puerta de su edificio si está a menos de 40 bloques de la tienda, y vuelve vacío.
 
-## 6. Preguntas abiertas
+## 6. Nuevo rumbo: aldeas que son comunidades (ideas de Marc, 16 dic)
+
+> Apuntadas tal como las ha pedido Marc, **sin detallar todavía**: antes de programar cada una hay que concretarla con él. Lo marcado como *nota de Claude* no está decidido.
+
+**Nombre nuevo: Ecosystem**, con el lema **"Villages that feel like communities"**. El cambio en el código está pendiente (ver las preguntas abiertas).
+
+**La idea que manda sobre las demás: descentralizar al jugador.** La aldea está viva y funciona sin él. No llega y ya es el jefe, ni puede explotar a los aldeanos sin repercusiones.
+
+### Decidido por Marc el 16 dic
+- **El jugador es un vecino más, igual que el resto.** La empresa es una forma de prosperar, no la única.
+- **Puede llegar a alcalde** ganando las elecciones, si es honrado.
+- **Una aldea entera puede morir**, pero despacio, con avisos y con tiempo para salvarla.
+- **Siete piezas nuevas** (propuestas de Claude, aceptadas por Marc; sin detallar):
+  1. **Reputación como vecino**, aparte de la de la tienda: forastero, conocido, vecino y vecino de honor. Comprar terreno o votar se gana.
+  2. **Empezar desde abajo**: trabajar para una tienda de la aldea antes de abrir la tuya.
+  3. **Rumores**: lo que haces lo cuenta quien lo vio, y llega a otras aldeas con los viajeros.
+  4. **Familias y nacimientos**, para que llegue gente nueva si otra muere o se va.
+  5. **Nombres propios** para aldeas y aldeanos.
+  6. **Memoria de la aldea**: cementerio y crónica en el ayuntamiento (fundación, crisis, alcaldes).
+  7. **Ayuda mutua**: en una crisis, los vecinos comparten comida o hacen una colecta.
+
+- **Cómo es la aldea cuando llegas** (propuestas de Claude, aceptadas por Marc):
+  - **Todos los aldeanos tienen nombre**, no solo los tenderos.
+  - **Las tiendas por defecto son de aldeanos**, que ganan, pierden y pueden arruinarse. Si una cierra, el hueco lo ocupa el jugador u otro vecino.
+  - **Cuántas hay depende del tamaño de la aldea**: una pequeña, solo una de comida; las grandes, dos o tres de cosas distintas. Siempre falta algo.
+  - **Empiezas como forastero** y puedes trabajar para un tendero con encargos cortos. Es recomendable, no obligatorio: **quien quiera puede abrir su tienda desde el principio**, con clientes que aún no se fían.
+  - **Lejos del jugador la aldea sigue viviendo, pero nadie muere**: las crisis se quedan en hambre y emigración.
+
+- **La gente** (propuestas de Claude, aceptadas por Marc):
+  - **Los intercambios de Minecraft usan dinero y género de verdad**: el granjero compra trigo si le hace falta y si tiene con qué pagar. Hoy el mod no los toca, y sacan esmeraldas de la nada.
+  - **Nombre y apellido**, con estilo según el bioma. El apellido pasa a los hijos. Se ve al mirar al aldeano de cerca, no flota siempre.
+  - **Familias**: parejas que viven juntas y tienen hijos si hay cama libre y comida de sobra. Los hijos heredan la casa, los ahorros y la tienda. Sin herederos, el ayuntamiento la subasta y el jugador puede pujar.
+  - **Reputación como vecino**: cada aldeano tiene su opinión del jugador y la fama es la media. Sube al cumplir encargos, pagar bien a los empleados, ayudar en una crisis o ir a las fiestas. Baja si te ven cometer un delito, abusas de los precios o despides sin motivo.
+  - **Lo que abre cada nivel**: forastero, alquilar un puesto; vecino, comprar terreno y votar; vecino de honor, presentarse a alcalde. *Cambia 4.7 y la fase 1, donde se compra terreno sin condiciones.*
+  - **Lejos del jugador una aldea no se vacía del todo**: emigran, pero siempre resiste un puñado de vecinos. El final se decide con el jugador allí.
+
+- **Gobierno y ley** (propuestas de Claude, aceptadas por Marc; cifras provisionales):
+  - **Elecciones cada 28 días de juego**. Los 3 días antes hay carteles; el día de votar la gente va al ayuntamiento. Se presentan 2 o 3 vecinos y cada uno vota según su bolsa, su hambre y lo que opina del candidato.
+  - **Leyes**: dos a la vez como mucho, de una lista corta: impuestos altos o bajos, precio máximo del pan, toque de queda, ayuda a los pobres (la paga la tesorería), más o menos festivos, licencias más caras para forasteros. Cada candidato anuncia las suyas en el cartel.
+  - **El jugador alcalde** tiene las mismas leyes y límites. La tesorería no es su bolsillo: todo gasto queda en la crónica. Si la gente pasa hambre o le pillan en un delito, pueden echarle antes de tiempo.
+  - **Delitos**: robar, romper una casa, entrar de noche o sin permiso y pegar a alguien. Solo cuentan si los ve un vecino o un golem. La primera vez, multa y devolver lo robado. Si se repite o es grave, el golem lleva al calabozo, y se elige: pagar la fianza, cumplir un rato corto o intentar escapar (y quedar en busca). A los aldeanos ladrones les pasa lo mismo.
+  - **Llaves**: de noche las casas se cierran con llave; de día se puede entrar si el dueño tiene confianza. La llave se puede robar, o la dan los amigos. La del creepy man es la única casa cerrada siempre.
+
+- **Cultura, fiestas y personajes** (propuestas de Claude, aceptadas por Marc; cifras provisionales):
+  - **Una cultura por bioma**, con cuatro rasgos: qué comen, qué celebran, qué valoran y qué no perdonan. Ejemplos: el desierto valora la hospitalidad y no perdona negar comida o agua; la nieve lo comparte todo en invierno y no perdona el despilfarro; las llanuras valoran el campo y no perdonan pisar los cultivos. Además, **cada aldea tiene una tradición propia** al azar.
+  - **Fiestas**: cada noche, fogata en la plaza, donde se oyen los rumores del día; cada semana, día de mercado con vendedores de fuera; una vez por estación, la fiesta grande de su cultura.
+  - **La guerra de caballos es una justa**: dos jinetes con lanza, gradas y apuestas entre vecinos. El jugador puede participar.
+  - **Gibberish man**: dice disparates, pero uno de cada pocos es una pista cierta (un robo, una crisis que viene, un tesoro). Sus misiones suenan absurdas y acaban teniendo sentido.
+  - **Creepy man**: huele mal y todos sospechan lo peor. La respuesta cambia en cada partida: guarda lo robado en la aldea, cuida en secreto a un familiar zombi al que se puede curar, o es un quesero muy solitario. El jugador decide si le denuncia, le ayuda o le deja en paz.
+  - **Excursionistas**: acampan en la montaña, comparten fuego y traen noticias de otras aldeas. Alguno busca dónde vivir y puede mudarse a la aldea que le recomiendes.
+  - **Sin comer**: el día 2 trabajan peor, el 4 enferman, el 6 emigran si pueden y el 10 mueren, solo con el jugador por allí.
+
+### La aldea funciona sola
+- **Tiendas por defecto**: la economía ya existe cuando llegas, y tú puedes formar parte de ella. *Marc: esto es importante.*
+  - *Nota de Claude*: cambia la regla de 4.1 y 4.2b (sin tu tienda, pasan hambre). Boicotearte pasa a ser irse a la competencia. Absorbe al "rival NPC" de la fase 3.
+- **Necesidades básicas**: los aldeanos tienen que dormir y comer, o mueren.
+  - *Nota de Claude*: necesita antes las tiendas por defecto. Con las reglas de hoy, una aldea sin jugador no tiene dónde comprar comida y se moriría entera.
+- **Fincas**: grandes productoras sueltas por el mapa, fuera de las aldeas, por ejemplo grandes campos de trigo. También las llama "megaproductoras".
+- **Migraciones**: si hay una crisis muy fuerte, los aldeanos se van a otra aldea. Se les ve llegar en fila con mulas o con animales del bioma (camellos en el desierto).
+
+### Gobierno y ley
+- **El ayuntamiento tiene su propio edificio**. Cambia lo decidido el 13 dic (un solo edificio con las tres mesas, 4.11).
+- **Calendario de eventos** en el ayuntamiento: día de mercado, día de festival y día festivo. En los festivos se trabaja menos y alguna productora puede no servir ese día; las fincas sí.
+- **Elecciones**: los días antes hay carteles en las casas, y la gente va a votar al ayuntamiento al nuevo alcalde.
+- **Leyes**: cada alcalde puede imponer las suyas.
+- **Delitos y calabozo**: los golems son la policía. Hay delitos nuevos, como romper una casa o entrar en ella. Los aldeanos tienen la llave de su casa.
+
+### Cultura
+- **Cada aldea tiene sus tradiciones y su cultura**, como tribus.
+- **Edificios por bioma**: la gestoría de las llanuras no tiene la arquitectura de la del desierto. Cambia lo decidido el 13 dic (una sola versión, 4.11).
+- **Eventos**: guerra de caballos, con la gente en las gradas, y fogata por las noches.
+
+### Personajes y encuentros
+- **Gibberish man**: dice tonterías, pero de vez en cuando te manda misiones.
+- **Creepy man**: su casa está bloqueada; si consigues entrar, huele mal.
+- **Excursionistas**: en la montaña te encuentras a aldeanos de ruta, haciendo camping.
+
+### Matices propuestos por Claude (sin confirmar)
+- La aldea funciona sola, pero **justita**: pocas tiendas, caras o con huecos que el jugador pueda cubrir.
+- **Las fincas, después del comercio entre aldeas**, porque necesitan transporte.
+
+### Orden de trabajo propuesto por Claude (sin confirmar)
+1. **La aldea vive sola** (núcleo y simulador): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.
+2. **Eso mismo en el juego**: nombres, tiendas que se ven e intercambios con dinero de verdad.
+3. **El jugador como vecino**: opinión y fama, encargos para un tendero, rumores, y lo que abre cada nivel.
+4. **Ayuntamiento propio**: edificio, calendario, día de mercado, fogata, cementerio y crónica. Desbloquea la lupa exclusiva.
+5. **Delitos**: llaves, golems, multa y calabozo. Aquí entran los ladrones.
+6. **Elecciones y leyes**.
+7. **Entre aldeas**: migraciones, excursionistas, comercio y fincas.
+8. **Cultura completa**: edificios por bioma, fiestas grandes, justa y personajes.
+
+Los rasgos de cada cultura se guardan como datos desde el paso 1, aunque se noten del todo en el 8. Los personajes se pueden adelantar.
+
+## 7. Preguntas abiertas
+- **Cambio de nombre**: mirar si "Ecosystem" está libre en CurseForge y Modrinth. Decidir si cambia también el identificador interno (`busybusiness`): los mundos de ahora perderían los bloques y datos del mod.
 - Todas las **cifras**.
 - Duración del año en días de juego.
 - Interfaz de cada pantalla.
