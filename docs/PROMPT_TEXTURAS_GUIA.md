@@ -2,7 +2,7 @@
 
 Son dos encargos independientes: se pueden pegar juntos o por separado. El del carretero está al final.
 
-> **La guía ya está hecha** (Daemon, 15 dic: tela ciruela con cantoneras de latón y cinta roja) y conectada en el juego. Queda pendiente **el carretero**.
+> **La guía ya está hecha** (Daemon, 15 dic: tela ciruela con cantoneras de latón y cinta roja) y conectada en el juego. El carretero también está hecho (15 dic). **No queda nada pendiente aquí**: el encargo vivo es `docs/PROMPT_DISENO_VECINOS.md`.
 
 Para pegar en el chat de Claude que dibuja las texturas (Daemon o el que use la skill `pixelart-minecraft`). Adjunta también las capturas `neoforge/run-preview/screenshots/es_es_x3_guide.png` y `es_es_x3_guide_chapter.png`, y `docs/gui/Libreta_GUI.png` como referencia de estilo.
 

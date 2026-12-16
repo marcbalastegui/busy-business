@@ -79,6 +79,7 @@ public final class Kiosk {
         template.placeInWorld(level, origin, origin, new StructurePlaceSettings().setRotation(site.rotation())
                 .setKnownShape(true).addProcessor(JigsawReplacementProcessor.INSTANCE), level.getRandom(),
                 Block.UPDATE_CLIENTS);
+        BuildingSite.freeTrapped(level, template.getBoundingBox(new StructurePlaceSettings().setRotation(site.rotation()), origin));
         return Optional.of(origin);
     }
 }

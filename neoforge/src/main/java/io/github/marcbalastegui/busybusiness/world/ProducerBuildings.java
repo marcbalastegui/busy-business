@@ -317,6 +317,7 @@ public final class ProducerBuildings {
                 .setKnownShape(true).addProcessor(JigsawReplacementProcessor.INSTANCE);
         BlockPos from = origin.below(sink);
         template.placeInWorld(level, from, from, settings, level.getRandom(), Block.UPDATE_CLIENTS);
+        BuildingSite.freeTrapped(level, template.getBoundingBox(settings, from));
         Place place = new Place(origin, site.rotation());
         v.founded.put(type, place);
         ShopWorld.get(level).setDirty();

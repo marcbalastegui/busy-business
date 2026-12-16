@@ -76,6 +76,30 @@ class VillageLifeTest {
     }
 
     @Test
+    void aVillageWhosePeopleDoNotChangeKeepsThemAllEvenInAFamine() {
+        village(12);
+        life.setPeopleChange(false);
+        famine();
+        var before = village.villagers().stream().map(v -> v.id() + v.profession().id()).sorted().toList();
+        live(400, true);
+        assertEquals(before, village.villagers().stream().map(v -> v.id() + v.profession().id()).sorted().toList());
+        assertEquals(12, life.people().size());
+    }
+
+    @Test
+    void theStoresOpenOnceADay() {
+        village(12);
+        life.morning(1, random);
+        LocalStore s = life.stores().all().get(0);
+        int stock = s.shop().storedGoods().stream().mapToInt(s.shop()::stockOf).sum();
+        long till = s.shop().till();
+        assertTrue(stock > 0, "with goods from the first morning");
+        assertTrue(life.morning(1, random).isEmpty());
+        assertEquals(till, s.shop().till());
+        assertEquals(stock, s.shop().storedGoods().stream().mapToInt(s.shop()::stockOf).sum());
+    }
+
+    @Test
     void aVillageWithoutAPlayerFeedsItself() {
         village(12);
         live(200, false);

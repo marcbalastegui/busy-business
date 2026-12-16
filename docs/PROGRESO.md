@@ -216,10 +216,33 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Relevo (16 dic, noche): empieza por aquí
+Lo deja Daemon Code para quien siga (Shell o Daemon). Antes de nada, `git status`: si salen `Neighbours.java` y `StoreTrade.java` sin subir, el trabajo de los vecinos **aún no tiene commit** y solo está en el PC de Marc.
+
+**Lo que toca: segunda parte del paso 2**, que la vida del núcleo mueva a los aldeanos del juego.
+1. En el juego la población está congelada con `VillageLife.setPeopleChange(false)`. Encenderlo es lo último, cuando funcione lo demás.
+2. Nacimientos: el núcleo decide y el juego crea el bebé, con nombre y apellido. Hay que impedir que Minecraft críe aldeanos por su cuenta, o habrá dos cuentas distintas. Hoy los bebés no tienen nombre.
+3. Muertes, marchas y vejez: lo que decida el núcleo tiene que pasarle al aldeano de verdad. Regla de Marc: **lejos del jugador no muere nadie**. Al revés ya funciona: si muere en el juego, sale de las cuentas (`Neighbours.onDeath`).
+4. Herencia y quiebra: cambiar el tendero y el cartel de la parada; si quiebra, la parada pierde el toldo.
+5. Los papeles (lista para contratar y contratos) enseñan todavía el oficio y no el nombre.
+
+**Dónde está cada cosa** (`neoforge/.../world/`): `Neighbours` (nombres, tenderos, horario, género a la vista), `StoreTrade` (la venta con la pantalla de intercambio), `Market` (paradas y mostrador), `ShopService` (el día de la aldea), `StaffService` (empleados). En el núcleo, `core/life`.
+
+**Trampas ya pisadas**:
+- Un bloque de trabajo (barril, telar...) cerca de un aldeano sin oficio le da oficio. No usarlos de decoración en las paradas.
+- Al quitarle el oficio a un aldeano hay que rehacerle también el "cerebro" (`refreshBrain`), o sigue buscando trabajo.
+- Las pruebas de juego nuevas van en su propia tanda (`batch`), en pacífico y con el suelo liso; si no, se estorban con las otras.
+- Construir encima de un aldeano lo asfixia: pasar siempre por `BuildingSite.freeTrapped`.
+
+**Texturas**: el único encargo vivo es `docs/PROMPT_DISENO_VECINOS.md` (17 archivos).
+
 ## Siguiente paso
 **Nuevo rumbo (Marc, 16 dic)**: el mod pasará a llamarse **Ecosystem** y las aldeas tienen que funcionar sin el jugador. Sus ideas, los choques con lo ya hecho y un orden propuesto están en `DESIGN.md` 6. Marc ha cerrado las cuatro rondas de ideas y aprobado el orden de 8 pasos.
 1. **Hecho en el núcleo**: la aldea vive sola (`core/life`: `VillageLife`, `Stores`, `Person`, `Names`, `LifeTuning`; `save/LifeState`; `sim/LifeScenario` y la última tabla de `:core:simulate`). 10 pruebas. Incluye la vejez (unos 300 días de vida) y las parejas que llegan de fuera. En el juego no está conectado.
-2. **Siguiente**: llevarlo al juego (nombres, tiendas que se ven, intercambios con dinero de verdad). `VillageLife.morning` va antes de `Village.simulateDay` y `evening` después.
+2. **En el juego, primera parte (16 dic, sin probar por Marc)**: el mercado con paradas (`world/Market`), nombres de todos los aldeanos y tenderos en sus paradas con el género a la vista y venta con esmeraldas (`world/Neighbours`, `world/StoreTrade`). Detalle en `DESIGN.md` 6, "Los vecinos ya en el juego". `/busybusiness neighbours` lista las tiendas. 31 pruebas de juego. Vistas en aldeas reales de llanura, desierto, sabana y nieve (en la taiga no cabe el mercado y el tendero vende donde está).
+   - **Arreglado: el dependiente cambiaba de oficio** sin parar si tenía un bloque de trabajo al lado. Al contratarlo se le quitaba el oficio, pero seguía buscando trabajo y reservaba el bloque. Ahora deja de buscar mientras trabaja y, al despedirlo, vuelve a buscar. Prueba de juego `anAssistantDoesNotTakeTheJobNextToThem`.
+   - **Visto en la aldea nevada, sin aclarar**: un aldeano aparece ya metido en un bloque de nieve antes de que se monte nada y se asfixia. No es el mercado; puede ser de Minecraft o de otro edificio del mod.
+3. **Siguiente, segunda parte**: que los aldeanos del juego nazcan, envejezcan, mueran, hereden y se vayan, y los bebés con nombre.
 
 **Las productoras están enteras en código.** Toca que Marc pruebe los pasos 2, 3 y 4 en el juego.
 
@@ -250,6 +273,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-16**: paso 2, primera parte: vecinos con nombre y tiendas en el mercado con dinero de verdad; arreglado el dependiente que cambiaba de oficio. 2 pruebas del núcleo y 2 de juego nuevas. Claude Code.
 - **2026-12-16**: paso 2 empezado, el **mercado** en el juego (`world/Market.java`): se monta solo, crece con la aldea y el puesto del jugador es una de sus paradas. Pendiente de que Marc lo pruebe. Faltan las tiendas de los vecinos. 1 prueba del núcleo y 1 de juego nuevas. Encargo de diseño en `docs/PROMPT_DISENO_VECINOS.md`. Claude Code.
 - **2026-12-16**: nuevo rumbo (Ecosystem) decidido con Marc en cuatro rondas, y paso 1 en el núcleo: tiendas de vecinos, hambre por escalones, emigración, familias, nombres y herencia. Claude Code.
 - **2026-12-16**: tercer paso del quiosco, resumen de la aldea y modo seguir; capítulo de la lupa en la guía; 6 pruebas del núcleo y 1 de juego nuevas. Claude Code.

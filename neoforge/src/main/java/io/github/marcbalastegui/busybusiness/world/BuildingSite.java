@@ -186,6 +186,25 @@ final class BuildingSite {
 
     /** Levels the ground: what sticks out is cleared, and the hollows are filled with what is on top of them. */
     static void prepare(ServerLevel level, Site s, int height) {
+        clear(level, s, height);
+    }
+
+    /** Whoever the new building caught inside a wall or a floor is put outside: they would suffocate. */
+    static void freeTrapped(ServerLevel level, BoundingBox building) {
+        AABB area = AABB.of(building).inflate(1, 4, 1);
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, area, x -> !x.isSpectator())) {
+            if (level.noCollision(e, e.getBoundingBox().deflate(0.05))) continue;
+            for (BlockPos p : BlockPos.withinManhattan(e.blockPosition(), 16, 5, 16)) {
+                if (building.isInside(p.getX(), building.minY(), p.getZ())) continue;
+                BlockPos stand = CustomerVisits.standable(level, p);
+                if (stand == null || !level.noCollision(e.getType().getSpawnAABB(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5))) continue;
+                e.teleportTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
+                break;
+            }
+        }
+    }
+
+    private static void clear(ServerLevel level, Site s, int height) {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int x = s.corner.getX(); x < s.corner.getX() + s.width; x++) {
             for (int z = s.corner.getZ(); z < s.corner.getZ() + s.depth; z++) {

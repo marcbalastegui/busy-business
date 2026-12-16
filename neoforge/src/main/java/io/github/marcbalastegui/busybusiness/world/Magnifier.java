@@ -157,7 +157,7 @@ public final class Magnifier {
         } else if (!mc.isBaby()) {
             rows.add(row("", text("no_village").withColor(FAINT)));
         }
-        return new Card(mc.getId(), BlockPos.ZERO, mc.getDisplayName().copy(), rows);
+        return new Card(mc.getId(), BlockPos.ZERO, Neighbours.nameAndTrade(v, mc), rows);
     }
 
     /** What this producer makes a day, what is left to promise, and what it brings to the player's company. */

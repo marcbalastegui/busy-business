@@ -65,7 +65,7 @@ public final class Analyst {
         event.setCancellationResult(InteractionResult.sidedSuccess(event.getLevel().isClientSide));
         if (event.getHand() != InteractionHand.MAIN_HAND || !(event.getEntity() instanceof ServerPlayer player)) return;
         if (follow(player, v.getUUID())) {
-            player.displayClientMessage(text("following", v.getDisplayName()), true);
+            player.displayClientMessage(text("following", here(player).map(x -> Neighbours.nameAndTrade(x, v)).orElseGet(v::getDisplayName)), true);
         } else {
             player.displayClientMessage(text("no_village"), true);
         }
@@ -102,7 +102,7 @@ public final class Analyst {
             Optional<GlobalPos> bed = mc.getBrain().getMemory(MemoryModuleType.HOME);
             if (bed.isEmpty() || bed.get().dimension() != level.dimension()) continue;
             homes.add(new OverviewPayload.Home(mc.getUUID(), bed.get().pos().getX(), bed.get().pos().getZ(),
-                    mc.getDisplayName().copy(),
+                    Neighbours.nameAndTrade(v, mc),
                     diary.filter(d -> !d.closed() && d.villager().equals(mc.getUUID())).isPresent()));
         }
         List<OverviewPayload.Price> prices = BusyBusiness.CATALOG.goods().stream().map(g -> new OverviewPayload.Price(
@@ -137,7 +137,9 @@ public final class Analyst {
         List<OverviewPayload.Land> land = new ArrayList<>();
         for (Plot p : v.townHall.plots()) {
             if (p.holder() == null) continue;
-            Component holder = v.agency == null ? Component.translatable("busybusiness.town_hall.someone")
+            Component holder = p.isNeighbours() ? Neighbours.storeName(v, p.holder())
+                    .orElse(Component.translatable("busybusiness.town_hall.someone"))
+                    : v.agency == null ? Component.translatable("busybusiness.town_hall.someone")
                     : v.agency.company(p.holder()).map(c -> (Component) Component.literal(c.name()))
                     .orElse(Component.translatable("busybusiness.town_hall.someone"));
             land.add(new OverviewPayload.Land(p.x1(), p.z1(), p.x2(), p.z2(), p.holder().equals(mine), holder));
@@ -180,7 +182,7 @@ public final class Analyst {
     }
 
     private static Component name(ServerLevel level, ShopWorld.VillageEntry v, UUID villager) {
-        return level.getEntity(villager) instanceof Villager mc ? mc.getDisplayName().copy()
+        return level.getEntity(villager) instanceof Villager mc ? Neighbours.nameAndTrade(v, mc)
                 : SupplyService.trade(v, villager);
     }
 
@@ -199,7 +201,7 @@ public final class Analyst {
                 // Why customers leave other players' shops is those players' business.
                 if (e.kind().leftEmpty() && !mine) continue;
                 if (mine) (e.kind().leftEmpty() ? left : bought).add(e.time() + "@" + e.shop());
-                lines.add(line(world, e, shop, mine));
+                lines.add(line(world, v, e, shop, mine));
             }
             left.removeAll(bought); // the same visit: they bought one thing and missed another
             return new DiaryPayload(name(level, v, d.villager()), d.day(), d.start(), d.purse(), d.purseNow(), d.closed(),
@@ -207,7 +209,7 @@ public final class Analyst {
         });
     }
 
-    private static DiaryPayload.Line line(ShopWorld world, Diary.Entry e, ShopWorld.ShopEntry shop, boolean mine) {
+    private static DiaryPayload.Line line(ShopWorld world, ShopWorld.VillageEntry v, Diary.Entry e, ShopWorld.ShopEntry shop, boolean mine) {
         String kind = e.kind().name().toLowerCase(java.util.Locale.ROOT);
         if (e.good() == null) {
             String picture = switch (e.kind()) {
@@ -219,7 +221,7 @@ public final class Analyst {
             };
             return new DiaryPayload.Line(e.time(), picture, text("diary." + kind), e.cents());
         }
-        Component where = mine ? text("diary.your_shop") : shop == null ? text("diary.a_shop")
+        Component where = mine ? text("diary.your_shop") : shop == null ? Neighbours.storeName(v, e.shop()).orElseGet(() -> text("diary.a_shop"))
                 : shop.customName != null ? Component.literal(shop.customName)
                 : ShopService.companyOf(world, shop).<Component>map(c -> Component.literal(c.name()))
                 .orElseGet(() -> Component.translatable("busybusiness.shop.name", shop.ownerName));

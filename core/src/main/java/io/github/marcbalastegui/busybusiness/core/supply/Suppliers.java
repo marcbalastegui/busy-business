@@ -137,7 +137,7 @@ public final class Suppliers {
     }
 
     /** Units a day of this good the producer has committed in running contracts. */
-    private double promised(UUID producer, String goodId) {
+    public double promised(UUID producer, String goodId) {
         return contracts.stream()
                 .filter(c -> c.isRunning() && c.producer().equals(producer) && c.goodId().equals(goodId))
                 .mapToDouble(SupplyContract::dailyUnits).sum();

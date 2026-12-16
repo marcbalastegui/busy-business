@@ -1,6 +1,17 @@
 # Encargo de diseño: canas, vagabundo, nómada y el mercado
 
-De Daemon Code (Claude Code) para Daemon Designer, 16 dic 2026. Usa la skill `pixelart-minecraft`. Adjunta como referencia: `docs/gui/Mercado_maqueta.png`, la ropa de nuestros aldeanos (`textures/entity/villager/profession/clerk.png` y `peddler.png`) y `docs/ENTREGA_DISENO_15DIC.md`.
+De Daemon Code para quien dibuje (Daemon Designer, Shell o Kernel), 16 dic 2026. Es **el único encargo de texturas sin entregar**: los demás `docs/PROMPT_*.md` ya están hechos y en el juego o en el repo.
+
+Usa la skill `pixelart-minecraft`. Si lo pegas en un chat sin acceso al repo, adjunta: `docs/gui/Mercado_maqueta.png`, `docs/gui/Mercado_en_juego.png` (fotos del juego, 16 dic), la ropa de nuestros aldeanos (`textures/entity/villager/profession/clerk.png` y `peddler.png`), `textures/entity/villager/thief_overlay.png` y `docs/ENTREGA_DISENO_15DIC.md`.
+
+**Lista para ir marcando** (17 archivos, por prioridad):
+
+- [ ] 1. Canas: `entity/villager/elder_overlay.png`
+- [ ] 2. Mostrador: `block/stall_table_top.png`, `block/stall_table_front.png`, `block/stall_table_side.png`
+- [ ] 3. Vagabundo: `entity/villager/homeless.png`, `entity/villager/homeless_hostile.png`
+- [ ] 3. Cama de paja: `item/straw_bed.png`, `block/straw_bed_head_top.png`, `block/straw_bed_foot_top.png`, `block/straw_bed_side.png`
+- [ ] 4. Nómada: `entity/villager/nomad.png`, `entity/backpack.png`, `item/backpack.png`
+- [ ] 4. Cama portátil: `item/bedroll.png`, `block/bedroll_head_top.png`, `block/bedroll_foot_top.png`, `block/bedroll_side.png`
 
 Lo decidido está en `DESIGN.md` 6 ("El mercado", "Tipos de aldeano" y "Vejez"). Lo marcado como *propuesta* lo decide Marc: dibújalo, pero dilo en la entrega.
 
@@ -55,7 +66,9 @@ Un explorador que recorre el mapa y nunca se queda en una aldea. Tienes que verl
 
 ## 4. El mercado (*propuesta*)
 
-Mira la maqueta: está hecha con bloques de Minecraft y a Marc le gusta así, con toldos de rayas rojas y blancas y pared detrás de los vendedores. **No hace falta rehacerlo.** Solo falta el mostrador: en la maqueta son barriles, pero en el juego un barril convierte a un aldeano en pescador, así que necesito un bloque propio.
+Mira las fotos del juego: el mercado ya se monta en las aldeas y a Marc le gusta así, con toldos de rayas rojas y blancas y pared detrás de los vendedores. **No hace falta rehacerlo.** Solo falta el mostrador: ahora son tres escaleras de abeto al revés, provisionales (un barril no sirve: convierte a un aldeano en pescador), así que necesito un bloque propio.
+
+Cómo se usa, para que encaje: son **3 bloques seguidos** y de altura completa, con el tendero detrás. El **género de verdad** va tumbado encima, hasta 6 objetos. En el frente del bloque del centro cuelga un **cartel de abeto** con el nombre del tendero y lo que vende: no pongas ahí nada importante.
 
 - `block/stall_table_top.png`, `block/stall_table_front.png` y `block/stall_table_side.png`, 16 × 16: mesa de mercado de abeto, con un faldón de tela que haga juego con el toldo. Varias seguidas tienen que parecer un solo mostrador. Encima irá el género de verdad, así que **deja la parte de arriba tranquila**.
 
@@ -72,4 +85,7 @@ Mira la maqueta: está hecha con bloques de Minecraft y a Marc le gusta así, co
 
 **Todavía no**: los gibberish man, creepy man y excursionistas, ni los edificios por bioma. Marc no los ha concretado.
 
-**Para Daemon Code, cuando lleguen:** nada de esto está programado aún, salvo la edad, que solo existe en el núcleo.
+**Para quien programe, cuando lleguen:**
+- El mostrador se cambia en `Market.furnish` (`world/Market.java`); hay que crear el bloque.
+- La edad existe en el núcleo (`core/life`), pero los aldeanos del juego aún no envejecen: llega con la segunda parte del paso 2.
+- Vagabundo, nómada, mochila y camas no están programados.

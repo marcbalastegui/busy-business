@@ -217,6 +217,28 @@ public final class TownHall {
         return plots.stream().filter(Plot::inMarket).toList();
     }
 
+    /**
+     * Gives each villager's store a stall of the market while there are any free, and takes back those of the stores
+     * that are gone. They pay the rent from their till ({@code Stores}), not through the bank.
+     */
+    public void seatNeighbours(java.util.Collection<UUID> stores, int today) {
+        for (Plot p : marketStalls()) {
+            if (p.isNeighbours() && !stores.contains(p.holder())) p.release();
+        }
+        for (UUID store : stores) {
+            if (stallOf(store).isPresent()) continue;
+            marketStalls().stream().filter(p -> p.holder() == null).findFirst().ifPresent(p -> {
+                p.take(store, 0, today);
+                p.setNeighbours(true);
+            });
+        }
+    }
+
+    /** The stall a villager's store has, if it got one. */
+    public Optional<Plot> stallOf(UUID store) {
+        return plots.stream().filter(p -> p.isNeighbours() && store.equals(p.holder())).findFirst();
+    }
+
     public boolean hasMarket() {
         return plots.stream().anyMatch(Plot::inMarket);
     }
@@ -348,7 +370,7 @@ public final class TownHall {
                     failed(p, b, today, notices);
                 }
             }
-            if (p.holder() == null) continue;
+            if (p.holder() == null || p.isNeighbours()) continue;
             int held = today - p.heldSince();
             if (held > 0 && held % tuning.billingDays() == 0) bill(p, today, tuning.billingDays(), notices);
             if (p.kind() == Plot.Kind.STALL && p.leavingDay() >= 0 && today >= p.leavingDay()) {
@@ -372,7 +394,7 @@ public final class TownHall {
                         .BankState.ListedState(e.getKey(), e.getValue())).toList(),
                 plots.stream().map(p -> new io.github.marcbalastegui.busybusiness.core.save.TownHallState.PlotState(
                         p.id(), p.kind().name(), p.x1(), p.z1(), p.x2(), p.z2(), p.holder(), p.purchasePrice(),
-                        p.heldSince(), p.leavingDay(), p.failedTaxBills(), p.shop() == null ? null : p.shop().id(),
+                        p.heldSince(), p.leavingDay(), p.failedTaxBills(), p.shop() == null ? null : p.shop().id(), p.isNeighbours(),
                         p.bills().stream().map(Bill::id).toList())).toList());
     }
 
@@ -393,6 +415,7 @@ public final class TownHall {
         for (var ps : s.plots()) {
             Plot p = new Plot(ps.id(), Plot.Kind.valueOf(ps.kind()), ps.x1(), ps.z1(), ps.x2(), ps.z2());
             if (ps.holder() != null) p.take(ps.holder(), ps.purchasePrice(), ps.heldSince());
+            p.setNeighbours(ps.neighbour());
             p.setLeavingDay(ps.leavingDay());
             p.restoreFailedTax(ps.failedTaxBills());
             ps.bills().forEach(id -> bank.bill(id).ifPresent(p::addBill));

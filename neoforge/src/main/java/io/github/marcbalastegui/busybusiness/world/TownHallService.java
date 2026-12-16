@@ -110,7 +110,9 @@ public final class TownHallService {
             if (p.holder() == null) continue;
             boolean mine = p.holder().equals(me);
             boolean stall = p.kind() == Plot.Kind.STALL;
-            Component holder = d.v().agency == null ? Component.translatable("busybusiness.town_hall.someone")
+            Component holder = p.isNeighbours() ? Neighbours.storeName(d.v(), p.holder())
+                    .orElse(Component.translatable("busybusiness.town_hall.someone"))
+                    : d.v().agency == null ? Component.translatable("busybusiness.town_hall.someone")
                     : d.v().agency.company(p.holder()).map(c -> (Component) Component.literal(c.name()))
                     .orElse(Component.translatable("busybusiness.town_hall.someone"));
             long tax = stall ? LAND.stallRent() : Math.round(p.purchasePrice() * LAND.weeklyTaxRate());

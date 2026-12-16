@@ -771,6 +771,8 @@ public final class ShopService {
                 v.village.addVillager(changed);
             }
         }
+        // Seen from afar, half the village may be out of view: nobody is missed then.
+        if (v.life != null && !Neighbours.inView(level, v.bell, VILLAGE_RADIUS)) return;
         for (Villager known : List.copyOf(v.village.villagers())) {
             if (seen.containsKey(known.id())) continue;
             int n = v.unseen.merge(known.id(), 1, Integer::sum);
@@ -787,11 +789,12 @@ public final class ShopService {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         CustomerVisits.steer(level); // every tick: customers keep to their place in the queue
         Carters.steer(level); // and the carts roll behind their mules
+        Neighbours.steer(level); // keepers stay behind their counters
         Labels.tick(level);
         if (level.getGameTime() % CHECK_EVERY_TICKS != 0) return;
         ShopWorld world = ShopWorld.get(level);
+        Neighbours.tick(level, world);
         Market.tick(level, world);
-        if (world.shops.isEmpty()) return;
         StaffService.tick(level, world);
         boolean daytime = level.getDayTime() % 24000L < DAYTIME_TICKS;
         for (ShopWorld.ShopEntry s : world.shops.values()) {
@@ -829,6 +832,7 @@ public final class ShopService {
     }
 
     private static boolean awake(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {
+        if (v.life != null && loaded(level, v.bell)) return true; // it lives on its own (DESIGN.md 6)
         if (world.shops.values().stream().anyMatch(s -> v.bell.equals(s.bell) && loaded(level, s.counter))) return true;
         return v.agency != null && !v.agency.companies().isEmpty() && loaded(level, v.bell);
     }
@@ -849,6 +853,14 @@ public final class ShopService {
         writeStorerooms(level, world, s);
         world.setDirty();
         return visit;
+    }
+
+    /** The same at a neighbour's store, which has no storerooms: its books are all there is. */
+    static io.github.marcbalastegui.busybusiness.core.village.Village.CounterVisit sellAtStore(ServerLevel level,
+            ShopWorld world, BlockPos bell, Shop store, UUID villager) {
+        world.setDirty();
+        return world.villages.get(bell).village.visitCounter(villager, store,
+                new Random(level.getGameTime() ^ villager.hashCode()), Analyst.clock(level));
     }
 
     /**
@@ -938,7 +950,13 @@ public final class ShopService {
                 }
             }
             staffNotices.addAll(v.staff.settle(today));
-            v.village.simulateDay(new Random(level.getSeed() ^ v.bell.asLong() * 31 ^ v.village.day()));
+            Random lifeLuck = new Random(level.getSeed() ^ v.bell.asLong() * 37 ^ today * 5081L);
+            if (v.life != null) {
+                Neighbours.prepare(level, v);
+                v.life.morning(today, lifeLuck); // already lived, unless days were missed
+            }
+            var report = v.village.simulateDay(new Random(level.getSeed() ^ v.bell.asLong() * 31 ^ v.village.day()));
+            if (v.life != null) v.life.evening(today, report, false, lifeLuck);
             Analyst.dayClosed(level, v);
             Map<Shop, ShopDayLedger> pages = new LinkedHashMap<>();
             for (ShopWorld.ShopEntry s : shops) {
@@ -956,6 +974,7 @@ public final class ShopService {
             if (loaded(level, s.counter)) writeStorerooms(level, world, s);
             else if (days > 0) s.storeroomsBehind = true;
         }
+        if (v.life != null) Neighbours.dawn(level, v);
         world.setDirty();
     }
 

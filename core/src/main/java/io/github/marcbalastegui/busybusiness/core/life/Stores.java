@@ -227,7 +227,8 @@ public final class Stores {
             int target = (int) Math.ceil(use.getValue() * share * (tuning.importEvery() + 1));
             int missing = target - s.shop.stockOf(good);
             missing -= buyHere(s, sources, good, missing);
-            if (cart) buyOutside(s, good, missing, tuning.importFactor());
+            // A store opens with its shelves filled, without waiting for the next cart.
+            if (cart || !s.costs.containsKey(good)) buyOutside(s, good, missing, tuning.importFactor());
         }
     }
 

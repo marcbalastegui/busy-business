@@ -38,6 +38,10 @@ public final class VillageLife {
     private final Map<UUID, Person> people = new LinkedHashMap<>();
     private final List<LifeEvent> events = new ArrayList<>();
     private boolean started;
+    /** The last day whose morning was lived: stores open once a day. */
+    private int lastMorning = -1;
+    /** Whether people come, go, are born and die. */
+    private boolean peopleChange = true;
     private int beds = Integer.MAX_VALUE;
     private double harvest = 1;
     /** Days in a row with too few farmers. */
@@ -70,6 +74,11 @@ public final class VillageLife {
     /** How much food comes from outside: 1 as always, 0 none (the roads are cut). */
     public void setRoads(double open) { stores.roads = Math.max(0, Math.min(1, open)); }
     public void setCanKeep(Predicate<UUID> canKeep) { this.canKeep = canKeep; }
+    /**
+     * Without it nobody is born, ages, dies of hunger, leaves or changes trade: the village keeps the people it has,
+     * with their names and stores. For a world that cannot show those changes (yet).
+     */
+    public void setPeopleChange(boolean peopleChange) { this.peopleChange = peopleChange; }
 
     /** How much of their work this villager does today, 0..1. */
     public double workOf(Villager v) {
@@ -86,9 +95,11 @@ public final class VillageLife {
 
     // ---------------------------------------------------------------- the day
 
-    /** Before the village's day: everybody has a name, and the keepers fill their shelves. */
+    /** Before the village's day: everybody has a name, and the keepers fill their shelves. Once a day. */
     public List<LifeEvent> morning(int day, RandomGenerator random) {
         events.clear();
+        if (day <= lastMorning) return List.of();
+        lastMorning = day;
         meetEverybody(day, random);
         if (!started) {
             started = true;
@@ -113,18 +124,19 @@ public final class VillageLife {
      */
     public List<LifeEvent> evening(int day, VillageDayReport report, boolean playerNear, RandomGenerator random) {
         events.clear();
+        meetEverybody(day, random); // who turned up, or was missed, since the morning
         for (LocalStore s : stores.evening(day, report)) {
             note(day, LifeEvent.Kind.STORE_BROKE, people.get(s.keeper), null, s.id());
             stores.close(s);
         }
         hunger(day, playerNear);
         shareFood();
-        if (playerNear) growOld(day);
-        fields(day);
+        if (playerNear && peopleChange) growOld(day);
+        if (peopleChange) fields(day);
         auctions(day, random);
         stores.fillGap(day, canKeep, random)
                 .ifPresent(s -> note(day, LifeEvent.Kind.STORE_OPENED, people.get(s.keeper), null, s.id()));
-        families(day, random);
+        if (peopleChange) families(day, random);
         return List.copyOf(events);
     }
 
@@ -186,7 +198,9 @@ public final class VillageLife {
             int days = p.hunger;
             if (days >= tuning.sickAt() && !p.ill) note(day, LifeEvent.Kind.FELL_ILL, p, null, null);
             p.ill = days >= tuning.sickAt();
-            if (days >= tuning.dieAt() && playerNear) {
+            if (!peopleChange) {
+                p.hunger = Math.min(p.hunger, tuning.leaveAt());
+            } else if (days >= tuning.dieAt() && playerNear) {
                 note(day, LifeEvent.Kind.DIED, p, p.partner, null);
                 depart(day, p, heirOf(p).orElse(null));
             } else if (days >= tuning.leaveAt() && !ate) {
@@ -376,7 +390,7 @@ public final class VillageLife {
     // ---------------------------------------------------------------- saving
 
     public LifeState snapshot() {
-        return new LifeState(culture, started, emptyFields,
+        return new LifeState(culture, started, lastMorning, emptyFields,
                 people.values().stream().map(p -> new LifeState.PersonState(p.id(), p.given(), p.surname(), p.parentA,
                         p.parentB, p.partner, p.childDays, p.age, p.lifespan, p.hunger, p.calmDays, p.ill)).toList(),
                 stores.all().stream().map(s -> new LifeState.StoreState(s.shop.snapshot(), s.openedDay, s.keeper,
@@ -387,6 +401,7 @@ public final class VillageLife {
     /** Puts back what was saved, on a village just restored (its villagers remember who they work for). */
     public void restore(LifeState s) {
         started = s.started();
+        lastMorning = s.lastMorning();
         emptyFields = s.emptyFields();
         for (var p : s.people()) {
             Person x = new Person(p.id(), p.given(), p.surname(), p.parentA(), p.parentB(), p.childDays());

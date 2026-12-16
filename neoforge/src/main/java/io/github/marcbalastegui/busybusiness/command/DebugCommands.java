@@ -39,6 +39,7 @@ public final class DebugCommands {
                 .then(Commands.literal("village").executes(ctx -> village(ctx.getSource())))
                 .then(Commands.literal("kiosk").executes(ctx -> kiosk(ctx.getSource())))
                 .then(Commands.literal("market").executes(ctx -> market(ctx.getSource())))
+                .then(Commands.literal("neighbours").executes(ctx -> neighbours(ctx.getSource())))
                 .then(Commands.literal("found").then(Commands.argument("type",
                                 com.mojang.brigadier.arguments.StringArgumentType.word())
                         .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
@@ -78,6 +79,24 @@ public final class DebugCommands {
         source.sendSuccess(() -> Component.translatable("commands.busybusiness.market.yes",
                 site.get().origin.toShortString()), true);
         return 1;
+    }
+
+    /** Who lives in the nearest village and the stores they keep; it wakes it if nobody had yet. */
+    private static int neighbours(CommandSourceStack source) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        var v = village.get();
+        io.github.marcbalastegui.busybusiness.world.Neighbours.start(source.getLevel(), v);
+        for (var p : v.life.people()) {
+            source.sendSuccess(() -> io.github.marcbalastegui.busybusiness.world.Neighbours.describe(source.getLevel(), v, p), false);
+        }
+        for (var s : v.life.stores().all()) {
+            source.sendSuccess(() -> io.github.marcbalastegui.busybusiness.world.Neighbours.describe(v, s), false);
+        }
+        return v.life.people().size();
     }
 
     /** Founds a producer now in the nearest village with a company, however small it is. */

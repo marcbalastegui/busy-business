@@ -3,6 +3,7 @@ package io.github.marcbalastegui.busybusiness.world;
 import io.github.marcbalastegui.busybusiness.core.econ.Money;
 import io.github.marcbalastegui.busybusiness.core.land.LandTuning;
 import io.github.marcbalastegui.busybusiness.core.land.Plot;
+import io.github.marcbalastegui.busybusiness.core.life.LocalStore;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -12,17 +13,24 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.StandingSignBlock;
+import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.RotationSegment;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.TreeSet;
+import java.util.UUID;
 
 /**
  * The village's market (DESIGN.md 6): two rows of small stalls face to face under striped awnings, with a wall behind
@@ -60,6 +68,8 @@ public final class Market {
         int pairs;
         /** The stalls with their awning up. */
         final TreeSet<Integer> dressed = new TreeSet<>();
+        /** The stalls with a neighbour's counter (DESIGN.md 6). */
+        final TreeSet<Integer> furnished = new TreeSet<>();
 
         Site(BlockPos origin, Rotation rotation, int pairs) {
             this.origin = origin;
@@ -79,6 +89,18 @@ public final class Market {
 
         /** The middle of a stall's 3x3, at ground level. */
         public BlockPos stall(int i) { return at(i % 2 == 0 ? 2 : 8, 0, STEP * (i / 2) + 2); }
+
+        /** The blocks of a neighbour's counter (0 to 2), between the seller and the aisle. */
+        public BlockPos counter(int i, int n) { return at(i % 2 == 0 ? 3 : 7, 0, STEP * (i / 2) + 1 + n); }
+
+        /** Which way the aisle is from this stall. */
+        Direction aisle(int i) { return rotation.rotate(i % 2 == 0 ? Direction.EAST : Direction.WEST); }
+
+        /** Where customers wait: along the counter, so that they do not fill the aisle up to the stall in front. */
+        List<BlockPos> queue(int i) {
+            int a = i % 2 == 0 ? 4 : 6, b = STEP * (i / 2) + 2;
+            return List.of(at(a, 0, b), at(a, 0, b + 1), at(a, 0, b - 1));
+        }
     }
 
     private static int pairsFor(ShopWorld.VillageEntry v) {
@@ -170,6 +192,7 @@ public final class Market {
             v.townHall.addMarketStall(c.getX() - 1, c.getZ() - 1, c.getX() + 1, c.getZ() + 1);
             sign(level, s, i);
         }
+        BuildingSite.freeTrapped(level, s.box());
         ShopWorld.get(level).setDirty();
     }
 
@@ -189,6 +212,75 @@ public final class Market {
         BlockPos c = v.market.stall(stall);
         return v.townHall.marketStalls().stream().filter(p -> p.overlaps(c.getX(), c.getZ(), c.getX(), c.getZ()))
                 .findFirst();
+    }
+
+    /** The stall of a neighbour's store, empty if the village has no market or no stall was free. */
+    static OptionalInt stallOf(ShopWorld.VillageEntry v, UUID store) {
+        if (v.market == null) return OptionalInt.empty();
+        Optional<Plot> has = v.townHall.stallOf(store);
+        if (has.isEmpty()) return OptionalInt.empty();
+        for (int i = 0; i < 2 * v.market.pairs; i++) {
+            BlockPos c = v.market.stall(i);
+            if (has.get().overlaps(c.getX(), c.getZ(), c.getX(), c.getZ())) return OptionalInt.of(i);
+        }
+        return OptionalInt.empty();
+    }
+
+    /**
+     * Puts a counter in the stalls neighbours have just got and takes it away from those they gave up, as
+     * {@link #dress} does with the awnings, and keeps the name of who sells there up to date.
+     */
+    static void furnish(ServerLevel level, ShopWorld.VillageEntry v) {
+        Site s = v.market;
+        if (s == null || !level.isLoaded(s.at(0, 0, 0)) || !level.isLoaded(s.at(WIDTH - 1, 0, STEP * s.pairs))) return;
+        Map<Integer, LocalStore> stores = new HashMap<>();
+        for (LocalStore x : v.life.stores().all()) stallOf(v, x.id()).ifPresent(i -> stores.put(i, x));
+        for (int i = 0; i < 2 * s.pairs; i++) {
+            boolean want = stores.containsKey(i);
+            if (want != s.furnished.contains(i)) {
+                if (want) s.furnished.add(i);
+                else s.furnished.remove(i);
+                counter(level, s, i, want);
+                ShopWorld.get(level).setDirty();
+            }
+            if (want) storeSign(level, v, s, i, stores.get(i));
+        }
+    }
+
+    private static void counter(ServerLevel level, Site s, int stall, boolean put) {
+        Direction aisle = s.aisle(stall);
+        BlockPos sign = s.queue(stall).get(0);
+        if (!put && level.getBlockState(sign).is(Blocks.SPRUCE_WALL_SIGN)) level.removeBlock(sign, false);
+        for (int n = 0; n < 3; n++) {
+            BlockPos at = s.counter(stall, n);
+            BlockState there = level.getBlockState(at);
+            // A table: its board on top and its front to the aisle.
+            if (put && there.canBeReplaced()) {
+                level.setBlock(at, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, aisle)
+                        .setValue(StairBlock.HALF, Half.TOP), Block.UPDATE_ALL);
+            } else if (!put && there.is(Blocks.SPRUCE_STAIRS)) {
+                level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            }
+        }
+        if (put) BuildingSite.freeTrapped(level, s.box());
+        if (put && level.getBlockState(sign).isAir() && level.getBlockState(s.counter(stall, 1)).is(Blocks.SPRUCE_STAIRS)) {
+            level.setBlock(sign, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, aisle), Block.UPDATE_ALL);
+        }
+    }
+
+    /** Who keeps the store and what they sell, on the front of the counter. */
+    private static void storeSign(ServerLevel level, ShopWorld.VillageEntry v, Site s, int stall, LocalStore store) {
+        if (!(level.getBlockEntity(s.queue(stall).get(0)) instanceof SignBlockEntity sign)) return;
+        Component name = v.life.person(store.keeper()).<Component>map(p -> Component.literal(p.name()))
+                .orElseGet(() -> Component.translatable("busybusiness.neighbour.for_sale"));
+        if (sign.getFrontText().getMessage(0, false).equals(name)) return;
+        var text = sign.getFrontText().setMessage(0, name);
+        int line = 1;
+        for (String sector : store.shop().sectors().stream().sorted().toList()) {
+            if (line < 4) text = text.setMessage(line++, Component.translatable("busybusiness.sector." + sector));
+        }
+        sign.setText(text, true);
+        sign.setWaxed(true);
     }
 
     /**

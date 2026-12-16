@@ -26,6 +26,7 @@ public final class Plot {
     private int leavingDay = -1;
     private int failedTaxBills;
     private Shop shop;
+    private boolean neighbour;
     private final List<Bill> bills = new ArrayList<>();
 
     Plot(String id, Kind kind, int xa, int za, int xb, int zb) {
@@ -54,6 +55,8 @@ public final class Plot {
 
     /** The company that owns the plot or rents the stall; null while it belongs to the town hall. */
     public UUID holder() { return holder; }
+    /** A stall a villager's store has (DESIGN.md 6): the holder is the store, which pays its rent from its till. */
+    public boolean isNeighbours() { return neighbour; }
     /** What the holder paid for it (0 for a stall). */
     public long purchasePrice() { return purchasePrice; }
     public int heldSince() { return heldSince; }
@@ -84,12 +87,14 @@ public final class Plot {
         purchasePrice = 0;
         leavingDay = -1;
         failedTaxBills = 0;
+        neighbour = false;
         if (shop != null) {
             shop.setPremises(false);
             shop = null;
         }
     }
 
+    void setNeighbours(boolean neighbour) { this.neighbour = neighbour; }
     void setShop(Shop shop) { this.shop = shop; }
     void setLeavingDay(int day) { this.leavingDay = day; }
     void addBill(Bill bill) { bills.add(bill); }

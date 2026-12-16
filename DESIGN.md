@@ -429,8 +429,17 @@ Las tiendas de los vecinos son **paraditas pequeñas, todas juntas, como en un m
   - Se monta solo, en el terreno libre más cercano a la campana, cuando el jugador empieza a tratar con la aldea. Vale para aldeas ya hechas. Para probarlo: `/busybusiness market`.
   - **Si no hay sitio**, la aldea sigue como antes: el puesto se monta alrededor del mostrador. Los puestos ya alquilados se quedan donde están.
   - Medido en 10 aldeas reales de los cinco biomas: cabe en 9, con la entrada a entre 12 y 37 bloques de la campana en 8 de ellas y a 56 en la otra.
+- **Los vecinos ya en el juego** (paso 2, primera parte, programado el 16 dic; todo son propuestas de Claude, sin confirmar):
+  - **Cada aldeano tiene nombre** y se ve al mirarlo de cerca, como el de una etiqueta. Respeta las etiquetas que ponga el jugador. Los empleados siguen con su "Dependiente · Empresa".
+  - Las aldeas de Minecraft **despiertan solas** cuando el jugador se acerca a 64 bloques de la campana, aunque no tenga tratos con ellas.
+  - **El tendero se pone en su parada** de 1000 a 11000 (de mañana a media tarde), detrás del mostrador y mirando al cliente. Si se pierde un minuto, aparece allí. Si le asusta algo (zombis, asalto), huye como cualquiera.
+  - **El género se ve encima del mostrador**: uno por producto y más a medida que hay más; si se agota, se vacía. El mostrador es de escaleras de abeto al revés con un cartel con el nombre del tendero y lo que vende, hasta que lleguen las mesas de Designer.
+  - **El jugador compra con la pantalla de intercambio de Minecraft**, con esmeraldas que van a la caja del tendero. Los lotes se ajustan a esmeraldas enteras (por ejemplo, 3 panes por 2 esmeraldas), sin redondear más de un 12 %. Sin mercado, el tendero vende donde esté.
+  - El tendero se elige entre los vecinos con los que el jugador **no ha comerciado** nunca, para no quitarle a un aldeano con sus intercambios.
+  - La primera compra de un producto llega al momento, sin esperar al carro, para que la tienda no abra vacía.
+  - **Los vecinos del juego todavía no nacen, ni envejecen, ni mueren, ni se van**: eso es la segunda parte del paso 2. El hambre cuenta, pero sin pasar del escalón de irse.
 - **Por hacer** (propuestas de Claude, sin confirmar):
-  - Las tiendas de los vecinos en sus paradas, con su género de verdad encima del mostrador; si se agota, se vacía. Si una quiebra, pierde el toldo.
+  - Si una tienda de vecino quiebra, su parada pierde el toldo.
   - El día de mercado, los vendedores de fuera ocupan las paradas libres.
   - Que las aldeas nuevas se generen ya con el mercado.
   - Estilo distinto por bioma, con los edificios del paso 8.

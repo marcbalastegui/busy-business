@@ -57,6 +57,9 @@ public final class CustomerVisits {
     /** A villager does not come back to the same shop for this many ticks (about 3 minutes). */
     static final long COOLDOWN_TICKS = 3600;
 
+    /** A counter with somebody behind it, the player's or a neighbour's (then {@code entry} is null), and its queue. */
+    record Counter(BlockPos pos, Shop shop, BlockPos bell, List<BlockPos> queue, ShopWorld.ShopEntry entry) {}
+
     private enum Phase { WALKING, AT_COUNTER, LEAVING }
 
     private static final class Visit {
@@ -83,9 +86,14 @@ public final class CustomerVisits {
 
     /** Called every second from {@link ShopService#onLevelTick}. */
     static void tick(ServerLevel level, ShopWorld world, boolean daytime) {
-        Set<BlockPos> lively = new HashSet<>();
+        Map<BlockPos, Counter> lively = new java.util.LinkedHashMap<>();
         for (ShopWorld.ShopEntry s : world.shops.values()) {
-            if (daytime && lively(level, s)) lively.add(s.counter);
+            if (daytime && lively(level, s)) {
+                lively.put(s.counter, new Counter(s.counter, s.shop, s.bell, queue(level, s.counter), s));
+            }
+        }
+        for (Counter c : Neighbours.counters(level, world)) {
+            if (watched(level, c.pos())) lively.put(c.pos(), c);
         }
         // Visits to shops that closed (night, the owner left, unloaded) end where they are.
         for (Iterator<Visit> it = VISITS.iterator(); it.hasNext(); ) {
@@ -95,19 +103,17 @@ public final class CustomerVisits {
             if (villager == null || !villager.isAlive() || villager.isSleeping()) {
                 if (villager != null) release(villager);
                 it.remove();
-            } else if (!lively.contains(v.counter) && v.phase != Phase.LEAVING) {
+            } else if (!lively.containsKey(v.counter) && v.phase != Phase.LEAVING) {
                 release(villager);
                 it.remove();
             }
         }
-        for (BlockPos counter : lively) {
-            ShopWorld.ShopEntry s = world.shops.get(counter);
-            List<BlockPos> queue = queue(level, counter);
-            if (queue.isEmpty()) continue;
-            step(level, world, s, queue);
-            long waiting = VISITS.stream().filter(v -> v.dimension == level.dimension() && v.counter.equals(counter)
+        for (Counter s : lively.values()) {
+            if (s.queue().isEmpty()) continue;
+            step(level, world, s);
+            long waiting = VISITS.stream().filter(v -> v.dimension == level.dimension() && v.counter.equals(s.pos())
                     && v.phase != Phase.LEAVING).count();
-            if (waiting < queue.size() && level.random.nextDouble() < arrivalChance) send(level, world, s);
+            if (waiting < s.queue().size() && level.random.nextDouble() < arrivalChance) send(level, world, s);
         }
     }
 
@@ -117,9 +123,12 @@ public final class CustomerVisits {
         if (shop == null || !shop.isOpenForBusiness() || !ShopService.loadedCheck.test(level, s.counter)) return false;
         boolean minded = shop.isStaffed() || level.getPlayerByUUID(s.owner) instanceof ServerPlayer owner
                 && owner.distanceToSqr(Vec3.atCenterOf(s.counter)) <= 64;
-        if (!minded) return false;
+        return minded && watched(level, s.counter);
+    }
+
+    private static boolean watched(ServerLevel level, BlockPos counter) {
         return level.players().stream().anyMatch(p -> !p.isSpectator()
-                && p.distanceToSqr(Vec3.atCenterOf(s.counter)) <= WATCH_RADIUS * WATCH_RADIUS);
+                && p.distanceToSqr(Vec3.atCenterOf(counter)) <= WATCH_RADIUS * WATCH_RADIUS);
     }
 
     /**
@@ -158,11 +167,12 @@ public final class CustomerVisits {
     }
 
     /** Moves the customers of one shop on. */
-    private static void step(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry s, List<BlockPos> queue) {
+    private static void step(ServerLevel level, ShopWorld world, Counter s) {
+        List<BlockPos> queue = s.queue();
         int place = 0;
         for (Iterator<Visit> it = VISITS.iterator(); it.hasNext(); ) {
             Visit v = it.next();
-            if (v.dimension != level.dimension() || !v.counter.equals(s.counter)) continue;
+            if (v.dimension != level.dimension() || !v.counter.equals(s.pos())) continue;
             Villager villager = (Villager) level.getEntity(v.villager);
             v.seconds++;
             if (v.phase == Phase.LEAVING) {
@@ -183,7 +193,7 @@ public final class CustomerVisits {
             BlockPos spot = queue.get(place);
             v.spot = spot;
             walk(villager, spot, 0);
-            look(villager, s.counter);
+            look(villager, s.pos());
             Vec3 at = villager.position(), centre = Vec3.atBottomCenterOf(spot);
             boolean there = Math.abs(at.x - centre.x) < 0.7 && Math.abs(at.z - centre.z) < 0.7
                     && Math.abs(at.y - centre.y) < 0.7;
@@ -199,11 +209,11 @@ public final class CustomerVisits {
                 } else if (there) {
                     v.seconds = 0; // waiting in the queue is not getting lost
                 }
-            } else if (v.seconds >= AT_COUNTER_SECONDS) {
+            } else if (v.seconds >= AT_COUNTER_SECONDS && !StoreTrade.isBusy(s.shop().id())) {
                 served(level, world, s, villager);
                 v.phase = Phase.LEAVING;
                 v.seconds = 0;
-                v.away = awayFrom(level, s.counter, villager);
+                v.away = s.entry() != null ? awayFrom(level, s.pos(), villager) : alongTheAisle(level, s);
                 LAST_VISIT.put(v.villager, level.getGameTime());
                 continue; // the place at the counter is free for the next one
             }
@@ -216,14 +226,16 @@ public final class CustomerVisits {
      * (green sparks, "yes", the money changes hands) if they bought; cross (angry cloud, "no") if they left without
      * something they wanted from this shop; a plain "no" if they could not pay for it.
      */
-    private static void served(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry s, Villager villager) {
-        var visit = ShopService.sellAtCounter(level, world, s, villager.getUUID());
+    private static void served(ServerLevel level, ShopWorld world, Counter s, Villager villager) {
+        Map<String, Long> prices = Map.copyOf(s.shop().prices());
+        var visit = s.entry() != null ? ShopService.sellAtCounter(level, world, s.entry(), villager.getUUID())
+                : ShopService.sellAtStore(level, world, s.bell(), s.shop(), villager.getUUID());
         Vec3 head = villager.position().add(0, villager.getBbHeight() + 0.3, 0);
         Vec3 label = head.add(0, 0.3, 0);
         if (visit.boughtSomething()) {
             // What they take and what they pay, over their head (Marc, 15 Dec: it has to be seen).
             for (var e : visit.bought().entrySet()) {
-                long paid = e.getValue() * s.shop.offer(e.getKey()).orElse(0L);
+                long paid = e.getValue() * prices.getOrDefault(e.getKey(), 0L);
                 Labels.show(level, label, Component.translatable("busybusiness.label.bought", e.getValue(),
                         ShopService.item(e.getKey()).getDescription(), io.github.marcbalastegui.busybusiness.core.econ
                                 .Money.format(paid)).withStyle(net.minecraft.ChatFormatting.GREEN));
@@ -231,7 +243,7 @@ public final class CustomerVisits {
             }
             level.sendParticles(ParticleTypes.HAPPY_VILLAGER, head.x, head.y, head.z, 5, 0.3, 0.2, 0.3, 0);
             level.playSound(null, villager.blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.6f, 1f);
-            level.playSound(null, s.counter, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.5f, 1.4f);
+            level.playSound(null, s.pos(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.5f, 1.4f);
             villager.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         } else if (visit.disappointed()) {
             Labels.show(level, label, Component.translatable("busybusiness.label.left_empty")
@@ -246,27 +258,28 @@ public final class CustomerVisits {
     }
 
     /** Sends a villager of the village nearby to the shop, if there is one free. */
-    private static void send(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry s) {
+    private static void send(ServerLevel level, ShopWorld world, Counter s) {
         Set<UUID> busy = new HashSet<>();
         VISITS.forEach(v -> busy.add(v.villager));
-        ShopWorld.VillageEntry village = s.bell == null ? null : world.villages().get(s.bell);
+        ShopWorld.VillageEntry village = s.bell() == null ? null : world.villages().get(s.bell());
         if (village != null) village.staff.employees().forEach(e -> busy.add(e.villager()));
         long now = level.getGameTime();
         if (village != null) {
-            for (Villager x : level.getEntitiesOfClass(Villager.class, new AABB(s.counter).inflate(CUSTOMER_RADIUS))) {
+            for (Villager x : level.getEntitiesOfClass(Villager.class, new AABB(s.pos()).inflate(CUSTOMER_RADIUS))) {
                 ShopService.meetVillager(level, village, x);
             }
         }
         List<Villager> free = level.getEntitiesOfClass(Villager.class,
-                new AABB(s.counter).inflate(CUSTOMER_RADIUS), x -> x.isAlive() && !x.isBaby() && !x.isSleeping()
+                new AABB(s.pos()).inflate(CUSTOMER_RADIUS), x -> x.isAlive() && !x.isBaby() && !x.isSleeping()
                         && !x.isPassenger() && !busy.contains(x.getUUID())
+                        && !Neighbours.isKeeper(village, x.getUUID())
                         && now - LAST_VISIT.getOrDefault(x.getUUID(), -COOLDOWN_TICKS) >= COOLDOWN_TICKS
-                        && (s.bell == null || x.blockPosition().closerThan(s.bell, ShopService.VILLAGE_RADIUS))
+                        && (s.bell() == null || x.blockPosition().closerThan(s.bell(), ShopService.VILLAGE_RADIUS))
                         // Only those who lack something this shop sells, and have not been today, come.
-                        && village != null && village.village.wantsFrom(x.getUUID(), s.shop));
+                        && village != null && village.village.wantsFrom(x.getUUID(), s.shop()));
         if (free.isEmpty()) return;
         Villager chosen = free.get(level.random.nextInt(free.size()));
-        VISITS.add(new Visit(chosen.getUUID(), s.counter, level.dimension()));
+        VISITS.add(new Visit(chosen.getUUID(), s.pos(), level.dimension()));
     }
 
     /**
@@ -278,23 +291,33 @@ public final class CustomerVisits {
         for (Visit v : VISITS) {
             if (v.dimension != level.dimension() || v.spot == null) continue;
             if (!(level.getEntity(v.villager) instanceof Villager villager)) continue;
-            Vec3 at = villager.position(), centre = Vec3.atBottomCenterOf(v.spot);
-            boolean there = Math.abs(at.x - centre.x) < 0.45 && Math.abs(at.z - centre.z) < 0.45
-                    && Math.abs(at.y - centre.y) < 0.7;
-            if (there) {
-                // Standing in the queue: no wandering off, just facing the counter.
-                villager.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
-                villager.getNavigation().stop();
-                Vec3 m = villager.getDeltaMovement();
-                villager.setDeltaMovement(0, m.y, 0);
-            } else {
-                var target = villager.getBrain().getMemory(MemoryModuleType.WALK_TARGET);
-                if (target.isEmpty() || !target.get().getTarget().currentBlockPosition().equals(v.spot)) {
-                    walk(villager, v.spot, 0);
-                }
-            }
-            look(villager, v.counter);
+            hold(villager, v.spot, v.counter);
         }
+    }
+
+    /** Walks to the spot and, once there, stays facing the counter: no wandering off. */
+    static void hold(Villager villager, BlockPos spot, BlockPos counter) {
+        Vec3 at = villager.position(), centre = Vec3.atBottomCenterOf(spot);
+        boolean there = Math.abs(at.x - centre.x) < 0.45 && Math.abs(at.z - centre.z) < 0.45
+                && Math.abs(at.y - centre.y) < 0.7;
+        if (there) {
+            villager.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+            villager.getNavigation().stop();
+            Vec3 m = villager.getDeltaMovement();
+            villager.setDeltaMovement(0, m.y, 0);
+        } else {
+            var target = villager.getBrain().getMemory(MemoryModuleType.WALK_TARGET);
+            if (target.isEmpty() || !target.get().getTarget().currentBlockPosition().equals(spot)) walk(villager, spot, 0);
+        }
+        look(villager, counter);
+    }
+
+    /** In the market they leave along the aisle: any other way is over somebody's counter. */
+    private static BlockPos alongTheAisle(ServerLevel level, Counter s) {
+        if (s.queue().size() < 2) return s.queue().get(0);
+        BlockPos way = s.queue().get(1).subtract(s.queue().get(0));
+        int steps = level.random.nextBoolean() ? 7 : -7;
+        return s.queue().get(0).offset(way.getX() * steps, 0, way.getZ() * steps);
     }
 
     /** A spot a few blocks away from the counter, on the customer's side, to walk off to. */
@@ -315,7 +338,7 @@ public final class CustomerVisits {
     }
 
     /** Gives the villager back to its own routine. */
-    private static void release(Villager villager) {
+    static void release(Villager villager) {
         if (villager == null) return;
         villager.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
         villager.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);

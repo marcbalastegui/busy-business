@@ -75,6 +75,8 @@ public final class ShopWorld extends SavedData {
         public final Map<String, ProducerBuildings.Place> founded = new java.util.TreeMap<>();
         /** The village's market, or null while it has none (DESIGN.md 6). */
         public Market.Site market;
+        /** Its people with their names, and the stores they keep (DESIGN.md 6); null until a player first arrives. */
+        public io.github.marcbalastegui.busybusiness.core.life.VillageLife life;
         /** The day its place was last looked for (not saved). */
         long marketTried = -1;
         /** The village's employees (DESIGN.md 4.10). */
@@ -239,8 +241,10 @@ public final class ShopWorld extends SavedData {
                 m.putInt("turn", v.market.rotation.ordinal());
                 m.putInt("pairs", v.market.pairs);
                 m.putIntArray("dressed", List.copyOf(v.market.dressed));
+                m.putIntArray("furnished", List.copyOf(v.market.furnished));
                 t.put("market", m);
             }
+            if (v.life != null) Nbt.putText(t, "life", Nbt.json(v.life.snapshot()));
             Nbt.putText(t, "supply", Nbt.json(v.suppliers.snapshot()));
             Nbt.putText(t, "staff", Nbt.json(v.staff.snapshot()));
             if (v.agency != null) {
@@ -350,6 +354,12 @@ public final class ShopWorld extends SavedData {
                 v.market = new Market.Site(BlockPos.of(m.getLong("origin")),
                         net.minecraft.world.level.block.Rotation.values()[m.getInt("turn") & 3], m.getInt("pairs"));
                 for (int i : m.getIntArray("dressed")) v.market.dressed.add(i);
+                for (int i : m.getIntArray("furnished")) v.market.furnished.add(i);
+            }
+            if (t.contains("life")) {
+                var life = Nbt.json(Nbt.getText(t, "life"), io.github.marcbalastegui.busybusiness.core.save.LifeState.class);
+                v.life = Neighbours.newLife(v, life.culture());
+                v.life.restore(life);
             }
             if (t.contains("supply")) savedSupply.put(bell, Nbt.getText(t, "supply"));
             if (t.contains("staff")) savedStaff.put(bell, Nbt.getText(t, "staff"));

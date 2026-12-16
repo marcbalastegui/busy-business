@@ -47,6 +47,9 @@ public final class StaffService {
     private static final String NAME_TAG = "busybusiness_staff";
     /** How often the names of former employees are looked for (ticks). */
     private static final int CLEAR_NAMES_EVERY = 200;
+    /** Villagers whose brain does not look for a workstation (not saved: a loaded villager has a new brain). */
+    private static final java.util.Set<Villager> NOT_LOOKING =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
     private record Desk(ShopWorld world, ShopWorld.VillageEntry v, Agency agency, Company company) {
         int today() { return ShopService.today(v); }
@@ -244,6 +247,9 @@ public final class StaffService {
                 ShopService.VILLAGE_RADIUS, PoiManager.Occupancy.ANY);
     }
 
+    /** Whether this villager wears an employee's name. */
+    static boolean hasTag(Villager villager) { return villager.getPersistentData().getBoolean(NAME_TAG); }
+
     /**
      * Tells the village's staff which shops each company has and where they stand. The core measures the walk
      * from a shop to the bank's square; in the game the walk is to the banker's desk, so each counter is placed
@@ -291,17 +297,21 @@ public final class StaffService {
                 villager.setCustomName(null);
                 villager.setCustomNameVisible(false);
                 villager.getPersistentData().remove(NAME_TAG);
+                lookForWork(villager);
             }
         }
     }
 
     /**
      * A villager without a trade takes the first free workstation it finds. An employee must not: the workstation
-     * it eyes or took is given back, and a trade taken anyway is undone (no trading has been done with it yet).
+     * it eyes or took is given back, a trade taken anyway is undone (no trading has been done with it yet) and, so
+     * that it does not start over a moment later, it stops looking.
      */
-    private static void keepWithoutTrade(Villager villager) {
-        if (villager.getVillagerData().getProfession() == VillagerProfession.NITWIT) return;
+    static void keepWithoutTrade(Villager villager) {
+        if (villager.getVillagerData().getProfession() == VillagerProfession.NITWIT || villager.isBaby()) return;
         var brain = villager.getBrain();
+        boolean looking = !NOT_LOOKING.contains(villager) || brain.getMemory(MemoryModuleType.POTENTIAL_JOB_SITE).isPresent()
+                || brain.getMemory(MemoryModuleType.JOB_SITE).isPresent();
         if (brain.getMemory(MemoryModuleType.POTENTIAL_JOB_SITE).isPresent()) {
             villager.releasePoi(MemoryModuleType.POTENTIAL_JOB_SITE);
             brain.eraseMemory(MemoryModuleType.POTENTIAL_JOB_SITE);
@@ -313,6 +323,19 @@ public final class StaffService {
         if (villager.getVillagerData().getProfession() != VillagerProfession.NONE && villager.getVillagerXp() == 0) {
             villager.setVillagerData(villager.getVillagerData().setProfession(VillagerProfession.NONE));
         }
+        if (!looking || !(villager.level() instanceof ServerLevel level)) return;
+        // Minecraft decides what a villager looks for when it puts its brain together, from its trade at that moment:
+        // put together as a nitwit's, who never want one, and back to what they are. Done again after each load.
+        var data = villager.getVillagerData();
+        villager.setVillagerData(data.setProfession(VillagerProfession.NITWIT));
+        villager.refreshBrain(level);
+        villager.setVillagerData(data);
+        NOT_LOOKING.add(villager);
+    }
+
+    /** Back to looking for a trade, like any villager without one. */
+    static void lookForWork(Villager villager) {
+        if (NOT_LOOKING.remove(villager) && villager.level() instanceof ServerLevel level) villager.refreshBrain(level);
     }
 
     /** The company's employee notices among the village's, for its cash book. */
