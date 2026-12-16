@@ -15,6 +15,9 @@ public final class Person {
     UUID partner;
     /** Days left until they are grown up; 0 for an adult. */
     int childDays;
+    /** Days lived as an adult, and how many they will live. Only days with the player around count. */
+    int age;
+    int lifespan;
     /** Days of hunger on their back: one more each day without food, one less each day they eat. */
     int hunger;
     /** Days in a row without hunger. */
@@ -37,6 +40,9 @@ public final class Person {
     public UUID partner() { return partner; }
     public boolean isChild() { return childDays > 0; }
     public boolean isIll() { return ill; }
+    public int age() { return age; }
+    /** Their last days: their hair goes grey. */
+    public boolean isElder(int greyDays) { return !isChild() && lifespan - age <= greyDays; }
     public int hunger() { return hunger; }
 
     public boolean isChildOf(UUID other) { return other.equals(parentA) || other.equals(parentB); }

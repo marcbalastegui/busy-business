@@ -83,7 +83,7 @@ public final class LifeScenario {
             var report = village.simulateDay(random);
             for (LifeEvent e : life.evening(d, report, playerNear, random)) {
                 events.merge(e.kind(), 1, Integer::sum);
-                if (e.kind() == LifeEvent.Kind.GREW_UP) takeTrade(village, e.who(), random);
+                if (e.kind() == LifeEvent.Kind.GREW_UP || e.kind() == LifeEvent.Kind.CAME_TO_LIVE) takeTrade(village, e.who(), random);
             }
             hungry += report.hungry();
             if (d > days - 30) hungryEnd += report.hungry();

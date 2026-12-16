@@ -419,6 +419,17 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 - **Creepy man**: su casa está bloqueada; si consigues entrar, huele mal.
 - **Excursionistas**: en la montaña te encuentras a aldeanos de ruta, haciendo camping.
 
+### Tipos de aldeano (ideas de Marc, 16 dic, sin detallar)
+**Idea central: cada tipo de aldeano tiene una función propia que lo distingue de los demás**, como los mobs de Minecraft: hasta el murciélago sirve para saber que hay una cueva cerca. Si un tipo no tiene propósito, no entra.
+- **Vagabundo** ("homeless man"): no tiene casa. Vive en una aldea, en una **cama de paja** (objeto nuevo), o en un bosque. Se le puede ayudar, llevar a una aldea y convertir en aldeano trabajador. Hay varios tipos, por ejemplo uno agresivo que no se deja ayudar. Función extra por decidir: si le sigues te lleva a algún sitio, o te da objetos que encuentra.
+- **Nómada**: un explorador. Imposible convencerle de que se quede en una aldea, pero puedes hacerte su amigo y acompañarle. Lo ideal es que tenga rutas (muy avanzado). Primer prototipo: se mueve por el mapa con una **cama portátil** y una **mochila**.
+- Ya decididos antes: gibberish man, creepy man y excursionistas (más arriba).
+- *Propuestas de Claude, sin confirmar*:
+  - Una función por tipo: el **vagabundo** da manos y objetos (un trabajador nuevo, lo que encuentra); el **nómada** da lugares (te guía a aldeas, fincas y estructuras); el **gibberish man**, pistas; el **creepy man**, un secreto; los **excursionistas**, noticias de otras aldeas y vecinos nuevos.
+  - Un vagabundo no aparece de la nada: es alguien que **se quedó sin cama o se arruinó** (un tendero que quebró). Así tiene nombre y pasado, y la aldea puede evitarlo.
+  - El vagabundo agresivo enlaza con los delitos: de noche roba comida.
+  - Ojo: nómada y excursionistas se parecen. Si no se distinguen jugando, mejor juntarlos.
+
 ### Matices propuestos por Claude (sin confirmar)
 - La aldea funciona sola, pero **justita**: pocas tiendas, caras o con huecos que el jugador pueda cubrir.
 - **Las fincas, después del comercio entre aldeas**, porque necesitan transporte.
@@ -433,10 +444,12 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 - **Ayuda mutua**: cada noche, quien tiene comida de sobra da una ración a quien no ha comido, primero a su familia.
 - **Si casi nadie cultiva**, al tercer día el vecino que menos gana se hace granjero. Los granjeros comen de lo suyo, salvo con la cosecha perdida.
 - **Familias**: 6 de cada 10 empiezan emparejados. Un hijo nace si la pareja lleva 7 días comiendo y hay cama libre; come media ración y crece en 14 días. Sin cama se trabaja peor (80 %).
+- **Vejez** (decidido por Marc: mueren de viejos, con vidas largas, más de 100 días). Cifras de Claude: de 240 a 360 días de adulto, unas 100 horas de juego, con canas los últimos 40, en los que ya no tienen hijos. **Solo envejecen los días que el jugador anda por allí**, para cumplir que lejos de él nadie muere.
+- **Pareja de fuera**: quien no encuentra a nadie en la aldea que no sea de su familia trae pareja de otra aldea, si hay cama. Sin esto, las aldeas pequeñas se extinguían en unas generaciones.
 - **Fidelidad a la tienda** (*afecta ya a las tiendas del jugador*): si dos tiendas tienen precios parecidos (hasta un 10 %), cada aldeano va a la que mejor opinión le merece, y no siempre a la más barata por un céntimo.
 - **Sequía y caminos cortados**: el núcleo ya los admite, pero nada los provoca todavía.
 
-**Lo medido** (365 días sin jugador, 20 aldeas de cada): de 7 a 28 adultos se mantienen y crecen hasta llenar las camas, con menos de un hambriento al día. Tras 40 días de sequía bajan hasta 4 vecinos y casi todas han vuelto a su tamaño al acabar el año. Con sequía, caminos cortados y el jugador allí sin hacer nada, la aldea muere.
+**Lo medido** (365 días sin jugador, 20 aldeas de cada): de 7 a 28 adultos se mantienen y crecen hasta llenar las camas, con menos de un hambriento al día. Tras 40 días de sequía bajan hasta 4 vecinos y casi todas han vuelto a su tamaño al acabar el año. Con sequía, caminos cortados y el jugador allí sin hacer nada, la aldea muere. En 1500 días con el jugador cerca (unas 5 generaciones) no desaparece ninguna; la más pequeña llega a quedarse en 3 adultos y se repone.
 
 ### Orden de trabajo (aprobado por Marc el 16 dic)
 1. **La aldea vive sola** (núcleo y simulador; hecho): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.
@@ -451,7 +464,6 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 Los rasgos de cada cultura se guardan como datos desde el paso 1, aunque se noten del todo en el 8. Los personajes se pueden adelantar.
 
 ## 7. Preguntas abiertas
-- ¿Los aldeanos mueren de viejos? Hoy solo se muere de hambre o por un ataque, así que la aldea llena sus camas y ya no nace nadie. El cementerio y las herencias casi no se usarían.
 - **Cambio de nombre**: mirar si "Ecosystem" está libre en CurseForge y Modrinth. Decidir si cambia también el identificador interno (`busybusiness`): los mundos de ahora perderían los bloques y datos del mod.
 - Todas las **cifras**.
 - Duración del año en días de juego.

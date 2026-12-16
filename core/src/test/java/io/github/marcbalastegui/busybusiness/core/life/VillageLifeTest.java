@@ -162,6 +162,17 @@ class VillageLifeTest {
     }
 
     @Test
+    void theyAgeOnlyWithThePlayerAroundAndTheYoungTakeOver() {
+        village(12);
+        live(400, false);
+        assertEquals(0, count(LifeEvent.Kind.DIED_OF_OLD_AGE));
+        live(1200, true);
+        assertTrue(count(LifeEvent.Kind.DIED_OF_OLD_AGE) >= 12);
+        assertTrue(village.villagers().size() >= 8, "left: " + village.villagers().size());
+        assertTrue(life.people().stream().allMatch(p -> p.age() < tuning.maxLifespan()));
+    }
+
+    @Test
     void noChildWithoutASpareBed() {
         village(12);
         life.setBeds(12);

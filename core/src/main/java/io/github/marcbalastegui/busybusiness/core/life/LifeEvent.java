@@ -12,7 +12,7 @@ import java.util.UUID;
  */
 public record LifeEvent(int day, Kind kind, UUID who, String name, UUID other, UUID store) {
     public enum Kind {
-        COUPLE, BORN, GREW_UP, TOOK_TO_THE_FIELDS, FELL_ILL, LEFT, DIED,
+        COUPLE, CAME_TO_LIVE, BORN, GREW_UP, TOOK_TO_THE_FIELDS, FELL_ILL, LEFT, DIED, DIED_OF_OLD_AGE,
         STORE_OPENED, STORE_BROKE, STORE_INHERITED, STORE_FOR_SALE, STORE_SOLD, STORE_GONE
     }
 }

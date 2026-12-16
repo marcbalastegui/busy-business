@@ -92,20 +92,23 @@ public final class Simulator {
                 new LifeScenario("Normal, 40 días de sequía", LifeScenario.villageOf(12)).drought(100, 40),
                 new LifeScenario("Sequía y aislada, 40 días", LifeScenario.villageOf(12)).drought(100, 40).roadsCut(),
                 new LifeScenario("La misma, con el jugador", LifeScenario.villageOf(12)).drought(100, 40).roadsCut()
-                        .playerNear());
+                        .playerNear(),
+                new LifeScenario("Pequeña, 1500 días contigo", LifeScenario.villageOf(7)).days(1500).playerNear(),
+                new LifeScenario("Normal, 1500 días contigo", LifeScenario.villageOf(12)).days(1500).playerNear(),
+                new LifeScenario("Grande, 1500 días contigo", LifeScenario.villageOf(28)).days(1500).playerNear());
     }
 
     static void printLife(Catalog catalog, Tuning tuning) {
         System.out.println("\n== LA ALDEA VIVE SOLA: 365 días sin jugador, media de 20 semillas ==");
-        System.out.printf("%-32s %7s %7s %7s %7s %7s %7s %7s %7s %7s %7s %7s %7s %7s %7s%n", "escenario", "adultos",
+        System.out.printf("%-32s %7s %7s %7s %7s %7s %7s %7s %7s %7s %7s %7s %7s %7s %7s %7s%n", "escenario", "adultos",
                 "mínimo", "niños", "hambre", "hamb.f", "servido", "bolsa", "tiendas", "quiebra", "abre", "nacen",
-                "se van", "mueren", "vende/h");
+                "se van", "mueren", "viejos", "hereda");
         for (int i = 0; i < lifeScenarios().size(); i++) {
             List<LifeScenario.Result> runs = new ArrayList<>();
             for (long seed = 1; seed <= 20; seed++) {
                 runs.add(lifeScenarios().get(i).seed(seed).run(catalog, tuning, LifeTuning.defaults()));
             }
-            System.out.printf("%-32s %7.1f %7d %7.1f %7.2f %7.2f %6.0f%% %7.2f %7.1f %7.1f %7.1f %7.1f %7.1f %7.1f %7.1f%n",
+            System.out.printf("%-32s %7.1f %7d %7.1f %7.2f %7.2f %6.0f%% %7.2f %7.1f %7.1f %7.1f %7.1f %7.1f %7.1f %7.1f %7.1f%n",
                     runs.get(0).name(), avg(runs, r -> r.adults()),
                     runs.stream().mapToInt(LifeScenario.Result::lowest).min().orElse(0),
                     avg(runs, r -> r.children()), avg(runs, r -> r.hungry()), avg(runs, r -> r.hungryEnd()),
@@ -113,6 +116,7 @@ public final class Simulator {
                     avg(runs, r -> r.stores()), avg(runs, r -> r.count(LifeEvent.Kind.STORE_BROKE)),
                     avg(runs, r -> r.count(LifeEvent.Kind.STORE_OPENED)), avg(runs, r -> r.count(LifeEvent.Kind.BORN)),
                     avg(runs, r -> r.count(LifeEvent.Kind.LEFT)), avg(runs, r -> r.count(LifeEvent.Kind.DIED)),
+                    avg(runs, r -> r.count(LifeEvent.Kind.DIED_OF_OLD_AGE)),
                     avg(runs, r -> r.count(LifeEvent.Kind.STORE_SOLD) + r.count(LifeEvent.Kind.STORE_INHERITED)));
         }
         System.out.println("(mínimo: la aldea con menos adultos de todas; hamb.f: hambrientos al día el último mes)");

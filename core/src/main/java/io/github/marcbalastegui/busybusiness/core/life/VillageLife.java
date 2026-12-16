@@ -119,6 +119,7 @@ public final class VillageLife {
         }
         hunger(day, playerNear);
         shareFood();
+        if (playerNear) growOld(day);
         fields(day);
         auctions(day, random);
         stores.fillGap(day, canKeep, random)
@@ -135,10 +136,30 @@ public final class VillageLife {
     private void meetEverybody(int day, RandomGenerator random) {
         for (Villager v : village.villagers()) {
             if (people.containsKey(v.id())) continue;
-            people.put(v.id(), new Person(v.id(), freshName(random), Names.surname(culture, random), null, null, 0));
+            Person p = new Person(v.id(), freshName(random), Names.surname(culture, random), null, null, 0);
+            p.lifespan = lifespan(random);
+            // Of any age, but nobody about to die the day the player meets them.
+            p.age = random.nextInt(Math.max(1, p.lifespan - tuning.greyDays()));
+            people.put(p.id(), p);
         }
         for (Person p : List.copyOf(people.values())) {
             if (!p.isChild() && village.villager(p.id()).isEmpty()) depart(day, p, heirOf(p).orElse(null));
+        }
+        feedChildren();
+    }
+
+    private int lifespan(RandomGenerator random) {
+        return random.nextInt(tuning.minLifespan(), tuning.maxLifespan() + 1);
+    }
+
+    public boolean isElder(Person p) { return p.isElder(tuning.greyDays()); }
+
+    /** Old age (DESIGN.md 6). Nobody ages while the player is away, so nobody is found dead on coming back. */
+    private void growOld(int day) {
+        for (Person p : List.copyOf(people.values())) {
+            if (p.isChild() || ++p.age < p.lifespan) continue;
+            note(day, LifeEvent.Kind.DIED_OF_OLD_AGE, p, p.partner, null);
+            depart(day, p, heirOf(p).orElse(null));
         }
         feedChildren();
     }
@@ -295,25 +316,46 @@ public final class VillageLife {
             village.addVillager(new Villager(child.id(), village.jobless(), 0));
             note(day, LifeEvent.Kind.GREW_UP, child, null, null);
         }
-        List<Person> singles = singles(random);
-        for (int i = 0; i + 1 < singles.size(); i += 2) {
-            Person a = singles.get(i), b = singles.get(i + 1);
-            if (a.isCloseFamilyOf(b) || random.nextDouble() >= tuning.coupleChance()) continue;
-            join(a, b);
-            note(day, LifeEvent.Kind.COUPLE, a, b.id(), null);
-        }
+        findPartners(day, random);
         for (Person a : List.copyOf(people.values())) {
             if (a.partner == null || a.id().compareTo(a.partner) > 0) continue; // each couple once
             Person b = people.get(a.partner);
             long raising = people.values().stream().filter(c -> c.isChild() && c.isChildOf(a.id())).count();
             if (Math.min(a.calmDays, b.calmDays) < tuning.calmDays() || raising >= tuning.maxChildren()
+                    || isElder(a) || isElder(b)
                     || people.size() >= beds || random.nextDouble() >= tuning.birthChance()) continue;
             Person child = new Person(new UUID(random.nextLong(), random.nextLong()), freshName(random),
                     (random.nextBoolean() ? a : b).surname(), a.id(), b.id(), tuning.childDays());
+            child.lifespan = lifespan(random);
             people.put(child.id(), child);
             note(day, LifeEvent.Kind.BORN, child, a.id(), null);
         }
         feedChildren();
+    }
+
+    private void findPartners(int day, RandomGenerator random) {
+        List<Person> singles = singles(random);
+        for (Person a : singles) {
+            if (a.partner != null || isElder(a) || a.ill || random.nextDouble() >= tuning.coupleChance()) continue;
+            Optional<Person> here = singles.stream().filter(b -> b != a && b.partner == null && !isElder(b)
+                    && !a.isCloseFamilyOf(b)).findFirst();
+            if (here.isEmpty() && (people.size() >= beds || a.calmDays < tuning.calmDays())) continue;
+            Person b = here.orElseGet(() -> newcomer(day, random));
+            join(a, b);
+            note(day, LifeEvent.Kind.COUPLE, a, b.id(), null);
+        }
+    }
+
+    /** Somebody from another village, with a little money and no trade yet; the Minecraft layer brings them. */
+    private Person newcomer(int day, RandomGenerator random) {
+        Person p = new Person(new UUID(random.nextLong(), random.nextLong()), freshName(random),
+                Names.surname(culture, random), null, null, 0);
+        p.lifespan = lifespan(random);
+        p.age = random.nextInt(p.lifespan / 4);
+        people.put(p.id(), p);
+        village.addVillager(new Villager(p.id(), village.jobless(), tuning.newcomerPurse()));
+        note(day, LifeEvent.Kind.CAME_TO_LIVE, p, null, null);
+        return p;
     }
 
     /** Each child eats at their parents' table, or at the best stocked one if they have nobody left. */
@@ -336,7 +378,7 @@ public final class VillageLife {
     public LifeState snapshot() {
         return new LifeState(culture, started, emptyFields,
                 people.values().stream().map(p -> new LifeState.PersonState(p.id(), p.given(), p.surname(), p.parentA,
-                        p.parentB, p.partner, p.childDays, p.hunger, p.calmDays, p.ill)).toList(),
+                        p.parentB, p.partner, p.childDays, p.age, p.lifespan, p.hunger, p.calmDays, p.ill)).toList(),
                 stores.all().stream().map(s -> new LifeState.StoreState(s.shop.snapshot(), s.openedDay, s.keeper,
                         s.markup, s.badDays, s.unpaidWeeks, s.auctionEnds, Map.copyOf(s.costs))).toList(),
                 Map.copyOf(stores.underWay), Map.copyOf(stores.gaps));
@@ -349,6 +391,8 @@ public final class VillageLife {
         for (var p : s.people()) {
             Person x = new Person(p.id(), p.given(), p.surname(), p.parentA(), p.parentB(), p.childDays());
             x.partner = p.partner();
+            x.age = p.age();
+            x.lifespan = p.lifespan();
             x.hunger = p.hunger();
             x.calmDays = p.calmDays();
             x.ill = p.ill();
