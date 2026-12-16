@@ -149,6 +149,7 @@ public final class Neighbours {
     /** Names over the villagers and stores in their stalls, as they are now. */
     static void refresh(ServerLevel level, ShopWorld.VillageEntry v) {
         names(level, v);
+        elders(level, v);
         if (v.market == null) return;
         v.townHall.seatNeighbours(v.life.stores().all().stream().map(LocalStore::id).toList(), ShopService.today(v));
         Market.dress(level, v);
@@ -220,6 +221,26 @@ public final class Neighbours {
             mc.setCustomName(Component.literal(p.name()));
             mc.setCustomNameVisible(false);
             mc.getPersistentData().putString(NAME, p.name());
+        }
+    }
+
+    /** How near to the bell a player is told who the elders are, to see their grey hair. */
+    private static final int ELDERS_SEEN = 128;
+
+    /** Tells the players around who the village's elders are: the player's side draws their grey hair. */
+    private static void elders(ServerLevel level, ShopWorld.VillageEntry v) {
+        List<ServerPlayer> near = level.players().stream().filter(p -> p.blockPosition().closerThan(v.bell, ELDERS_SEEN)).toList();
+        if (near.isEmpty()) return;
+        List<Integer> ids = new ArrayList<>();
+        for (Person p : v.life.people()) {
+            if (v.life.isElder(p) && level.getEntity(p.id()) instanceof Villager mc) ids.add(mc.getId());
+        }
+        var payload = new io.github.marcbalastegui.busybusiness.network.EldersPayload(v.bell.asLong(), ids);
+        for (ServerPlayer p : near) {
+            // Only to a real player whose game has the mod: a test player has no such channel.
+            if (p.connection != null && p.connection.hasChannel(payload.type())) {
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, payload);
+            }
         }
     }
 

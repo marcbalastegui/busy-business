@@ -25,4 +25,12 @@ public final class ClientSetup {
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(EntityType.WANDERING_TRADER, CarterRenderer::new);
     }
+
+    /** Grey hair over the villagers' clothes, for the elders. */
+    public static void addLayers(EntityRenderersEvent.AddLayers event) {
+        var renderer = event.getRenderer(EntityType.VILLAGER);
+        if (renderer instanceof net.minecraft.client.renderer.entity.VillagerRenderer villagers) {
+            villagers.addLayer(new ElderLayer(villagers));
+        }
+    }
 }

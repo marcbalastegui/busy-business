@@ -5,6 +5,7 @@
   "block.busybusiness.storeroom": "Storeroom",
   "block.busybusiness.till": "Till",
   "block.busybusiness.price_board": "Price Board",
+  "block.busybusiness.stall_table": "Market Stall Table",
   "busybusiness.counter.placed": "Counter placed. Open it to choose the shop's sector.",
   "busybusiness.counter.no_village": "No bell within %s blocks: without a village there are no customers.",
   "busybusiness.counter.village": "Village of the bell at %s: %s villagers.",

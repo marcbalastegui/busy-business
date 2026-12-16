@@ -13,12 +13,12 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.StairBlock;
+import io.github.marcbalastegui.busybusiness.ModContent;
+import io.github.marcbalastegui.busybusiness.block.StallTableBlock;
 import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.RotationSegment;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
@@ -94,7 +94,7 @@ public final class Market {
         public BlockPos counter(int i, int n) { return at(i % 2 == 0 ? 3 : 7, 0, STEP * (i / 2) + 1 + n); }
 
         /** Which way the aisle is from this stall. */
-        Direction aisle(int i) { return rotation.rotate(i % 2 == 0 ? Direction.EAST : Direction.WEST); }
+        public Direction aisle(int i) { return rotation.rotate(i % 2 == 0 ? Direction.EAST : Direction.WEST); }
 
         /** Where customers wait: along the counter, so that they do not fill the aisle up to the stall in front. */
         List<BlockPos> queue(int i) {
@@ -242,6 +242,8 @@ public final class Market {
                 else s.furnished.remove(i);
                 counter(level, s, i, want);
                 ShopWorld.get(level).setDirty();
+            } else if (want && level.getBlockState(s.counter(i, 1)).is(Blocks.SPRUCE_STAIRS)) {
+                counter(level, s, i, true); // the stairs of before become the stall's table
             }
             if (want) storeSign(level, v, s, i, stores.get(i));
         }
@@ -254,16 +256,17 @@ public final class Market {
         for (int n = 0; n < 3; n++) {
             BlockPos at = s.counter(stall, n);
             BlockState there = level.getBlockState(at);
-            // A table: its board on top and its front to the aisle.
-            if (put && there.canBeReplaced()) {
-                level.setBlock(at, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, aisle)
-                        .setValue(StairBlock.HALF, Half.TOP), Block.UPDATE_ALL);
-            } else if (!put && there.is(Blocks.SPRUCE_STAIRS)) {
+            // A table: its skirt to the aisle. Spruce stairs were the table before there was one of its own.
+            boolean ours = there.is(ModContent.STALL_TABLE.get()) || there.is(Blocks.SPRUCE_STAIRS);
+            if (put && (there.canBeReplaced() || there.is(Blocks.SPRUCE_STAIRS))) {
+                level.setBlock(at, ModContent.STALL_TABLE.get().defaultBlockState()
+                        .setValue(StallTableBlock.FACING, aisle), Block.UPDATE_ALL);
+            } else if (!put && ours) {
                 level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             }
         }
         if (put) BuildingSite.freeTrapped(level, s.box());
-        if (put && level.getBlockState(sign).isAir() && level.getBlockState(s.counter(stall, 1)).is(Blocks.SPRUCE_STAIRS)) {
+        if (put && level.getBlockState(sign).isAir() && level.getBlockState(s.counter(stall, 1)).is(ModContent.STALL_TABLE.get())) {
             level.setBlock(sign, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, aisle), Block.UPDATE_ALL);
         }
     }

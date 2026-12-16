@@ -217,6 +217,17 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (madrugada, Shell desde el portátil): canas y mesa del mercado, sin probar por Marc
+Conectadas dos de las texturas de Shell · Chat (`docs/ENTREGA_DISENO_VECINOS.md`).
+1. **Canas**: `client/ElderLayer` pinta `elder_overlay.png` sobre los aldeanos que el núcleo cuenta como ancianos (los últimos 40 días de unos 300). Encima de la ropa de cualquier oficio; los gorros quedan por encima. El servidor dice al jugador quién es anciano (`network/EldersPayload`, desde `Neighbours.refresh`, a menos de 128 bloques de la campana).
+2. **Mesa del mercado**: bloque nuevo `stall_table` (Mesa del mercado), con el faldón de rayas hacia el pasillo. Sustituye a las tres escaleras de abeto: las paradas ya montadas cambian las escaleras por mesas solas al cargar la aldea. Está en la pestaña de bloques funcionales y se puede poner a mano. No es bloque de trabajo: no da oficio.
+- Pruebas: 200 del núcleo y 32 de juego en verde. La de juego del mercado ahora comprueba la mesa y hacia dónde mira. Las canas no las cubre ninguna prueba (son solo dibujo).
+- **Sin conectar todavía**: vagabundo, nómada, mochila, cama de paja y cama portátil (no están programados).
+
+**Qué probar en el juego** (Marc):
+1. Un mercado con tiendas: las mesas con el faldón hacia el pasillo, el cartel delante de la del centro y el género encima. En un mundo de antes, las escaleras se cambian solas.
+2. Canas: hace falta un anciano. Lo rápido es una aldea vieja; si no, `/time add 24000` muchas veces cerca de una aldea. Mirar si algún gorro de oficio tapa las sienes (Shell · Chat avisó que puede pasar).
+
 ## Hecho el 16 dic (noche, Shell desde el portátil): el paso 2 entero, sin probar por Marc
 La vida del núcleo ya mueve a los aldeanos del juego (`world/Lives.java`). Cómo se ve lo decidió Marc el 16 dic (`DESIGN.md` 6, "Nacer, morir, irse y llegar en el juego").
 1. **La población ya no está congelada**: `Neighbours.peopleChange` (encendido; las pruebas de juego antiguas lo apagan en `freshVillage`).
@@ -227,7 +238,7 @@ La vida del núcleo ya mueve a los aldeanos del juego (`world/Lives.java`). Cóm
 6. **Gestor, banquero, alcalde, quiosquero y los trabajadores de las productoras no envejecen, ni se van, ni se mueren de hambre** (`VillageLife.setSteady`). Aceptado por Marc el 16 dic, de momento: sin ellos se paran las oficinas; cuando haya relevo (alguien que ocupe su puesto) se quita.
 7. **Papeles con el nombre**: lista para contratar, contratos de suministro (en pantalla, en el papel y en su tooltip), recibos de la libreta y lupa dicen "Alba Trigal, Granjero". Los contratos en papel de antes siguen con el oficio.
 8. Un niño muerto en el juego sale de las cuentas (`VillageLife.forgetChild`); los bebés del mod cuyos padres se fueron se van también.
-- **No hecho**: si una tienda de vecino quiebra, la parada no pierde el toldo (sigue en "Por hacer" de `DESIGN.md` 6). La herencia cambia el tendero en el núcleo y el cartel de la parada lo pone al día `Market.furnish`; no lo he visto en el juego. Las canas esperan la textura de Designer.
+- **No hecho**: si una tienda de vecino quiebra, la parada no pierde el toldo (sigue en "Por hacer" de `DESIGN.md` 6). La herencia cambia el tendero en el núcleo y el cartel de la parada lo pone al día `Market.furnish`; no lo he visto en el juego. Las canas: hechas el 17 dic, arriba.
 - Pruebas: 2 nuevas del núcleo (200 en total) y 1 de juego, `peopleAreBornLeaveAndDieInTheWorld` (32 en total), todas en verde en el portátil. La llegada andando no la cubre ninguna prueba.
 
 **Qué probar en el juego** (Marc):
@@ -247,7 +258,7 @@ La vida del núcleo ya mueve a los aldeanos del juego (`world/Lives.java`). Cóm
 - Las pruebas de juego nuevas van en su propia tanda (`batch`), en pacífico y con el suelo liso; si no, se estorban con las otras.
 - Construir encima de un aldeano lo asfixia: pasar siempre por `BuildingSite.freeTrapped`.
 
-**Texturas**: el único encargo vivo es `docs/PROMPT_DISENO_VECINOS.md` (17 archivos).
+**Texturas**: el encargo `docs/PROMPT_DISENO_VECINOS.md` está entregado (`docs/ENTREGA_DISENO_VECINOS.md`). Conectadas canas y mesa del mercado (17 dic); el resto espera a que se programe lo suyo.
 
 ## Siguiente paso
 **Nuevo rumbo (Marc, 16 dic)**: el mod pasará a llamarse **Ecosystem** y las aldeas tienen que funcionar sin el jugador. Sus ideas, los choques con lo ya hecho y un orden propuesto están en `DESIGN.md` 6. Marc ha cerrado las cuatro rondas de ideas y aprobado el orden de 8 pasos.
@@ -287,6 +298,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-17**: canas en los ancianos y mesa del mercado propia en las paradas (adiós a las escaleras). Shell (Claude Code, portátil).
 - **2026-12-16**: paso 2, segunda parte: los aldeanos del juego nacen, mueren en la cama, se van y llegan andando como decide el núcleo; crianza de Minecraft cortada en las aldeas vivas; papeles con el nombre. 2 pruebas del núcleo y 1 de juego nuevas. Shell (Claude Code, portátil).
 - **2026-12-16**: paso 2, primera parte: vecinos con nombre y tiendas en el mercado con dinero de verdad; arreglado el dependiente que cambiaba de oficio. 2 pruebas del núcleo y 2 de juego nuevas. Claude Code.
 - **2026-12-16**: paso 2 empezado, el **mercado** en el juego (`world/Market.java`): se monta solo, crece con la aldea y el puesto del jugador es una de sus paradas. Pendiente de que Marc lo pruebe. Faltan las tiendas de los vecinos. 1 prueba del núcleo y 1 de juego nuevas. Encargo de diseño en `docs/PROMPT_DISENO_VECINOS.md`. Claude Code.

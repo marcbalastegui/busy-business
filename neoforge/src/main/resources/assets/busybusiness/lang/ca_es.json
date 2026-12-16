@@ -5,6 +5,7 @@
   "block.busybusiness.storeroom": "Magatzem",
   "block.busybusiness.till": "Caixa",
   "block.busybusiness.price_board": "Pissarra de preus",
+  "block.busybusiness.stall_table": "Taula del mercat",
   "busybusiness.counter.placed": "Taulell col·locat. Obre'l per triar el sector de la botiga.",
   "busybusiness.counter.no_village": "No hi ha cap campana a %s blocs: sense poble no hi ha clients.",
   "busybusiness.counter.village": "Poble de la campana a %s: %s vilatans.",

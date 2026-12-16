@@ -5,6 +5,7 @@
   "block.busybusiness.storeroom": "Almacén",
   "block.busybusiness.till": "Caja",
   "block.busybusiness.price_board": "Pizarra de precios",
+  "block.busybusiness.stall_table": "Mesa del mercado",
   "busybusiness.counter.placed": "Mostrador colocado. Ábrelo para elegir el sector de la tienda.",
   "busybusiness.counter.no_village": "No hay ninguna campana a %s bloques: sin aldea no hay clientes.",
   "busybusiness.counter.village": "Aldea de la campana en %s: %s aldeanos.",

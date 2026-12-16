@@ -1161,7 +1161,9 @@ public final class ShopGameTests {
                         && !keeper.isCustomNameVisible(), "a name seen only up close");
                 helper.assertTrue(v.townHall.freeStalls() == 3, "it takes a stall: " + v.townHall.freeStalls());
                 BlockPos counter = v.market.counter(0, 1);
-                helper.assertTrue(level.getBlockState(counter).is(Blocks.SPRUCE_STAIRS), "with its counter");
+                helper.assertTrue(level.getBlockState(counter).is(ModContent.STALL_TABLE.get())
+                        && level.getBlockState(counter).getValue(io.github.marcbalastegui.busybusiness.block.StallTableBlock.FACING)
+                        == v.market.aisle(0), "with its table, the skirt to the aisle");
                 helper.assertTrue(keeper.blockPosition().equals(v.market.stall(0)), "the keeper goes there, now at "
                         + keeper.blockPosition().toShortString());
                 helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Neighbours.onCounter(store.id()) > 0, "goods in sight");

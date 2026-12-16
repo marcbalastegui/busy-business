@@ -154,6 +154,11 @@ public final class ModContent {
     public static final DeferredBlock<BoundaryStoneBlock> BOUNDARY_STONE = BLOCKS.register("boundary_stone",
             () -> new BoundaryStoneBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.STONE).noOcclusion()));
 
+    /** The table of a neighbour's stall in the market (DESIGN.md 6). */
+    public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.StallTableBlock> STALL_TABLE =
+            BLOCKS.register("stall_table", () -> new io.github.marcbalastegui.busybusiness.block.StallTableBlock(
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.SPRUCE_PLANKS)));
+
     /** The bankbook: given when the account is opened (DESIGN.md 4.5). */
     public static final DeferredItem<BankbookItem> BANKBOOK = ITEMS.register("bankbook",
             () -> new BankbookItem(new Item.Properties().stacksTo(1)));
@@ -199,6 +204,7 @@ public final class ModContent {
         ITEMS.registerSimpleBlockItem(STOREROOM);
         ITEMS.registerSimpleBlockItem(TILL);
         ITEMS.registerSimpleBlockItem(PRICE_BOARD);
+        ITEMS.registerSimpleBlockItem(STALL_TABLE);
     }
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StoreroomBlockEntity>> STOREROOM_ENTITY =
@@ -232,6 +238,7 @@ public final class ModContent {
             event.accept(STOREROOM);
             event.accept(TILL);
             event.accept(PRICE_BOARD);
+            event.accept(STALL_TABLE);
         }
     }
 }

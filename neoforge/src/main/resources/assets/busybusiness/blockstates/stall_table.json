@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "busybusiness:block/stall_table"
+    },
+    "facing=east": {
+      "model": "busybusiness:block/stall_table",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "busybusiness:block/stall_table",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "busybusiness:block/stall_table",
+      "y": 270
+    }
+  }
+}

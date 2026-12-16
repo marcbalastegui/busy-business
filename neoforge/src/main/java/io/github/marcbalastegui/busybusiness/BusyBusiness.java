@@ -35,6 +35,7 @@ public final class BusyBusiness {
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::screens);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::renderers);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::layers);
+            modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::addLayers);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierView::onRenderLevel);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::register);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::onTick);

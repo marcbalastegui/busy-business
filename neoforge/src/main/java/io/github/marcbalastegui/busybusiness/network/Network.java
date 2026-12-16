@@ -26,6 +26,7 @@ public final class Network {
         r.playToClient(BankbookPayload.TYPE, BankbookPayload.CODEC, (p, ctx) -> ClientScreens.bankbook(p));
         r.playToClient(ContractPayload.TYPE, ContractPayload.CODEC, (p, ctx) -> ClientScreens.contract(p));
         r.playToClient(LicencePayload.TYPE, LicencePayload.CODEC, (p, ctx) -> ClientScreens.licence(p));
+        r.playToClient(EldersPayload.TYPE, EldersPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.ElderLayer.show(p));
         r.playToClient(MagnifierPayload.TYPE, MagnifierPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.MagnifierView.show(p));
         r.playToClient(LinkPayload.TYPE, LinkPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.MagnifierView.link(p));
         r.playToClient(OverviewPayload.TYPE, OverviewPayload.CODEC, (p, ctx) -> ClientScreens.overview(p));
