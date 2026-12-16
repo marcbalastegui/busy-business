@@ -1,9 +1,9 @@
 """
 Builds the producers' buildings (DESIGN.md 5): indoor farm, bakery, quarry and forge, each with its work blocks and
-its workers inside. The design is Daemon's (docs/edificios/fuente/producers.py, the source of truth: change it there);
+its workers inside, and the kiosk with its peddler. The design is Daemon's (docs/edificios/fuente/producers.py, the source of truth: change it there);
 this script turns it into structure templates and fixes what the game needs and a drawing does not show.
 
-    python tools/producer_buildings.py       writes the four templates into the mod's resources (needs Pillow,
+    python tools/producer_buildings.py       writes the five templates into the mod's resources (needs Pillow,
                                              because the design source also draws)
 
 Same coordinates as office_building.py: x across the front, y up, z from the street (0) to the back.
@@ -20,7 +20,7 @@ import producers as design  # noqa: E402
 
 OUT = os.path.join(ROOT, "neoforge", "src", "main", "resources", "data", "busybusiness", "structure", "village")
 DATA_VERSION = 3955  # Minecraft 1.21.1
-STATIONS = ("farm_station", "bakery_station", "quarry_station", "forge_station")
+STATIONS = ("farm_station", "bakery_station", "quarry_station", "forge_station", "kiosk_desk")
 
 # Daemon's banner for each guild: base colour, then (colour, pattern) in order.
 BANNERS = {
@@ -67,6 +67,20 @@ def adjust(kind, b):
         # is level with the street, so the entrance is the block above the floor.
         del b.blocks[(5, 0, 0)]
         put(5, 1, 0, "jigsaw", orientation="north_up")
+    if kind == "kiosk":
+        # The drawing has no step up from the street, and what stands there hung in the air.
+        b.D = 6
+        for x in range(7):
+            if x in (0, 6):
+                put(x, 0, 0, "cobblestone")
+            elif x != 3:  # the middle one is the jigsaw's
+                put(x, 0, 0, "cobblestone_stairs", facing="south", half="bottom", shape="straight")
+        put(2, 2, 4, "spruce_slab", type="top")  # a shelf for the flower pot
+        for x in range(7):
+            for y in range(1, 5):
+                for z in range(6):
+                    b.blocks.setdefault((x, y, z), ("air", {}))
+        return
     # Nothing of the hill may stay inside the plot: up to 3 high it is cleared (the yard, the loading bay).
     for x in range(b.W):
         for z in range(1, 10):
@@ -121,7 +135,7 @@ def banner(patterns):
         nbt.compound(color=nbt.string(c), pattern=nbt.string("minecraft:" + p)) for c, p in patterns]))
 
 
-def worker(x, y, z, profession):
+def worker(x, y, z, profession, yaw=0.0):
     """A worker in its trade. The point of experience makes the trade stay (as in any villager who has traded):
     without it Minecraft takes it away before they reach their work block."""
     pos = nbt.list_(nbt.DOUBLE, [nbt.double(v) for v in (x + 0.5, float(y), z + 0.5)])
@@ -130,7 +144,7 @@ def worker(x, y, z, profession):
         VillagerData=nbt.compound(profession=nbt.string(profession), level=nbt.int_(1),
                                   type=nbt.string("minecraft:plains")),
         Xp=nbt.int_(1), Health=nbt.float_(20.0),
-        Rotation=nbt.list_(nbt.FLOAT, [nbt.float_(0.0), nbt.float_(0.0)]),
+        Rotation=nbt.list_(nbt.FLOAT, [nbt.float_(yaw), nbt.float_(0.0)]),
         Motion=nbt.list_(nbt.DOUBLE, [nbt.double(0.0)] * 3), OnGround=nbt.byte(1), Pos=pos)
     return nbt.compound(pos=pos, blockPos=nbt.list_(nbt.INT, [nbt.int_(x), nbt.int_(y), nbt.int_(z)]), nbt=data)
 
@@ -138,7 +152,7 @@ def worker(x, y, z, profession):
 def build(kind, b, profession):
     adjust(kind, b)
     down = -b.ymin  # a template starts at y = 0
-    colour, patterns = BANNERS[kind]
+    colour, patterns = BANNERS.get(kind, (None, None))
     palette, index, out = [], {}, []
     stations = 0
     for pos in sorted(b.blocks, key=lambda p: (p[1], p[2], p[0])):
@@ -173,12 +187,14 @@ def build(kind, b, profession):
         DataVersion=nbt.int_(DATA_VERSION),
         size=nbt.list_(nbt.INT, [nbt.int_(b.W), nbt.int_(b.H + down), nbt.int_(b.D)]),
         palette=nbt.list_(nbt.COMPOUND, palette), blocks=nbt.list_(nbt.COMPOUND, out),
-        entities=nbt.list_(nbt.COMPOUND, [worker(x, 1 + down, z, profession) for x, z in spots])), stations
+        entities=nbt.list_(nbt.COMPOUND, [worker(x, 1 + down, z, profession, 180.0 if kind == "kiosk" else 0.0)
+                                              for x, z in spots])), stations
 
 
 if __name__ == "__main__":
     for kind, make, trade in (("farm", design.farm, "farm_hand"), ("bakery", design.bakery, "baker"),
-                              ("quarry", design.quarry, "quarryman"), ("forge", design.forge, "foundry_hand")):
+                              ("quarry", design.quarry, "quarryman"), ("forge", design.forge, "foundry_hand"),
+                              ("kiosk", design.kiosk, "peddler")):
         template, n = build(kind, make(), "busybusiness:" + trade)
         nbt.save(os.path.join(OUT, kind + ".nbt"), template)
         print(kind, "written with", n, "workers")

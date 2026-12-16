@@ -217,7 +217,14 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
 ## Siguiente paso
-**Las productoras están enteras en código.** Toca que Marc pruebe los pasos 2, 3 y 4 en el juego. Después decide él: el quiosco y las lupas, o los tramposos (los dos ya tienen el diseño de Daemon).
+**Las productoras están enteras en código.** Toca que Marc pruebe los pasos 2, 3 y 4 en el juego.
+
+**El quiosco y las lupas** (empezado el 16 dic), en tres pasos:
+1. **Hecho en código, sin probar por Marc**: el quiosco en 1 de cada 3 aldeas nuevas (`world/Kiosk`, plantilla de `tools/producer_buildings.py`), su mesa, el oficio de quiosquero y la lupa a la venta por 5 esmeraldas. `/busybusiness kiosk` levanta uno en una aldea ya hecha. **La lupa todavía no enseña nada.** Visto en un mundo real con la semilla de Marc: 18 de 51 aldeas lo tienen.
+2. Pendiente: las fichas que se ven con la lupa (aldeano, mostrador, almacén, productor, carretero) y la línea verde.
+3. Pendiente: el resumen de la aldea con una tecla y el modo seguir.
+
+La lupa exclusiva espera al día de mercado, que no existe. Los tramposos esperan a que Marc decida su mecánica.
 
 Orden de Marc (14 dic): **libro guía (hecho) → lo visual de la fase 1 (hecho el 14 y 15 dic: clientes que hacen cola y compran, carretero con mula) → la aldea viva** (por detallar con Marc antes de programar).
 Nuevo (Marc, 15 dic): **las productoras** van después de los arreglos, y la **lupa del analista** (normal y exclusiva, del quiosco) está aprobada (`DESIGN.md` 5). La fiabilidad de los productores solo la enseña la lupa exclusiva.
@@ -239,6 +246,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-16**: primer paso del quiosco (edificio, quiosquero, lupa a la venta) y pruebas de juego sin restos de jugadores de otras pruebas. Claude Code.
 - **2026-12-16**: el ayuntamiento funda productoras cuando la aldea crece y su carro de dos mulas; 1 prueba del núcleo y 2 de juego nuevas (178 y 25). Claude Code.
 - **2026-12-16**: libreta de contactos de la gestoría y contratos con productoras; 2 pruebas del núcleo y 1 de juego nuevas (177 y 23 en total). Claude Code.
 - **2026-12-16**: arreglo: las aldeas grandes reservan parcela a su productora (antes 27 de 199 aldeas, ahora 46). Claude Code.

@@ -90,6 +90,20 @@ public final class ModContent {
                     poi -> poi.is(TOWN_HALL_DESK_POI.getKey()), ImmutableSet.of(), ImmutableSet.of(),
                     SoundEvents.VILLAGER_WORK_CARTOGRAPHER));
 
+    /** The kiosk's desk (DESIGN.md 5): the old peddler who has a bit of everything sells the magnifier there. */
+    public static final DeferredBlock<WorkDeskBlock> KIOSK_DESK = BLOCKS.register("kiosk_desk",
+            () -> new WorkDeskBlock("busybusiness.kiosk_desk.talk", BlockBehaviour.Properties.ofFullCopy(Blocks.SPRUCE_PLANKS)));
+
+    public static final DeferredHolder<PoiType, PoiType> KIOSK_DESK_POI = POI_TYPES.register("kiosk_desk",
+            () -> new PoiType(ImmutableSet.copyOf(KIOSK_DESK.get().getStateDefinition().getPossibleStates()), 1, 1));
+
+    public static final DeferredHolder<VillagerProfession, VillagerProfession> PEDDLER =
+            stationTrade("peddler", KIOSK_DESK_POI, SoundEvents.VILLAGER_WORK_CARTOGRAPHER);
+
+    /** The analyst's magnifier (DESIGN.md 5), from the kiosk. */
+    public static final DeferredItem<Item> MAGNIFIER =
+            ITEMS.registerSimpleItem("magnifier", new Item.Properties().stacksTo(1));
+
     // The producers' work blocks and trades (DESIGN.md 5). Their workers come with the buildings, with the trade for
     // good; a jobless villager takes a free one, as with any work block.
 
@@ -175,6 +189,7 @@ public final class ModContent {
         ITEMS.registerSimpleBlockItem(AGENCY_DESK);
         ITEMS.registerSimpleBlockItem(BANK_DESK);
         ITEMS.registerSimpleBlockItem(TOWN_HALL_DESK);
+        ITEMS.registerSimpleBlockItem(KIOSK_DESK);
         ITEMS.registerSimpleBlockItem(FARM_STATION);
         ITEMS.registerSimpleBlockItem(BAKERY_STATION);
         ITEMS.registerSimpleBlockItem(QUARRY_STATION);
@@ -202,10 +217,12 @@ public final class ModContent {
     }
 
     private static void addToCreativeTab(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) event.accept(MAGNIFIER);
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(AGENCY_DESK);
             event.accept(BANK_DESK);
             event.accept(TOWN_HALL_DESK);
+            event.accept(KIOSK_DESK);
             event.accept(FARM_STATION);
             event.accept(BAKERY_STATION);
             event.accept(QUARRY_STATION);

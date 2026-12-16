@@ -93,6 +93,8 @@ public final class DefaultCatalog {
         // The mod's own trade: the agency clerk (DESIGN.md 3). Earns like a jobless villager; the commissions
         // of the papers come on top (provisional).
         c.addProfession(new Profession("busybusiness:clerk", Money.emeralds(0.6), List.of(eat)));
+        // The old man of the kiosk (DESIGN.md 5), the same. What players pay him stays outside the economy.
+        c.addProfession(new Profession("busybusiness:peddler", Money.emeralds(0.6), List.of(eat)));
         c.addProfession(new Profession("minecraft:nitwit", Money.emeralds(0.6), List.of(eat)));
         // Villagers without a trade yet (vanilla "none"): odd jobs, like the nitwit. Both can be hired.
         c.addProfession(new Profession("minecraft:none", Money.emeralds(0.6), List.of(eat)));

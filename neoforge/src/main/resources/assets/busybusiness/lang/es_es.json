@@ -807,5 +807,11 @@
   "busybusiness.supply.deliver_to": "Para: %s",
   "busybusiness.producer.founded": "La aldea crece: el ayuntamiento ha fundado %s, en %s, %s.",
   "commands.busybusiness.found.yes": "Productora fundada en %s.",
-  "commands.busybusiness.found.no": "No se ha podido: ese tipo no existe, la aldea ya tiene una o no hay sitio libre cerca de la campana."
+  "commands.busybusiness.found.no": "No se ha podido: ese tipo no existe, la aldea ya tiene una o no hay sitio libre cerca de la campana.",
+  "block.busybusiness.kiosk_desk": "Mesa del quiosco",
+  "entity.minecraft.villager.busybusiness.peddler": "Quiosquero",
+  "busybusiness.kiosk_desk.talk": "Habla con el viejo que lleva el quiosco.",
+  "item.busybusiness.magnifier": "Lupa",
+  "commands.busybusiness.kiosk.yes": "Quiosco levantado en %s.",
+  "commands.busybusiness.kiosk.no": "No hay sitio libre para un quiosco cerca de la campana."
 }

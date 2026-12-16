@@ -37,12 +37,29 @@ public final class DebugCommands {
                 .then(Commands.literal("simulate").executes(ctx -> simulate(ctx.getSource())))
                 .then(Commands.literal("day").executes(ctx -> day(ctx.getSource())))
                 .then(Commands.literal("village").executes(ctx -> village(ctx.getSource())))
+                .then(Commands.literal("kiosk").executes(ctx -> kiosk(ctx.getSource())))
                 .then(Commands.literal("found").then(Commands.argument("type",
                                 com.mojang.brigadier.arguments.StringArgumentType.word())
                         .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
                                 BusyBusiness.CATALOG.producerTypes().stream().map(t -> t.id()), b))
                         .executes(ctx -> found(ctx.getSource(),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "type"))))));
+    }
+
+    /** Puts up a kiosk now in the nearest village with a company: otherwise only new villages have one. */
+    private static int kiosk(CommandSourceStack source) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        var at = io.github.marcbalastegui.busybusiness.world.Kiosk.buildNow(source.getLevel(), village.get());
+        if (at.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.kiosk.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.kiosk.yes", at.get().toShortString()), true);
+        return 1;
     }
 
     /** Founds a producer now in the nearest village with a company, however small it is. */

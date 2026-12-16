@@ -807,5 +807,11 @@
   "busybusiness.supply.deliver_to": "To: %s",
   "busybusiness.producer.founded": "The village grows: the town hall has founded %s, at %s, %s.",
   "commands.busybusiness.found.yes": "Producer founded at %s.",
-  "commands.busybusiness.found.no": "Not possible: no such type, the village has one already or there is no free ground near the bell."
+  "commands.busybusiness.found.no": "Not possible: no such type, the village has one already or there is no free ground near the bell.",
+  "block.busybusiness.kiosk_desk": "Kiosk Desk",
+  "entity.minecraft.villager.busybusiness.peddler": "Peddler",
+  "busybusiness.kiosk_desk.talk": "Talk to the old man who runs the kiosk.",
+  "item.busybusiness.magnifier": "Magnifier",
+  "commands.busybusiness.kiosk.yes": "Kiosk put up at %s.",
+  "commands.busybusiness.kiosk.no": "There is no free ground for a kiosk near the bell."
 }

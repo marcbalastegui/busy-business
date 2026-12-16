@@ -293,6 +293,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
     - **Aldeanos morosos**: cazado, no se le fía.
     - *Por detallar*: cómo se ve un robo, cómo se "caza" (clic con la lupa, pillar en el acto...) y qué pasa en la aldea.
   - *Ojo*: el **día de mercado** semanal está en las ideas de la fase 3 y aún no existe; la lupa exclusiva lo necesita.
+  - *Propuestas de Claude del 16 dic, ya programadas y sin confirmar por Marc*: 1 de cada 3 aldeas nuevas intenta tener quiosco; se compra con la ventana de intercambio de Minecraft, siempre a 5 esmeraldas y sin agotarse; lo que se paga al viejo sale de la economía de la aldea; la mesa del quiosco no tiene receta, y las aldeas ya generadas no ganan quiosco.
 - **Las productoras** (decidido por Marc el 15 dic, con propuestas de Claude aceptadas): edificios de la aldea con aldeanos trabajadores que producen mucho, por ejemplo grandes granjas interiores. Se les puede contratar como proveedor; en la gestoría es caro, pero con más cantidad, mejores contratos y más estabilidad.
   1. **Contrato por volumen con descuento**: cuanto más compras, más barata la unidad, con una compra mínima semanal que se paga aunque no se llegue.
   2. **Muy fiables, pero con averías visibles** (plaga, incendio en el horno) que avisan días antes.

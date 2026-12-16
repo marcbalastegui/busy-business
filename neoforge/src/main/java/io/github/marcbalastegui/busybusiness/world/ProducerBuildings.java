@@ -171,7 +171,7 @@ public final class ProducerBuildings {
         return types.stream().map(ELEMENTS::get).toList();
     }
 
-    private static boolean hasOffice(List<?> pieces) {
+    static boolean hasOffice(List<?> pieces) {
         return pieces.stream().anyMatch(p -> p instanceof PoolElementStructurePiece piece
                 && OfficeBuilding.isOffice(piece.getElement()));
     }
@@ -324,7 +324,7 @@ public final class ProducerBuildings {
     }
 
     /** Land where the town hall does not build: the village's own pieces, companies' land and marked land. */
-    private static List<BoundingBox> taken(ServerLevel level, ShopWorld.VillageEntry v) {
+    static List<BoundingBox> taken(ServerLevel level, ShopWorld.VillageEntry v) {
         List<BoundingBox> taken = new ArrayList<>();
         for (PoolElementStructurePiece p : piecesOf(level, v.bell)) {
             taken.add(typeOf(p.getElement()) == null ? p.getBoundingBox() : p.getBoundingBox().inflatedBy(APART));

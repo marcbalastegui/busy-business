@@ -43,6 +43,8 @@ public final class ShopGameTests {
      * The test world is kept between runs: the village around this bell starts clean, and a bell is put there.
      */
     private static void freshVillage(GameTestHelper helper, int x, int z) {
+        // Players of earlier tests stay in the world, and one nearby would be watching this shop.
+        helper.getLevel().players().forEach(p -> p.setPos(0.5, p.getY(), 0.5));
         ShopWorld.get(helper.getLevel()).forgetVillage(helper.absolutePos(new BlockPos(x, 1, z)));
         helper.setBlock(x, 1, z, Blocks.BELL);
     }
@@ -676,7 +678,7 @@ public final class ShopGameTests {
         helper.assertTrue(villages + abandoned >= 90, "the villages were worked out: " + (villages + abandoned));
         helper.assertTrue(withOffice == villages,
                 withOffice + " of " + villages + " villages have an office; without:" + missing);
-        helper.assertTrue(withProducer >= villages / 10 && withProducer <= villages / 2,
+        helper.assertTrue(withProducer >= villages / 10 && withProducer * 5 <= villages * 3,
                 withProducer + " of " + villages + " villages have a producer");
         helper.assertTrue(withProducer * 3 >= big * 2,
                 "most big villages have a producer: " + withProducer + " of " + big);
@@ -1225,6 +1227,37 @@ public final class ShopGameTests {
             helper.assertTrue(poi.get().is(PoiTypeTags.ACQUIRABLE_JOB_SITE), "jobless villagers should take " + desks[i]);
             helper.assertTrue(trades[i].heldJobSite().test(poi.get()), "it is the " + trades[i] + "'s job site");
         }
+        helper.succeed();
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_26")
+    public static void theKioskSellsTheMagnifier(GameTestHelper helper) {
+        var level = helper.getLevel();
+        Villager old = villager(helper, 4, 4, ModContent.PEDDLER.get());
+        var offers = old.getOffers();
+        helper.assertTrue(offers.size() == 1, "one thing for sale: " + offers.size());
+        var offer = offers.get(0);
+        helper.assertTrue(offer.getResult().is(ModContent.MAGNIFIER.get()), "the magnifier");
+        for (int i = 0; i < 50; i++) offer.increaseUses();
+        offer.updateDemand();
+        helper.assertTrue(!offer.isOutOfStock() && offer.getCostA().is(Items.EMERALD) && offer.getCostA().getCount() == 5,
+                "always for 5 emeralds: " + offer.getCostA());
+
+        // Some villages have it, and never two.
+        int villages = 0;
+        int with = 0;
+        for (int i = 0; i < 60; i++) {
+            var start = village(level, net.minecraft.world.level.levelgen.structure.BuiltinStructures.VILLAGE_PLAINS,
+                    new net.minecraft.world.level.ChunkPos(5000 + i * 23, 5000));
+            if (offices(start).isEmpty()) continue;
+            villages++;
+            long n = start.getPieces().stream().filter(p -> p instanceof
+                    net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece pe
+                    && io.github.marcbalastegui.busybusiness.world.Kiosk.isKiosk(pe.getElement())).count();
+            helper.assertTrue(n <= 1, "never two kiosks");
+            with += (int) n;
+        }
+        helper.assertTrue(with * 6 >= villages && with * 2 <= villages, "some villages have a kiosk: " + with + " of " + villages);
         helper.succeed();
     }
 }

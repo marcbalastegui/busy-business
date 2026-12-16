@@ -807,5 +807,11 @@
   "busybusiness.supply.deliver_to": "Per a: %s",
   "busybusiness.producer.founded": "El poble creix: l'ajuntament ha fundat %s, a %s, %s.",
   "commands.busybusiness.found.yes": "Productora fundada a %s.",
-  "commands.busybusiness.found.no": "No s'ha pogut: aquest tipus no existeix, el poble ja en té una o no hi ha lloc lliure a prop de la campana."
+  "commands.busybusiness.found.no": "No s'ha pogut: aquest tipus no existeix, el poble ja en té una o no hi ha lloc lliure a prop de la campana.",
+  "block.busybusiness.kiosk_desk": "Taula del quiosc",
+  "entity.minecraft.villager.busybusiness.peddler": "Quiosquer",
+  "busybusiness.kiosk_desk.talk": "Parla amb el vell que porta el quiosc.",
+  "item.busybusiness.magnifier": "Lupa",
+  "commands.busybusiness.kiosk.yes": "Quiosc aixecat a %s.",
+  "commands.busybusiness.kiosk.no": "No hi ha lloc lliure per a un quiosc a prop de la campana."
 }

@@ -1,6 +1,7 @@
 package io.github.marcbalastegui.busybusiness.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import io.github.marcbalastegui.busybusiness.world.Kiosk;
 import io.github.marcbalastegui.busybusiness.world.OfficeBuilding;
 import io.github.marcbalastegui.busybusiness.world.ProducerBuildings;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
@@ -16,7 +17,8 @@ import java.util.List;
 /**
  * One village office per village (DESIGN.md 4.11). When a village picks what goes on a house plot, the office is
  * tried first until it has been placed (so it stands near the square), and after that it is never offered again.
- * In a big village, the producers' buildings are tried next (DESIGN.md 5, {@link StructureMixin}).
+ * In a big village, the producers' buildings are tried next (DESIGN.md 5, {@link StructureMixin}), and then, in some
+ * villages, the kiosk.
  */
 @Mixin(targets = "net.minecraft.world.level.levelgen.structure.pools.JigsawPlacement$Placer")
 public abstract class JigsawPlacerMixin {
@@ -33,6 +35,7 @@ public abstract class JigsawPlacerMixin {
         List<StructurePoolElement> out = new ArrayList<>(shuffled.size());
         if (!placed) out.add(OfficeBuilding.ELEMENT);
         out.addAll(ProducerBuildings.toTry(pieces));
+        out.addAll(Kiosk.toTry(pieces));
         for (StructurePoolElement e : shuffled) {
             if (!OfficeBuilding.isOffice(e)) out.add(e);
         }
