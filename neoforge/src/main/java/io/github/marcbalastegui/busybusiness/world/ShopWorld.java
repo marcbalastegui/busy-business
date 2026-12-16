@@ -77,6 +77,10 @@ public final class ShopWorld extends SavedData {
         public Market.Site market;
         /** Its people with their names, and the stores they keep (DESIGN.md 6); null until a player first arrives. */
         public io.github.marcbalastegui.busybusiness.core.life.VillageLife life;
+        /** What the core decided about people that is still to be done to the villagers ({@link Lives}). */
+        public final Map<UUID, Lives.Move> moves = new java.util.LinkedHashMap<>();
+        /** Those the offices cannot do without: they do not age, leave or die yet ({@link Lives#noteSteady}). */
+        public final java.util.Set<UUID> steady = new java.util.HashSet<>();
         /** The day its place was last looked for (not saved). */
         long marketTried = -1;
         /** The village's employees (DESIGN.md 4.10). */
@@ -245,6 +249,12 @@ public final class ShopWorld extends SavedData {
                 t.put("market", m);
             }
             if (v.life != null) Nbt.putText(t, "life", Nbt.json(v.life.snapshot()));
+            if (!v.moves.isEmpty()) t.put("moves", Lives.save(v.moves));
+            if (!v.steady.isEmpty()) {
+                ListTag steady = new ListTag();
+                v.steady.forEach(id -> steady.add(net.minecraft.nbt.NbtUtils.createUUID(id)));
+                t.put("steady", steady);
+            }
             Nbt.putText(t, "supply", Nbt.json(v.suppliers.snapshot()));
             Nbt.putText(t, "staff", Nbt.json(v.staff.snapshot()));
             if (v.agency != null) {
@@ -361,6 +371,8 @@ public final class ShopWorld extends SavedData {
                 v.life = Neighbours.newLife(v, life.culture());
                 v.life.restore(life);
             }
+            if (t.contains("moves")) Lives.load(t.getCompound("moves"), v.moves);
+            for (Tag id : t.getList("steady", Tag.TAG_INT_ARRAY)) v.steady.add(net.minecraft.nbt.NbtUtils.loadUUID(id));
             if (t.contains("supply")) savedSupply.put(bell, Nbt.getText(t, "supply"));
             if (t.contains("staff")) savedStaff.put(bell, Nbt.getText(t, "staff"));
             if (t.hasUUID("clerk")) v.clerk = t.getUUID("clerk");

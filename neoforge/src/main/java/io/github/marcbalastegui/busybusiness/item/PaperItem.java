@@ -51,8 +51,7 @@ public class PaperItem extends Item {
             var good = net.minecraft.resources.ResourceLocation.tryParse(tag.getString("good"));
             Component name = good == null ? Component.literal(tag.getString("good"))
                     : net.minecraft.core.registries.BuiltInRegistries.ITEM.get(good).getDescription();
-            Component trade = tag.getString("trade").isEmpty() ? Component.translatable("busybusiness.supply.gone")
-                    : Component.translatable(tag.getString("trade"));
+            Component trade = io.github.marcbalastegui.busybusiness.world.SupplyService.onPaper(tag);
             boolean weekly = tag.contains("weekly"); // with a producer company
             tooltip.add(Component.translatable(weekly ? "busybusiness.contract.terms_week" : "busybusiness.contract.terms",
                     tag.getString(weekly ? "weekly" : "units"), name, trade));

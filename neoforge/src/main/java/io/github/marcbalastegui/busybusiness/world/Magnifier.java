@@ -360,7 +360,7 @@ public final class Magnifier {
                 v.suppliers.contracts().stream()
                         .filter(c -> c.isRunning() && c.shop() == s.shop && s.onCart.containsKey(c.goodId()))
                         .map(SupplyContract::producer).distinct()
-                        .forEach(p -> rows.add(row("customers", SupplyService.trade(v, p))));
+                        .forEach(p -> rows.add(row("customers", SupplyService.named(v, p))));
             }
         }
         return new Card(e.getId(), BlockPos.ZERO, Component.translatable("busybusiness.carter.name"), rows);

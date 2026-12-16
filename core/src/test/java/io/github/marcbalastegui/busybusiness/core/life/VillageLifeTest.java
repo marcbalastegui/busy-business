@@ -197,6 +197,38 @@ class VillageLifeTest {
     }
 
     @Test
+    void thoseWhoKeepTheOfficesNeitherAgeNorLeaveNorDie() {
+        village(12);
+        UUID clerk = village.villagers().get(0).id();
+        life.setSteady(clerk::equals);
+        live(5, false);
+        famine();
+        live(60, true);
+        assertTrue(count(LifeEvent.Kind.DIED) > 0);
+        assertTrue(village.villager(clerk).isPresent());
+        assertTrue(events.stream().noneMatch(e -> clerk.equals(e.who()) && (e.kind() == LifeEvent.Kind.LEFT
+                || e.kind() == LifeEvent.Kind.DIED || e.kind() == LifeEvent.Kind.DIED_OF_OLD_AGE)));
+        int age = life.person(clerk).orElseThrow().age();
+        life.setHarvest(1);
+        life.setRoads(1);
+        live(400, true);
+        assertEquals(age, life.person(clerk).orElseThrow().age());
+    }
+
+    @Test
+    void aChildLostInTheWorldIsLetGoOf() {
+        village(12);
+        for (int i = 0; i < 300 && life.children() == 0; i++) live(1, false);
+        Person child = life.people().stream().filter(Person::isChild).findFirst().orElseThrow();
+        assertTrue(child.childDaysLeft() > 0);
+        life.forgetChild(child.id());
+        assertTrue(life.person(child.id()).isEmpty());
+        UUID adult = village.villagers().get(0).id();
+        life.forgetChild(adult); // only children: a grown-up goes with the count
+        assertTrue(life.person(adult).isPresent());
+    }
+
+    @Test
     void noChildWithoutASpareBed() {
         village(12);
         life.setBeds(12);

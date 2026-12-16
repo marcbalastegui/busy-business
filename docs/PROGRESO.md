@@ -38,11 +38,12 @@
 - Simulador: `.\gradlew.bat :core:simulate`
 - Compilar el mod: `.\gradlew.bat :neoforge:build` (el jar sale en `neoforge/build/libs/`)
 - Abrir el juego de desarrollo: `.\gradlew.bat :neoforge:runClient`
-- Pruebas de juego sin abrir ventana: `.\gradlew.bat :neoforge:runGameTestServer`. Monta un mundo con campana, aldeanos, oficinas y tiendas y pasa días. Debe acabar con `All 22 required tests passed :)`. Si una falla, la de la panadería o la de la cola pueden fallar también (estorban los aldeanos que deja la otra): arregla primero la otra.
+- Pruebas de juego sin abrir ventana: `.\gradlew.bat :neoforge:runGameTestServer`. Monta un mundo con campana, aldeanos, oficinas y tiendas y pasa días. Debe acabar con `All 32 required tests passed :)`. Si una falla, la de la panadería o la de la cola pueden fallar también (estorban los aldeanos que deja la otra): arregla primero la otra.
 - Vista previa de las pantallas: `.\gradlew.bat :neoforge:runGuiPreview` (288 capturas en `neoforge/run-preview/screenshots/`).
 
 ## Entorno (comprobado el 11 dic)
 - JDK 21 (Temurin 21.0.13.1) descomprimido en `D:\Marc Data\02 Programas\JDK\...\jdk-21.0.13.1+2`, en el `PATH` y en `JAVA_HOME` (variable de usuario). Gradle 8.14.3 por el wrapper.
+- **Portátil** (comprobado el 15 dic): JDK 21 (Temurin 21.0.13.1) instalado con `winget` en `C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot`, con `JAVA_HOME` de sistema. Repo en `C:\Users\Propietario\Proyectos\busy-business`. Desde la sesión de Claude Code, Gradle falla con "Unable to establish loopback connection"; en la terminal del panel funciona.
 - Si una terminal no ve `JAVA_HOME`, es que se abrió antes de configurarlo: ciérrala y abre otra.
 
 ## Lo que ha encontrado el simulador
@@ -216,19 +217,31 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
-## Relevo (16 dic, noche): empieza por aquí
-Lo deja Daemon Code para quien siga (Shell o Daemon). Antes de nada, `git status`: si salen `Neighbours.java` y `StoreTrade.java` sin subir, el trabajo de los vecinos **aún no tiene commit** y solo está en el PC de Marc.
+## Hecho el 16 dic (noche, Shell desde el portátil): el paso 2 entero, sin probar por Marc
+La vida del núcleo ya mueve a los aldeanos del juego (`world/Lives.java`). Cómo se ve lo decidió Marc el 16 dic (`DESIGN.md` 6, "Nacer, morir, irse y llegar en el juego").
+1. **La población ya no está congelada**: `Neighbours.peopleChange` (encendido; las pruebas de juego antiguas lo apagan en `freshVillage`).
+2. **Nacimientos**: el núcleo decide y `Lives` crea el bebé junto a uno de sus padres, con el UUID de la persona del núcleo, su nombre y apellido, y tan pequeño como los días que le quedan (cada amanecer se le ajusta la edad; Minecraft lo hace crecer un día por día). **La crianza de Minecraft está cortada** en las aldeas vivas: un bebé que no sea del núcleo no entra en el mundo (`Lives.onEntityJoin`). Ojo: también corta los bebés de huevo de aldeano dentro de una aldea viva.
+3. **Muertes**: al amanecer, humo donde estaba y la campana suena; se quita del mundo devolviendo cama y bloque de trabajo. **Marchas**: anda hacia fuera de la aldea y desaparece a 72 bloques de la campana (o a los 150 s si se atasca). **Llegadas** (pareja de fuera): aparece a 48 bloques y anda hasta la campana. Si la aldea no está cargada, pasa al cargarla: el que se fue no vuelve a entrar en el mundo. Lo pendiente se guarda con el mundo (`VillageEntry.moves`).
+4. **El jugador cerca** (a 64 bloques de la campana) cuenta solo para el día que se vive ahora; los días perdidos se viven sin él, así que nadie se muere de viejo ni de hambre mientras no está.
+5. **Al que se hace granjero** (cuando faltan manos en el campo) se le pone el oficio en el juego, con 1 de experiencia para que Minecraft no se lo quite.
+6. **Gestor, banquero, alcalde, quiosquero y los trabajadores de las productoras no envejecen, ni se van, ni se mueren de hambre** (`VillageLife.setSteady`). Aceptado por Marc el 16 dic, de momento: sin ellos se paran las oficinas; cuando haya relevo (alguien que ocupe su puesto) se quita.
+7. **Papeles con el nombre**: lista para contratar, contratos de suministro (en pantalla, en el papel y en su tooltip), recibos de la libreta y lupa dicen "Alba Trigal, Granjero". Los contratos en papel de antes siguen con el oficio.
+8. Un niño muerto en el juego sale de las cuentas (`VillageLife.forgetChild`); los bebés del mod cuyos padres se fueron se van también.
+- **No hecho**: si una tienda de vecino quiebra, la parada no pierde el toldo (sigue en "Por hacer" de `DESIGN.md` 6). La herencia cambia el tendero en el núcleo y el cartel de la parada lo pone al día `Market.furnish`; no lo he visto en el juego. Las canas esperan la textura de Designer.
+- Pruebas: 2 nuevas del núcleo (200 en total) y 1 de juego, `peopleAreBornLeaveAndDieInTheWorld` (32 en total), todas en verde en el portátil. La llegada andando no la cubre ninguna prueba.
 
-**Lo que toca: segunda parte del paso 2**, que la vida del núcleo mueva a los aldeanos del juego.
-1. En el juego la población está congelada con `VillageLife.setPeopleChange(false)`. Encenderlo es lo último, cuando funcione lo demás.
-2. Nacimientos: el núcleo decide y el juego crea el bebé, con nombre y apellido. Hay que impedir que Minecraft críe aldeanos por su cuenta, o habrá dos cuentas distintas. Hoy los bebés no tienen nombre.
-3. Muertes, marchas y vejez: lo que decida el núcleo tiene que pasarle al aldeano de verdad. Regla de Marc: **lejos del jugador no muere nadie**. Al revés ya funciona: si muere en el juego, sale de las cuentas (`Neighbours.onDeath`).
-4. Herencia y quiebra: cambiar el tendero y el cartel de la parada; si quiebra, la parada pierde el toldo.
-5. Los papeles (lista para contratar y contratos) enseñan todavía el oficio y no el nombre.
+**Qué probar en el juego** (Marc):
+1. Un mundo nuevo, acércate a una aldea y quédate cerca unos días (o `/time add 24000` varias veces). Con camas libres y comida acaban naciendo bebés con nombre al mirarlos de cerca.
+2. Dale pan a dos aldeanos de una aldea viva: no deberían criar.
+3. `/kill` a un bebé del mod: el `/busybusiness neighbours` del día siguiente no lo cuenta.
+4. Si ves que alguien se va (hambre), debería andar hacia fuera y desaparecer lejos.
+5. En la gestoría, "Personal" y "Proveedores": nombres en vez de solo el oficio.
 
-**Dónde está cada cosa** (`neoforge/.../world/`): `Neighbours` (nombres, tenderos, horario, género a la vista), `StoreTrade` (la venta con la pantalla de intercambio), `Market` (paradas y mostrador), `ShopService` (el día de la aldea), `StaffService` (empleados). En el núcleo, `core/life`.
+**Dónde está cada cosa** (`neoforge/.../world/`): `Lives` (nacer, morir, irse, llegar), `Neighbours` (nombres, tenderos, horario, género a la vista), `StoreTrade` (la venta con la pantalla de intercambio), `Market` (paradas y mostrador), `ShopService` (el día de la aldea), `StaffService` (empleados). En el núcleo, `core/life`.
 
 **Trampas ya pisadas**:
+- No quitar a nadie del mundo desde dentro del recorrido de `Lives.WALKS` (se colgaba el servidor con `ConcurrentModificationException`).
+- `finalizeSpawn` sin datos de grupo puede hacer bebé a un aldeano adulto por azar: pasar `AgeableMobGroupData(false)`.
 - Un bloque de trabajo (barril, telar...) cerca de un aldeano sin oficio le da oficio. No usarlos de decoración en las paradas.
 - Al quitarle el oficio a un aldeano hay que rehacerle también el "cerebro" (`refreshBrain`), o sigue buscando trabajo.
 - Las pruebas de juego nuevas van en su propia tanda (`batch`), en pacífico y con el suelo liso; si no, se estorban con las otras.
@@ -242,7 +255,8 @@ Lo deja Daemon Code para quien siga (Shell o Daemon). Antes de nada, `git status
 2. **En el juego, primera parte (16 dic, sin probar por Marc)**: el mercado con paradas (`world/Market`), nombres de todos los aldeanos y tenderos en sus paradas con el género a la vista y venta con esmeraldas (`world/Neighbours`, `world/StoreTrade`). Detalle en `DESIGN.md` 6, "Los vecinos ya en el juego". `/busybusiness neighbours` lista las tiendas. 31 pruebas de juego. Vistas en aldeas reales de llanura, desierto, sabana y nieve (en la taiga no cabe el mercado y el tendero vende donde está).
    - **Arreglado: el dependiente cambiaba de oficio** sin parar si tenía un bloque de trabajo al lado. Al contratarlo se le quitaba el oficio, pero seguía buscando trabajo y reservaba el bloque. Ahora deja de buscar mientras trabaja y, al despedirlo, vuelve a buscar. Prueba de juego `anAssistantDoesNotTakeTheJobNextToThem`.
    - **Visto en la aldea nevada, sin aclarar**: un aldeano aparece ya metido en un bloque de nieve antes de que se monte nada y se asfixia. No es el mercado; puede ser de Minecraft o de otro edificio del mod.
-3. **Siguiente, segunda parte**: que los aldeanos del juego nazcan, envejezcan, mueran, hereden y se vayan, y los bebés con nombre.
+3. **Hecha la segunda parte (16 dic, noche, sin probar por Marc)**: nacen, envejecen, mueren, heredan y se van en el juego. Detalle arriba, "Hecho el 16 dic (noche, Shell...)".
+4. **Siguiente: paso 3, el jugador como vecino** (opinión y fama, encargos para un tendero, rumores, lo que abre cada nivel). Antes de programar hay que concretarlo con Marc.
 
 **Las productoras están enteras en código.** Toca que Marc pruebe los pasos 2, 3 y 4 en el juego.
 
@@ -273,6 +287,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-16**: paso 2, segunda parte: los aldeanos del juego nacen, mueren en la cama, se van y llegan andando como decide el núcleo; crianza de Minecraft cortada en las aldeas vivas; papeles con el nombre. 2 pruebas del núcleo y 1 de juego nuevas. Shell (Claude Code, portátil).
 - **2026-12-16**: paso 2, primera parte: vecinos con nombre y tiendas en el mercado con dinero de verdad; arreglado el dependiente que cambiaba de oficio. 2 pruebas del núcleo y 2 de juego nuevas. Claude Code.
 - **2026-12-16**: paso 2 empezado, el **mercado** en el juego (`world/Market.java`): se monta solo, crece con la aldea y el puesto del jugador es una de sus paradas. Pendiente de que Marc lo pruebe. Faltan las tiendas de los vecinos. 1 prueba del núcleo y 1 de juego nuevas. Encargo de diseño en `docs/PROMPT_DISENO_VECINOS.md`. Claude Code.
 - **2026-12-16**: nuevo rumbo (Ecosystem) decidido con Marc en cuatro rondas, y paso 1 en el núcleo: tiendas de vecinos, hambre por escalones, emigración, familias, nombres y herencia. Claude Code.

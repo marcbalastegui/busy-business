@@ -48,13 +48,15 @@ import java.util.UUID;
  * The village that lives on its own, seen in the game (DESIGN.md 6): every villager has a name, shown when looked at
  * up close, and those who keep a store spend the day behind a stall of the market, with their goods on the counter.
  * Villagers and players buy there for real. What happens is decided by the core's {@link VillageLife}; here it is only
- * shown. Births, deaths and people leaving are still off ({@link VillageLife#setPeopleChange}).
+ * shown. Births, deaths and people leaving are done to the villagers by {@link Lives}.
  */
 public final class Neighbours {
     private Neighbours() {}
 
     /** Whether villages come to life by themselves when a player arrives (the game tests switch it off). */
     public static boolean automatic = true;
+    /** Whether people are born, grow old, die and leave ({@link Lives}); the older game tests switch it off. */
+    public static boolean peopleChange = true;
 
     private static final int LOOK_EVERY_TICKS = 100;
     /** How near to the bell a player wakes a village that nobody has dealt with yet. */
@@ -97,7 +99,8 @@ public final class Neighbours {
     static VillageLife newLife(ShopWorld.VillageEntry v, String culture) {
         VillageLife life = new VillageLife(v.village, BusyBusiness.CATALOG, LifeTuning.defaults(), culture, v.producers,
                 (villager, good) -> v.suppliers.promised(villager, good));
-        life.setPeopleChange(false);
+        life.setPeopleChange(peopleChange);
+        life.setSteady(v.steady::contains);
         return life;
     }
 
@@ -123,6 +126,7 @@ public final class Neighbours {
         if (ShopService.loaded(level, v.bell)) {
             v.life.setBeds((int) level.getPoiManager().getCountInRange(h -> h.is(PoiTypes.HOME), v.bell,
                     ShopService.VILLAGE_RADIUS, PoiManager.Occupancy.ANY));
+            Lives.noteSteady(level, v);
         }
         v.life.setCanKeep(id -> level.getEntity(id) instanceof Villager mc && mc.isAlive()
                 // Nobody the player needs: not the offices, the producers' workers, a supplier or whom they trade with.
@@ -137,6 +141,7 @@ public final class Neighbours {
         prepare(level, v);
         int today = ShopService.today(v);
         v.life.morning(today, new Random(level.getSeed() ^ v.bell.asLong() * 29 ^ today * 6151L));
+        Lives.dawn(level, v);
         refresh(level, v);
         ShopWorld.get(level).setDirty();
     }
@@ -247,6 +252,7 @@ public final class Neighbours {
         if (!(event.getEntity() instanceof Villager mc) || !(mc.level() instanceof ServerLevel level)) return;
         for (ShopWorld.VillageEntry v : ShopWorld.get(level).villages.values()) {
             if (v.life == null || v.life.person(mc.getUUID()).isEmpty()) continue;
+            if (v.life.person(mc.getUUID()).get().isChild()) Lives.childDied(v, mc.getUUID());
             v.village.removeVillager(mc.getUUID());
             v.unseen.remove(mc.getUUID());
             ShopWorld.get(level).setDirty();

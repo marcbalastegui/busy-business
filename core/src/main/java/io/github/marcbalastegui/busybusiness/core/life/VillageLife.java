@@ -48,6 +48,8 @@ public final class VillageLife {
     private int emptyFields;
     /** Who may leave their trade for a store; the Minecraft layer rules out some (the mayor, the banker...). */
     private Predicate<UUID> canKeep = id -> true;
+    /** Who keeps the village's offices running: they do not age, leave or die of hunger (yet). */
+    private Predicate<UUID> steady = id -> false;
 
     public VillageLife(Village village, Catalog catalog, LifeTuning tuning, String culture, Producers producers,
                        ToDoubleBiFunction<UUID, String> promised) {
@@ -74,6 +76,19 @@ public final class VillageLife {
     /** How much food comes from outside: 1 as always, 0 none (the roads are cut). */
     public void setRoads(double open) { stores.roads = Math.max(0, Math.min(1, open)); }
     public void setCanKeep(Predicate<UUID> canKeep) { this.canKeep = canKeep; }
+    /**
+     * Those the Minecraft layer cannot do without (the clerk, the banker, the mayor...): until somebody can take
+     * their place, they neither age nor leave nor die of hunger.
+     */
+    public void setSteady(Predicate<UUID> steady) { this.steady = steady; }
+
+    /** A child who is no longer in the world (killed, say): they are let go of, as a grown-up is by the count. */
+    public void forgetChild(UUID id) {
+        Person p = people.get(id);
+        if (p == null || !p.isChild()) return;
+        people.remove(id);
+        feedChildren();
+    }
     /**
      * Without it nobody is born, ages, dies of hunger, leaves or changes trade: the village keeps the people it has,
      * with their names and stores. For a world that cannot show those changes (yet).
@@ -169,7 +184,7 @@ public final class VillageLife {
     /** Old age (DESIGN.md 6). Nobody ages while the player is away, so nobody is found dead on coming back. */
     private void growOld(int day) {
         for (Person p : List.copyOf(people.values())) {
-            if (p.isChild() || ++p.age < p.lifespan) continue;
+            if (p.isChild() || steady.test(p.id()) || ++p.age < p.lifespan) continue;
             note(day, LifeEvent.Kind.DIED_OF_OLD_AGE, p, p.partner, null);
             depart(day, p, heirOf(p).orElse(null));
         }
@@ -198,7 +213,7 @@ public final class VillageLife {
             int days = p.hunger;
             if (days >= tuning.sickAt() && !p.ill) note(day, LifeEvent.Kind.FELL_ILL, p, null, null);
             p.ill = days >= tuning.sickAt();
-            if (!peopleChange) {
+            if (!peopleChange || steady.test(p.id())) {
                 p.hunger = Math.min(p.hunger, tuning.leaveAt());
             } else if (days >= tuning.dieAt() && playerNear) {
                 note(day, LifeEvent.Kind.DIED, p, p.partner, null);
@@ -254,6 +269,7 @@ public final class VillageLife {
         List<Person> family = new ArrayList<>(List.of(p));
         if (p.partner != null) family.add(people.get(p.partner));
         if (village.villagers().size() - family.size() < tuning.holdOut()) return false;
+        if (family.stream().anyMatch(x -> steady.test(x.id()))) return false; // not without the one who must stay
         for (Person child : List.copyOf(people.values())) {
             if (child.isChild() && family.stream().anyMatch(x -> child.isChildOf(x.id()))) people.remove(child.id());
         }

@@ -117,7 +117,7 @@ public final class StaffService {
             var entity = level.getEntity(id);
             int distance = entity == null ? -1 : (int) Math.round(Math.sqrt(entity.distanceToSqr(player)));
             candidates.add(new StaffPayload.Candidate(id.toString(),
-                    entity != null && distance < 48 ? entity.getId() : -1, SupplyService.trade(d.v(), id), distance));
+                    entity != null && distance < 48 ? entity.getId() : -1, SupplyService.named(d.v(), id), distance));
         }
         candidates.sort((a, b) -> Integer.compare(a.distance() < 0 ? Integer.MAX_VALUE : a.distance(),
                 b.distance() < 0 ? Integer.MAX_VALUE : b.distance()));

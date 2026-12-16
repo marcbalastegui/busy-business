@@ -383,7 +383,7 @@ public final class BankService {
         List<BankbookPayload.Debit> out = new ArrayList<>();
         for (var c : v.suppliers.contracts()) {
             if (c.buyer().equals(company) && c.isRunning()) {
-                out.add(new BankbookPayload.Debit(c.goodId(), SupplyService.trade(v, c.producer())));
+                out.add(new BankbookPayload.Debit(c.goodId(), SupplyService.named(v, c.producer())));
             }
         }
         if (v.agency != null) {

@@ -49,6 +49,7 @@ public final class ShopGameTests {
         helper.setBlock(x, 1, z, Blocks.BELL);
         io.github.marcbalastegui.busybusiness.world.Market.automatic = false; // only where a test asks for one
         io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false; // only where a test asks for it
     }
 
     private static Villager villager(GameTestHelper helper, int x, int z, VillagerProfession profession) {
@@ -1124,6 +1125,7 @@ public final class ShopGameTests {
         }
         io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
         io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false; // the same nine, weeks later
         level.setDayTime(Math.floorDiv(level.getDayTime(), 24000L) * 24000L + 1500);
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
@@ -1200,6 +1202,103 @@ public final class ShopGameTests {
             helper.assertTrue(v.life.people().size() == 8 && !keeper.getUUID().equals(store.keeper()), "when the keeper dies, it passes on");
 
             io.github.marcbalastegui.busybusiness.world.CustomerVisits.arrivalChance = 0.08;
+            level.getEntitiesOfClass(Villager.class, around(bell)).forEach(x -> x.discard());
+            world.forgetVillage(bell);
+            for (int x = -5; x <= 5; x++) {
+                for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);
+            }
+        });
+    }
+
+    /**
+     * People come and go in the world as the core decides (DESIGN.md 6, 16 Dec): a baby is born when the core says so,
+     * small for the days it counts, Minecraft's own breeding is off, the dead are gone at once and whoever leaves walks
+     * out of the village; what is pending is saved.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_32", timeoutTicks = 2400)
+    public static void peopleAreBornLeaveAndDieInTheWorld(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos bell = meadow(level, 9400, 8800);
+        level.getServer().setDifficulty(net.minecraft.world.Difficulty.PEACEFUL, true);
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = true;
+        level.setDayTime(Math.floorDiv(level.getDayTime(), 24000L) * 24000L + 1500);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        // Beds for the children to come (only the head counts as a bed).
+        for (int i = 0; i < 16; i++) {
+            level.setBlockAndUpdate(bell.offset(-8 + i, 0, 8), Blocks.RED_BED.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD));
+        }
+        VillagerProfession[] trades = {VillagerProfession.FARMER, VillagerProfession.FARMER, VillagerProfession.FARMER,
+                VillagerProfession.LIBRARIAN, VillagerProfession.CLERIC};
+        for (int i = 0; i < 9; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(i < trades.length ? trades[i] : VillagerProfession.NITWIT));
+            x.moveTo(bell.getX() - 2 + i % 5, bell.getY(), bell.getZ() - 3 + i / 5);
+            level.addFreshEntity(x);
+        }
+        ShopWorld world = ShopWorld.get(level);
+        var t = new Object() {
+            int step;
+            java.util.UUID child, dead, leaver;
+        };
+        helper.succeedWhen(() -> {
+            if (t.step == 0) {
+                level.getEntitiesOfClass(Villager.class, around(bell)).stream().findFirst().ifPresent(x ->
+                        io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, x.getUUID()));
+            }
+            var v = world.villages().get(bell);
+            if (t.step == 0) {
+                helper.assertTrue(v != null && v.village.villagers().size() == 9, "the village is known");
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                helper.assertTrue(v.life.people().size() == 9, "nine people");
+                Villager bred = EntityType.VILLAGER.create(level);
+                bred.setAge(-24000);
+                bred.moveTo(bell.getX() + 1.5, bell.getY(), bell.getZ() + 1.5);
+                level.addFreshEntity(bred);
+                helper.assertTrue(!bred.isAddedToLevel(), "Minecraft's breeding is off in a living village");
+                for (int d = 0; d < 250 && v.life.children() == 0; d++) ShopService.liveDays(level, world, v, 1, 0.0);
+                var child = v.life.people().stream().filter(io.github.marcbalastegui.busybusiness.core.life.Person::isChild)
+                        .findFirst();
+                helper.assertTrue(child.isPresent(), "a child is born");
+                t.child = child.get().id();
+                t.step = 1;
+            }
+            if (t.step == 1) {
+                var p = v.life.person(t.child).orElseThrow();
+                helper.assertTrue(level.getEntity(t.child) instanceof Villager b && b.isBaby()
+                        && b.getAge() <= -(p.childDaysLeft() - 1) * 24000, "the baby is in the world, as small as its days");
+                // Somebody dies and somebody leaves, as the core would say.
+                var adults = level.getEntitiesOfClass(Villager.class, around(bell), x -> !x.isBaby() && x.isAlive()
+                        && v.life.person(x.getUUID()).isPresent());
+                helper.assertTrue(adults.size() >= 2, "two grown-ups");
+                t.dead = adults.get(0).getUUID();
+                t.leaver = adults.get(1).getUUID();
+                adults.get(1).moveTo(bell.getX() + 0.5, bell.getY(), bell.getZ() + 6.5);
+                int today = ShopService.today(v);
+                io.github.marcbalastegui.busybusiness.world.Lives.record(v, java.util.List.of(
+                        new io.github.marcbalastegui.busybusiness.core.life.LifeEvent(today,
+                                io.github.marcbalastegui.busybusiness.core.life.LifeEvent.Kind.DIED_OF_OLD_AGE, t.dead, "", null, null),
+                        new io.github.marcbalastegui.busybusiness.core.life.LifeEvent(today,
+                                io.github.marcbalastegui.busybusiness.core.life.LifeEvent.Kind.LEFT, t.leaver, "", null, null)), today);
+                ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+                helper.assertTrue(back.villages().get(bell).moves.equals(v.moves), "what is pending is saved");
+                t.step = 2;
+            }
+            if (t.step == 2) {
+                helper.assertTrue(level.getEntity(t.dead) == null, "the dead are gone");
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Lives.walking(t.leaver), "the other walks off");
+                level.getEntity(t.leaver).moveTo(bell.getX() + 80.5, bell.getY(), bell.getZ() + 0.5);
+                t.step = 3;
+            }
+            helper.assertTrue(level.getEntity(t.leaver) == null && !v.moves.containsKey(t.leaver), "and is gone too, once far");
+
+            io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
             level.getEntitiesOfClass(Villager.class, around(bell)).forEach(x -> x.discard());
             world.forgetVillage(bell);
             for (int x = -5; x <= 5; x++) {

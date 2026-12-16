@@ -438,6 +438,11 @@ Las tiendas de los vecinos son **paraditas pequeñas, todas juntas, como en un m
   - El tendero se elige entre los vecinos con los que el jugador **no ha comerciado** nunca, para no quitarle a un aldeano con sus intercambios.
   - La primera compra de un producto llega al momento, sin esperar al carro, para que la tienda no abra vacía.
   - **Los vecinos del juego todavía no nacen, ni envejecen, ni mueren, ni se van**: eso es la segunda parte del paso 2. El hambre cuenta, pero sin pasar del escalón de irse.
+- **Nacer, morir, irse y llegar en el juego** (paso 2, segunda parte; decidido por Marc el 16 dic):
+  - **Se muere en la cama**: al amanecer no se levanta, desaparece con humo y suena la campana de la aldea. Sin cadáver. Cuando haya cementerio (paso 4), irá a una tumba.
+  - **Se va y se llega andando**: el que se va camina hasta fuera de la aldea y desaparece al alejarse; el que llega aparece lejos y anda hasta la campana. Si la aldea no está cargada, pasa sin verse.
+  - **En una aldea viva solo nacen bebés cuando lo decide el núcleo** (pareja, cama libre, comida). Dar pan a los aldeanos para que críen deja de funcionar allí; en las aldeas que aún no han despertado sigue como en Minecraft.
+  - **De momento, gestor, banquero, alcalde, quiosquero y trabajadores de las productoras no envejecen, ni se van, ni mueren de hambre** (propuesta de Claude, aceptada por Marc el 16 dic): sin ellos se paran las oficinas. Cuando haya relevo en esos puestos, se quita.
 - **Por hacer** (propuestas de Claude, sin confirmar):
   - Si una tienda de vecino quiebra, su parada pierde el toldo.
   - El día de mercado, los vendedores de fuera ocupan las paradas libres.

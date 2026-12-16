@@ -226,6 +226,7 @@ public final class SupplyService {
                 tag.putInt("from", c.startDay() + 1);
                 tag.putInt("to", c.endDay());
                 tag.putString("trade", tradeKey(d.v(), c.producer()));
+                nameOf(d.v(), c.producer()).ifPresent(n -> tag.putString("name", n));
                 d.v().producers.company(c.producer()).ifPresent(p -> {
                     tag.putString("producer", p.type().id());
                     tag.putString("weekly", units(c.dailyUnits() * 7));
@@ -285,20 +286,36 @@ public final class SupplyService {
             PacketDistributor.sendToPlayer(player, new io.github.marcbalastegui.busybusiness.network.ContractPayload(
                     company, c.goodId(), units(c.dailyUnits() * (made.isPresent() ? 7 : 1)),
                     producer.map(p -> p.profession().id()).orElse(""), made.map(p -> p.type().id()).orElse(""),
-                    trade(v, c.producer()), c.startDay() + 1, c.endDay(), weekly, status));
+                    named(v, c.producer()), c.startDay() + 1, c.endDay(), weekly, status));
             return;
         }
-        String trade = tag.getString("trade");
         PacketDistributor.sendToPlayer(player, new io.github.marcbalastegui.busybusiness.network.ContractPayload(
                 company, tag.getString("good"), tag.getString(tag.contains("weekly") ? "weekly" : "units"), "",
-                tag.getString("producer"),
-                trade.isEmpty() ? Component.translatable("busybusiness.supply.gone") : Component.translatable(trade),
-                tag.getInt("from"), tag.getInt("to"), 0, "ended"));
+                tag.getString("producer"), onPaper(tag), tag.getInt("from"), tag.getInt("to"), 0, "ended"));
+    }
+
+    /** Who a contract paper names: "Alba Trigal, Farmer" or, on papers from before the names, the trade. */
+    public static Component onPaper(net.minecraft.nbt.CompoundTag tag) {
+        String trade = tag.getString("trade");
+        Component t = trade.isEmpty() ? Component.translatable("busybusiness.supply.gone") : Component.translatable(trade);
+        return tag.getString("name").isEmpty() ? t : Component.translatable("busybusiness.neighbour.name", tag.getString("name"), t);
     }
 
     private static SupplyPayload.Who who(ShopWorld.VillageEntry v, UUID producer) {
         return new SupplyPayload.Who(v.producers.company(producer).map(c -> c.type().id()).orElse(""),
-                v.village.villager(producer).map(x -> x.profession().id()).orElse(""), trade(v, producer));
+                v.village.villager(producer).map(x -> x.profession().id()).orElse(""), named(v, producer));
+    }
+
+    /** "Alba Trigal, Farmer" for a villager with a name; a producer company or somebody unknown, as {@link #trade}. */
+    static Component named(ShopWorld.VillageEntry v, UUID villager) {
+        Component trade = trade(v, villager);
+        return nameOf(v, villager).<Component>map(n -> Component.translatable("busybusiness.neighbour.name", n, trade))
+                .orElse(trade);
+    }
+
+    private static Optional<String> nameOf(ShopWorld.VillageEntry v, UUID villager) {
+        if (v.life == null || v.producers.company(villager).isPresent()) return Optional.empty();
+        return v.life.person(villager).map(io.github.marcbalastegui.busybusiness.core.life.Person::name);
     }
 
     /** The producer's name: its trade as Minecraft names it ("Granjero") or the company's, or "someone who left". */

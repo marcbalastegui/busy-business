@@ -38,7 +38,11 @@ public final class Person {
     public String surname() { return surname; }
     public String name() { return given + " " + surname; }
     public UUID partner() { return partner; }
+    public UUID parentA() { return parentA; }
+    public UUID parentB() { return parentB; }
     public boolean isChild() { return childDays > 0; }
+    /** Days left until they are grown up; 0 for an adult. */
+    public int childDaysLeft() { return childDays; }
     public boolean isIll() { return ill; }
     public int age() { return age; }
     /** Their last days: their hair goes grey. */

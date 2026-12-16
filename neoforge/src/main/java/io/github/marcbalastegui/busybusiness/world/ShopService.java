@@ -742,7 +742,7 @@ public final class ShopService {
      * near a counter before the village's first dawn). Someone who already belongs elsewhere is left out.
      */
     static void meetVillager(ServerLevel level, ShopWorld.VillageEntry v, net.minecraft.world.entity.npc.Villager mc) {
-        if (v.village.villager(mc.getUUID()).isPresent() || mc.isBaby()) return;
+        if (v.village.villager(mc.getUUID()).isPresent() || mc.isBaby() || Lives.isGoing(v, mc.getUUID())) return;
         Optional<GlobalPos> meeting = mc.getBrain().getMemory(MemoryModuleType.MEETING_POINT);
         if (meeting.isPresent() && !meeting.get().pos().equals(v.bell)) return;
         String trade = BuiltInRegistries.VILLAGER_PROFESSION.getKey(mc.getVillagerData().getProfession()).toString();
@@ -759,6 +759,7 @@ public final class ShopService {
         villagersInView(level, v.bell).forEach((id, trade) ->
                 seen.put(id, BusyBusiness.CATALOG.profession(trade).isPresent() ? trade : Village.JOBLESS));
         Random random = new Random(level.getSeed() ^ v.bell.asLong());
+        seen.keySet().removeIf(id -> Lives.isGoing(v, id)); // still in the world, but no longer in the village
         for (var e : seen.entrySet()) {
             v.unseen.remove(e.getKey());
             Optional<Villager> known = v.village.villager(e.getKey());
@@ -774,7 +775,7 @@ public final class ShopService {
         // Seen from afar, half the village may be out of view: nobody is missed then.
         if (v.life != null && !Neighbours.inView(level, v.bell, VILLAGE_RADIUS)) return;
         for (Villager known : List.copyOf(v.village.villagers())) {
-            if (seen.containsKey(known.id())) continue;
+            if (seen.containsKey(known.id()) || Lives.isComing(v, known.id())) continue;
             int n = v.unseen.merge(known.id(), 1, Integer::sum);
             if (n >= UNSEEN_DAYS_TO_FORGET) {
                 v.village.removeVillager(known.id());
@@ -794,6 +795,7 @@ public final class ShopService {
         if (level.getGameTime() % CHECK_EVERY_TICKS != 0) return;
         ShopWorld world = ShopWorld.get(level);
         Neighbours.tick(level, world);
+        Lives.tick(level, world);
         Market.tick(level, world);
         StaffService.tick(level, world);
         boolean daytime = level.getDayTime() % 24000L < DAYTIME_TICKS;
@@ -956,7 +958,11 @@ public final class ShopService {
                 v.life.morning(today, lifeLuck); // already lived, unless days were missed
             }
             var report = v.village.simulateDay(new Random(level.getSeed() ^ v.bell.asLong() * 31 ^ v.village.day()));
-            if (v.life != null) v.life.evening(today, report, false, lifeLuck);
+            if (v.life != null) {
+                // Only the day lived now can have had the player there: the missed ones were lived without them.
+                boolean near = d == days - 1 && Lives.playerNear(level, v.bell);
+                Lives.record(v, v.life.evening(today, report, near, lifeLuck), today);
+            }
             Analyst.dayClosed(level, v);
             Map<Shop, ShopDayLedger> pages = new LinkedHashMap<>();
             for (ShopWorld.ShopEntry s : shops) {

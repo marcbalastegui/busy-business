@@ -183,7 +183,7 @@ public final class Analyst {
 
     private static Component name(ServerLevel level, ShopWorld.VillageEntry v, UUID villager) {
         return level.getEntity(villager) instanceof Villager mc ? Neighbours.nameAndTrade(v, mc)
-                : SupplyService.trade(v, villager);
+                : SupplyService.named(v, villager);
     }
 
     /** The player's diary, wherever the villager lives, or empty if they follow nobody. */
