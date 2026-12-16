@@ -267,7 +267,7 @@ La vida del núcleo ya mueve a los aldeanos del juego (`world/Lives.java`). Cóm
    - **Arreglado: el dependiente cambiaba de oficio** sin parar si tenía un bloque de trabajo al lado. Al contratarlo se le quitaba el oficio, pero seguía buscando trabajo y reservaba el bloque. Ahora deja de buscar mientras trabaja y, al despedirlo, vuelve a buscar. Prueba de juego `anAssistantDoesNotTakeTheJobNextToThem`.
    - **Visto en la aldea nevada, sin aclarar**: un aldeano aparece ya metido en un bloque de nieve antes de que se monte nada y se asfixia. No es el mercado; puede ser de Minecraft o de otro edificio del mod.
 3. **Hecha la segunda parte (16 dic, noche, sin probar por Marc)**: nacen, envejecen, mueren, heredan y se van en el juego. Detalle arriba, "Hecho el 16 dic (noche, Shell...)".
-4. **Siguiente: paso 3, el jugador como vecino** (opinión y fama, encargos para un tendero, rumores, lo que abre cada nivel). Antes de programar hay que concretarlo con Marc.
+4. **Siguiente: paso 3, el jugador como vecino.** Concretado con Marc el 17 dic (`DESIGN.md` 6, "El jugador como vecino"): fama por aldea, carta de vecindad del alcalde (o del gestor), encargos de traer género y llevar pedidos dentro de la aldea, rumores dentro de la aldea, fama a la vista con la lupa, terreno ya comprado se queda. Las cifras son propuestas de Claude: primero al núcleo y al simulador.
 
 **Las productoras están enteras en código.** Toca que Marc pruebe los pasos 2, 3 y 4 en el juego.
 
@@ -298,6 +298,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-17**: paso 3 (el jugador como vecino) concretado con Marc en `DESIGN.md` 6. Shell (Claude Code, portátil).
 - **2026-12-17**: canas en los ancianos y mesa del mercado propia en las paradas (adiós a las escaleras). Shell (Claude Code, portátil).
 - **2026-12-16**: paso 2, segunda parte: los aldeanos del juego nacen, mueren en la cama, se van y llegan andando como decide el núcleo; crianza de Minecraft cortada en las aldeas vivas; papeles con el nombre. 2 pruebas del núcleo y 1 de juego nuevas. Shell (Claude Code, portátil).
 - **2026-12-16**: paso 2, primera parte: vecinos con nombre y tiendas en el mercado con dinero de verdad; arreglado el dependiente que cambiaba de oficio. 2 pruebas del núcleo y 2 de juego nuevas. Claude Code.

@@ -165,6 +165,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
 ### 4.7 Terreno
 - **Compra más impuesto periódico** pequeño.
 - Límites con **mojones**: un bloque en cada esquina.
+- **Desde el paso 3 de Ecosystem (decidido por Marc el 17 dic)**: para comprar terreno nuevo hay que ser vecino de esa aldea; el ya comprado se queda. Ver 6, "El jugador como vecino".
 - **Aprobado por Marc el 11 dic** (antes eran propuestas): el mostrador solo funciona en suelo propio o alquilado; el suelo junto a la plaza es más caro (más clientes) y el de las afueras más barato (menos clientes); hay tamaño máximo de parcela; no se puede comprar suelo con casas ni bloques de trabajo de aldeanos.
 - **Detalle** (aprobado por Marc el 11 dic; cifras provisionales, en `LandTuning`):
   - **Parcela**: rectángulo entre los cuatro mojones, de 5×5 a 16×16. Dos parcelas no se pisan. El núcleo guarda el rectángulo; la capa de Minecraft pone los mojones y avisa de casas y bloques de trabajo.
@@ -375,7 +376,7 @@ Problemas que encontró el simulador: cobrar precios abusivos daba más benefici
   - **Nombre y apellido**, con estilo según el bioma. El apellido pasa a los hijos. Se ve al mirar al aldeano de cerca, no flota siempre.
   - **Familias**: parejas que viven juntas y tienen hijos si hay cama libre y comida de sobra. Los hijos heredan la casa, los ahorros y la tienda. Sin herederos, el ayuntamiento la subasta y el jugador puede pujar.
   - **Reputación como vecino**: cada aldeano tiene su opinión del jugador y la fama es la media. Sube al cumplir encargos, pagar bien a los empleados, ayudar en una crisis o ir a las fiestas. Baja si te ven cometer un delito, abusas de los precios o despides sin motivo.
-  - **Lo que abre cada nivel**: forastero, alquilar un puesto; vecino, comprar terreno y votar; vecino de honor, presentarse a alcalde. *Cambia 4.7 y la fase 1, donde se compra terreno sin condiciones.*
+  - **Lo que abre cada nivel**: forastero, alquilar un puesto; vecino, comprar terreno y votar; vecino de honor, presentarse a alcalde. *Cambia 4.7 y la fase 1, donde se compra terreno sin condiciones. Concretado el 17 dic: ver "El jugador como vecino (paso 3...)".*
   - **Lejos del jugador una aldea no se vacía del todo**: emigran, pero siempre resiste un puñado de vecinos. El final se decide con el jugador allí.
 
 - **Gobierno y ley** (propuestas de Claude, aceptadas por Marc; cifras provisionales):
@@ -481,10 +482,26 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 
 **Lo medido** (365 días sin jugador, 20 aldeas de cada): de 7 a 28 adultos se mantienen y crecen hasta llenar las camas, con menos de un hambriento al día. Tras 40 días de sequía bajan hasta 4 vecinos y casi todas han vuelto a su tamaño al acabar el año. Con sequía, caminos cortados y el jugador allí sin hacer nada, la aldea muere. En 1500 días con el jugador cerca (unas 5 generaciones) no desaparece ninguna; la más pequeña llega a quedarse en 3 adultos y se repone.
 
+### El jugador como vecino (paso 3, concretado con Marc el 17 dic)
+**Decidido por Marc (17 dic):**
+- **La fama es de cada aldea**: sale de la opinión que tienen de ti sus aldeanos. Puedes ser vecino de honor en una y forastero en la de al lado.
+- **Para subir de nivel hace falta fama y la carta del alcalde**: con fama suficiente, el alcalde te da una **carta de vecindad** (un papel, como la licencia). Mientras no haya ayuntamiento propio (paso 4), la da el gestor. Igual para pasar de vecino a vecino de honor.
+- **Encargos cortos de los tenderos**: **traerle género** ("tráeme 16 de trigo antes de mañana") y **llevar un pedido** suyo a un vecino con nombre **de la misma aldea**. Atender su parada, no. Los pedidos a otras aldeas, en el paso 7.
+- **Rumores, solo dentro de la aldea**: quien te ve hacer algo lo cuenta y, en unos días, cambia la opinión de los demás. Entre aldeas, en el paso 7.
+- **La fama y el nivel se ven con la lupa**, en el resumen de la aldea (Tab).
+- **El terreno ya comprado se queda**: quien ya lo tiene lo conserva y cuenta como vecino en esa aldea. Hacer falta ser vecino para comprar solo vale para lo que se compre desde ahora.
+
+**Propuestas de Claude (17 dic), sin confirmar; cifras provisionales hasta probarlas en el simulador:**
+- **La fama es la media de la opinión de todos los adultos de la aldea**, contando 0 a quien no te conoce: el que acaba de llegar es forastero. Opinión de -100 a +100, como la de las tiendas, y se olvida un 1 % al día hacia 0 (las tiendas, un 3 %).
+- **Niveles**: vecino desde fama 20; vecino de honor desde 50. Si la fama cae por debajo de la mitad (10 y 25), el alcalde retira la carta.
+- **Encargos**: cada tendero ofrece como mucho uno al día, se le pide hablando con él (como la venta), con 1 o 2 días de plazo, y uno a la vez por jugador. Paga lo que vale el género a precio de lonja más un 25 %, o una propina fija por el pedido. Cumplir: +10 con el tendero (+5 con quien recibe el pedido). No cumplir: -10 con el tendero.
+- **Qué más mueve la opinión en este paso**: comprar en las tiendas de los vecinos (+1 con el tendero); lo que ya hace tu tienda (trato justo o abuso); pagar bien o mal a tus empleados y despedir sin motivo (con ese empleado y su familia). Los delitos esperan al paso 5; las fiestas y las crisis, al 4.
+- **Rumores**: lo ve quien está a menos de 16 bloques. Cada noche, cada aldeano que sabe algo se lo cuenta a 2 vecinos (familia primero), y al que lo oye le cambia la opinión la mitad que al testigo. Un rumor se apaga a los 7 días.
+
 ### Orden de trabajo (aprobado por Marc el 16 dic)
 1. **La aldea vive sola** (núcleo y simulador; hecho): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.
 2. **Eso mismo en el juego**: nombres, tiendas que se ven e intercambios con dinero de verdad.
-3. **El jugador como vecino**: opinión y fama, encargos para un tendero, rumores, y lo que abre cada nivel.
+3. **El jugador como vecino**: opinión y fama, encargos para un tendero, rumores, y lo que abre cada nivel. Concretado con Marc el 17 dic (arriba).
 4. **Ayuntamiento propio**: edificio, calendario, día de mercado, fogata, cementerio y crónica. Desbloquea la lupa exclusiva.
 5. **Delitos**: llaves, golems, multa y calabozo. Aquí entran los ladrones.
 6. **Elecciones y leyes**.
