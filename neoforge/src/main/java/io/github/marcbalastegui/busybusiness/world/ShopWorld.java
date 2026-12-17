@@ -94,6 +94,10 @@ public final class ShopWorld extends SavedData {
         public String goodPillager = "";
         /** The last day he warned of a raid. */
         public int omenWarnedDay = -1;
+        /** The last day an assault was weighed for the village (saved: once a day, not once a start). */
+        public int assaultPlannedOn = -1;
+        /** The assault day already warned of. */
+        public int assaultWarned = -1;
         /** The name it had while it was only heard of (DESIGN.md 6, "Entre aldeas"); null: made from the bell. */
         public String placeName;
         /** Whether the villages around it were looked up (once; for worlds from before step 7 too). */
@@ -290,6 +294,7 @@ public final class ShopWorld extends SavedData {
             if (v.columnDay >= 0) t.putInt("columnDay", v.columnDay);
             t.putInt("commanderBack", v.commanderBack);
             t.putString("goodPillager", v.goodPillager);
+            t.putInt("assaultPlannedOn", v.assaultPlannedOn);
             if (v.placeName != null) t.putString("placeName", v.placeName);
             t.putBoolean("lookedAround", v.lookedAround);
             if (v.standingSettled) t.putBoolean("standingSettled", true);
@@ -432,6 +437,7 @@ public final class ShopWorld extends SavedData {
             v.columnDay = t.contains("columnDay") ? t.getInt("columnDay") : -1;
             v.commanderBack = t.getInt("commanderBack");
             v.goodPillager = t.getString("goodPillager");
+            v.assaultPlannedOn = t.contains("assaultPlannedOn") ? t.getInt("assaultPlannedOn") : -1;
             if (t.contains("placeName")) v.placeName = t.getString("placeName");
             v.lookedAround = t.getBoolean("lookedAround");
             for (Tag id : t.getList("steady", Tag.TAG_INT_ARRAY)) v.steady.add(net.minecraft.nbt.NbtUtils.loadUUID(id));

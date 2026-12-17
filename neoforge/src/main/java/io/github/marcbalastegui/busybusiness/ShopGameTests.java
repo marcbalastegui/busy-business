@@ -43,6 +43,7 @@ public final class ShopGameTests {
     static {
         // The test villages are a few hundred blocks apart: as a region they would trade with each other.
         io.github.marcbalastegui.busybusiness.world.Regions.enabled = false;
+        io.github.marcbalastegui.busybusiness.world.Assaults.automatic = false;
     }
 
     static {
@@ -1663,6 +1664,57 @@ public final class ShopGameTests {
      * Between villages (DESIGN.md 6, "Entre aldeas"): when a village empties, its people leave in a column (bundles
      * in their hands, a loaded mule), and the ones the neighbour village has room for are on their way there.
      */
+    /**
+     * An assault (Marc, 17 Dec): a band of three to five pillagers walks in from one side of the village; killed to the
+     * last, the assault is repelled, and whoever killed them is named in the chronicle.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_assaults", timeoutTicks = 400)
+    public static void aBandOfPillagersComesFromOneSideAndKillingThemAllRepelsTheAssault(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(6000);
+        BlockPos bell = meadow(level, 19600, -8600);
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(VillagerProfession.NITWIT));
+            x.moveTo(bell.getX() - 2 + i, bell.getY(), bell.getZ() - 3);
+            x.setNoAi(true);
+            level.addFreshEntity(x);
+            people.add(x);
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { boolean started; };
+        helper.succeedWhen(() -> {
+            var v = world.villages().get(bell);
+            if (v == null) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            helper.assertTrue(v != null, "the village is known");
+            if (!step.started) {
+                step.started = true;
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                int today = io.github.marcbalastegui.busybusiness.world.ShopService.today(v);
+                v.life.planAssaultFor(today, 1);
+                var band = io.github.marcbalastegui.busybusiness.world.Assaults.start(level, v, 1);
+                helper.assertTrue(band.size() >= 3 && band.size() <= 5, "three to five: " + band.size());
+                helper.assertTrue(band.stream().allMatch(g -> g.getX() > bell.getX() + 30), "all from the east");
+                for (var g : band) g.hurt(level.damageSources().playerAttack(player), 1000f);
+            }
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Assaults.band(level, v).isEmpty(), "all dead");
+            var r = io.github.marcbalastegui.busybusiness.world.Assaults.end(level, world, v,
+                    io.github.marcbalastegui.busybusiness.core.life.VillageLife.RaidOutcome.REPELLED, java.util.Set.of(player.getUUID()));
+            helper.assertTrue(!r.occupied() && v.life.assaultPlanned().isEmpty(), "over, and nothing more planned");
+            helper.assertTrue(v.life.chronicle().entries().stream().anyMatch(e ->
+                    e.kind() == io.github.marcbalastegui.busybusiness.core.town.Chronicle.Kind.ASSAULT_REPELLED), "the chronicle says so");
+            people.forEach(net.minecraft.world.entity.Entity::discard);
+        });
+    }
+
     /**
      * The commander golem (DESIGN.md 6, "Entre aldeas"): he stands at the cells' door, the wanted pay him and not the
      * mayor; killed, the cells stay empty for five days. The good pillager: killed, his house is marked TRAITOR.

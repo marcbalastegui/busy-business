@@ -1235,5 +1235,16 @@
   "busybusiness.good_pillager.crossbow": "Ballesta: %s maragdes",
   "busybusiness.good_pillager.arrows": "%s fletxes: %s maragdes",
   "busybusiness.good_pillager.warns": "Sento olor dels meus. Algú porta el mal presagi: prepareu-vos, que vénen.",
-  "commands.busybusiness.guardians.row": "Comandant: %s. Pillager bondadós: %s."
+  "commands.busybusiness.guardians.row": "Comandant: %s. Pillager bondadós: %s.",
+  "busybusiness.chronicle.assault_repelled": "Una colla de pillagers assalta el poble i la fan fora. El defensen: %s.",
+  "busybusiness.chronicle.assault_repelled_alone": "Una colla de pillagers assalta el poble i els golems la fan fora.",
+  "busybusiness.chronicle.assault_lost": "Una colla de pillagers assalta el poble i se'n va amb el que ha agafat.",
+  "busybusiness.good_pillager.assault": "Demà vénen els meus, pel camí del %s. Pocs, però vénen.",
+  "busybusiness.assault.coming": "Pillagers pel camí del %s!",
+  "busybusiness.direction.0": "nord",
+  "busybusiness.direction.1": "est",
+  "busybusiness.direction.2": "sud",
+  "busybusiness.direction.3": "oest",
+  "commands.busybusiness.assault.now": "Assalt ara, pel %s.",
+  "commands.busybusiness.assault.tomorrow": "Assalt demà, pel %s. Si hi ha pillager bondadós, avisarà."
 }

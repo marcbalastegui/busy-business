@@ -30,6 +30,26 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 public final class DebugCommands {
     private DebugCommands() {}
 
+    /** An assault on the village the player is in: now, or planned for tomorrow (to hear the warning). */
+    private static int assault(CommandSourceStack source, boolean now) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var level = player.serverLevel();
+        var v = io.github.marcbalastegui.busybusiness.world.Analyst.here(player).orElse(null);
+        if (v == null || v.life == null) {
+            source.sendFailure(Component.translatable("commands.busybusiness.raid.none"));
+            return 0;
+        }
+        int today = io.github.marcbalastegui.busybusiness.world.ShopService.today(v);
+        int from = level.random.nextInt(4);
+        v.life.planAssaultFor(now ? today : today + 1, from);
+        v.assaultWarned = -1;
+        if (now) io.github.marcbalastegui.busybusiness.world.Assaults.start(level, v, from);
+        io.github.marcbalastegui.busybusiness.world.ShopWorld.get(level).setDirty();
+        source.sendSuccess(() -> Component.translatable(now ? "commands.busybusiness.assault.now" : "commands.busybusiness.assault.tomorrow",
+                Component.translatable("busybusiness.direction." + from)), false);
+        return 1;
+    }
+
     /** What a raid leaves behind, at the village the player is in, without a raid: repelled (by them), lost, or big and lost. */
     private static int raid(CommandSourceStack source, boolean lost, boolean big) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         var player = source.getPlayerOrException();
@@ -96,6 +116,9 @@ public final class DebugCommands {
                 .then(Commands.literal("village").executes(ctx -> village(ctx.getSource())))
                 .then(Commands.literal("camp").executes(ctx -> camp(ctx.getSource())))
                 .then(Commands.literal("estates").executes(ctx -> estates(ctx.getSource())))
+                .then(Commands.literal("assault")
+                        .then(Commands.literal("now").executes(ctx -> assault(ctx.getSource(), true)))
+                        .then(Commands.literal("tomorrow").executes(ctx -> assault(ctx.getSource(), false))))
                 .then(Commands.literal("raid")
                         .then(Commands.literal("repelled").executes(ctx -> raid(ctx.getSource(), false, false)))
                         .then(Commands.literal("lost").executes(ctx -> raid(ctx.getSource(), true, false)))

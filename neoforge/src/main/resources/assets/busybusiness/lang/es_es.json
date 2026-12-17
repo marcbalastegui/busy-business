@@ -1235,5 +1235,16 @@
   "busybusiness.good_pillager.crossbow": "Ballesta: %s esmeraldas",
   "busybusiness.good_pillager.arrows": "%s flechas: %s esmeraldas",
   "busybusiness.good_pillager.warns": "Huelo a los míos. Alguien trae el mal presagio: preparaos, que vienen.",
-  "commands.busybusiness.guardians.row": "Comandante: %s. Pillager bondadoso: %s."
+  "commands.busybusiness.guardians.row": "Comandante: %s. Pillager bondadoso: %s.",
+  "busybusiness.chronicle.assault_repelled": "Una banda de pillagers asalta la aldea y la echan. La defienden: %s.",
+  "busybusiness.chronicle.assault_repelled_alone": "Una banda de pillagers asalta la aldea y los golems la echan.",
+  "busybusiness.chronicle.assault_lost": "Una banda de pillagers asalta la aldea y se va con lo que ha cogido.",
+  "busybusiness.good_pillager.assault": "Mañana vienen los míos, por el camino del %s. Pocos, pero vienen.",
+  "busybusiness.assault.coming": "¡Pillagers por el camino del %s!",
+  "busybusiness.direction.0": "norte",
+  "busybusiness.direction.1": "este",
+  "busybusiness.direction.2": "sur",
+  "busybusiness.direction.3": "oeste",
+  "commands.busybusiness.assault.now": "Asalto ahora, por el %s.",
+  "commands.busybusiness.assault.tomorrow": "Asalto mañana, por el %s. Si hay pillager bondadoso, avisará."
 }

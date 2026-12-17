@@ -723,7 +723,7 @@ public final class Town {
                 yield Component.translatable(key, season(s), parts.length > 1 ? parts[1] : "");
             }
             case PLAYER_NEIGHBOUR, PLAYER_HONOURED, PLAYER_OPENED_SHOP, PLAYER_JAILED, PLAYER_ESCAPED -> Component.translatable(key, playerName(level, e.who()));
-            case RAID_REPELLED -> {
+            case RAID_REPELLED, ASSAULT_REPELLED -> {
                 List<String> names = new ArrayList<>();
                 for (String n : e.other().split(", ")) {
                     if (n.startsWith("@")) names.add(playerName(level, UUID.fromString(n.substring(1))));

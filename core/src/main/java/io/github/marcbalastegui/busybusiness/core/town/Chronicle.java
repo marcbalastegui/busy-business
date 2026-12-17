@@ -24,6 +24,8 @@ public final class Chronicle {
         RAID_REPELLED, RAID_LOST,
         /** The pillagers keep the village, and it is set free again. */
         OCCUPIED, LIBERATED,
+        /** A band of pillagers, with no omen: repelled ({@code other}: who fought), or not. */
+        ASSAULT_REPELLED, ASSAULT_LOST,
         /** The commander golem is killed, and a new one comes. */
         COMMANDER_FELL, COMMANDER_NEW,
         /** The good pillager comes to live ({@code name}), and is killed in a raid: his house is marked. */

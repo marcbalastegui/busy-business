@@ -217,6 +217,15 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (noche, Daemon): paso 8, asaltos, sin probar por Marc
+- Núcleo: `VillageLife.planAssault` / `assault` (en `RaidTuning`, las cifras de los asaltos). Prueba nueva en `RaidTest`.
+- Juego: `world/Assaults.java`. Comando `/busybusiness assault now|tomorrow`. Prueba de juego nueva (41 de 41).
+- **Qué probar (Marc)**:
+  1. En una aldea con pillager bondadoso, `/busybusiness assault tomorrow`: en un momento te dice por el chat que mañana vienen los suyos y por qué camino.
+  2. Duerme o haz `/time add 24000` y quédate cerca a partir de la mañana: suena un cuerno, sale "¡Pillagers por el camino del ...!" y llegan 3 a 5 pillagers por ese lado, a por los aldeanos.
+  3. Mátalos a todos: suena la campana y la crónica dice que defendiste la aldea.
+  4. `/busybusiness assault now` y no hagas nada: a los 4 minutos desaparecen y la crónica dice que se fueron con lo cogido (las tiendas tienen menos género).
+
 ## Hecho el 17 dic (tarde, Daemon): paso 7, comandante golem y pillager bondadoso, sin probar por Marc
 - `world/Guardians.java`: el comandante en la puerta del calabozo (ahora "comisaría" en los textos), que repone golems y cobra a quien esté en busca; si muere, 5 días sin él. El pillager bondadoso: vende ballestas y flechas, avisa del mal presagio y, si muere, le marcan la casa con TRAITOR y un hacha. Prueba de juego nueva (40 de 40).
 - Arte pedido: `docs/PROMPT_DISENO_PILLAGER_BONDADOSO.md`.

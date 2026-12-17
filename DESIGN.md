@@ -703,6 +703,21 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
    - **Creepy man**: su casa está siempre cerrada. Si entras (con ganzúa o rompiendo, que es delito), huele mal y dentro hay un secreto: un cofre con lo robado en la aldea, o una trampilla a un sótano. *Duda*: ¿qué secreto prefieres?
 10. **Orden**: asaltos, tamaños y edificios por bioma, taberna, templo, fiestas y carrera, personajes, tradiciones.
 
+**Respuesta de Marc (17 dic)**: "vamos con eso". Cambia o concreta:
+- **Beerman**: no le acaba de gustar la utilidad de los rumores; pide otras propuestas (abajo).
+- **El jugador puede casarse** (punto 5): sí.
+- **Gibberish man**: te manda misiones. Cuando duermes, al despertar oyes gibberish en la puerta; si le abres, te da una misión.
+- El resto de puntos no los ha comentado: se siguen como están, y si algo no le gusta al probarlo, se cambia.
+- *Sin respuesta todavía*: qué secreto guarda el creepy man.
+
+**Asaltos, hechos así el 17 dic**: la probabilidad es de 1 cada 28 días por aldea, el doble sin golems y 1,5 veces más con más de 50 esmeraldas en la tesorería. Se decide un día antes, y ese día el pillager bondadoso avisa por dónde vienen. Llegan entre las 7 y las 18 si hay un jugador a menos de 128 bloques: 3 a 5 pillagers (el quinto, un vindicator), con el capitán y su estandarte, a 48 bloques por el lado que dijo. Si los matas a todos, se rechaza: se llevan el 5 % de los almacenes, hay 1 día de miedo y quien los mató gana 10 de fama. Si a los 4 minutos queda alguno, se van con lo cogido: el 25 % de los almacenes y 3 días de miedo. Nunca tocan la tesorería ni se quedan la aldea. Si nadie estaba cerca ese día, se decide a cara o cruz.
+
+**Beerman: propuestas nuevas de Claude** (sin confirmar):
+1. **El que conoce a todo el mundo**: en la taberna sabe quién busca trabajo, en esa aldea y en las vecinas. Por una ronda te presenta a un trabajador (con su oficio y lo que pide) y lo contratas allí mismo. Encaja con la norma de delegar: es la oficina de empleo de la época. *La que recomiendo.*
+2. **El posadero**: la taberna es posada. Por unas esmeraldas duermes allí y la cama queda como punto de reaparición en ese pueblo. Sirve para viajar entre aldeas sin casa propia.
+3. **El retador**: te reta a pulsos o a beber, y quien gana se lleva esmeraldas y fama en la taberna. Es diversión, sin peso en el negocio.
+4. **El de las cuentas viejas**: presta dinero a los vecinos y te vende sus deudas con descuento (si cobras, ganas). Se mete en el terreno del banco, así que lo veo peor.
+
 ### Orden de trabajo (aprobado por Marc el 16 dic)
 1. **La aldea vive sola** (núcleo y simulador; hecho): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.
 2. **Eso mismo en el juego**: nombres, tiendas que se ven e intercambios con dinero de verdad.

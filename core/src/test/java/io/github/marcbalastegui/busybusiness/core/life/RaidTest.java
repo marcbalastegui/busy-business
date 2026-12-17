@@ -111,4 +111,36 @@ class RaidTest {
                 "most leave: " + r.events().size() + " of " + adults);
         assertTrue(life.chronicle().entries().stream().anyMatch(e -> e.kind() == Chronicle.Kind.EXODUS));
     }
+
+    @Test
+    void aBandOfPillagersIsKnownTheDayBeforeAndTakesLessThanARaid() {
+        village(14);
+        live(30);
+        int before = stock();
+        long treasury = village.treasury();
+        // Without golems they come twice as often (and more if the treasury is rich).
+        int planned = 0;
+        Random dice = new Random(5);
+        for (int d = 0; d < 2800; d++) {
+            if (life.planAssault(d, false, dice).isPresent()) {
+                planned++;
+                life.assault(d, VillageLife.RaidOutcome.REPELLED, List.of()); // clears the plan
+            }
+        }
+        assertTrue(planned > 150 && planned < 400, "about one in 10 to 14 days without golems: " + planned);
+        var a = life.planAssault(day, true, new Random(1)).isPresent() ? life.assaultPlanned() : life.planAssaultFor(day + 1, 2);
+        assertEquals(day + 1, a.orElseThrow().day(), "known the day before");
+        assertTrue(life.planAssault(day, true, new Random(1)).isEmpty(), "one band at a time");
+        VillageLife again = new VillageLife(village, catalog, LifeTuning.defaults(), Names.PLAINS, null, (id, good) -> 0);
+        again.restore(life.snapshot());
+        assertEquals(a, again.assaultPlanned(), "saved");
+        int now = stock();
+        var r = life.assault(day + 1, VillageLife.RaidOutcome.LOST, List.of());
+        assertTrue(r.stolen() > 0 && r.stolen() <= now / 3, "a part taken: " + r.stolen() + " of " + now);
+        assertEquals(treasury, village.treasury(), "not the treasury");
+        assertFalse(life.occupied(), "never the village");
+        assertTrue(life.assaultPlanned().isEmpty());
+        assertTrue(life.chronicle().entries().stream().anyMatch(e -> e.kind() == Chronicle.Kind.ASSAULT_LOST));
+        assertTrue(before > 0);
+    }
 }

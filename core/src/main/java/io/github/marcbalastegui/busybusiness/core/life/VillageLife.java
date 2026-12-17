@@ -420,14 +420,7 @@ public final class VillageLife {
      */
     public RaidResult raid(int day, RaidOutcome outcome, boolean big, java.util.Collection<UUID> heroes) {
         boolean lost = outcome == RaidOutcome.LOST;
-        double share = lost ? raidTuning.stolenLost() : raidTuning.stolenRepelled();
-        int stolen = 0;
-        for (LocalStore s : stores.all()) {
-            for (String g : List.copyOf(s.shop.storedGoods())) {
-                int n = (int) Math.floor(s.shop.stockOf(g) * share);
-                if (n > 0) stolen += s.shop.remove(g, n);
-            }
-        }
+        int stolen = steal(lost ? raidTuning.stolenLost() : raidTuning.stolenRepelled());
         long treasury = 0;
         if (lost) {
             treasury = Math.round(village.treasury() * raidTuning.treasuryLost());
@@ -450,6 +443,74 @@ public final class VillageLife {
             return new RaidResult(stolen, treasury, true, List.of());
         }
         return new RaidResult(stolen, treasury, false, grownUps ? exodus(day, "RAID") : List.of());
+    }
+
+    /** Takes this part of every storeroom; returns the units taken. */
+    private int steal(double share) {
+        int stolen = 0;
+        for (LocalStore s : stores.all()) {
+            for (String g : List.copyOf(s.shop.storedGoods())) {
+                int n = (int) Math.floor(s.shop.stockOf(g) * share);
+                if (n > 0) stolen += s.shop.remove(g, n);
+            }
+        }
+        return stolen;
+    }
+
+    // ---------------------------------------------------------------- assaults (Marc, 17 Dec)
+
+    /**
+     * A band of pillagers on its way, with no omen: it comes on {@code day}, from {@code from} (0 north, 1 east,
+     * 2 south, 3 west). Known the day before, so that the good pillager can warn.
+     */
+    public record Assault(int day, int from) {}
+
+    private int assaultDay = -1;
+    private int assaultFrom;
+
+    public Optional<Assault> assaultPlanned() {
+        return assaultDay < 0 ? Optional.empty() : Optional.of(new Assault(assaultDay, assaultFrom));
+    }
+
+    /**
+     * Once a day: whether a band sets out for the village. They come the next day. More often to a village with no
+     * golems ({@code guarded} false) or a rich treasury; never to one the pillagers already hold.
+     */
+    public Optional<Assault> planAssault(int day, boolean guarded, RandomGenerator random) {
+        if (assaultDay >= 0 || occupied) return Optional.empty();
+        double chance = 1.0 / raidTuning.assaultEvery();
+        if (!guarded) chance *= raidTuning.assaultUnguarded();
+        if (village.treasury() >= raidTuning.richTreasury()) chance *= raidTuning.assaultRich();
+        if (random.nextDouble() >= chance) return Optional.empty();
+        return planAssaultFor(day + 1, random.nextInt(4));
+    }
+
+    /** A band comes on that day from there. Public for the tests and the debug command. */
+    public Optional<Assault> planAssaultFor(int day, int from) {
+        assaultDay = day;
+        assaultFrom = Math.floorMod(from, 4);
+        return assaultPlanned();
+    }
+
+    /**
+     * The band is gone: killed to the last ({@code REPELLED}) or off with what it took. Less than a raid: a part of
+     * the storerooms and some fear, never the treasury, a house or the village.
+     */
+    public RaidResult assault(int day, RaidOutcome outcome, java.util.Collection<UUID> heroes) {
+        assaultDay = -1;
+        boolean lost = outcome == RaidOutcome.LOST;
+        int stolen = steal(lost ? raidTuning.assaultLost() : raidTuning.assaultRepelled());
+        fearUntil = Math.max(fearUntil, day + (lost ? raidTuning.assaultFear() : 1));
+        village.setThrift(raidTuning.fearThrift());
+        int date = calendarDay(day);
+        if (lost) {
+            chronicle.write(date, Chronicle.Kind.ASSAULT_LOST, null, "", "", "");
+        } else {
+            for (UUID h : heroes) standing.hearFromAfar(h, raidTuning.heroFame() / 2, true);
+            chronicle.write(date, Chronicle.Kind.ASSAULT_REPELLED, null, "", heroes.stream().map(h -> "@" + h)
+                    .collect(java.util.stream.Collectors.joining(", ")), "");
+        }
+        return new RaidResult(stolen, 0, false, List.of());
     }
 
     /** The player drove the pillagers out: the village lives again with whoever stayed. */
@@ -876,7 +937,7 @@ public final class VillageLife {
                         s.markup, s.badDays, s.unpaidWeeks, s.auctionEnds, Map.copyOf(s.costs))).toList(),
                 Map.copyOf(stores.underWay), Map.copyOf(stores.gaps), standing.snapshot(),
                 marketWeekday, hardTimes, List.copyOf(graves), List.copyOf(chronicle.entries()), calendarOffset,
-                justice.snapshot(), government.snapshot(), fearUntil, occupied);
+                justice.snapshot(), government.snapshot(), fearUntil, occupied, assaultDay, assaultFrom);
     }
 
     /** Puts back what was saved, on a village just restored (its villagers remember who they work for). */
@@ -906,6 +967,8 @@ public final class VillageLife {
         government.restore(s.government());
         if (s.fearUntil() != null) fearUntil = s.fearUntil();
         occupied = Boolean.TRUE.equals(s.occupied());
+        if (s.assaultDay() != null) assaultDay = s.assaultDay();
+        if (s.assaultFrom() != null) assaultFrom = s.assaultFrom();
         applyLaws();
         if (s.graves() != null) graves.addAll(s.graves());
         chronicle.restore(s.chronicle());

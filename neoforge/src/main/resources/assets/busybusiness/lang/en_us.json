@@ -1235,5 +1235,16 @@
   "busybusiness.good_pillager.crossbow": "Crossbow: %s emeralds",
   "busybusiness.good_pillager.arrows": "%s arrows: %s emeralds",
   "busybusiness.good_pillager.warns": "I can smell my own. Someone carries the bad omen: get ready, they are coming.",
-  "commands.busybusiness.guardians.row": "Commander: %s. Good pillager: %s."
+  "commands.busybusiness.guardians.row": "Commander: %s. Good pillager: %s.",
+  "busybusiness.chronicle.assault_repelled": "A band of pillagers attacks the village and is driven off. It was defended by %s.",
+  "busybusiness.chronicle.assault_repelled_alone": "A band of pillagers attacks the village and the golems drive it off.",
+  "busybusiness.chronicle.assault_lost": "A band of pillagers attacks the village and leaves with what it took.",
+  "busybusiness.good_pillager.assault": "My own are coming tomorrow, by the %s road. Not many, but they are coming.",
+  "busybusiness.assault.coming": "Pillagers on the %s road!",
+  "busybusiness.direction.0": "north",
+  "busybusiness.direction.1": "east",
+  "busybusiness.direction.2": "south",
+  "busybusiness.direction.3": "west",
+  "commands.busybusiness.assault.now": "Assault now, from the %s.",
+  "commands.busybusiness.assault.tomorrow": "Assault tomorrow, from the %s. A good pillager, if there is one, will warn."
 }
