@@ -226,6 +226,10 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
   1. En una aldea, `/busybusiness region`: además de las aldeas que conoces, salen otras marcadas "(de oídas)" con su nombre. Ve hacia una: al llegar, `/busybusiness region` allí da el mismo nombre que antes.
   2. Abre el mercado en una aldea con vecinas: los vendedores se llaman "Vendedor de (vecina)".
   3. Pide encargos a tenderos varios días: alguna vez te piden llevar un paquete a alguien "que vive en (otra aldea)". Llévalo allí y dáselo: el tendero te paga lo prometido.
+- **Arte de Daemon Designer, ya puesto** (`docs/ENTREGA_DISENO_ELECCIONES_EXODO.md`): el tablón de elecciones nuevo (poste, tablón con tres carteles, tejadillo y urna), el icono de la pestaña de gobierno (pliego con sello y pluma) y la **mochila de viaje** en la espalda de los que se van en fila (una por bioma: llanura, sabana, taiga y nieve, desierto), con el hatillo en la mano.
+  4. Pon un tablón de elecciones: se ve el poste, los tres carteles de colores con una cruz en el primero, el tejadillo y la urna al pie.
+  5. En el ayuntamiento, la pestaña de gobierno lleva el pliego con sello.
+  6. Con `/busybusiness exodus`, los de la fila llevan la mochila a la espalda (la del bioma de la aldea) y un hatillo o un cofre en las manos.
 - **Falta del paso 7**: excursionistas, fincas y raids.
 
 ## Hecho el 17 dic (tarde, Daemon): paso 7, primera parte (la comarca), sin probar por Marc

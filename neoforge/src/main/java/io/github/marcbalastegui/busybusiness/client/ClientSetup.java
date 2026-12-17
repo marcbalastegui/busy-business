@@ -35,6 +35,7 @@ public final class ClientSetup {
         if (renderer instanceof net.minecraft.client.renderer.entity.VillagerRenderer villagers) {
             villagers.addLayer(new ElderLayer(villagers));
             villagers.addLayer(new ThiefLayer(villagers));
+            villagers.addLayer(new TravelPackLayer(villagers));
         }
     }
 }

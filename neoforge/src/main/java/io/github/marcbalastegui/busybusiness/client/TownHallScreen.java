@@ -83,9 +83,11 @@ public final class TownHallScreen extends Screen {
                     () -> send(Action.AGENCY, "")));
         }
         // The government: elections, laws and, for a player mayor, their desk (DESIGN.md 6, "Elecciones y leyes").
-        addRenderableWidget(new Tab(px + 18 + 24 * (data.agency() ? 4 : 3), py + 18, "tab_leather_r",
+        Tab government = new Tab(px + 18 + 24 * (data.agency() ? 4 : 3), py + 18, "tab_leather_r",
                 new ItemStack(ModContent.ELECTION_BOARD.get()), Component.translatable("busybusiness.gov.title.desk"),
-                () -> send(Action.GOVERNMENT, "")));
+                () -> send(Action.GOVERNMENT, ""));
+        government.icon = OfficeUi.icon("government"); // the board in 3D is too small at 16 px
+        addRenderableWidget(government);
         int dx = px + 178;
         OfficeButton gold;
         switch (section) {

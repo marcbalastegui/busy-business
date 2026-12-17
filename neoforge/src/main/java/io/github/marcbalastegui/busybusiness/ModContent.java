@@ -106,6 +106,12 @@ public final class ModContent {
     public static final DeferredHolder<VillagerProfession, VillagerProfession> PEDDLER =
             stationTrade("peddler", KIOSK_DESK_POI, SoundEvents.VILLAGER_WORK_CARTOGRAPHER);
 
+    /**
+     * The bundle on a stick of who leaves in the exodus column (DESIGN.md 6, "Entre aldeas"): holding it, a villager
+     * wears the travel pack on their back. Not to be had by the player.
+     */
+    public static final DeferredItem<Item> TRAVEL_BUNDLE =
+            ITEMS.registerSimpleItem("travel_bundle", new Item.Properties().stacksTo(1));
     /** The analyst's magnifier (DESIGN.md 5), from the kiosk. */
     public static final DeferredItem<Item> MAGNIFIER =
             ITEMS.registerSimpleItem("magnifier", new Item.Properties().stacksTo(1));

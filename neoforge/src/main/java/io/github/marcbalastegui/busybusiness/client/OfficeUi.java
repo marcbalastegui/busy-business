@@ -214,6 +214,8 @@ final class OfficeUi {
         private final ItemStack item;
         private final Runnable action;
         boolean selected;
+        /** A drawn icon instead of the item, or null. */
+        ResourceLocation icon;
 
         Tab(int x, int y, String kind, ItemStack item, Component name, Runnable action) {
             super(x, y - 3, 22, 23, name);
@@ -230,7 +232,8 @@ final class OfficeUi {
         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             int y = selected ? getY() : getY() + 3;
             g.blitSprite(sprite(kind + (selected ? "_selected" : "")), getX(), y, 22, 20);
-            g.renderItem(item, getX() + 3, y + (selected ? 1 : 2));
+            if (icon != null) g.blitSprite(icon, getX() + 3, y + (selected ? 1 : 2), 16, 16);
+            else g.renderItem(item, getX() + 3, y + (selected ? 1 : 2));
         }
 
         @Override

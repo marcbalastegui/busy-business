@@ -228,7 +228,8 @@ public final class Lives {
         c.order.add(mc.getUUID());
         CustomerVisits.release(mc);
         mc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(
-                c.order.size() % 2 == 0 ? net.minecraft.world.item.Items.CHEST : net.minecraft.world.item.Items.BUNDLE));
+                c.order.size() % 2 == 0 ? net.minecraft.world.item.Items.CHEST
+                        : io.github.marcbalastegui.busybusiness.ModContent.TRAVEL_BUNDLE.get()));
         if (c.order.size() % WALKERS_PER_BEAST == 1) w.beast = beast(level, v, mc);
         WALKS.put(mc.getUUID(), w);
     }

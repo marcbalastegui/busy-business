@@ -1725,7 +1725,7 @@ public final class ShopGameTests {
             var walking = people.stream().filter(x -> io.github.marcbalastegui.busybusiness.world.Lives.walking(x.getUUID())).toList();
             helper.assertTrue(walking.size() >= 5, "the column forms: " + walking.size() + " of " + step.left
                     + " (" + va.life.people().size() + " stay)");
-            helper.assertTrue(walking.stream().allMatch(x -> x.getMainHandItem().is(Items.BUNDLE) || x.getMainHandItem().is(Items.CHEST)),
+            helper.assertTrue(walking.stream().allMatch(x -> x.getMainHandItem().is(ModContent.TRAVEL_BUNDLE.get()) || x.getMainHandItem().is(Items.CHEST)),
                     "bundles and chests in their hands");
             helper.assertTrue(!level.getEntitiesOfClass(net.minecraft.world.entity.animal.horse.Mule.class,
                     new net.minecraft.world.phys.AABB(a).inflate(40), m -> m.isLeashed()).isEmpty(), "a mule on a lead");
