@@ -533,6 +533,13 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 - **Arreglo de paso**: el coste de cada género de una tienda de vecino es ahora la media de lo que tiene en el almacén, no lo último que pagó (si no, el pan de fuera, más caro, impedía cualquier descuento).
 - Cifras en `TownTuning`. En el simulador, tabla "El ayuntamiento propio" (las mismas aldeas sin y con mercado y festivos) y tabla "La fogata".
 
+**En el juego (17 dic, Daemon; propuestas de Claude, sin probar por Marc):**
+- El **calendario va por los días del mundo**: todas las aldeas de un mundo están en la misma fecha. El calendario es un cartel junto a la puerta del ayuntamiento.
+- El **ayuntamiento** es una casa sencilla de 7 x 7 hecha con bloques (sin plantilla): mesa del alcalde, atril con la crónica, estanterías. El alcalde se muda a ella y su mesa de la casa de las oficinas se cambia por una estantería. La plantilla de la casa de las oficinas no cambia.
+- La **crónica** la dan el atril y el alcalde (hablándole agachado); se reescribe al abrirla.
+- La **fogata**: al anochecer, hasta 12 adultos se sientan alrededor un rato; cuenta estar a 8 bloques del fuego. Las noticias salen por el chat.
+- El **cementerio**, a 20 bloques o más de la campana, enseña las **16 últimas** lápidas.
+
 ### Orden de trabajo (aprobado por Marc el 16 dic)
 1. **La aldea vive sola** (núcleo y simulador; hecho): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.
 2. **Eso mismo en el juego**: nombres, tiendas que se ven e intercambios con dinero de verdad.

@@ -1399,6 +1399,69 @@ public final class ShopGameTests {
         helper.succeed();
     }
 
+    /**
+     * The village's own town hall (DESIGN.md 6): it goes up near the bell with the campfire and, off the square, the
+     * cemetery; the mayor moves to its desk, its lectern gives the chronicle once, and all of it is saved.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_town", timeoutTicks = 600)
+    public static void aVillageRaisesItsTownHallAndTheMayorMovesIn(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos bell = meadow(level, 9800, 8000);
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5); // a village is known once somebody is there
+        Villager mayor = null;
+        for (int i = 0; i < 6; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get() : VillagerProfession.NITWIT));
+            x.moveTo(bell.getX() - 2 + i, bell.getY(), bell.getZ() - 3);
+            level.addFreshEntity(x);
+            if (i == 0) mayor = x;
+        }
+        Villager theMayor = mayor;
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n; };
+        helper.succeedWhen(() -> {
+            if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, theMayor.getUUID());
+            var v = world.villages().get(bell);
+            helper.assertTrue(v != null, "the village is known");
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                var built = io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
+                helper.assertTrue(built.containsAll(java.util.List.of("hall", "fire", "cemetery")), "all of it goes up: " + built);
+                BlockPos desk = io.github.marcbalastegui.busybusiness.world.Town.desk(v).orElseThrow();
+                helper.assertTrue(level.getBlockState(desk).is(ModContent.TOWN_HALL_DESK.get()), "the mayor's desk");
+                helper.assertTrue(level.getBlockState(io.github.marcbalastegui.busybusiness.world.Town.fire(v).orElseThrow())
+                        .is(Blocks.CAMPFIRE), "the campfire by the bell");
+                step.n = 1;
+            }
+            BlockPos desk = io.github.marcbalastegui.busybusiness.world.Town.desk(v).orElseThrow();
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.settle(level, v), "the mayor moves in");
+            var site = theMayor.getBrain().getMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE);
+            helper.assertTrue(site.isPresent() && site.get().pos().equals(desk), "to the town hall's desk");
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.giveChronicle(level, player, v), "the chronicle");
+            helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Town.giveChronicle(level, player, v), "only once");
+            var book = player.getInventory().items.stream()
+                    .filter(io.github.marcbalastegui.busybusiness.world.Town::isChronicle).findFirst().orElseThrow();
+            helper.assertTrue(!book.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT).pages().isEmpty(),
+                    "it has its first page");
+            ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+            var again = back.villages().get(bell);
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.desk(again).equals(java.util.Optional.of(desk))
+                    && again.town.hasHall(), "saved with the world");
+            level.getEntitiesOfClass(Villager.class, around(bell)).forEach(x -> x.discard());
+            world.forgetVillage(bell);
+            for (int x = -5; x <= 5; x++) {
+                for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);
+            }
+        });
+    }
+
     private static int countBread(StoreroomBlockEntity room) {
         int n = 0;
         for (int i = 0; i < room.getContainerSize(); i++) {

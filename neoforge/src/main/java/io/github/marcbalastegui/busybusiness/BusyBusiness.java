@@ -58,6 +58,9 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, io.github.marcbalastegui.busybusiness.world.Reputation::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Neighbours::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Neighbours::onDeath);
+        // The village's chronicle: the town hall's lectern gives it and it writes itself afresh when opened.
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onRightClickItem);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Carters::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Carters::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Lives::onEntityJoin);

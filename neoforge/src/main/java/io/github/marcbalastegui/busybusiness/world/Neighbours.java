@@ -139,8 +139,10 @@ public final class Neighbours {
     /** The stores open for the day that begins, and the market shows it. */
     static void dawn(ServerLevel level, ShopWorld.VillageEntry v) {
         prepare(level, v);
+        Town.sync(level, v);
         int today = ShopService.today(v);
         v.life.morning(today, new Random(level.getSeed() ^ v.bell.asLong() * 29 ^ today * 6151L));
+        Town.announce(level, v);
         Lives.dawn(level, v);
         refresh(level, v);
         ShopWorld.get(level).setDirty();

@@ -98,6 +98,19 @@ class TownLifeTest {
         assertEquals(7, days.size(), "with enough villages, every day of the week has a market somewhere");
     }
 
+    @Test
+    void theCalendarGoesByTheWorldNotByTheVillage() {
+        village(12);
+        life.setCalendarOffset(100); // the village started living on day 100 of the world
+        live(30, false);
+        assertEquals(101, life.chronicle().entries().get(0).day(), "founded on the world's day");
+        assertEquals(Calendar.isHoliday(130, town), life.isHoliday(30));
+        assertEquals(Calendar.weekday(130) == life.marketWeekday(), life.isMarketDay(30));
+        // Day 112 of the world is the first of the second spring: the village's day 12.
+        assertTrue(life.chronicle().entries().stream().anyMatch(e -> e.kind() == Chronicle.Kind.SEASON
+                && e.day() == 112 && e.extra().equals("SPRING:2")));
+    }
+
     // ---------------------------------------------------------------- market day
 
     @Test
@@ -266,7 +279,7 @@ class TownLifeTest {
         live(3, false);
         LifeState s = life.snapshot();
         LifeState old = new LifeState(s.culture(), s.started(), s.lastMorning(), s.emptyFields(), s.people(), s.stores(),
-                s.underWay(), s.gaps(), s.standing(), null, false, null, null);
+                s.underWay(), s.gaps(), s.standing(), null, false, null, null, null);
         VillageLife again = new VillageLife(village, catalog, tuning, Names.PLAINS, null, (id, good) -> 0);
         again.restore(old);
         assertTrue(again.graves().isEmpty());

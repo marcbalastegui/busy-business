@@ -1,0 +1,737 @@
+package io.github.marcbalastegui.busybusiness.world;
+
+import io.github.marcbalastegui.busybusiness.ModContent;
+import io.github.marcbalastegui.busybusiness.core.life.Person;
+import io.github.marcbalastegui.busybusiness.core.town.Calendar;
+import io.github.marcbalastegui.busybusiness.core.town.Chronicle;
+import io.github.marcbalastegui.busybusiness.core.town.Grave;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.Filterable;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerType;
+import net.minecraft.world.entity.schedule.Activity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.WrittenBookContent;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.LecternBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.WallSignBlock;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignText;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * The village's own town hall in the game (DESIGN.md 6, "El ayuntamiento propio"):
+ * <ul>
+ *   <li>the building on the square, near the bell, where the mayor moves with the desk, a lectern with the chronicle
+ *   and the calendar on the wall outside;</li>
+ *   <li>the calendar by the world's days, the market day and the holidays, told at dawn to whoever is in the village;</li>
+ *   <li>the chronicle as a book, which the mayor and the lectern give and which writes itself afresh when opened;</li>
+ *   <li>the cemetery, a fenced piece of ground off the square with a gravestone for each of the last dead;</li>
+ *   <li>the campfire by the bell, where the villagers gather at dusk and the player who is there is thought better of.</li>
+ * </ul>
+ * Everything is built by the mod in plain blocks (the simple version: a template can replace it later).
+ */
+public final class Town {
+    private Town() {}
+
+    /** Where the village's own buildings stand: null while it has none. Saved with the village. */
+    public static final class Places {
+        Place hall, cemetery;
+        BlockPos fire;
+        /** Whether the mayor has been moved to the town hall's desk (or brought, if the village had none). */
+        boolean mayorMoved;
+        /** The day the buildings were last tried, not to try every few seconds without room (not saved). */
+        long tried = -1;
+        /** What the calendar sign and the gravestones show now (not saved: they are written again after loading). */
+        int calendarShown = Integer.MIN_VALUE, gravesShown = -1;
+
+        public boolean hasHall() { return hall != null; }
+
+        CompoundTag save() {
+            CompoundTag t = new CompoundTag();
+            if (hall != null) t.put("hall", hall.save());
+            if (cemetery != null) t.put("cemetery", cemetery.save());
+            if (fire != null) t.putLong("fire", fire.asLong());
+            t.putBoolean("mayorMoved", mayorMoved);
+            return t;
+        }
+
+        void load(CompoundTag t) {
+            if (t.contains("hall")) hall = Place.load(t.getCompound("hall"));
+            if (t.contains("cemetery")) cemetery = Place.load(t.getCompound("cemetery"));
+            if (t.contains("fire")) fire = BlockPos.of(t.getLong("fire"));
+            mayorMoved = t.getBoolean("mayorMoved");
+        }
+
+        boolean isEmpty() { return hall == null && cemetery == null && fire == null; }
+
+        void taken(List<BoundingBox> out) {
+            if (hall != null) out.add(hall.box(HALL_W, HALL_H, HALL_D));
+            if (cemetery != null) out.add(cemetery.box(CEMETERY_W, 2, CEMETERY_D));
+            if (fire != null) out.add(new BoundingBox(fire).inflatedBy(2));
+        }
+    }
+
+    /** A building's ground-level corner (a 0, b 0) and how it is turned; b 0 is the front, towards the bell. */
+    record Place(BlockPos origin, Rotation rotation) {
+        BlockPos at(int a, int y, int b) { return origin.offset(new BlockPos(a, 0, b).rotate(rotation)).above(y); }
+
+        BoundingBox box(int w, int h, int d) { return BoundingBox.fromCorners(at(0, -1, 0), at(w - 1, h - 1, d - 1)); }
+
+        CompoundTag save() {
+            CompoundTag t = new CompoundTag();
+            t.putLong("origin", origin.asLong());
+            t.putInt("turn", rotation.ordinal());
+            return t;
+        }
+
+        static Place load(CompoundTag t) {
+            return new Place(BlockPos.of(t.getLong("origin")), Rotation.values()[t.getInt("turn") & 3]);
+        }
+    }
+
+    /** How near to the bell a player hears what kind of day it is. */
+    private static final int NEAR = 96;
+    /** The buildings go up with a player this near to the bell, so that all the ground round it is loaded. */
+    private static final int BUILD_NEAR = 64;
+    private static final int CHECK_EVERY_TICKS = 100;
+    /** The town hall: blocks across, over the ground (floor and roof included) and from the front to the back. */
+    private static final int HALL_W = 7, HALL_H = 6, HALL_D = 7;
+    /** The cemetery, and how far from the bell it keeps at least (not on the square). */
+    private static final int CEMETERY_W = 7, CEMETERY_D = 10, CEMETERY_OFF = 20;
+    /** Where the gravestones go, in the cemetery's own coordinates: the last dead, as many as there are places. */
+    private static final int[] GRAVE_A = {1, 2, 4, 5}, GRAVE_B = {2, 4, 6, 8};
+    /** When the villagers gather round the fire, in ticks of the day (dusk), and when it is counted who was there. */
+    private static final int GATHER_FROM = 12000, GATHER_UNTIL = 13600, COUNT_AT = 13000;
+    /** The fire burns from dusk to dawn. */
+    private static final int FIRE_FROM = 12000, FIRE_UNTIL = 23500;
+    /** How near to the fire one has to be to count as being there. */
+    private static final double BY_THE_FIRE = 8;
+    /** The tag of the chronicle book: the bell of its village. */
+    private static final String CHRONICLE = "busybusiness_chronicle";
+    /** Entries on a page of the chronicle, and the most pages a book takes. */
+    private static final int PER_PAGE = 3, MAX_PAGES = 100;
+
+    // ---------------------------------------------------------------- the calendar
+
+    /** The world's day of the day a village is about to live. */
+    static long worldDay(ServerLevel level, ShopWorld.VillageEntry v) {
+        return v.lastDay >= 0 ? v.lastDay + 1 : level.getDayTime() / 24000L;
+    }
+
+    /**
+     * Before the village lives a morning: its calendar goes by the world's days, its market has its own day (from the
+     * world seed and the bell) and its suppliers rest on holidays.
+     */
+    static void sync(ServerLevel level, ShopWorld.VillageEntry v) {
+        if (v.life == null) return;
+        // Once: the village and the world go a day at a time together. (At the dawn after a batch of days the world's
+        // day is not written down yet, so it could not be worked out again there.)
+        if (!v.life.calendarKnown()) v.life.setCalendarOffset((int) (worldDay(level, v) - ShopService.today(v)));
+        if (!v.life.marketKnown()) v.life.setMarketSeed(level.getSeed() ^ v.bell.asLong());
+        v.suppliers.setHoliday(v.life::isHoliday);
+    }
+
+    /** "Thursday, day 14 of spring, year 2". */
+    public static Component date(int day) {
+        return Component.translatable("busybusiness.calendar.date", weekday(Calendar.weekday(day)),
+                Calendar.dayOfSeason(day), season(Calendar.season(day)), Calendar.year(day));
+    }
+
+    /** "day 14 of spring, year 2". */
+    static Component day(int day) {
+        return Component.translatable("busybusiness.calendar.day", Calendar.dayOfSeason(day),
+                season(Calendar.season(day)), Calendar.year(day));
+    }
+
+    public static Component weekday(int weekday) {
+        return Component.translatable("busybusiness.calendar.weekday." + weekday);
+    }
+
+    public static Component season(Calendar.Season season) {
+        return Component.translatable("busybusiness.calendar.season." + season.name().toLowerCase(Locale.ROOT));
+    }
+
+    /** At dawn, to the players in the village: a market day, a holiday or a new season. */
+    static void announce(ServerLevel level, ShopWorld.VillageEntry v) {
+        if (v.life == null) return;
+        int today = ShopService.today(v);
+        int date = v.life.calendarDay(today);
+        List<Component> lines = new ArrayList<>();
+        if (Calendar.seasonStarts(date)) {
+            lines.add(Component.translatable("busybusiness.town.season."
+                    + Calendar.season(date).name().toLowerCase(Locale.ROOT), Calendar.year(date)));
+        }
+        if (v.life.isHoliday(today)) lines.add(Component.translatable("busybusiness.town.holiday"));
+        if (v.life.isMarketDay(today)) lines.add(Component.translatable("busybusiness.town.market_day"));
+        if (lines.isEmpty()) return;
+        for (ServerPlayer p : level.players()) {
+            if (p.isSpectator() || !p.blockPosition().closerThan(v.bell, NEAR)) continue;
+            lines.forEach(p::sendSystemMessage);
+        }
+    }
+
+    /** For the debug command: today's date, the market day and the next holiday. */
+    public static Component describe(ShopWorld.VillageEntry v) {
+        int today = ShopService.today(v);
+        int next = today;
+        while (!v.life.isHoliday(next)) next++;
+        return Component.translatable("commands.busybusiness.calendar", date(v.life.calendarDay(today)),
+                weekday(v.life.marketWeekday()), date(v.life.calendarDay(next)));
+    }
+
+    // ---------------------------------------------------------------- building
+
+    /** Every few seconds: the buildings of villages with a player near, the mayor's move, the signs and the fire. */
+    static void tick(ServerLevel level, ShopWorld world) {
+        if (level.getGameTime() % CHECK_EVERY_TICKS != 0) return;
+        long today = level.getDayTime() / 24000L;
+        for (ShopWorld.VillageEntry v : world.villages.values()) {
+            if (v.life == null || !level.isLoaded(v.bell)) continue;
+            boolean near = level.players().stream().anyMatch(p -> !p.isSpectator()
+                    && p.blockPosition().closerThan(v.bell, BUILD_NEAR));
+            if (!near) continue;
+            Places t = v.town;
+            if (Market.automatic && t.tried != today && (t.hall == null || t.cemetery == null || t.fire == null)
+                    && Neighbours.inView(level, v.bell, 48)) {
+                t.tried = today;
+                build(level, v);
+            }
+            if (t.hall != null && !t.mayorMoved && level.isLoaded(t.hall.origin())) moveMayor(level, v);
+            showCalendar(level, v);
+            showGraves(level, v);
+            light(level, v);
+        }
+    }
+
+    /** Puts up what the village is missing: the town hall, the campfire and the cemetery. Returns what went up. */
+    public static List<String> build(ServerLevel level, ShopWorld.VillageEntry v) {
+        List<String> built = new ArrayList<>();
+        Places t = v.town;
+        if (t.hall == null) {
+            site(level, v, HALL_W, HALL_D, HALL_H, List.of()).ifPresent(p -> {
+                t.hall = p;
+                raiseHall(level, v, p);
+                built.add("hall");
+            });
+        }
+        if (t.fire == null) {
+            fireSpot(level, v).ifPresent(p -> {
+                t.fire = p;
+                level.setBlock(p, Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.LIT, isNight(level)),
+                        Block.UPDATE_ALL);
+                built.add("fire");
+            });
+        }
+        if (t.cemetery == null) {
+            List<BoundingBox> square = List.of(new BoundingBox(v.bell).inflatedBy(CEMETERY_OFF));
+            site(level, v, CEMETERY_W, CEMETERY_D, 3, square).ifPresent(p -> {
+                t.cemetery = p;
+                raiseCemetery(level, p);
+                t.gravesShown = -1;
+                built.add("cemetery");
+            });
+        }
+        if (!built.isEmpty()) ShopWorld.get(level).setDirty();
+        return built;
+    }
+
+    private static Optional<Place> site(ServerLevel level, ShopWorld.VillageEntry v, int w, int d, int h,
+                                        List<BoundingBox> alsoTaken) {
+        List<BoundingBox> taken = new ArrayList<>(ProducerBuildings.taken(level, v));
+        taken.addAll(alsoTaken);
+        var found = BuildingSite.find(level, v.bell, w, d, h, taken);
+        if (found.isEmpty()) return Optional.empty();
+        BuildingSite.prepare(level, found.get(), h);
+        return Optional.of(new Place(StructureTemplate.getZeroPositionWithTransform(found.get().corner(), Mirror.NONE,
+                found.get().rotation(), w, d), found.get().rotation()));
+    }
+
+    private static void set(ServerLevel level, Place p, int a, int y, int b, Block block) {
+        set(level, p, a, y, b, block.defaultBlockState());
+    }
+
+    /** A block given as in the building's own frame (front to the north): it is turned with the building. */
+    private static void set(ServerLevel level, Place p, int a, int y, int b, BlockState state) {
+        BlockPos at = p.at(a, y, b);
+        BlockState turned = state.rotate(level, at, p.rotation());
+        level.setBlock(at, Block.updateFromNeighbourShapes(turned, level, at), Block.UPDATE_ALL);
+    }
+
+    /** The town hall: a small stone and timber house with the mayor's desk, a lectern and the calendar outside. */
+    private static void raiseHall(ServerLevel level, ShopWorld.VillageEntry v, Place p) {
+        for (int a = 0; a < HALL_W; a++) {
+            for (int b = 0; b < HALL_D; b++) {
+                set(level, p, a, -1, b, Blocks.STONE_BRICKS);
+                boolean wall = a == 0 || a == HALL_W - 1 || b == 0 || b == HALL_D - 1;
+                boolean corner = (a == 0 || a == HALL_W - 1) && (b == 0 || b == HALL_D - 1);
+                for (int y = 0; y < 4; y++) {
+                    set(level, p, a, y, b, !wall ? Blocks.AIR : corner ? Blocks.STRIPPED_SPRUCE_LOG
+                            : y == 0 ? Blocks.COBBLESTONE : Blocks.WHITE_TERRACOTTA);
+                }
+                set(level, p, a, 4, b, Blocks.SPRUCE_PLANKS);
+                set(level, p, a, 5, b, wall ? Blocks.AIR : Blocks.SPRUCE_SLAB);
+            }
+        }
+        BlockState pane = Blocks.GLASS_PANE.defaultBlockState();
+        for (int y = 1; y <= 2; y++) {
+            set(level, p, 1, y, 0, pane);
+            for (int b : new int[] {2, 4}) {
+                set(level, p, 0, y, b, pane);
+                set(level, p, HALL_W - 1, y, b, pane);
+            }
+        }
+        int door = HALL_W / 2;
+        BlockState lower = Blocks.SPRUCE_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        set(level, p, door, 0, 0, lower);
+        set(level, p, door, 1, 0, lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        // Inside, along the back: bookshelves, the lectern with the chronicle, the mayor's desk and a flower.
+        int row = HALL_D - 2;
+        set(level, p, 1, 0, row, Blocks.BOOKSHELF);
+        set(level, p, 1, 1, row, Blocks.BOOKSHELF);
+        set(level, p, door - 1, 0, row, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, Direction.NORTH));
+        set(level, p, door, 0, row, ModContent.TOWN_HALL_DESK.get());
+        set(level, p, door + 1, 0, row, Blocks.POTTED_RED_TULIP);
+        set(level, p, HALL_W - 2, 0, row, Blocks.BOOKSHELF);
+        set(level, p, HALL_W - 2, 1, row, Blocks.BOOKSHELF);
+        set(level, p, door, 3, HALL_D / 2, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+        // Outside: the name over the door and the calendar beside it.
+        BlockState sign = Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.NORTH);
+        set(level, p, door, 2, -1, sign);
+        write(level, p.at(door, 2, -1), Component.empty(), Component.translatable("busybusiness.town.hall"),
+                Component.empty(), Component.empty());
+        set(level, p, HALL_W - 2, 1, -1, sign);
+        v.town.calendarShown = Integer.MIN_VALUE;
+        BuildingSite.freeTrapped(level, p.box(HALL_W, HALL_H, HALL_D));
+    }
+
+    private static BlockPos deskOf(Place hall) { return hall.at(HALL_W / 2, 0, HALL_D - 2); }
+
+    private static BlockPos lecternOf(Place hall) { return hall.at(HALL_W / 2 - 1, 0, HALL_D - 2); }
+
+    /** The fenced cemetery, with a path up the middle; the gravestones are put by {@link #showGraves}. */
+    private static void raiseCemetery(ServerLevel level, Place p) {
+        for (int a = 0; a < CEMETERY_W; a++) {
+            for (int b = 0; b < CEMETERY_D; b++) {
+                int mix = Math.floorMod(a * 31 + b * 17 + a * b * 7, 10);
+                set(level, p, a, -1, b, a == CEMETERY_W / 2 ? Blocks.GRAVEL : mix < 2 ? Blocks.PODZOL : Blocks.GRASS_BLOCK);
+                boolean edge = a == 0 || a == CEMETERY_W - 1 || b == 0 || b == CEMETERY_D - 1;
+                set(level, p, a, 0, b, edge ? Blocks.SPRUCE_FENCE : Blocks.AIR);
+                set(level, p, a, 1, b, Blocks.AIR);
+            }
+        }
+        set(level, p, CEMETERY_W / 2, 0, 0, Blocks.SPRUCE_FENCE_GATE.defaultBlockState()
+                .setValue(FenceGateBlock.FACING, Direction.NORTH));
+        set(level, p, CEMETERY_W / 2, 0, CEMETERY_D - 1, Blocks.SPRUCE_LOG);
+        set(level, p, CEMETERY_W / 2, 1, CEMETERY_D - 1, Blocks.LANTERN);
+        BuildingSite.freeTrapped(level, p.box(CEMETERY_W, 2, CEMETERY_D));
+    }
+
+    /** A spot near the bell for the campfire: free, on firm ground, with room round it to sit. */
+    private static Optional<BlockPos> fireSpot(ServerLevel level, ShopWorld.VillageEntry v) {
+        List<BoundingBox> taken = ProducerBuildings.taken(level, v);
+        for (int r = 3; r <= 7; r++) {
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                    for (int dy = -2; dy <= 2; dy++) {
+                        BlockPos p = v.bell.offset(dx, dy, dz);
+                        if (taken.stream().anyMatch(b -> b.inflatedBy(1).isInside(p))) continue;
+                        BlockState here = level.getBlockState(p);
+                        if (!here.canBeReplaced() || !here.getFluidState().isEmpty()
+                                || !level.getBlockState(p.above()).isAir()
+                                || !level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP)) continue;
+                        if (seats(level, p).size() >= 5) return Optional.of(p);
+                    }
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static final int[][] AROUND = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}, {2, 1}, {2, -1}, {-2, 1}, {-2, -1},
+            {1, 2}, {-1, 2}, {1, -2}, {-1, -2}};
+
+    /** Where villagers can stand round the fire. */
+    private static List<BlockPos> seats(ServerLevel level, BlockPos fire) {
+        List<BlockPos> out = new ArrayList<>();
+        for (int[] o : AROUND) {
+            BlockPos s = CustomerVisits.standable(level, fire.offset(o[0], 0, o[1]));
+            if (s != null) out.add(s);
+        }
+        return out;
+    }
+
+    // ---------------------------------------------------------------- the mayor moves
+
+    /**
+     * The mayor leaves the office's desk for the town hall's (the office keeps the agency and the bank). A village
+     * without a mayor gets one. Done after the desk is built: Minecraft notes a new job site a moment later.
+     */
+    private static void moveMayor(ServerLevel level, ShopWorld.VillageEntry v) {
+        BlockPos desk = deskOf(v.town.hall);
+        if (!level.getBlockState(desk).is(ModContent.TOWN_HALL_DESK.get())) return;
+        var poi = level.getPoiManager();
+        if (poi.getType(desk).isEmpty()) return; // not noted yet: next time
+        AABB around = new AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS);
+        Villager mayor = level.getEntitiesOfClass(Villager.class, around, TownHallService::isMayor).stream()
+                .min(java.util.Comparator.comparingDouble(m -> m.distanceToSqr(desk.getX(), desk.getY(), desk.getZ())))
+                .orElse(null);
+        if (mayor == null) {
+            mayor = EntityType.VILLAGER.create(level);
+            if (mayor == null) return;
+            BlockPos spot = v.town.hall.at(HALL_W / 2, 0, HALL_D - 3);
+            mayor.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0, 0);
+            mayor.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), MobSpawnType.STRUCTURE, null);
+            mayor.setVillagerData(mayor.getVillagerData().setType(VillagerType.byBiome(level.getBiome(desk)))
+                    .setProfession(ModContent.MAYOR.get()).setLevel(1));
+            mayor.setVillagerXp(1); // keeps the trade even if the desk were lost
+            level.addFreshEntity(mayor);
+        }
+        var brain = mayor.getBrain();
+        Optional<GlobalPos> old = brain.getMemory(MemoryModuleType.JOB_SITE);
+        if (old.isPresent() && old.get().pos().equals(desk)) {
+            v.town.mayorMoved = true;
+            return;
+        }
+        if (poi.getFreeTickets(desk) <= 0) return;
+        if (old.isPresent()) mayor.releasePoi(MemoryModuleType.JOB_SITE);
+        poi.take(h -> h.is(ModContent.TOWN_HALL_DESK_POI.getKey()), (h, p) -> p.equals(desk), desk, 1);
+        brain.setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), desk));
+        brain.eraseMemory(MemoryModuleType.POTENTIAL_JOB_SITE);
+        // The old desk in the office goes: a bookshelf in its place, so nobody else takes the mayor's trade there.
+        if (old.isPresent() && old.get().dimension() == level.dimension()
+                && level.getBlockState(old.get().pos()).is(ModContent.TOWN_HALL_DESK.get())) {
+            level.setBlock(old.get().pos(), Blocks.BOOKSHELF.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        v.town.mayorMoved = true;
+        ShopWorld.get(level).setDirty();
+    }
+
+    /** Moves the mayor and writes the signs now, without waiting for a player near (for the game tests). */
+    public static boolean settle(ServerLevel level, ShopWorld.VillageEntry v) {
+        if (v.town.hall != null && !v.town.mayorMoved) moveMayor(level, v);
+        showCalendar(level, v);
+        showGraves(level, v);
+        return v.town.mayorMoved;
+    }
+
+    /** Where the mayor's desk of the village's own town hall is, if it has one. */
+    public static Optional<BlockPos> desk(ShopWorld.VillageEntry v) {
+        return Optional.ofNullable(v.town.hall).map(Town::deskOf);
+    }
+
+    public static Optional<BlockPos> fire(ShopWorld.VillageEntry v) { return Optional.ofNullable(v.town.fire); }
+
+    // ---------------------------------------------------------------- signs
+
+    private static void write(ServerLevel level, BlockPos at, Component... lines) {
+        if (!(level.getBlockEntity(at) instanceof SignBlockEntity sign)) return;
+        SignText text = new SignText();
+        for (int i = 0; i < 4 && i < lines.length; i++) text = text.setMessage(i, lines[i]);
+        sign.setText(text, true);
+        sign.setWaxed(true);
+        sign.setChanged();
+        level.sendBlockUpdated(at, sign.getBlockState(), sign.getBlockState(), Block.UPDATE_ALL);
+    }
+
+    /** The calendar beside the town hall's door: today's date and the market day. */
+    private static void showCalendar(ServerLevel level, ShopWorld.VillageEntry v) {
+        if (v.town.hall == null) return;
+        int date = v.life.calendarDay(ShopService.today(v));
+        if (v.town.calendarShown == date) return;
+        BlockPos at = v.town.hall.at(HALL_W - 2, 1, -1);
+        if (!level.isLoaded(at)) return;
+        write(level, at, weekday(Calendar.weekday(date)),
+                Component.translatable("busybusiness.calendar.sign.day", Calendar.dayOfSeason(date),
+                        season(Calendar.season(date))),
+                Component.translatable("busybusiness.calendar.sign.year", Calendar.year(date)),
+                Component.translatable("busybusiness.calendar.sign.market", weekday(v.life.marketWeekday())));
+        v.town.calendarShown = date;
+    }
+
+    /** One gravestone for each of the last dead, with their name, trade and dates. */
+    private static void showGraves(ServerLevel level, ShopWorld.VillageEntry v) {
+        Place c = v.town.cemetery;
+        if (c == null) return;
+        List<Grave> graves = v.life.graves();
+        if (v.town.gravesShown == graves.size() || !level.isLoaded(c.origin())) return;
+        int places = GRAVE_A.length * GRAVE_B.length;
+        List<Grave> shown = graves.subList(Math.max(0, graves.size() - places), graves.size());
+        BlockState sign = Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.NORTH);
+        int i = 0;
+        for (int b : GRAVE_B) {
+            for (int a : GRAVE_A) {
+                if (i < shown.size()) {
+                    Grave g = shown.get(i);
+                    set(level, c, a, 0, b, g.old() ? Blocks.MOSSY_STONE_BRICKS : Blocks.STONE_BRICKS);
+                    set(level, c, a, 0, b - 1, sign);
+                    write(level, c.at(a, 0, b - 1), Component.literal(g.name()), trade(g.trade()),
+                            born(g.born()), Component.translatable("busybusiness.grave.died", shortDay(g.died())));
+                } else {
+                    set(level, c, a, 0, b - 1, Blocks.AIR);
+                    set(level, c, a, 0, b, Blocks.AIR);
+                }
+                i++;
+            }
+        }
+        v.town.gravesShown = graves.size();
+    }
+
+    private static Component trade(String id) {
+        var key = net.minecraft.resources.ResourceLocation.parse(id);
+        return Component.translatable("entity.minecraft.villager." + ("minecraft".equals(key.getNamespace())
+                ? key.getPath() : key.getNamespace() + "." + key.getPath()));
+    }
+
+    private static Component born(int day) {
+        return Calendar.year(day) < 1 ? Component.translatable("busybusiness.grave.born_before")
+                : Component.translatable("busybusiness.grave.born", shortDay(day));
+    }
+
+    /** "14 spr. y.2", for a gravestone. */
+    private static Component shortDay(int day) {
+        return Component.translatable("busybusiness.calendar.short", Calendar.dayOfSeason(day),
+                Component.translatable("busybusiness.calendar.season_short."
+                        + Calendar.season(day).name().toLowerCase(Locale.ROOT)), Calendar.year(day));
+    }
+
+    // ---------------------------------------------------------------- the campfire
+
+    private static boolean isNight(ServerLevel level) {
+        long t = Math.floorMod(level.getDayTime(), 24000L);
+        return t >= FIRE_FROM && t < FIRE_UNTIL;
+    }
+
+    /** The fire burns at night and is out by day. */
+    private static void light(ServerLevel level, ShopWorld.VillageEntry v) {
+        BlockPos fire = v.town.fire;
+        if (fire == null || !level.isLoaded(fire)) return;
+        BlockState s = level.getBlockState(fire);
+        if (!s.is(Blocks.CAMPFIRE)) return; // somebody took it away: so be it
+        boolean night = isNight(level);
+        if (s.getValue(CampfireBlock.LIT) != night) level.setBlock(fire, s.setValue(CampfireBlock.LIT, night), Block.UPDATE_ALL);
+    }
+
+    /** Who sits where round a village's fire tonight. */
+    private record Gathering(ServerLevel level, Map<UUID, BlockPos> seats) {}
+
+    private static final Map<BlockPos, Gathering> GATHERINGS = new HashMap<>();
+    /** The last night counted at each village's fire (by its bell). */
+    private static final Map<BlockPos, Long> COUNTED = new HashMap<>();
+
+    /** Every tick: at dusk the villagers go to the fire and stay a while; then they go to bed. */
+    static void steer(ServerLevel level, ShopWorld world) {
+        long time = Math.floorMod(level.getDayTime(), 24000L);
+        boolean gathering = time >= GATHER_FROM && time < GATHER_UNTIL;
+        for (ShopWorld.VillageEntry v : world.villages.values()) {
+            BlockPos fire = v.town.fire;
+            if (v.life == null || fire == null || !level.isLoaded(fire)) continue;
+            Gathering g = GATHERINGS.get(v.bell);
+            if (!gathering || !level.getBlockState(fire).is(Blocks.CAMPFIRE)) {
+                if (g != null && g.level == level) {
+                    for (UUID id : g.seats.keySet()) {
+                        if (level.getEntity(id) instanceof Villager mc) CustomerVisits.release(mc);
+                    }
+                    GATHERINGS.remove(v.bell);
+                }
+                continue;
+            }
+            if (g == null || g.level != level) {
+                g = new Gathering(level, gather(level, v, fire));
+                GATHERINGS.put(v.bell, g);
+            }
+            for (var e : g.seats.entrySet()) {
+                if (!(level.getEntity(e.getKey()) instanceof Villager mc) || !mc.isAlive() || mc.isSleeping()) continue;
+                var brain = mc.getBrain();
+                if (brain.isActive(Activity.PANIC) || brain.isActive(Activity.HIDE) || brain.isActive(Activity.RAID)) continue;
+                CustomerVisits.hold(mc, e.getValue(), fire);
+            }
+            long night = level.getDayTime() / 24000L;
+            if (time >= COUNT_AT && !Long.valueOf(night).equals(COUNTED.get(v.bell))) {
+                COUNTED.put(v.bell, night);
+                count(level, v, fire, (int) night);
+            }
+        }
+    }
+
+    /** The grown-ups of the village who are about and free, nearest first, one to each place round the fire. */
+    private static Map<UUID, BlockPos> gather(ServerLevel level, ShopWorld.VillageEntry v, BlockPos fire) {
+        List<BlockPos> seats = seats(level, fire);
+        List<Villager> who = new ArrayList<>();
+        for (Person p : v.life.people()) {
+            if (p.isChild() || !(level.getEntity(p.id()) instanceof Villager mc) || !mc.isAlive() || mc.isSleeping()
+                    || mc.isPassenger() || StaffService.hasTag(mc) || !mc.blockPosition().closerThan(fire, 48)) continue;
+            who.add(mc);
+        }
+        who.sort(java.util.Comparator.comparingDouble(mc -> mc.distanceToSqr(fire.getX(), fire.getY(), fire.getZ())));
+        Map<UUID, BlockPos> out = new HashMap<>();
+        for (int i = 0; i < who.size() && i < seats.size(); i++) out.put(who.get(i).getUUID(), seats.get(i));
+        return out;
+    }
+
+    /** The players by the fire: who is there thinks a little better of them, and they hear the news. */
+    private static void count(ServerLevel level, ShopWorld.VillageEntry v, BlockPos fire, int night) {
+        AABB near = new AABB(fire).inflate(BY_THE_FIRE);
+        Set<UUID> present = new HashSet<>();
+        for (Villager mc : level.getEntitiesOfClass(Villager.class, near)) {
+            v.life.person(mc.getUUID()).filter(p -> !p.isChild()).ifPresent(p -> present.add(p.id()));
+        }
+        for (ServerPlayer player : level.players()) {
+            if (player.isSpectator() || !near.contains(player.position())) continue;
+            if (!v.life.campfire(night, player.getUUID(), present)) continue;
+            ShopWorld.get(level).setDirty();
+            player.sendSystemMessage(present.isEmpty() ? Component.translatable("busybusiness.campfire.alone")
+                    : Component.translatable("busybusiness.campfire.sit", present.size()));
+            // The village lived its last day this morning: its news are those of today and yesterday.
+            List<Chronicle.Entry> news = v.life.news(ShopService.today(v) - 1);
+            if (news.isEmpty()) player.sendSystemMessage(Component.translatable("busybusiness.campfire.no_news"));
+            else news.forEach(e -> player.sendSystemMessage(Component.translatable("busybusiness.campfire.news",
+                    line(level, e))));
+        }
+    }
+
+    // ---------------------------------------------------------------- the chronicle
+
+    /** What the chronicle says of one entry, without the date. */
+    static Component line(ServerLevel level, Chronicle.Entry e) {
+        String key = "busybusiness.chronicle." + e.kind().name().toLowerCase(Locale.ROOT);
+        return switch (e.kind()) {
+            case SEASON -> {
+                String[] parts = e.extra().split(":");
+                Calendar.Season s = Calendar.Season.valueOf(parts[0]);
+                yield Component.translatable(key, season(s), parts.length > 1 ? parts[1] : "");
+            }
+            case PLAYER_NEIGHBOUR, PLAYER_HONOURED, PLAYER_OPENED_SHOP -> Component.translatable(key, playerName(level, e.who()));
+            default -> Component.translatable(key, e.name(), e.other());
+        };
+    }
+
+    private static String playerName(ServerLevel level, UUID id) {
+        if (id == null) return "?";
+        var online = level.getServer().getPlayerList().getPlayer(id);
+        if (online != null) return online.getGameProfile().getName();
+        var cache = level.getServer().getProfileCache();
+        return cache == null ? "?" : cache.get(id).map(p -> p.getName()).orElse("?");
+    }
+
+    /** Whether this is the chronicle of some village. */
+    public static boolean isChronicle(ItemStack stack) {
+        return stack.is(Items.WRITTEN_BOOK) && stack.has(DataComponents.CUSTOM_DATA)
+                && stack.get(DataComponents.CUSTOM_DATA).contains(CHRONICLE);
+    }
+
+    private static boolean isChronicleOf(ItemStack stack, ShopWorld.VillageEntry v) {
+        return isChronicle(stack) && stack.get(DataComponents.CUSTOM_DATA).copyTag().getLong(CHRONICLE) == v.bell.asLong();
+    }
+
+    /** Gives the player the village's chronicle, unless they carry it already. Returns whether it was given. */
+    public static boolean giveChronicle(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v) {
+        if (v.life == null) return false;
+        for (ItemStack s : player.getInventory().items) if (isChronicleOf(s, v)) return false;
+        if (isChronicleOf(player.getOffhandItem(), v)) return false;
+        ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
+        CompoundTag tag = new CompoundTag();
+        tag.putLong(CHRONICLE, v.bell.asLong());
+        book.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        book.set(DataComponents.CUSTOM_NAME, Component.translatable("busybusiness.chronicle.title", v.village.name())
+                .withStyle(s -> s.withItalic(false)));
+        writeChronicle(level, book, v);
+        if (!player.getInventory().add(book)) player.drop(book, false);
+        player.sendSystemMessage(Component.translatable("busybusiness.chronicle.given"));
+        return true;
+    }
+
+    /** The pages of the chronicle, as they are now: the first entry, then the latest that fit in a book. */
+    private static void writeChronicle(ServerLevel level, ItemStack book, ShopWorld.VillageEntry v) {
+        List<Chronicle.Entry> all = v.life.chronicle().entries();
+        int room = PER_PAGE * MAX_PAGES;
+        List<Chronicle.Entry> entries = new ArrayList<>();
+        if (all.size() > room) {
+            entries.add(all.get(0));
+            entries.addAll(all.subList(all.size() - room + 1, all.size()));
+        } else {
+            entries.addAll(all);
+        }
+        List<Filterable<Component>> pages = new ArrayList<>();
+        for (int i = 0; i < entries.size(); i += PER_PAGE) {
+            var page = Component.empty();
+            for (int j = i; j < Math.min(entries.size(), i + PER_PAGE); j++) {
+                Chronicle.Entry e = entries.get(j);
+                if (j > i) page.append("\n\n");
+                page.append(day(e.day()).copy().withStyle(net.minecraft.ChatFormatting.BOLD)).append(": ")
+                        .append(line(level, e));
+            }
+            pages.add(Filterable.passThrough(page));
+        }
+        if (pages.isEmpty()) pages.add(Filterable.passThrough(Component.translatable("busybusiness.chronicle.empty")));
+        String name = v.village.name();
+        book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(
+                Filterable.passThrough(name.length() > 32 ? name.substring(0, 32) : name), name, 0, pages, true));
+    }
+
+    /** Opening a chronicle brings it up to date first (DESIGN.md 6). */
+    public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof ServerPlayer player)) return;
+        ItemStack stack = event.getItemStack();
+        if (!isChronicle(stack)) return;
+        BlockPos bell = BlockPos.of(stack.get(DataComponents.CUSTOM_DATA).copyTag().getLong(CHRONICLE));
+        ShopWorld.VillageEntry v = ShopWorld.get(level).villages.get(bell);
+        if (v == null || v.life == null) return;
+        writeChronicle(level, stack, v);
+        player.containerMenu.broadcastChanges();
+    }
+
+    /** The lectern of the town hall hands out the chronicle. */
+    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getHand() != InteractionHand.MAIN_HAND || !(event.getLevel() instanceof ServerLevel level)
+                || !(event.getEntity() instanceof ServerPlayer player) || player.isSpectator()) return;
+        BlockPos pos = event.getPos();
+        BlockState state = level.getBlockState(pos);
+        if (!state.is(Blocks.LECTERN) || state.getValue(BlockStateProperties.HAS_BOOK)) return;
+        for (ShopWorld.VillageEntry v : ShopWorld.get(level).villages.values()) {
+            if (v.town.hall == null || !lecternOf(v.town.hall).equals(pos)) continue;
+            if (!giveChronicle(level, player, v)) player.sendSystemMessage(Component.translatable("busybusiness.chronicle.have"));
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS);
+            return;
+        }
+    }
+}

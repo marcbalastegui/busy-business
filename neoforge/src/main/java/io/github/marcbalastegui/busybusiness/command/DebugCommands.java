@@ -40,12 +40,43 @@ public final class DebugCommands {
                 .then(Commands.literal("kiosk").executes(ctx -> kiosk(ctx.getSource())))
                 .then(Commands.literal("market").executes(ctx -> market(ctx.getSource())))
                 .then(Commands.literal("neighbours").executes(ctx -> neighbours(ctx.getSource())))
+                .then(Commands.literal("calendar").executes(ctx -> calendar(ctx.getSource())))
+                .then(Commands.literal("townhall").executes(ctx -> townHall(ctx.getSource())))
                 .then(Commands.literal("found").then(Commands.argument("type",
                                 com.mojang.brigadier.arguments.StringArgumentType.word())
                         .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
                                 BusyBusiness.CATALOG.producerTypes().stream().map(t -> t.id()), b))
                         .executes(ctx -> found(ctx.getSource(),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "type"))))));
+    }
+
+    /** The date in the nearest living village, its market day and its next holiday (DESIGN.md 6). */
+    private static int calendar(CommandSourceStack source) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()))
+                .filter(v -> v.life != null);
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        source.sendSuccess(() -> io.github.marcbalastegui.busybusiness.world.Town.describe(village.get()), false);
+        return 1;
+    }
+
+    /** Puts up now what the nearest living village lacks of its own town hall: the building, fire and cemetery. */
+    private static int townHall(CommandSourceStack source) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()))
+                .filter(v -> v.life != null);
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        var built = io.github.marcbalastegui.busybusiness.world.Town.build(source.getLevel(), village.get());
+        if (built.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.townhall.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.townhall.yes", String.join(", ", built)), true);
+        return 1;
     }
 
     /** Puts up a kiosk now in the nearest village with a company: otherwise only new villages have one. */

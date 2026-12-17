@@ -196,6 +196,12 @@ public final class Reputation {
         UUID me = player.getUUID();
         int today = ShopService.today(v);
         String who = office.hasCustomName() ? office.getCustomName().getString() : nameOf(v, office.getUUID());
+        // With a town hall of its own, the letter is the mayor's to give; the clerk sends the player there.
+        if (v.town.hasHall() && !TownHallService.isMayor(office)) {
+            say(player, who, Component.translatable("busybusiness.letter.ask_mayor"));
+            return true;
+        }
+        if (TownHallService.isMayor(office)) Town.giveChronicle(level, player, v);
         Optional<Standing.Level> got = standing.askForLetter(today, me);
         if (got.isPresent()) {
             String level0 = got.get() == Standing.Level.HONOURED ? "honoured" : "neighbour";

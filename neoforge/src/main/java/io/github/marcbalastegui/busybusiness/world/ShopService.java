@@ -791,12 +791,14 @@ public final class ShopService {
         CustomerVisits.steer(level); // every tick: customers keep to their place in the queue
         Carters.steer(level); // and the carts roll behind their mules
         Neighbours.steer(level); // keepers stay behind their counters
+        Town.steer(level, ShopWorld.get(level)); // at dusk, the villagers round the fire
         Labels.tick(level);
         if (level.getGameTime() % CHECK_EVERY_TICKS != 0) return;
         ShopWorld world = ShopWorld.get(level);
         Neighbours.tick(level, world);
         Lives.tick(level, world);
         Market.tick(level, world);
+        Town.tick(level, world);
         StaffService.tick(level, world);
         boolean daytime = level.getDayTime() % 24000L < DAYTIME_TICKS;
         for (ShopWorld.ShopEntry s : world.shops.values()) {
@@ -901,6 +903,7 @@ public final class ShopService {
             List<ItemStack> slots = s == null ? null : room.get(s);
             return slots == null ? 0 : fit(slots, new ItemStack(item(contract.goodId())), units);
         });
+        Town.sync(level, v); // the calendar, the market day and the holidays go by the world's days
         for (int d = 0; d < days; d++) {
             int today = today(v);
             room.clear();

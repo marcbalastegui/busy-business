@@ -75,6 +75,8 @@ public final class ShopWorld extends SavedData {
         public final Map<String, ProducerBuildings.Place> founded = new java.util.TreeMap<>();
         /** The village's market, or null while it has none (DESIGN.md 6). */
         public Market.Site market;
+        /** Its own town hall, cemetery and campfire, once built (DESIGN.md 6, "El ayuntamiento propio"). */
+        public final Town.Places town = new Town.Places();
         /** Its people with their names, and the stores they keep (DESIGN.md 6); null until a player first arrives. */
         public io.github.marcbalastegui.busybusiness.core.life.VillageLife life;
         /** What the core decided about people that is still to be done to the villagers ({@link Lives}). */
@@ -250,6 +252,7 @@ public final class ShopWorld extends SavedData {
                 m.putIntArray("furnished", List.copyOf(v.market.furnished));
                 t.put("market", m);
             }
+            if (!v.town.isEmpty() || v.town.mayorMoved) t.put("town", v.town.save());
             if (v.life != null) Nbt.putText(t, "life", Nbt.json(v.life.snapshot()));
             if (!v.moves.isEmpty()) t.put("moves", Lives.save(v.moves));
             if (v.standingSettled) t.putBoolean("standingSettled", true);
@@ -374,6 +377,7 @@ public final class ShopWorld extends SavedData {
                 v.life = Neighbours.newLife(v, life.culture());
                 v.life.restore(life);
             }
+            if (t.contains("town")) v.town.load(t.getCompound("town"));
             if (t.contains("moves")) Lives.load(t.getCompound("moves"), v.moves);
             for (Tag id : t.getList("steady", Tag.TAG_INT_ARRAY)) v.steady.add(net.minecraft.nbt.NbtUtils.loadUUID(id));
             v.standingSettled = t.getBoolean("standingSettled");

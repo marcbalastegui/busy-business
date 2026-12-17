@@ -66,6 +66,9 @@ public final class VillageLife {
     private int freeStalls = Integer.MAX_VALUE;
     /** The day being lived: the one of the last morning. */
     private int today;
+    /** The world's day minus the village's: the calendar goes by the world, so all villages share the date. */
+    private int calendarOffset;
+    private boolean calendarKnown;
     private boolean hardTimes;
 
     public VillageLife(Village village, Catalog catalog, LifeTuning tuning, String culture, Producers producers,
@@ -77,6 +80,7 @@ public final class VillageLife {
         this.stores = new Stores(village, catalog, tuning, producers, promised);
         this.chronicle = new Chronicle(town.chronicleSize());
         this.standing = new Standing(StandingTuning.defaults(), people, village, catalog, stores, chronicle);
+        standing.date = this::calendarDay;
         village.setWorkFactor(this::workOf);
         if (producers != null) producers.setHoliday(this::isHoliday);
     }
@@ -91,9 +95,24 @@ public final class VillageLife {
 
     /** The weekday of this village's market, from a number of its own (DESIGN.md 6: each village has its own). */
     public void setMarketSeed(long seed) { marketWeekday = Calendar.marketWeekday(seed); }
+    /** Whether the market day has been set (a world from before the town hall has none until it is). */
+    public boolean marketKnown() { return marketWeekday >= 0; }
     public int marketWeekday() { return marketWeekday >= 0 ? marketWeekday : Calendar.marketWeekday(culture.hashCode()); }
-    public boolean isMarketDay(int day) { return Calendar.weekday(day) == marketWeekday(); }
-    public boolean isHoliday(int day) { return Calendar.isHoliday(day, town); }
+
+    /**
+     * The village counts its own days (from the first it lived); the calendar goes by the world's. The Minecraft layer
+     * says how far apart they are, before each morning.
+     */
+    public void setCalendarOffset(int worldMinusVillage) {
+        this.calendarOffset = worldMinusVillage;
+        this.calendarKnown = true;
+    }
+    /** Whether the layer has said how the village's days stand to the world's (it never changes after that). */
+    public boolean calendarKnown() { return calendarKnown; }
+    /** The date, in the world's days, of a day of the village: what {@link Calendar} takes. */
+    public int calendarDay(int day) { return day + calendarOffset; }
+    public boolean isMarketDay(int day) { return Calendar.weekday(calendarDay(day)) == marketWeekday(); }
+    public boolean isHoliday(int day) { return Calendar.isHoliday(calendarDay(day), town); }
 
     /** Stalls of the market nobody uses: sellers from outside come to as many as there are, up to the tuning. */
     public void setFreeStalls(int stalls) { this.freeStalls = Math.max(0, stalls); }
@@ -108,9 +127,10 @@ public final class VillageLife {
         return standing.campfire(night, player, present, town.campfire(), town.campfireCap());
     }
 
-    /** What is told by the fire: what the chronicle wrote today and yesterday. */
+    /** What is told by the fire: what the chronicle wrote today and yesterday (a day of the village). */
     public List<Chronicle.Entry> news(int day) {
-        return chronicle.entries().stream().filter(e -> e.day() >= day - 1 && e.day() <= day).toList();
+        int date = calendarDay(day);
+        return chronicle.entries().stream().filter(e -> e.day() >= date - 1 && e.day() <= date).toList();
     }
 
     public Stores stores() { return stores; }
@@ -183,7 +203,7 @@ public final class VillageLife {
         today = day;
         meetEverybody(day, random);
         if (!started) {
-            chronicle.write(day, Chronicle.Kind.FOUNDED, null, "", "", "");
+            chronicle.write(calendarDay(day), Chronicle.Kind.FOUNDED, null, "", "", "");
             started = true;
             firstCouples(random);
             stores.openFirst(day, canKeep, random);
@@ -195,8 +215,9 @@ public final class VillageLife {
             s.shop.setStaffed(!ill);
             s.shop.setPlayerPresence(ill ? tuning.sickWork() : 1);
         }
-        if (Calendar.seasonStarts(day)) {
-            chronicle.write(day, Chronicle.Kind.SEASON, null, "", "", Calendar.season(day).name() + ":" + Calendar.year(day));
+        int date = calendarDay(day);
+        if (Calendar.seasonStarts(date)) {
+            chronicle.write(date, Chronicle.Kind.SEASON, null, "", "", Calendar.season(date).name() + ":" + Calendar.year(date));
         }
         boolean market = isMarketDay(day);
         stores.morning(day, harvest, this::makesToday, market ? town.marketStock() : 1, market ? town.marketDiscount() : 0);
@@ -242,10 +263,10 @@ public final class VillageLife {
             default -> Chronicle.Kind.valueOf(kind.name());
         };
         String otherName = other == null || !people.containsKey(other) ? "" : people.get(other).name();
-        if (line != null) chronicle.write(day, line, who == null ? null : who.id(), who == null ? "" : who.name(), otherName, "");
+        if (line != null) chronicle.write(calendarDay(day), line, who == null ? null : who.id(), who == null ? "" : who.name(), otherName, "");
         if (who != null && (kind == LifeEvent.Kind.DIED || kind == LifeEvent.Kind.DIED_OF_OLD_AGE)) {
             String trade = village.villager(who.id()).map(v -> v.profession().id()).orElse(Village.JOBLESS);
-            graves.add(new Grave(who.id(), who.name(), day - who.age - tuning.childDays(), day, trade,
+            graves.add(new Grave(who.id(), who.name(), calendarDay(day) - who.age - tuning.childDays(), calendarDay(day), trade,
                     kind == LifeEvent.Kind.DIED_OF_OLD_AGE));
         }
     }
@@ -257,10 +278,10 @@ public final class VillageLife {
         double share = report.hungry() / (double) adults;
         if (!hardTimes && share >= town.hardTimes()) {
             hardTimes = true;
-            chronicle.write(day, Chronicle.Kind.HARD_TIMES, null, "", "", "");
+            chronicle.write(calendarDay(day), Chronicle.Kind.HARD_TIMES, null, "", "", "");
         } else if (hardTimes && share < town.hardTimesOver()) {
             hardTimes = false;
-            chronicle.write(day, Chronicle.Kind.HARD_TIMES_OVER, null, "", "", "");
+            chronicle.write(calendarDay(day), Chronicle.Kind.HARD_TIMES_OVER, null, "", "", "");
         }
     }
 
@@ -517,7 +538,7 @@ public final class VillageLife {
                 stores.all().stream().map(s -> new LifeState.StoreState(s.shop.snapshot(), s.openedDay, s.keeper,
                         s.markup, s.badDays, s.unpaidWeeks, s.auctionEnds, Map.copyOf(s.costs))).toList(),
                 Map.copyOf(stores.underWay), Map.copyOf(stores.gaps), standing.snapshot(),
-                marketWeekday, hardTimes, List.copyOf(graves), List.copyOf(chronicle.entries()));
+                marketWeekday, hardTimes, List.copyOf(graves), List.copyOf(chronicle.entries()), calendarOffset);
     }
 
     /** Puts back what was saved, on a village just restored (its villagers remember who they work for). */
@@ -548,10 +569,11 @@ public final class VillageLife {
         standing.restore(s.standing());
         if (s.marketWeekday() != null && s.marketWeekday() >= 0) marketWeekday = s.marketWeekday();
         hardTimes = s.hardTimes();
+        if (s.calendarOffset() != null) setCalendarOffset(s.calendarOffset());
         if (s.graves() != null) graves.addAll(s.graves());
         chronicle.restore(s.chronicle());
         // A world from before the chronicle: it starts today, as if founded now.
-        if (started && chronicle.entries().isEmpty()) chronicle.write(lastMorning, Chronicle.Kind.FOUNDED, null, "", "", "");
+        if (started && chronicle.entries().isEmpty()) chronicle.write(calendarDay(lastMorning), Chronicle.Kind.FOUNDED, null, "", "", "");
         feedChildren();
     }
 }

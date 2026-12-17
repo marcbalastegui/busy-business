@@ -112,6 +112,8 @@ public final class Standing {
     private final List<Errand> errands = new ArrayList<>();
     private final List<Note> notes = new ArrayList<>();
     private final Chronicle chronicle;
+    /** The calendar date of a day of the village, for the chronicle. */
+    java.util.function.IntUnaryOperator date = d -> d;
     /** The last night each player sat by the fire: once a night counts. Not saved (at worst, twice after a restart). */
     private final Map<UUID, Integer> campfire = new HashMap<>();
 
@@ -240,7 +242,7 @@ public final class Standing {
         Level next = Level.values()[level(player).ordinal() + 1];
         letters.put(player, next);
         notes.add(new Note(day, Note.Kind.LETTER_GIVEN, player, null, null));
-        chronicle.player(day, next == Level.HONOURED ? Chronicle.Kind.PLAYER_HONOURED : Chronicle.Kind.PLAYER_NEIGHBOUR,
+        chronicle.player(date.applyAsInt(day), next == Level.HONOURED ? Chronicle.Kind.PLAYER_HONOURED : Chronicle.Kind.PLAYER_NEIGHBOUR,
                 player);
         return Optional.of(next);
     }
