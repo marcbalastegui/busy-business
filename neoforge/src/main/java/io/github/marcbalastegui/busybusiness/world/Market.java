@@ -70,6 +70,11 @@ public final class Market {
         final TreeSet<Integer> dressed = new TreeSet<>();
         /** The stalls with a neighbour's counter (DESIGN.md 6). */
         final TreeSet<Integer> furnished = new TreeSet<>();
+        /**
+         * The stalls where a seller from outside has set up today (Marc, 18 Dec): awning and counter while they are
+         * there. Not saved: after a restart the seller does not come back, and what was put up comes down.
+         */
+        final Map<Integer, io.github.marcbalastegui.busybusiness.core.shop.Shop> vendors = new HashMap<>();
 
         Site(BlockPos origin, Rotation rotation, int pairs) {
             this.origin = origin;
@@ -236,7 +241,7 @@ public final class Market {
         Map<Integer, LocalStore> stores = new HashMap<>();
         for (LocalStore x : v.life.stores().all()) stallOf(v, x.id()).ifPresent(i -> stores.put(i, x));
         for (int i = 0; i < 2 * s.pairs; i++) {
-            boolean want = stores.containsKey(i);
+            boolean want = stores.containsKey(i) || s.vendors.containsKey(i);
             if (want != s.furnished.contains(i)) {
                 if (want) s.furnished.add(i);
                 else s.furnished.remove(i);
@@ -245,7 +250,8 @@ public final class Market {
             } else if (want && level.getBlockState(s.counter(i, 1)).is(Blocks.SPRUCE_STAIRS)) {
                 counter(level, s, i, true); // the stairs of before become the stall's table
             }
-            if (want) storeSign(level, v, s, i, stores.get(i));
+            if (want && stores.containsKey(i)) storeSign(level, v, s, i, stores.get(i));
+            else if (want) vendorSign(level, s, i, s.vendors.get(i));
         }
     }
 
@@ -286,6 +292,40 @@ public final class Market {
         sign.setWaxed(true);
     }
 
+    /** The seller from outside and what they bring, on the front of their counter. */
+    private static void vendorSign(ServerLevel level, Site s, int stall, io.github.marcbalastegui.busybusiness.core.shop.Shop shop) {
+        if (!(level.getBlockEntity(s.queue(stall).get(0)) instanceof SignBlockEntity sign)) return;
+        Component name = shop.name().isEmpty() ? Component.translatable("busybusiness.vendor.name") : Component.literal(shop.name());
+        if (sign.getFrontText().getMessage(0, false).equals(name)) return;
+        var text = sign.getFrontText().setMessage(0, name);
+        int line = 1;
+        for (String sector : shop.sectors().stream().sorted().toList()) {
+            if (line < 4) text = text.setMessage(line++, Component.translatable("busybusiness.sector." + sector));
+        }
+        sign.setText(text, true);
+        sign.setWaxed(true);
+    }
+
+    /** A seller from outside sets up their stall (awning, counter and sign) or takes it down when they go. */
+    static void vendorStall(ServerLevel level, ShopWorld.VillageEntry v, int stall,
+                            io.github.marcbalastegui.busybusiness.core.shop.Shop shop) {
+        Site s = v.market;
+        if (s == null) return;
+        if (shop != null) {
+            s.vendors.put(stall, shop);
+            dress(level, v); // the "free stall" sign goes first, where the counter is put
+            furnish(level, v);
+        } else if (s.vendors.remove(stall) != null) {
+            furnish(level, v);
+            dress(level, v);
+        }
+    }
+
+    /** Whether a seller from outside has their stall set up there (for the game tests). */
+    public static boolean vendorSetUp(ShopWorld.VillageEntry v, int stall) {
+        return v.market != null && v.market.vendors.containsKey(stall) && v.market.furnished.contains(stall);
+    }
+
     /**
      * Puts up the awning of the stalls just rented and takes down that of those given up. Only when a stall changes
      * hands, and only over what the market itself put there: what a player builds stays.
@@ -294,7 +334,7 @@ public final class Market {
         Site s = v.market;
         if (s == null || !level.isLoaded(s.at(0, 0, 0)) || !level.isLoaded(s.at(WIDTH - 1, 0, STEP * s.pairs))) return;
         for (int i = 0; i < 2 * s.pairs; i++) {
-            boolean held = plot(v, i).map(p -> p.holder() != null).orElse(false);
+            boolean held = plot(v, i).map(p -> p.holder() != null).orElse(false) || s.vendors.containsKey(i);
             if (held == s.dressed.contains(i)) continue;
             if (held) s.dressed.add(i);
             else s.dressed.remove(i);

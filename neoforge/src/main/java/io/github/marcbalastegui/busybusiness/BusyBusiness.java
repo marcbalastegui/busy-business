@@ -96,6 +96,9 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onDeath);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onRightClickBlock);
+        // The benches round the fire: the unseen seat goes when the player gets up.
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onMount);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Carters::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Carters::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Lives::onEntityJoin);

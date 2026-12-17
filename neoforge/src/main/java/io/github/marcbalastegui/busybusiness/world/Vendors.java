@@ -52,10 +52,24 @@ public final class Vendors {
     /** Emeralds for the exclusive magnifier, on top of a normal one (Marc: 40 to 50; proposal of Claude: 45). */
     public static final int EXCLUSIVE_PRICE = 45;
 
-    private record Seller(ServerLevel level, UUID entity) {}
+    /** A seller from outside, where they sell and since when they are on their way to it. */
+    private record Seller(ServerLevel level, UUID entity, BlockPos bell, int stall, long since) {}
 
-    /** The seller standing for each shop from outside, by the shop's id. */
+    /** The seller for each shop from outside, by the shop's id. */
     private static final Map<UUID, Seller> SELLERS = new HashMap<>();
+
+    /** A seller on their way out, and since when. */
+    private record Leaving(ServerLevel level, BlockPos bell, BlockPos to, long since) {}
+
+    private static final Map<UUID, Leaving> LEAVING = new HashMap<>();
+    /**
+     * Marc, 18 Dec: they come walking from outside and set up their stall. They start this far from their stall; if
+     * they have not got there in this long, they are put there (a village where the way is blocked). Going, they are
+     * taken out of the world where nobody sees it, or after this long anyway.
+     */
+    private static final int COME_FROM = 40, ARRIVE_TICKS = 1800, GONE_TICKS = 3600, WATCHED = 48;
+    /** For the game tests: the sellers appear at their stall, as before. */
+    public static boolean walking = true;
 
     /** How many stalls of the market nobody has: the most sellers from outside that can come (0 without market). */
     static int freeStalls(ShopWorld.VillageEntry v) {
@@ -93,7 +107,14 @@ public final class Vendors {
                 wanted.add(shop.id());
                 Seller s = SELLERS.get(shop.id());
                 if (s != null && s.level == level && level.getEntity(s.entity) instanceof WanderingTrader w && w.isAlive()) {
-                    if (w.blockPosition().distSqr(at) > 2) place(w, v, stalls.get(i));
+                    if (w.isNoAi()) {
+                        if (w.blockPosition().distSqr(at) > 2) place(w, v, s.stall);
+                    } else if (w.blockPosition().closerThan(at, 2.5) || level.getGameTime() - s.since > ARRIVE_TICKS) {
+                        settle(level, v, w, s.stall, shop);
+                    } else {
+                        w.setWanderTarget(at);
+                        w.getNavigation().moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.6);
+                    }
                     continue;
                 }
                 WanderingTrader w = EntityType.WANDERING_TRADER.create(level);
@@ -104,17 +125,72 @@ public final class Vendors {
                         : Component.translatable("busybusiness.vendor.from", shop.name()));
                 w.setCustomNameVisible(false);
                 w.getPersistentData().putUUID(TAG, shop.id());
-                place(w, v, stalls.get(i));
+                BlockPos from = walking ? outskirts(level, at) : null;
+                if (from == null) {
+                    place(w, v, stalls.get(i));
+                } else {
+                    w.setNoAi(false);
+                    w.moveTo(from.getX() + 0.5, from.getY(), from.getZ() + 0.5, 0, 0);
+                    w.setWanderTarget(at);
+                }
                 level.addFreshEntity(w);
-                SELLERS.put(shop.id(), new Seller(level, w.getUUID()));
+                if (from == null) Market.vendorStall(level, v, stalls.get(i), shop);
+                SELLERS.put(shop.id(), new Seller(level, w.getUUID(), v.bell, stalls.get(i), level.getGameTime()));
             }
         }
         SELLERS.entrySet().removeIf(e -> {
-            if (e.getValue().level != level || wanted.contains(e.getKey())) return false;
-            Entity w = level.getEntity(e.getValue().entity);
-            if (w != null) w.discard();
+            Seller s = e.getValue();
+            if (s.level != level || wanted.contains(e.getKey())) return false;
+            ShopWorld.VillageEntry v = world.villages.values().stream().filter(x -> x.bell.equals(s.bell)).findFirst().orElse(null);
+            if (v != null) Market.vendorStall(level, v, s.stall, null);
+            Entity e2 = level.getEntity(s.entity);
+            if (e2 instanceof WanderingTrader w && w.isAlive() && walking) {
+                // They take their things and walk off the way they came.
+                BlockPos to = outskirts(level, w.blockPosition());
+                if (to != null) {
+                    w.setNoAi(false);
+                    w.setWanderTarget(to);
+                    LEAVING.put(w.getUUID(), new Leaving(level, s.bell, to, level.getGameTime()));
+                    return true;
+                }
+            }
+            if (e2 != null) e2.discard();
             return true;
         });
+        LEAVING.entrySet().removeIf(e -> {
+            Leaving l = e.getValue();
+            if (l.level != level) return false;
+            if (!(level.getEntity(e.getKey()) instanceof WanderingTrader w) || !w.isAlive()) return true;
+            boolean away = w.blockPosition().closerThan(l.to, 4) || !w.blockPosition().closerThan(l.bell, COME_FROM);
+            boolean seen = level.getNearestPlayer(w, WATCHED) != null;
+            if (away && !seen || level.getGameTime() - l.since > GONE_TICKS) {
+                w.discard();
+                return true;
+            }
+            w.getNavigation().moveTo(l.to.getX() + 0.5, l.to.getY(), l.to.getZ() + 0.5, 0.6);
+            return false;
+        });
+    }
+
+    /** The seller is at the stall: they stand behind the counter they put up. */
+    private static void settle(ServerLevel level, ShopWorld.VillageEntry v, WanderingTrader w, int stall, Shop shop) {
+        w.getNavigation().stop();
+        w.setNoAi(true);
+        place(w, v, stall);
+        Market.vendorStall(level, v, stall, shop);
+    }
+
+    /**
+     * Where a seller comes from, or goes to: on the ground {@link #COME_FROM} blocks from there, on the side away from
+     * the nearest player if one is near (they are not seen appear). Null if that ground is not loaded.
+     */
+    private static BlockPos outskirts(ServerLevel level, BlockPos from) {
+        var player = level.getNearestPlayer(from.getX(), from.getY(), from.getZ(), 96, false);
+        double a = player != null ? Math.atan2(from.getZ() - player.getZ(), from.getX() - player.getX())
+                : level.random.nextDouble() * Math.PI * 2;
+        BlockPos at = from.offset((int) (Math.cos(a) * COME_FROM), 0, (int) (Math.sin(a) * COME_FROM));
+        if (!level.isLoaded(at)) return null;
+        return level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at);
     }
 
     private static void place(WanderingTrader w, ShopWorld.VillageEntry v, int stall) {
@@ -155,6 +231,12 @@ public final class Vendors {
     /** How many sellers from outside stand in the market now (for the game tests). */
     public static long standing(ServerLevel level) {
         return SELLERS.values().stream().filter(s -> s.level == level && level.getEntity(s.entity) != null).count();
+    }
+
+    /** How many sellers from outside are at their stall, selling (for the game tests). */
+    public static long atStall(ServerLevel level) {
+        return SELLERS.values().stream().filter(s -> s.level == level
+                && level.getEntity(s.entity) instanceof WanderingTrader w && w.isNoAi()).count();
     }
 
     // ---------------------------------------------------------------- the exclusive magnifier

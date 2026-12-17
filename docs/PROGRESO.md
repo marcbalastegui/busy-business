@@ -229,7 +229,13 @@ Los 9 fallos de la prueba del 17 dic (sección 🧪 de la nota del vault). 43 de
 8. **Aldea tomada**: los guardias tenían la IA apagada a propósito (adorno) y un golem los mataba. Ahora pelean, atados a 12 bloques de la campana, y no atacan a los aldeanos.
 9. **Dependientes**: estaba hecho así a propósito (versión sencilla, `DESIGN.md` 4.10: no iban al mostrador). Ahora van detrás de su mostrador de 1000 a 11000.
 
-**Pendiente**: las peticiones de Marc (ayuntamiento con cama, troncos en la fogata, vendedores que llegan andando con textura y puesto). Y repetir en el juego lo de la tanda 3, la 5 y el 6.3, que no se pudo probar por el fallo de los interruptores.
+**Peticiones de Marc, hechas también el 18 dic** (detalle en `DESIGN.md` 6, "El ayuntamiento propio"):
+- **Ayuntamiento grande** (9 × 11) con el cuarto del alcalde detrás de un tabique: cama, cofre y farol. El alcalde duerme allí (`Town.homeMayor`). Sin sitio, el pequeño de antes. Los ya construidos no cambian.
+- **Fogata**: cuatro bancos de troncos; el jugador se sienta con clic derecho (un asiento invisible que se quita al levantarse). Los aldeanos no pueden sentarse (su modelo no tiene esa postura). Las **noticias** no te llegaban porque solo se contaban si estabas a 8 bloques justo a las 13000; ahora valen todos los segundos de la reunión.
+- **Vendedores de fuera**: llegan andando, montan el puesto (toldo, mostrador y cartel) y se van andando. Ropa propia en cuanto Designer entregue `entity/vendor.png` (encargo en `docs/PROMPT_DISENO_VENDEDOR_DE_FUERA.md`).
+- La prueba de juego del ayuntamiento comprueba ahora la cama del alcalde y los bancos. 43 de 43.
+
+**Pendiente**: repetir en el juego lo de la tanda 3, la 5 y el 6.3, que no se pudo probar por el fallo de los interruptores.
 
 ## Pruebas de Marc: guía única en `docs/PRUEBAS.md` (17 dic, noche)
 Todo lo que falta por probar, del paso 2 al 8, en 8 tandas ordenadas para jugarlas seguidas. Comando nuevo para probar sin esperar: `/busybusiness townhall all` levanta también templo y taberna aunque la aldea sea pequeña.

@@ -1459,6 +1459,11 @@ public final class ShopGameTests {
             helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.settle(level, v), "the mayor moves in");
             var site = theMayor.getBrain().getMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE);
             helper.assertTrue(site.isPresent() && site.get().pos().equals(desk), "to the town hall's desk");
+            BlockPos bed = io.github.marcbalastegui.busybusiness.world.Town.mayorBed(v).orElseThrow();
+            helper.assertTrue(level.getBlockState(bed).is(net.minecraft.tags.BlockTags.BEDS), "the mayor's bed");
+            var home = theMayor.getBrain().getMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.HOME);
+            helper.assertTrue(home.isPresent() && home.get().pos().equals(bed), "the mayor sleeps in the town hall");
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.benchLogs(level, v) >= 3, "benches by the fire");
             helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.giveChronicle(level, player, v), "the chronicle");
             helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Town.giveChronicle(level, player, v), "only once");
             var book = player.getInventory().items.stream()

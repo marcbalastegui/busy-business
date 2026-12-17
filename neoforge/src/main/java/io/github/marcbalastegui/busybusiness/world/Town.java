@@ -47,6 +47,12 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 import java.util.ArrayList;
@@ -80,6 +86,22 @@ public final class Town {
         BlockPos fire;
         /** Whether the mayor has been moved to the town hall's desk (or brought, if the village had none). */
         boolean mayorMoved;
+        /**
+         * Whether the town hall is the big one, with the mayor's room at the back (Marc, 18 Dec). Those built before
+         * stay as they were: small, and the mayor sleeps at home.
+         */
+        boolean bigHall;
+        /** Whether the benches round the fire are put (Marc, 18 Dec). */
+        boolean benches;
+        /** Whether the mayor's bed is theirs already (not saved: looked at again after loading). */
+        boolean mayorHomed;
+
+        int hallW() { return bigHall ? BIG_HALL_W : HALL_W; }
+
+        int hallD() { return bigHall ? BIG_HALL_D : HALL_D; }
+
+        /** The head of the mayor's bed, in the big town hall. */
+        BlockPos mayorBed() { return hall.at(BIG_HALL_W - 2, 0, BEDROOM_ROW); }
         /** The day the buildings were last tried, not to try every few seconds without room (not saved). */
         long tried = -1;
         /** What the calendar sign and the gravestones show now (not saved: they are written again after loading). */
@@ -96,6 +118,8 @@ public final class Town {
             if (temple != null) t.put("temple", temple.save());
             if (tavern != null) t.put("tavern", tavern.save());
             t.putBoolean("mayorMoved", mayorMoved);
+            t.putBoolean("bigHall", bigHall);
+            t.putBoolean("benches", benches);
             return t;
         }
 
@@ -107,6 +131,8 @@ public final class Town {
             if (t.contains("temple")) temple = Place.load(t.getCompound("temple"));
             if (t.contains("tavern")) tavern = Place.load(t.getCompound("tavern"));
             mayorMoved = t.getBoolean("mayorMoved");
+            bigHall = t.getBoolean("bigHall");
+            benches = t.getBoolean("benches");
         }
 
         boolean isEmpty() { return hall == null && cemetery == null && fire == null && cell == null && temple == null && tavern == null; }
@@ -151,19 +177,19 @@ public final class Town {
 
         /** Whether this block is part of the village's own buildings (to break it is to break into a house). */
         public boolean isBuilding(BlockPos pos) {
-            return hall != null && hall.box(HALL_W, HALL_H, HALL_D).isInside(pos)
+            return hall != null && hall.box(hallW(), HALL_H, hallD()).isInside(pos)
                     || cell != null && cell.box(CELL_W, CELL_H, CELL_D).isInside(pos)
                     || temple != null && temple.box(TEMPLE_W, TEMPLE_H, TEMPLE_D).isInside(pos)
                     || tavern != null && tavern.box(TAVERN_W, TAVERN_H, TAVERN_D).isInside(pos);
         }
 
         void taken(List<BoundingBox> out) {
-            if (hall != null) out.add(hall.box(HALL_W, HALL_H, HALL_D));
+            if (hall != null) out.add(hall.box(hallW(), HALL_H, hallD()));
             if (cemetery != null) out.add(cemetery.box(CEMETERY_W, 2, CEMETERY_D));
             if (cell != null) out.add(cell.box(CELL_W, CELL_H, CELL_D));
             if (temple != null) out.add(temple.box(TEMPLE_W, TEMPLE_H, TEMPLE_D));
             if (tavern != null) out.add(tavern.box(TAVERN_W, TAVERN_H, TAVERN_D));
-            if (fire != null) out.add(new BoundingBox(fire).inflatedBy(2));
+            if (fire != null) out.add(new BoundingBox(fire).inflatedBy(BENCH_RING));
         }
     }
 
@@ -192,6 +218,11 @@ public final class Town {
     private static final int CHECK_EVERY_TICKS = 100;
     /** The town hall: blocks across, over the ground (floor and roof included) and from the front to the back. */
     private static final int HALL_W = 7, HALL_H = 6, HALL_D = 7;
+    /**
+     * The big town hall (Marc, 18 Dec: bigger, and with a bed for the mayor to live there): the office in front, as
+     * before, and behind a wall the mayor's room. The desk is on the same row in both ({@link #DESK_ROW}).
+     */
+    private static final int BIG_HALL_W = 9, BIG_HALL_D = 11, DESK_ROW = 5, PARTITION = 6, BEDROOM_ROW = 8;
     /** The cells (DESIGN.md 6, "Delitos"): one cell inside walls of stone, with reinforced bars in front. */
     private static final int CELL_W = 5, CELL_H = 4, CELL_D = 5;
     /** The temple (DESIGN.md 6, paso 8, point 5): towns and cities have one. */
@@ -210,6 +241,10 @@ public final class Town {
     private static final int FIRE_FROM = 12000, FIRE_UNTIL = 23500;
     /** How near to the fire one has to be to count as being there. */
     private static final double BY_THE_FIRE = 8;
+    /** The benches: logs this far from the fire (the villagers stand nearer, between them and the fire). */
+    private static final int BENCH_RING = 3;
+    /** The tag of the unseen seat a player sits on, on a bench. */
+    private static final String SEAT = "busybusiness_seat";
     /** The tag of the chronicle book: the bell of its village. */
     private static final String CHRONICLE = "busybusiness_chronicle";
     /** Entries on a page of the chronicle, and the most pages a book takes. */
@@ -302,6 +337,10 @@ public final class Town {
                 build(level, v);
             }
             if (t.hall != null && !t.mayorMoved && level.isLoaded(t.hall.origin())) moveMayor(level, v);
+            if (t.fire != null && !t.benches && level.isLoaded(t.fire) && level.getBlockState(t.fire).is(Blocks.CAMPFIRE)) {
+                putBenches(level, v);
+            }
+            if (t.hall != null && t.bigHall && t.mayorMoved && !t.mayorHomed && level.isLoaded(t.mayorBed())) homeMayor(level, v);
             if (t.hall != null && level.isLoaded(t.hall.at(1, 0, -1))
                     && !level.getBlockState(t.hall.at(1, 0, -1)).is(ModContent.ELECTION_BOARD.get())) {
                 putUpBoard(level, t.hall);
@@ -321,7 +360,10 @@ public final class Town {
         List<String> built = new ArrayList<>();
         Places t = v.town;
         if (t.hall == null) {
-            site(level, v, HALL_W, HALL_D, HALL_H, List.of()).ifPresent(p -> {
+            // The big one if there is room; if not, the small one, as before (a cramped village keeps its hall).
+            var big = site(level, v, BIG_HALL_W, BIG_HALL_D, HALL_H, List.of());
+            t.bigHall = big.isPresent();
+            big.or(() -> site(level, v, HALL_W, HALL_D, HALL_H, List.of())).ifPresent(p -> {
                 t.hall = p;
                 raiseHall(level, v, p);
                 built.add("hall");
@@ -428,6 +470,8 @@ public final class Town {
     /** The town hall: a small stone and timber house with the mayor's desk, a lectern and the calendar outside. */
     private static void raiseHall(ServerLevel level, ShopWorld.VillageEntry v, Place p) {
         Palette k = Palette.of(v);
+        boolean big = v.town.bigHall;
+        final int HALL_W = v.town.hallW(), HALL_D = v.town.hallD();
         for (int a = 0; a < HALL_W; a++) {
             for (int b = 0; b < HALL_D; b++) {
                 set(level, p, a, -1, b, k.floor());
@@ -444,7 +488,8 @@ public final class Town {
         BlockState pane = Blocks.GLASS_PANE.defaultBlockState();
         for (int y = 1; y <= 2; y++) {
             set(level, p, 1, y, 0, pane);
-            for (int b : new int[] {2, 4}) {
+            if (big) set(level, p, HALL_W - 2, y, 0, pane);
+            for (int b : big ? new int[] {2, 4, BEDROOM_ROW} : new int[] {2, 4}) {
                 set(level, p, 0, y, b, pane);
                 set(level, p, HALL_W - 1, y, b, pane);
             }
@@ -453,8 +498,24 @@ public final class Town {
         BlockState lower = k.door().defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
         set(level, p, door, 0, 0, lower);
         set(level, p, door, 1, 0, lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
-        // Inside, along the back: bookshelves, the lectern with the chronicle, the mayor's desk and a flower.
-        int row = HALL_D - 2;
+        // The wall between the office and the mayor's room, with its own door at one side.
+        if (big) {
+        for (int a = 1; a < HALL_W - 1; a++) {
+            for (int y = 0; y < 4; y++) set(level, p, a, y, PARTITION, y == 0 ? k.plinth() : k.wall());
+        }
+        set(level, p, 2, 0, PARTITION, lower);
+        set(level, p, 2, 1, PARTITION, lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        // The mayor's room: the bed, a chest and a light.
+        BlockState bed = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.EAST);
+        raw(level, p, HALL_W - 2, 0, BEDROOM_ROW, bed.setValue(BedBlock.PART, BedPart.HEAD));
+        raw(level, p, HALL_W - 3, 0, BEDROOM_ROW, bed.setValue(BedBlock.PART, BedPart.FOOT));
+        set(level, p, 1, 0, HALL_D - 2, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.EAST));
+        set(level, p, HALL_W - 2, 0, HALL_D - 2, Blocks.POTTED_POPPY);
+        set(level, p, door, 3, BEDROOM_ROW, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+        }
+        // In the office, along the partition: a bookshelf, the lectern with the chronicle, the desk and a flower;
+        // the way through to the room is left free.
+        int row = DESK_ROW;
         set(level, p, 1, 0, row, Blocks.BOOKSHELF);
         set(level, p, 1, 1, row, Blocks.BOOKSHELF);
         set(level, p, door - 1, 0, row, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, Direction.NORTH));
@@ -462,7 +523,7 @@ public final class Town {
         set(level, p, door + 1, 0, row, Blocks.POTTED_RED_TULIP);
         set(level, p, HALL_W - 2, 0, row, Blocks.BOOKSHELF);
         set(level, p, HALL_W - 2, 1, row, Blocks.BOOKSHELF);
-        set(level, p, door, 3, HALL_D / 2, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+        set(level, p, door, 3, 3, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
         set(level, p, 1, 0, 1, ModContent.EVIDENCE_CHEST.get().defaultBlockState()
                 .setValue(io.github.marcbalastegui.busybusiness.block.EvidenceChestBlock.FACING, Direction.EAST));
         // Outside: the name over the door and the calendar beside it.
@@ -473,6 +534,7 @@ public final class Town {
         set(level, p, HALL_W - 2, 1, -1, sign);
         v.town.calendarShown = Integer.MIN_VALUE;
         BuildingSite.freeTrapped(level, p.box(HALL_W, HALL_H, HALL_D));
+        v.town.mayorHomed = false;
     }
 
     /** The cell: stone walls, a bale of straw to sit on, reinforced bars in front and the bail sign at the back. */
@@ -614,9 +676,44 @@ public final class Town {
         }
     }
 
-    private static BlockPos deskOf(Place hall) { return hall.at(HALL_W / 2, 0, HALL_D - 2); }
+    private static BlockPos deskOf(Places t) { return t.hall.at(t.hallW() / 2, 0, DESK_ROW); }
 
-    private static BlockPos lecternOf(Place hall) { return hall.at(HALL_W / 2 - 1, 0, HALL_D - 2); }
+    private static BlockPos lecternOf(Places t) { return t.hall.at(t.hallW() / 2 - 1, 0, DESK_ROW); }
+
+    /** A block put as it is, without fitting it to what is around yet (the two halves of a bed). */
+    private static void raw(ServerLevel level, Place p, int a, int y, int b, BlockState state) {
+        BlockPos at = p.at(a, y, b);
+        level.setBlock(at, state.rotate(level, at, p.rotation()), Block.UPDATE_ALL);
+    }
+
+    /**
+     * The mayor sleeps in the town hall: the bed is made theirs (whoever had taken it gives it back). Not before the
+     * mayor is at the desk.
+     */
+    private static void homeMayor(ServerLevel level, ShopWorld.VillageEntry v) {
+        BlockPos bed = v.town.mayorBed();
+        var poi = level.getPoiManager();
+        if (!level.getBlockState(bed).is(BlockTags.BEDS) || poi.getType(bed).isEmpty()) return;
+        BlockPos desk = deskOf(v.town);
+        AABB around = new AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS);
+        Villager mayor = level.getEntitiesOfClass(Villager.class, around, TownHallService::isMayor).stream()
+                .filter(m -> m.getBrain().getMemory(MemoryModuleType.JOB_SITE).filter(g -> g.pos().equals(desk)).isPresent())
+                .findFirst().orElse(null);
+        if (mayor == null) return;
+        var brain = mayor.getBrain();
+        if (brain.getMemory(MemoryModuleType.HOME).filter(g -> g.pos().equals(bed)).isEmpty()) {
+            for (Villager other : level.getEntitiesOfClass(Villager.class, around, x -> x != mayor
+                    && x.getBrain().getMemory(MemoryModuleType.HOME).filter(g -> g.pos().equals(bed)).isPresent())) {
+                other.getBrain().eraseMemory(MemoryModuleType.HOME);
+                poi.release(bed);
+            }
+            if (poi.getFreeTickets(bed) <= 0) return;
+            if (brain.hasMemoryValue(MemoryModuleType.HOME)) mayor.releasePoi(MemoryModuleType.HOME);
+            poi.take(h -> h.is(net.minecraft.world.entity.ai.village.poi.PoiTypes.HOME), (h, x) -> x.equals(bed), bed, 1);
+            brain.setMemory(MemoryModuleType.HOME, GlobalPos.of(level.dimension(), bed));
+        }
+        v.town.mayorHomed = true;
+    }
 
     /** The fenced cemetery, with a path up the middle; the gravestones are put by {@link #showGraves}. */
     private static void raiseCemetery(ServerLevel level, Place p) {
@@ -678,7 +775,7 @@ public final class Town {
      * without a mayor gets one. Done after the desk is built: Minecraft notes a new job site a moment later.
      */
     private static void moveMayor(ServerLevel level, ShopWorld.VillageEntry v) {
-        BlockPos desk = deskOf(v.town.hall);
+        BlockPos desk = deskOf(v.town);
         if (!level.getBlockState(desk).is(ModContent.TOWN_HALL_DESK.get())) return;
         var poi = level.getPoiManager();
         if (poi.getType(desk).isEmpty()) return; // not noted yet: next time
@@ -689,7 +786,7 @@ public final class Town {
         if (mayor == null) {
             mayor = EntityType.VILLAGER.create(level);
             if (mayor == null) return;
-            BlockPos spot = v.town.hall.at(HALL_W / 2, 0, HALL_D - 3);
+            BlockPos spot = v.town.hall.at(v.town.hallW() / 2, 0, DESK_ROW - 1);
             mayor.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0, 0);
             mayor.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), MobSpawnType.STRUCTURE, null);
             mayor.setVillagerData(mayor.getVillagerData().setType(VillagerType.byBiome(level.getBiome(desk)))
@@ -720,6 +817,8 @@ public final class Town {
     /** Moves the mayor and writes the signs now, without waiting for a player near (for the game tests). */
     public static boolean settle(ServerLevel level, ShopWorld.VillageEntry v) {
         if (v.town.hall != null && !v.town.mayorMoved) moveMayor(level, v);
+        if (v.town.hall != null && v.town.bigHall && v.town.mayorMoved && !v.town.mayorHomed) homeMayor(level, v);
+        if (v.town.fire != null && !v.town.benches) putBenches(level, v);
         if (v.town.hall != null) putUpBoard(level, v.town.hall);
         showCalendar(level, v);
         showGraves(level, v);
@@ -728,10 +827,28 @@ public final class Town {
 
     /** Where the mayor's desk of the village's own town hall is, if it has one. */
     public static Optional<BlockPos> desk(ShopWorld.VillageEntry v) {
-        return Optional.ofNullable(v.town.hall).map(Town::deskOf);
+        return Optional.ofNullable(v.town.hall).map(h -> deskOf(v.town));
     }
 
     public static Optional<BlockPos> fire(ShopWorld.VillageEntry v) { return Optional.ofNullable(v.town.fire); }
+
+    /** The mayor's bed, in a big town hall. */
+    public static Optional<BlockPos> mayorBed(ShopWorld.VillageEntry v) {
+        return v.town.hall != null && v.town.bigHall ? Optional.of(v.town.mayorBed()) : Optional.empty();
+    }
+
+    /** How many logs of the benches round the fire are there (for the game tests). */
+    public static int benchLogs(ServerLevel level, ShopWorld.VillageEntry v) {
+        if (v.town.fire == null) return 0;
+        int n = 0;
+        for (int dx = -BENCH_RING; dx <= BENCH_RING; dx++) {
+            for (int dz = -BENCH_RING; dz <= BENCH_RING; dz++) {
+                BlockPos p = v.town.fire.offset(dx, 0, dz);
+                if (isBench(level, p) && level.getBlockState(p).is(BlockTags.LOGS)) n++;
+            }
+        }
+        return n;
+    }
 
     // ---------------------------------------------------------------- signs
 
@@ -750,7 +867,7 @@ public final class Town {
         if (v.town.hall == null) return;
         int date = v.life.calendarDay(ShopService.today(v));
         if (v.town.calendarShown == date) return;
-        BlockPos at = v.town.hall.at(HALL_W - 2, 1, -1);
+        BlockPos at = v.town.hall.at(v.town.hallW() - 2, 1, -1);
         if (!level.isLoaded(at)) return;
         write(level, at, weekday(Calendar.weekday(date)),
                 Component.translatable("busybusiness.calendar.sign.day", Calendar.dayOfSeason(date),
@@ -828,7 +945,6 @@ public final class Town {
 
     private static final Map<BlockPos, Gathering> GATHERINGS = new HashMap<>();
     /** The last night counted at each village's fire (by its bell). */
-    private static final Map<BlockPos, Long> COUNTED = new HashMap<>();
 
     /** Every tick: at dusk the villagers go to the fire and stay a while; then they go to bed. */
     static void steer(ServerLevel level, ShopWorld world) {
@@ -858,10 +974,9 @@ public final class Town {
                 CustomerVisits.hold(mc, e.getValue(), fire);
             }
             long night = level.getDayTime() / 24000L;
-            if (time >= COUNT_AT && !Long.valueOf(night).equals(COUNTED.get(v.bell))) {
-                COUNTED.put(v.bell, night);
-                count(level, v, fire, (int) night);
-            }
+            // Whoever is by the fire while they are gathered hears the news, once a night (Marc's test: before, only
+            // who was there at one moment heard them).
+            if (time >= COUNT_AT && level.getGameTime() % 20 == 0) count(level, v, fire, (int) night);
         }
     }
 
@@ -890,6 +1005,7 @@ public final class Town {
         for (ServerPlayer player : level.players()) {
             if (player.isSpectator() || !near.contains(player.position())) continue;
             if (!v.life.campfire(night, player.getUUID(), present)) continue;
+            player.level().playSound(null, fire, SoundEvents.CAMPFIRE_CRACKLE, SoundSource.BLOCKS, 1f, 1f);
             ShopWorld.get(level).setDirty();
             player.sendSystemMessage(present.isEmpty() ? Component.translatable("busybusiness.campfire.alone")
                     : Component.translatable("busybusiness.campfire.sit", present.size()));
@@ -899,6 +1015,78 @@ public final class Town {
             else news.forEach(e -> player.sendSystemMessage(Component.translatable("busybusiness.campfire.news",
                     line(level, e))));
         }
+    }
+
+    // ---------------------------------------------------------------- the benches round the fire
+
+    /**
+     * Four benches of logs round the fire, one on each side, where there is room (Marc, 18 Dec: logs to sit on).
+     * Minecraft's villagers have no way of sitting, so they stand by them; the player sits (right click).
+     */
+    private static void putBenches(ServerLevel level, ShopWorld.VillageEntry v) {
+        BlockPos fire = v.town.fire;
+        Block log = switch (v.life.culture()) {
+            case "desert" -> Blocks.STRIPPED_JUNGLE_LOG;
+            case "savanna" -> Blocks.ACACIA_LOG;
+            case "taiga", "snowy" -> Blocks.SPRUCE_LOG;
+            default -> Blocks.OAK_LOG;
+        };
+        for (int side = 0; side < 4; side++) {
+            for (int along = -1; along <= 1; along++) {
+                int dx = side == 0 ? along : side == 1 ? along : side == 2 ? BENCH_RING : -BENCH_RING;
+                int dz = side == 0 ? -BENCH_RING : side == 1 ? BENCH_RING : along;
+                BlockPos at = fire.offset(dx, 0, dz);
+                BlockState here = level.getBlockState(at);
+                if (!here.canBeReplaced() || !here.getFluidState().isEmpty() || !level.getBlockState(at.above()).isAir()
+                        || !level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP)) continue;
+                level.setBlock(at, log.defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS,
+                        side < 2 ? Direction.Axis.X : Direction.Axis.Z), Block.UPDATE_ALL);
+            }
+        }
+        v.town.benches = true;
+        ShopWorld.get(level).setDirty();
+    }
+
+    /** Whether this log is one of the benches of a village's fire. */
+    private static boolean isBench(ServerLevel level, BlockPos pos) {
+        for (ShopWorld.VillageEntry v : ShopWorld.get(level).villages.values()) {
+            BlockPos f = v.town.fire;
+            if (f != null && f.getY() == pos.getY()
+                    && Math.max(Math.abs(f.getX() - pos.getX()), Math.abs(f.getZ() - pos.getZ())) == BENCH_RING) return true;
+        }
+        return false;
+    }
+
+    /** The player sits on the bench: on an unseen seat, which goes when they get up (crouch). */
+    private static void sit(ServerLevel level, ServerPlayer player, BlockPos log) {
+        var seat = new net.minecraft.world.entity.decoration.ArmorStand(level, log.getX() + 0.5, log.getY() + SEAT_HEIGHT,
+                log.getZ() + 0.5);
+        seat.setInvisible(true);
+        seat.setNoGravity(true);
+        seat.setInvulnerable(true);
+        seat.setSilent(true);
+        seat.addTag(SEAT);
+        CompoundTag marker = new CompoundTag();
+        seat.addAdditionalSaveData(marker);
+        marker.putBoolean("Marker", true);
+        seat.readAdditionalSaveData(marker);
+        if (!level.addFreshEntity(seat)) return;
+        if (!player.startRiding(seat, true)) seat.discard();
+    }
+
+    /** Where the seat stands over the log, so that the player sitting on it sits on the log. */
+    private static final double SEAT_HEIGHT = 1.0;
+
+    /** The seat goes when the player gets up, and one left from before (the game was closed) goes too. */
+    public static void onMount(net.neoforged.neoforge.event.entity.EntityMountEvent event) {
+        if (event.isDismounting() && event.getEntityBeingMounted() != null
+                && event.getEntityBeingMounted().getTags().contains(SEAT)) {
+            event.getEntityBeingMounted().discard();
+        }
+    }
+
+    public static void onEntityJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if (event.loadedFromDisk() && event.getEntity().getTags().contains(SEAT)) event.setCanceled(true);
     }
 
     // ---------------------------------------------------------------- the chronicle
@@ -976,7 +1164,7 @@ public final class Town {
 
     /** Where the town hall's door is (outside it), if the village has its own. */
     public static Optional<BlockPos> hallDoor(ShopWorld.VillageEntry v) {
-        return Optional.ofNullable(v.town.hall).map(h -> h.at(HALL_W / 2, 0, -1));
+        return Optional.ofNullable(v.town.hall).map(h -> h.at(v.town.hallW() / 2, 0, -1));
     }
 
     /** Where the election board stands: before the town hall, left of the door. */
@@ -1067,9 +1255,16 @@ public final class Town {
                 || !(event.getEntity() instanceof ServerPlayer player) || player.isSpectator()) return;
         BlockPos pos = event.getPos();
         BlockState state = level.getBlockState(pos);
+        if (state.is(BlockTags.LOGS) && !player.isShiftKeyDown() && player.getMainHandItem().isEmpty()
+                && !player.isPassenger() && isBench(level, pos)) {
+            sit(level, player, pos);
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS);
+            return;
+        }
         if (!state.is(Blocks.LECTERN) || state.getValue(BlockStateProperties.HAS_BOOK)) return;
         for (ShopWorld.VillageEntry v : ShopWorld.get(level).villages.values()) {
-            if (v.town.hall == null || !lecternOf(v.town.hall).equals(pos)) continue;
+            if (v.town.hall == null || !lecternOf(v.town).equals(pos)) continue;
             if (!giveChronicle(level, player, v)) player.sendSystemMessage(Component.translatable("busybusiness.chronicle.have"));
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);

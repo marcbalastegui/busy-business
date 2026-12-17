@@ -21,6 +21,10 @@ public final class CarterRenderer extends WanderingTraderRenderer {
             ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/hiker.png");
     /** Whether the hikers' clothes are drawn yet (DESIGN.md 6, "Entre aldeas"); until then they look like traders. */
     private static Boolean hikerDrawn;
+    /** The sellers from outside on market day (Marc, 18 Dec: their own clothes); the same, until they are drawn. */
+    private static final ResourceLocation VENDOR =
+            ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/vendor.png");
+    private static Boolean vendorDrawn;
 
     public CarterRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -38,8 +42,20 @@ public final class CarterRenderer extends WanderingTraderRenderer {
                 && t.getKey().equals("busybusiness.hiker.name");
     }
 
+    static boolean isVendor(WanderingTrader trader) {
+        Component name = trader.getCustomName();
+        return name != null && name.getContents() instanceof TranslatableContents t
+                && (t.getKey().equals("busybusiness.vendor.name") || t.getKey().equals("busybusiness.vendor.from"));
+    }
+
     @Override
     public ResourceLocation getTextureLocation(WanderingTrader trader) {
+        if (isVendor(trader)) {
+            if (vendorDrawn == null) {
+                vendorDrawn = net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(VENDOR).isPresent();
+            }
+            if (vendorDrawn) return VENDOR;
+        }
         if (isHiker(trader)) {
             if (hikerDrawn == null) {
                 hikerDrawn = net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(HIKER).isPresent();

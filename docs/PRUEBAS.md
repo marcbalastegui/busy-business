@@ -18,6 +18,9 @@ R.7 Dependiente: contrátalo, y de 1000 a 11000 (`/time set 1000`) va detrás de
 R.8 `/busybusiness exodus` con otra aldea cerca: la fila sale hacia ella, nadie pierde la mochila y, si los sigues, siguen andando.
 R.9 Aldea tomada (6.3): los guardias se mueven por la plaza, pelean contra el golem y contra ti, y no atacan a los aldeanos.
 R.10 Tablón de elecciones: si vuelve a desaparecer, dime qué había pasado cerca (creeper, asalto, obras).
+R.11 Ayuntamiento nuevo (mundo nuevo o aldea sin ayuntamiento): más grande, con una puerta al fondo del despacho que da al cuarto del alcalde. De noche (`/time set 13000`, espera un poco), el alcalde duerme en esa cama.
+R.12 Fogata: hay bancos de troncos alrededor. Clic derecho con la mano vacía en uno: te sientas (dime si quedas a buena altura o flotando). Agáchate para levantarte. Al anochecer (`/time set 12500`), quédate junto al fuego: te cuentan las noticias en el chat.
+R.13 Día de mercado (lo dice el calendario junto al ayuntamiento): a partir de las 7 (`/time set 1000`), los vendedores de fuera llegan andando, y en su parada aparecen toldo, mostrador y cartel. A las 5 de la tarde (`/time set 11000`) recogen y se van andando.
 
 ## Tanda 0: preparación
 
