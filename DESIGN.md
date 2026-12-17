@@ -730,7 +730,9 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 3. **El falsificador**: sellos, cartas y monedas falsas. Es de donde salen los objetos ilegales de los camellos.
 4. **El jardín de la noche**: setas que brillan, una fuente oscura y un allay en una jaula que le trae cosas de las casas. Si liberas al allay, devuelve lo robado.
 
-**Bares y camellos: lo que falta que decida Marc** (propuestas de Claude, sin confirmar):
+**Creepy man, Marc (17 dic)**: le parecen bien **las 4**: "las añadiremos todas". *Propuesta de Claude*: cada creepy man esconde una de las cuatro, al azar, así no se sabe qué hay hasta entrar.
+
+**Bares y camellos: Marc dice sí a los 7 puntos (17 dic)**, y añade: **efectos nuevos** (no solo los de Minecraft) y **más objetos ilegales**. Propuestas de Claude para eso, más abajo. Los 7 puntos, aprobados:
 1. **Taberna**: el bar es la taberna de los pueblos, la del beerman. Se vende vino, cerveza y sidra (objetos nuevos).
 2. **Sustancias inventadas de época**, nada real: polvo de setas, raíz amarga, humo de hierbas.
 3. **Efectos con pago**: cada cosa da algo bueno un rato (velocidad, fuerza, ver de noche) y algo malo después (náusea, hambre, lentitud). Con el alcohol, beber mucho emborracha.
@@ -738,6 +740,25 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 5. **Objetos ilegales**: una **ganzúa** en vez de la llave universal (abre una puerta y se puede romper), un **sello falso** para firmar contratos a nombre de otro, y **veneno**.
 6. **Si te pillan** con algo ilegal, te lo quitan y cuenta como delito, como robar.
 7. **Cuándo**: con la taberna, dentro del paso 8.
+
+**Efectos nuevos: propuestas de Claude** (sin confirmar):
+1. **Borracho**: la cámara se balancea y de vez en cuando das un paso de lado. Los vecinos te tienen un poco menos de respeto si te ven así.
+2. **Resaca**: a la mañana siguiente de beber mucho, lentitud y cansancio al picar.
+3. **Labia** (raíz amarga): durante un rato los vecinos te venden más barato y te compran más caro. Si alguno lo nota, baja su opinión de ti.
+4. **Visiones** (humo de hierbas): la pantalla tira a morado y **entiendes lo que dice el gibberish man**. Sus tonterías pasan a ser pistas.
+5. **Paranoia** (efecto malo): ves marcas falsas de "te han visto" en la mira, como si te vigilaran.
+6. **Euforia** (polvo de setas): corres y saltas más, pero el hambre baja el doble.
+7. **Mano firme**: la ganzúa no se rompe mientras dura.
+
+**Más objetos ilegales: propuestas de Claude** (sin confirmar):
+1. **Dados cargados**: para ganar al beerman en sus retos. Si te pillan, multa y fama de tramposo en la taberna.
+2. **Balanza trucada**: en tu tienda, vendes menos género por el mismo precio. Si un vecino lo descubre, es fraude y se corre la voz.
+3. **Libro de cuentas doble**: escondes ingresos y pagas menos impuestos. Una inspección del alcalde lo puede pillar.
+4. **Salvoconducto falso**: entras en una aldea donde estás en busca sin que los golems te ataquen, un tiempo.
+5. **Polvos para dormir**: duermes a un vecino o a un golem un rato, para entrar o robar sin testigos.
+6. **Capa de ladrón**: de noche te ven a la mitad de distancia.
+7. **Moneda falsa**: pagas con esmeraldas falsas; días después el tendero lo descubre y es delito.
+8. **Contrabando**: género sin pasar por la lonja ni pagar el impuesto, más barato. Si te pillan, se pierde.
 
 ### Orden de trabajo (aprobado por Marc el 16 dic)
 1. **La aldea vive sola** (núcleo y simulador; hecho): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.
