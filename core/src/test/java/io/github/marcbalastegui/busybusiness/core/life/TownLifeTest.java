@@ -279,7 +279,7 @@ class TownLifeTest {
         live(3, false);
         LifeState s = life.snapshot();
         LifeState old = new LifeState(s.culture(), s.started(), s.lastMorning(), s.emptyFields(), s.people(), s.stores(),
-                s.underWay(), s.gaps(), s.standing(), null, false, null, null, null, null);
+                s.underWay(), s.gaps(), s.standing(), null, false, null, null, null, null, null);
         VillageLife again = new VillageLife(village, catalog, tuning, Names.PLAINS, null, (id, good) -> 0);
         again.restore(old);
         assertTrue(again.graves().isEmpty());

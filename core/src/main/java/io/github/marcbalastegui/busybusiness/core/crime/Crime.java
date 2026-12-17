@@ -14,11 +14,18 @@ public enum Crime {
     /** Hurting a villager. */
     ASSAULT(false),
     /** Hurting a child or killing somebody: straight to the cells, and the pockets are emptied. */
-    GRAVE(true);
+    GRAVE(true),
+    /** Out in the street at night under the curfew (DESIGN.md 6, "Elecciones y leyes"): a small fine, never the cells. */
+    CURFEW(false),
+    /** Paying a villager for their vote. */
+    BRIBERY(false);
 
     private final boolean grave;
 
     Crime(boolean grave) { this.grave = grave; }
 
     public boolean isGrave() { return grave; }
+
+    /** A small fine, a little less liked, and it does not count towards the cells. */
+    public boolean isMinor() { return this == CURFEW; }
 }

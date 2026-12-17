@@ -12,6 +12,7 @@ import io.github.marcbalastegui.busybusiness.core.village.Village;
 
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
@@ -28,7 +29,9 @@ public final class LifeScenario {
     public record Result(String name, int adults, int lowest, long children, double hungry, double hungryEnd,
                          double served, double purse, int stores, Map<LifeEvent.Kind, Integer> events,
                          long visitors, int graves, int chronicle, int hardTimes,
-                         int thefts, long stolen, int caught) {
+                         int thefts, long stolen, int caught,
+                         int elections, int mayors, Map<io.github.marcbalastegui.busybusiness.core.life.Government.Law, Integer> lawDays,
+                         long treasury) {
         public int count(LifeEvent.Kind kind) { return events.getOrDefault(kind, 0); }
     }
 
@@ -68,6 +71,15 @@ public final class LifeScenario {
     /** Nobody steals: the village as it was before step 5. */
     public LifeScenario withoutThieves() { this.crime = crime.withoutThieves(); return this; }
 
+    private boolean elections = true;
+    private List<io.github.marcbalastegui.busybusiness.core.life.Government.Law> laws = List.of();
+    /** Nobody votes: the village as it was before step 6, or living under these laws all along. */
+    public LifeScenario withoutElections(io.github.marcbalastegui.busybusiness.core.life.Government.Law... laws) {
+        this.elections = false;
+        this.laws = List.of(laws);
+        return this;
+    }
+
     /** A village of this many adults: a farmer for every six, and the other trades in turn. */
     public static Map<String, Integer> villageOf(int adults) {
         String[] others = {"nitwit", "fisherman", "librarian", "toolsmith", "butcher", "cleric", "none", "mason",
@@ -94,6 +106,16 @@ public final class LifeScenario {
         life.setBeds(village.villagers().size() + spareBeds);
         life.setTownTuning(town);
         life.justice().setTuning(crime);
+        var gov = life.government();
+        gov.setElections(elections);
+        if (!laws.isEmpty()) {
+            gov.impose(laws);
+        }
+        int elected = 0;
+        java.util.Set<java.util.UUID> mayors = new java.util.HashSet<>();
+        Map<io.github.marcbalastegui.busybusiness.core.life.Government.Law, Integer> lawDays =
+                new EnumMap<>(io.github.marcbalastegui.busybusiness.core.life.Government.Law.class);
+        Object lastVote = null;
         int thefts = 0, caught = 0;
         long stolen = 0;
         java.util.Set<io.github.marcbalastegui.busybusiness.core.crime.Justice.Theft> seen = new java.util.HashSet<>();
@@ -116,6 +138,12 @@ public final class LifeScenario {
             wanted += report.wanted().values().stream().mapToDouble(x -> x).sum();
             unserved += report.unserved().values().stream().mapToDouble(x -> x).sum();
             lowest = Math.min(lowest, village.villagers().size());
+            for (var law : gov.laws()) lawDays.merge(law, 1, Integer::sum);
+            if (gov.lastResult().isPresent() && gov.lastResult().get() != lastVote) {
+                lastVote = gov.lastResult().get();
+                elected++;
+                mayors.add(gov.mayor());
+            }
             for (var t : life.justice().thefts()) {
                 var key = new io.github.marcbalastegui.busybusiness.core.crime.Justice.Theft(t.day(), t.thief(), t.shop(),
                         t.good(), t.units(), t.cents(), false);
@@ -132,6 +160,6 @@ public final class LifeScenario {
                 village.villagers().stream().mapToLong(v -> v.purse()).average().orElse(0), life.stores().all().size(),
                 events, village.visitorsSpent(), life.graves().size(), life.chronicle().entries().size(),
                 (int) life.chronicle().entries().stream().filter(e -> e.kind() == Chronicle.Kind.HARD_TIMES).count(),
-                thefts, stolen, caught);
+                thefts, stolen, caught, elected, mayors.size(), lawDays, village.treasury());
     }
 }

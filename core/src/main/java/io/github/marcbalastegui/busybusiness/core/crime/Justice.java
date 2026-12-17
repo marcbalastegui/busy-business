@@ -105,7 +105,12 @@ public final class Justice {
      */
     public Verdict report(int day, UUID player, Crime crime, long stolen, Collection<UUID> witnesses, boolean golem) {
         if (witnesses.isEmpty() && !golem) return Verdict.UNSEEN;
+        if (crime.isMinor()) {
+            standing.deed(day, player, witnesses, tuning.witnessOpinion() / 5);
+            return new Verdict(Outcome.FINE, tuning.fineBase() / 5, false);
+        }
         standing.deed(day, player, witnesses, tuning.witnessOpinion());
+        caught.accept(day, player);
         int times = offences.merge(player, 1, Integer::sum);
         long fine = tuning.fine(stolen);
         if (crime.isGrave() || times > 1) {
@@ -155,6 +160,14 @@ public final class Justice {
         return until != null && day <= until;
     }
 
+    /** Somebody was caught (the government hears of it: a mayor caught means an early vote). */
+    private java.util.function.BiConsumer<Integer, UUID> caught = (d, who) -> { };
+    /** How much the villager thieves go out: less under the curfew. */
+    private double curfew = 1;
+
+    public void onCaught(java.util.function.BiConsumer<Integer, UUID> caught) { this.caught = caught; }
+    public void setCurfew(double factor) { this.curfew = Math.max(0, factor); }
+
     /** At night: who steals, from where, and whether somebody saw it. */
     public void night(int day, RandomGenerator random) {
         jailed.values().removeIf(until -> until < day);
@@ -162,7 +175,7 @@ public final class Justice {
             if (p.isChild() || isJailed(p.id(), day) || village.villager(p.id()).isEmpty()) continue;
             boolean hungry = p.hunger() >= tuning.hungerToSteal();
             boolean byCharacter = thiefByCharacter(p.id());
-            double chance = hungry ? tuning.hungryChance() : byCharacter ? tuning.thiefChance() : 0;
+            double chance = (hungry ? tuning.hungryChance() : byCharacter ? tuning.thiefChance() : 0) * curfew;
             if (chance <= 0 || random.nextDouble() >= chance) continue;
             steal(day, p, hungry, random).ifPresent(t -> {
                 if (random.nextDouble() < tuning.caughtChance()) seen(day, t);

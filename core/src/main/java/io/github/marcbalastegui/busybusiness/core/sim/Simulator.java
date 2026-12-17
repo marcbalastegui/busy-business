@@ -113,6 +113,68 @@ public final class Simulator {
         System.out.println("(robos al año; robado: esmeraldas de valor; pillados: los que vio alguien en el momento)");
     }
 
+    /** Elections and laws (DESIGN.md 6, paso 6): without votes, with them, and each law alone for two years. */
+    static void printElections(Catalog catalog, Tuning tuning) {
+        var Law = io.github.marcbalastegui.busybusiness.core.life.Government.Law.class;
+        System.out.println("\n== LAS ELECCIONES: 2 años sin jugador, media de 20 semillas ==");
+        System.out.printf("%-34s %7s %7s %7s %7s %7s %8s %6s %7s%n", "escenario", "hambre", "servido", "bolsa",
+                "quiebra", "se van", "tesoro", "votac.", "alcald.");
+        List<java.util.function.Supplier<LifeScenario>> bases = List.of(
+                () -> new LifeScenario("Pequeña, 7 adultos", LifeScenario.villageOf(7)).days(224),
+                () -> new LifeScenario("Normal, 12 adultos", LifeScenario.villageOf(12)).days(224),
+                () -> new LifeScenario("Grande, 28 adultos", LifeScenario.villageOf(28)).days(224),
+                () -> new LifeScenario("Sequía y aislada, con jugador", LifeScenario.villageOf(12)).days(224)
+                        .drought(100, 40).roadsCut().playerNear());
+        java.util.Map<io.github.marcbalastegui.busybusiness.core.life.Government.Law, Integer> lawDays =
+                new java.util.EnumMap<>(Law);
+        for (var base : bases) {
+            for (boolean votes : new boolean[]{false, true}) {
+                List<LifeScenario.Result> runs = new ArrayList<>();
+                for (long seed = 1; seed <= 20; seed++) {
+                    LifeScenario sc = base.get().seed(seed);
+                    if (!votes) sc.withoutElections();
+                    LifeScenario.Result r = sc.run(catalog, tuning, LifeTuning.defaults());
+                    runs.add(r);
+                    if (votes) r.lawDays().forEach((l, n) -> lawDays.merge(l, n, Integer::sum));
+                }
+                electionRow((votes ? "  con: " : "  sin: ") + runs.get(0).name(), runs);
+            }
+        }
+        System.out.println("Cada ley sola, todo el tiempo (Normal, 12 adultos):");
+        for (var law : io.github.marcbalastegui.busybusiness.core.life.Government.Law.values()) {
+            List<LifeScenario.Result> runs = new ArrayList<>();
+            for (long seed = 1; seed <= 20; seed++) {
+                runs.add(new LifeScenario("Normal, 12 adultos", LifeScenario.villageOf(12)).days(224).seed(seed)
+                        .withoutElections(law).run(catalog, tuning, LifeTuning.defaults()));
+            }
+            electionRow("  " + law.name(), runs);
+        }
+        System.out.println("En la sequía, aislada y con jugador:");
+        for (var law : List.of(io.github.marcbalastegui.busybusiness.core.life.Government.Law.POOR_RELIEF,
+                io.github.marcbalastegui.busybusiness.core.life.Government.Law.FOOD_CAP,
+                io.github.marcbalastegui.busybusiness.core.life.Government.Law.TAX_HIGH)) {
+            List<LifeScenario.Result> runs = new ArrayList<>();
+            for (long seed = 1; seed <= 20; seed++) {
+                runs.add(new LifeScenario("Sequía", LifeScenario.villageOf(12)).days(224).drought(100, 40).roadsCut()
+                        .playerNear().seed(seed).withoutElections(law).run(catalog, tuning, LifeTuning.defaults()));
+            }
+            electionRow("  " + law.name(), runs);
+        }
+        long total = lawDays.values().stream().mapToLong(Integer::longValue).sum();
+        System.out.print("Leyes más votadas (parte de los días con ley): ");
+        lawDays.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue())
+                .forEach(e -> System.out.printf("%s %.0f%%  ", e.getKey(), 100.0 * e.getValue() / Math.max(1, total)));
+        System.out.println("\n(tesoro: esmeraldas al final; votac.: votaciones en 2 años; alcald.: alcaldes distintos)");
+    }
+
+    private static void electionRow(String name, List<LifeScenario.Result> runs) {
+        System.out.printf("%-34s %7.2f %6.0f%% %7.2f %7.1f %7.1f %8.1f %6.1f %7.1f%n", name, avg(runs, r -> r.hungry()),
+                avg(runs, r -> r.served() * 100), avg(runs, r -> r.purse() / Money.SCALE),
+                avg(runs, r -> r.count(LifeEvent.Kind.STORE_BROKE)), avg(runs, r -> r.count(LifeEvent.Kind.LEFT)),
+                avg(runs, r -> r.treasury() / (double) Money.SCALE), avg(runs, r -> r.elections()),
+                avg(runs, r -> r.mayors()));
+    }
+
     /** The village's own town hall (DESIGN.md 6, paso 4): the same villages with and without market days and holidays. */
     static void printTownHall(Catalog catalog, Tuning tuning) {
         System.out.println("\n== EL AYUNTAMIENTO PROPIO: 365 días sin jugador, media de 20 semillas, sin y con mercado y festivos ==");
@@ -142,6 +204,7 @@ public final class Simulator {
         }
         System.out.println("(visitas: esmeraldas que gastan al año los de otras aldeas; crónica: líneas escritas; malos: épocas de hambre apuntadas)");
         printThieves(catalog, tuning);
+        printElections(catalog, tuning);
         System.out.println("\n== LA FOGATA: 120 días, solo ir a la fogata cada noche (sin comprar ni encargos) ==");
         System.out.printf("%-32s %8s %8s %8s %8s%n", "escenario", "vecino", "sin vec.", "fama 60", "fama fin");
         for (double share : new double[]{0.25, 0.5, 1.0}) {

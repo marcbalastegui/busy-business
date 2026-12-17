@@ -44,6 +44,8 @@ public final class Village {
     private int day;
     private long treasury;
     private long publicWorksSpent;
+    /** The village tax as the laws have it: 1 as the tuning says (DESIGN.md 6, "Elecciones y leyes"). */
+    private double taxFactor = 1;
     private long luxurySpent;
     private WorksSupplier worksSupplier = budget -> { };
     /** How well each villager works today, 0..1 of their trade's income: hunger and bad nights lower it. */
@@ -281,7 +283,7 @@ public final class Village {
     public void payVillager(UUID villagerId, long cents, Diary.Kind why) {
         if (cents <= 0) return;
         Villager v = villager(villagerId).orElseThrow(() -> new IllegalArgumentException("Unknown villager " + villagerId));
-        long tax = Math.round(cents * tuning.taxRate());
+        long tax = Math.round(cents * tuning.taxRate() * taxFactor);
         v.earn(cents - tax);
         note(v, why, null, 0, null, cents - tax);
         treasury += tax;
@@ -421,7 +423,7 @@ public final class Village {
             if (v.worksFullTime()) continue; // paid a wage by their employer instead (DESIGN.md 4.10)
             double spread = 1 + (random.nextDouble() * 2 - 1) * tuning.incomeSpread();
             long income = Math.round(v.profession().dailyIncome() * spread * workFactor.applyAsDouble(v));
-            long tax = Math.round(income * tuning.taxRate());
+            long tax = Math.round(income * tuning.taxRate() * taxFactor);
             v.earn(income - tax);
             if (income - tax > 0) note(v, Diary.Kind.TRADE, null, 0, null, income - tax);
             treasury += tax;
@@ -747,6 +749,60 @@ public final class Village {
      * The treasury keeps a reserve and spends the rest on the village (walls, lamps, festivals): first on stone, if
      * a quarry sells it, so that money goes back to its workers; what is left leaves the economy.
      */
+    /** The laws raise or lower the village tax (DESIGN.md 6, "Elecciones y leyes"). */
+    public void setTaxFactor(double factor) { this.taxFactor = Math.max(0, factor); }
+    public double taxFactor() { return taxFactor; }
+
+    /**
+     * The price cap (DESIGN.md 6, "Elecciones y leyes"): no shop may sell a food dearer than this times its fair
+     * price; dearer prices come down to it.
+     */
+    public void capFoodPrices(double factor) {
+        for (Shop s : shops) {
+            for (var f : catalog.foods()) {
+                Long price = s.prices().get(f.id());
+                long cap = Math.round(fairPrice(f.id()) * factor);
+                if (price != null && price > cap) s.setPrice(f.id(), cap);
+            }
+        }
+    }
+
+    /**
+     * Help for the poor (DESIGN.md 6, "Elecciones y leyes"): the treasury buys a hungry villager a meal at the cheapest
+     * shop that has food. Returns whether it could.
+     */
+    public boolean relieve(UUID villagerId) {
+        Optional<Villager> v = villager(villagerId);
+        if (v.isEmpty()) return false;
+        Shop best = null;
+        String good = null;
+        long price = Long.MAX_VALUE;
+        for (Shop s : shops) {
+            for (var f : catalog.foods()) {
+                Optional<Long> p = offerOf(s, f.id());
+                if (p.isPresent() && p.get() < price) {
+                    best = s;
+                    good = f.id();
+                    price = p.get();
+                }
+            }
+        }
+        if (best == null || price > treasury || best.sell(good, 1) == 0) return false;
+        treasury -= price;
+        v.get().receive(FOOD, catalog.good(good).meals());
+        return true;
+    }
+
+    /** Public works paid now out of the treasury, as far as it goes (a player mayor orders them). Returns what was spent. */
+    public long orderWorks(long cents) {
+        long spent = Math.max(0, Math.min(cents, treasury));
+        if (spent == 0) return 0;
+        treasury -= spent;
+        publicWorksSpent += spent;
+        worksSupplier.sell(spent);
+        return spent;
+    }
+
     private void payPublicWorks() {
         long budget = treasury - tuning.treasuryReserve();
         if (budget <= 0) return;

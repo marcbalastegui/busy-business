@@ -217,6 +217,13 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (tarde, Daemon): el paso 6 en el núcleo (elecciones y leyes), sin el juego
+- `core/life/Government.java` y `GovTuning`: alcalde, candidatos, campaña de 3 días, votación el último día de cada estación, jugador candidato (vecino de honor) y votante (vecino), compra de votos, jugador alcalde con secretario, leyes, obras y elecciones anticipadas. Guardado en `LifeState`.
+- Leyes conectadas: impuesto (`Village.setTaxFactor`), precio máximo (`capFoodPrices`), ayuda (`relieve`), obras (`orderWorks`), toque de queda (ladrones y delito `CURFEW` de multa pequeña), festivos, licencias (`VillageLife.outsiderFactor`). Delito nuevo `BRIBERY`.
+- Crónica: campaña, elecciones anticipadas, elegido, leyes cambiadas y obras.
+- Simulador, tabla "LAS ELECCIONES" (2 años, 20 semillas): con votaciones, el hambre y las quiebras salen igual que sin ellas y la bolsa sube un poco (gana mucho "impuestos bajos" con "más festivos"). 8 votaciones en 2 años y 1,5 alcaldes distintos de media. Ninguna ley sola rompe la aldea; "impuestos altos" baja lo servido (94 % a 85 %).
+- 6 pruebas nuevas en `GovernmentTest` (243 en total).
+
 ## Hecho el 17 dic (tarde, Daemon, cuarta parte): faja de 3 huecos, arcón de decomisos y aviso en la mira, sin probar por Marc
 - **Faja de 3 huecos** con su pantalla propia (dibujo de Daemon Designer: forro rojo, tres bolsillos y "No te la pueden quitar"). 16 de cada cosa como mucho; no se puede meter una faja en otra. Solo se salva **una** faja en el calabozo; al morir se cae como todo.
 - **Arcón de decomisos** (bloque nuevo, en la esquina delantera izquierda del ayuntamiento; los ayuntamientos ya hechos lo reciben solos): al salir del calabozo o pagar lo que debes, tus cosas te esperan ahí; clic y te las devuelve. Si aún debes algo: "Primero tienes que pagar lo que debes". Romperlo es delito grave y no suelta nada.

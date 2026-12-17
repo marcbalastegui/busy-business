@@ -43,6 +43,8 @@ public final class VillageLife {
     private final Standing standing;
     /** Crime and punishment: the players' and the villager thieves' (DESIGN.md 6, "Delitos"). */
     private final io.github.marcbalastegui.busybusiness.core.crime.Justice justice;
+    /** Mayor, elections and laws (DESIGN.md 6, "Elecciones y leyes"). */
+    private final Government government;
     private final Map<UUID, Person> people = new LinkedHashMap<>();
     private final List<LifeEvent> events = new ArrayList<>();
     private boolean started;
@@ -86,6 +88,13 @@ public final class VillageLife {
         this.justice = new io.github.marcbalastegui.busybusiness.core.crime.Justice(
                 io.github.marcbalastegui.busybusiness.core.crime.CrimeTuning.defaults(), village, catalog, standing,
                 chronicle, () -> people, id -> stores.of(id).map(LocalStore::id), this::storeName, this::calendarDay);
+        this.government = new Government(GovTuning.defaults(), village, people, standing, stores, justice, chronicle,
+                this::calendarDay, this::isElder);
+        government.setCanStand(id -> canKeep.test(id));
+        government.setLeaveStore(this::leaveStore);
+        government.onLawsChanged(this::applyLaws);
+        setCanKeep(id -> true);
+        justice.onCaught(government::caught);
         village.setWorkFactor(this::workOf);
         if (producers != null) producers.setHoliday(this::isHoliday);
     }
@@ -117,7 +126,19 @@ public final class VillageLife {
     /** The date, in the world's days, of a day of the village: what {@link Calendar} takes. */
     public int calendarDay(int day) { return day + calendarOffset; }
     public boolean isMarketDay(int day) { return Calendar.weekday(calendarDay(day)) == marketWeekday(); }
-    public boolean isHoliday(int day) { return Calendar.isHoliday(calendarDay(day), town); }
+    public boolean isHoliday(int day) {
+        // The laws: no holidays at all, or one more each week (on the weekday furthest from the market).
+        if (government.has(Government.Law.FEWER_HOLIDAYS)) return false;
+        if (government.has(Government.Law.MORE_HOLIDAYS)
+                && Calendar.weekday(calendarDay(day)) == (marketWeekday() + 3) % Calendar.WEEK) return true;
+        return Calendar.isHoliday(calendarDay(day), town);
+    }
+
+    /** Rent, land and licences cost this much more for a player who is not a neighbour here (the laws). */
+    public double outsiderFactor(UUID player) {
+        return government.has(Government.Law.DEAR_LICENCES) && standing.level(player) == Standing.Level.STRANGER
+                ? government.tuning().licences() : 1;
+    }
 
     /** Stalls of the market nobody uses: sellers from outside come to as many as there are, up to the tuning. */
     public void setFreeStalls(int stalls) { this.freeStalls = Math.max(0, stalls); }
@@ -142,6 +163,7 @@ public final class VillageLife {
     /** What the village thinks of each player, its rumours and its errands. */
     public Standing standing() { return standing; }
     public io.github.marcbalastegui.busybusiness.core.crime.Justice justice() { return justice; }
+    public Government government() { return government; }
 
     /** "Alba Trigal" for a neighbour's store, or the shop's own name, for the chronicle. */
     private String storeName(UUID shop) {
@@ -164,7 +186,10 @@ public final class VillageLife {
 
     /** How much food comes from outside: 1 as always, 0 none (the roads are cut). */
     public void setRoads(double open) { stores.roads = Math.max(0, Math.min(1, open)); }
-    public void setCanKeep(Predicate<UUID> canKeep) { this.canKeep = canKeep; }
+    public void setCanKeep(Predicate<UUID> canKeep) {
+        // Whoever is at the town hall's desk keeps no store.
+        this.canKeep = id -> canKeep.test(id) && !id.equals(government.atTheDesk()) && !government.isMayor(id);
+    }
     /**
      * Those the Minecraft layer cannot do without (the clerk, the banker, the mayor...): until somebody can take
      * their place, they neither age nor leave nor die of hunger.
@@ -234,8 +259,10 @@ public final class VillageLife {
         if (Calendar.seasonStarts(date)) {
             chronicle.write(date, Chronicle.Kind.SEASON, null, "", "", Calendar.season(date).name() + ":" + Calendar.year(date));
         }
+        applyLaws();
         boolean market = isMarketDay(day);
         stores.morning(day, harvest, this::makesToday, market ? town.marketStock() : 1, market ? town.marketDiscount() : 0);
+        if (government.has(Government.Law.FOOD_CAP)) village.capFoodPrices(government.tuning().foodCap());
         if (market) {
             stores.vendorsCome(Math.min(town.vendors(), freeStalls), random);
             int adults = village.villagers().size();
@@ -260,6 +287,11 @@ public final class VillageLife {
         }
         hunger(day, playerNear);
         shareFood();
+        if (government.has(Government.Law.POOR_RELIEF)) {
+            for (Villager v : List.copyOf(village.villagers())) {
+                if (v.daysWithoutFood() > 0 && v.atHome(Village.FOOD) < 1) village.relieve(v.id());
+            }
+        }
         if (playerNear && peopleChange) growOld(day);
         if (peopleChange) fields(day);
         auctions(day, random);
@@ -269,6 +301,7 @@ public final class VillageLife {
         standing.night(day, random);
         justice.night(day, random);
         hardTimes(day, report);
+        government.evening(day, report.hungry());
         return List.copyOf(events);
     }
 
@@ -284,6 +317,30 @@ public final class VillageLife {
             String trade = village.villager(who.id()).map(v -> v.profession().id()).orElse(Village.JOBLESS);
             graves.add(new Grave(who.id(), who.name(), calendarDay(day) - who.age - tuning.childDays(), calendarDay(day), trade,
                     kind == LifeEvent.Kind.DIED_OF_OLD_AGE));
+        }
+    }
+
+    /** What the laws in force change in the village's day. */
+    private void applyLaws() {
+        GovTuning g = government.tuning();
+        village.setTaxFactor(government.has(Government.Law.TAX_HIGH) ? g.taxHigh()
+                : government.has(Government.Law.TAX_LOW) ? g.taxLow() : 1);
+        justice.setCurfew(government.has(Government.Law.CURFEW) ? g.curfewThieves() : 1);
+    }
+
+    /** Somebody goes to the town hall's desk: their store goes to their family, or is sold, as when somebody dies. */
+    private void leaveStore(int day, UUID id) {
+        Optional<LocalStore> store = stores.of(id);
+        if (store.isEmpty()) return;
+        Person p = people.get(id);
+        Optional<Person> heir = p == null ? Optional.empty() : heirOf(p).filter(h -> stores.of(h.id()).isEmpty()
+                && !government.isMayor(h.id()) && village.villager(h.id()).map(v -> v.employer() == null).orElse(false));
+        if (heir.isPresent()) {
+            stores.passTo(store.get(), heir.get().id());
+            note(day, LifeEvent.Kind.STORE_INHERITED, heir.get(), id, store.get().id());
+        } else {
+            stores.putUpForSale(store.get(), day);
+            note(day, LifeEvent.Kind.STORE_FOR_SALE, p, null, store.get().id());
         }
     }
 
@@ -555,7 +612,7 @@ public final class VillageLife {
                         s.markup, s.badDays, s.unpaidWeeks, s.auctionEnds, Map.copyOf(s.costs))).toList(),
                 Map.copyOf(stores.underWay), Map.copyOf(stores.gaps), standing.snapshot(),
                 marketWeekday, hardTimes, List.copyOf(graves), List.copyOf(chronicle.entries()), calendarOffset,
-                justice.snapshot());
+                justice.snapshot(), government.snapshot());
     }
 
     /** Puts back what was saved, on a village just restored (its villagers remember who they work for). */
@@ -588,6 +645,8 @@ public final class VillageLife {
         hardTimes = s.hardTimes();
         if (s.calendarOffset() != null) setCalendarOffset(s.calendarOffset());
         justice.restore(s.justice());
+        government.restore(s.government());
+        applyLaws();
         if (s.graves() != null) graves.addAll(s.graves());
         chronicle.restore(s.chronicle());
         // A world from before the chronicle: it starts today, as if founded now.

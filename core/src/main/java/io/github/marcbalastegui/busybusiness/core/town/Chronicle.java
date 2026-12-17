@@ -23,7 +23,13 @@ public final class Chronicle {
         /** The player went to the cells, or broke out of them. */
         PLAYER_JAILED, PLAYER_ESCAPED,
         /** A villager was caught stealing; {@code other} is the store or shop. */
-        THIEF_CAUGHT
+        THIEF_CAUGHT,
+        /**
+         * Elections (DESIGN.md 6): the candidates are posted ({@code other}: their names, "" for a player), early or
+         * not; somebody is elected ({@code extra}: "votes/total|LAW,LAW"); a player mayor changes the laws
+         * ({@code extra}: "LAW,LAW") or orders public works ({@code extra}: cents).
+         */
+        CAMPAIGN, SNAP_ELECTION, ELECTED, LAWS_CHANGED, WORKS_ORDERED
     }
 
     /**

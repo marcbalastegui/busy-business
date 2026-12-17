@@ -614,6 +614,29 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 6. **Raids**: un golpe a la economía: roban de los almacenes, queman algún edificio y dejan miedo unos días (menos gasto, más ahorro). Defenderla da mucha fama. Paso 7 u 8.
 7. **Pillager bondadoso**: llega como vecino raro; vende ballestas y flechas o avisa de las raids un día antes. En una raid van a por él primero; si muere, su casa queda marcada con "TRAITOR" y un hacha clavada. Necesita arte de Daemon Designer.
 
+### Elecciones y leyes (paso 6, concretado con Marc el 17 dic)
+**Decidido por Marc (17 dic, "sí a todas" a las propuestas de Claude)**:
+1. **Candidatos**: los dos vecinos con mejor fama más el alcalde actual, si no le odian. El jugador se presenta inscribiéndose en la mesa del alcalde, si es vecino de honor. Cada candidato lleva **2 leyes** que le convienen.
+2. **Día de votar**: el último de cada estación. Los 3 días antes, un **tablón** junto al ayuntamiento con los candidatos y sus leyes. Ese día los aldeanos van a votar al ayuntamiento (respaldo: votan sin moverse).
+3. **Voto de cada aldeano**: lo que opina del candidato más lo que le ayudan sus leyes. La crónica apunta quién gana.
+4. **El jugador vota** si es vecino: un voto, con un clic en el tablón. **Comprar votos es delito**: si te ven dar esmeraldas a un aldeano en campaña, multa y te votan menos.
+5. **Si gana un aldeano**, pasa a alcalde y el anterior se queda sin oficio. Su tienda pasa a su familia o se subasta.
+6. **Si gana el jugador**, el antiguo alcalde se queda de **secretario** y sigue con los trámites. En la mesa: elegir sus 2 leyes, pagar obras y ver la tesorería. No puede coger dinero; todo gasto sale en la crónica. Con un tercio de la aldea con hambre más de 3 días, o pillado en un delito: **elecciones anticipadas**. Sin tareas obligatorias.
+7. **Leyes**: impuestos altos (x1,5) o bajos (x0,5); precio máximo de la comida (1,2 veces el precio justo, también en la tienda del jugador); toque de queda (multa pequeña si te ven de noche en la calle; los ladrones salen la mitad); ayuda a los pobres (la tesorería compra comida a quien pasa hambre); más festivos o menos; licencias caras para forasteros (el doble).
+8. **El alcalde paga por sus leyes**: lo que la gente piensa de él sube o baja con el hambre y con lo que le hacen las leyes, y eso decide la reelección.
+9. **Simulador** con elecciones durante años antes de pasar al juego.
+
+- *Propuestas de Claude, sin confirmar (hechas así en el núcleo el 17 dic)*:
+  - **Un tendero solo se presenta si no hay nadie más**: perdería su tienda. Sin esto, el simulador vio tiendas subastadas que luego quebraban.
+  - Fama de un aldeano como candidato: tener tienda (+10), vida tranquila (hasta +10), ser mayor (+5), estar enfermo (-10), haber sido pillado robando (-20), +3 por cada familiar, y un poco de azar de cada estación. A su familia le cae 20 puntos mejor. Cada uno se vota a sí mismo.
+  - Lo que cada ley hace a cada aldeano depende de si tiene hambre, de si es pobre o rico (comparado con la bolsa del medio) y de si lleva tienda. Por ejemplo: un tendero odia el precio máximo (-15) y un hambriento lo quiere (+15).
+  - Empate: gana el alcalde. Un alcalde no se presenta si la media de lo que piensan de él baja de -10.
+  - Comprar un voto suma 30 a lo que ese aldeano piensa del jugador en esa votación. Es delito de multa normal.
+  - Toque de queda: multa de 1 esmeralda y un poco menos de fama; no cuenta para el calabozo.
+  - **Más festivos**: uno más cada semana, el día más lejano del mercado. **Menos festivos**: ninguno.
+  - Elecciones anticipadas: un tercio con hambre 4 días seguidos, el alcalde pillado en un delito, o el alcalde que se va o muere.
+  - La ayuda a los pobres solo sirve si hay comida a la venta: en una sequía con los caminos cortados no arregla nada.
+
 ### Orden de trabajo (aprobado por Marc el 16 dic)
 1. **La aldea vive sola** (núcleo y simulador; hecho): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.
 2. **Eso mismo en el juego**: nombres, tiendas que se ven e intercambios con dinero de verdad.
