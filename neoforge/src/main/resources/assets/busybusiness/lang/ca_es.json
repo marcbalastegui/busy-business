@@ -1212,5 +1212,16 @@
   "busybusiness.estate.no_money": "Necessites %s maragdes a sobre.",
   "commands.busybusiness.estates.row": "%s (%s) a %s, %s: a %s blocs, %s al graner",
   "commands.busybusiness.estates.row_sale": "%s (%s) a %s, %s: a %s blocs, %s al graner. En venda!",
-  "commands.busybusiness.estates.none": "Encara no hi ha finques: apareixen en visitar pobles."
+  "commands.busybusiness.estates.none": "Encara no hi ha finques: apareixen en visitar pobles.",
+  "busybusiness.chronicle.raid_repelled": "Els pillagers ataquen el poble i són rebutjats. El defensen: %s.",
+  "busybusiness.chronicle.raid_repelled_alone": "Els pillagers ataquen el poble i són rebutjats.",
+  "busybusiness.chronicle.raid_lost": "Els pillagers saquegen el poble i cremen una casa.",
+  "busybusiness.chronicle.occupied": "Els pillagers es queden el poble. Ningú hi entra ni en surt sense el seu permís.",
+  "busybusiness.chronicle.liberated": "%s fa fora els pillagers. El poble torna a ser lliure.",
+  "busybusiness.chronicle.liberated_alone": "Els pillagers se'n van. El poble torna a ser lliure.",
+  "busybusiness.raid.closed": "Amb els pillagers al poble, ningú no gosa obrir.",
+  "commands.busybusiness.raid.done": "Raid: s'enduen %s dels magatzems i %s de la tresoreria. %s",
+  "commands.busybusiness.raid.occupied": "Els pillagers es queden el poble.",
+  "commands.busybusiness.raid.free": "El poble continua sent seu.",
+  "commands.busybusiness.raid.none": "No ets en un poble despert."
 }

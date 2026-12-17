@@ -73,7 +73,7 @@ public final class Analyst {
 
     // ---------------------------------------------------------------- the village at a glance
 
-    private static Optional<ShopWorld.VillageEntry> here(ServerPlayer player) {
+    public static Optional<ShopWorld.VillageEntry> here(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
         return ShopService.bellNear(level, player.blockPosition())
                 .map(bell -> ShopService.villageAt(level, ShopWorld.get(level), bell));

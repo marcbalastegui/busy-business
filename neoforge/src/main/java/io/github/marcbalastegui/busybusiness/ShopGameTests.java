@@ -1664,6 +1664,58 @@ public final class ShopGameTests {
      * in their hands, a loaded mule), and the ones the neighbour village has room for are on their way there.
      */
     /**
+     * A big raid lost (DESIGN.md 6, "Entre aldeas"): the pillagers keep the village, standing guard round the bell with
+     * their captain's banner, and its stores do not open; killing the last guard sets it free.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_raids", timeoutTicks = 400)
+    public static void theVillageOfABigRaidLostIsHeldByPillagersUntilThePlayerKillsThemAll(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(6000);
+        BlockPos bell = meadow(level, 19600, 8600);
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 4; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(VillagerProfession.NITWIT));
+            x.moveTo(bell.getX() - 4 + i, bell.getY(), bell.getZ() - 3);
+            level.addFreshEntity(x);
+            people.add(x);
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { boolean started; };
+        helper.succeedWhen(() -> {
+            var v = world.villages().get(bell);
+            if (v == null) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            helper.assertTrue(v != null, "the village is known");
+            if (!step.started) {
+                step.started = true;
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                var r = io.github.marcbalastegui.busybusiness.world.Pillagers.after(level, world, v,
+                        io.github.marcbalastegui.busybusiness.core.life.VillageLife.RaidOutcome.LOST, true, java.util.Set.of());
+                helper.assertTrue(r.occupied(), "a big raid lost: the pillagers keep it");
+            }
+            var guards = io.github.marcbalastegui.busybusiness.world.Pillagers.guards(level, v);
+            helper.assertTrue(guards.size() == 7, "seven guards round the bell: " + guards.size());
+            helper.assertTrue(guards.stream().anyMatch(g -> g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)
+                    .is(Items.WHITE_BANNER)), "the captain with the banner");
+            helper.assertTrue(v.life.chronicle().entries().stream().anyMatch(e ->
+                    e.kind() == io.github.marcbalastegui.busybusiness.core.town.Chronicle.Kind.OCCUPIED), "the chronicle says so");
+            // The player kills them all: the village is free.
+            for (var g : guards) g.hurt(level.damageSources().playerAttack(player), 1000f);
+            helper.assertTrue(!v.life.occupied(), "free again");
+            helper.assertTrue(v.life.chronicle().entries().stream().anyMatch(e ->
+                    e.kind() == io.github.marcbalastegui.busybusiness.core.town.Chronicle.Kind.LIBERATED), "and the chronicle says who");
+            people.forEach(net.minecraft.world.entity.Entity::discard);
+        });
+    }
+
+    /**
      * An estate in the country (DESIGN.md 6, "Entre aldeas"): built on level ground with its fenced field, water and
      * shed; the foreman at the door sells a lot from the barn for emeralds; and it is saved with the world.
      */

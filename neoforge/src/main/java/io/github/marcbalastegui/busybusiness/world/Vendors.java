@@ -83,7 +83,7 @@ public final class Vendors {
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null || !level.isLoaded(v.bell)) continue;
             peddlers(level, v);
-            if (v.market == null || !isOpen(level)) continue;
+            if (v.market == null || !isOpen(level) || Pillagers.occupied(v)) continue;
             List<Shop> vendors = v.life.stores().vendors();
             List<Integer> stalls = freeStallList(v);
             for (int i = 0; i < vendors.size() && i < stalls.size(); i++) {

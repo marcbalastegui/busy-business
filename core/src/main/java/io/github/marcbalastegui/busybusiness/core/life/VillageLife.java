@@ -384,7 +384,84 @@ public final class VillageLife {
     // ---------------------------------------------------------------- the day
 
     /** Before the village's day: everybody has a name, and the keepers fill their shelves. Once a day. */
+    // ---------------------------------------------------------------- raids (DESIGN.md 6, "Entre aldeas", point 7)
+
+    public enum RaidOutcome { REPELLED, LOST }
+
+    /**
+     * What a raid did.
+     *
+     * @param stolen   units taken from the storerooms
+     * @param treasury cents taken from the treasury
+     * @param occupied the pillagers kept the village
+     * @param events   who left in the exodus after it, if anybody
+     */
+    public record RaidResult(int stolen, long treasury, boolean occupied, List<LifeEvent> events) {}
+
+    private RaidTuning raidTuning = RaidTuning.defaults();
+    private int fearUntil = -1;
+    private boolean occupied;
+
+    public void setRaidTuning(RaidTuning tuning) { this.raidTuning = tuning; }
+
+    /** Whether the pillagers hold the village: nobody trades, votes or comes. */
+    public boolean occupied() { return occupied; }
+
+    /** Whether the village is still afraid after a raid, on {@code day}. */
+    public boolean afraid(int day) { return day <= fearUntil; }
+
+    /**
+     * A pillager raid is over. They took part of every storeroom (more if it was not repelled, and half the treasury
+     * too), and the village is afraid for some days. Whoever fought for it and won is honoured by all. Lost: a big
+     * raid with people left keeps the village for the pillagers; otherwise, everybody who can leaves.
+     *
+     * @param big    a big raid (the Minecraft layer says which)
+     * @param heroes the players who fought for the village
+     */
+    public RaidResult raid(int day, RaidOutcome outcome, boolean big, java.util.Collection<UUID> heroes) {
+        boolean lost = outcome == RaidOutcome.LOST;
+        double share = lost ? raidTuning.stolenLost() : raidTuning.stolenRepelled();
+        int stolen = 0;
+        for (LocalStore s : stores.all()) {
+            for (String g : List.copyOf(s.shop.storedGoods())) {
+                int n = (int) Math.floor(s.shop.stockOf(g) * share);
+                if (n > 0) stolen += s.shop.remove(g, n);
+            }
+        }
+        long treasury = 0;
+        if (lost) {
+            treasury = Math.round(village.treasury() * raidTuning.treasuryLost());
+            village.takeFromTreasury(treasury);
+        }
+        fearUntil = Math.max(fearUntil, day + (lost ? raidTuning.fearLost() : raidTuning.fearRepelled()));
+        village.setThrift(raidTuning.fearThrift());
+        int date = calendarDay(day);
+        if (!lost) {
+            for (UUID h : heroes) standing.hearFromAfar(h, raidTuning.heroFame(), true);
+            chronicle.write(date, Chronicle.Kind.RAID_REPELLED, null, "", heroes.stream().map(h -> "@" + h)
+                    .collect(java.util.stream.Collectors.joining(", ")), "");
+            return new RaidResult(stolen, 0, false, List.of());
+        }
+        chronicle.write(date, Chronicle.Kind.RAID_LOST, null, "", "", "");
+        boolean grownUps = people.values().stream().anyMatch(p -> !p.isChild());
+        if (big && grownUps) {
+            occupied = true;
+            chronicle.write(date, Chronicle.Kind.OCCUPIED, null, "", "", "");
+            return new RaidResult(stolen, treasury, true, List.of());
+        }
+        return new RaidResult(stolen, treasury, false, grownUps ? exodus(day, "RAID") : List.of());
+    }
+
+    /** The player drove the pillagers out: the village lives again with whoever stayed. */
+    public void liberate(int day, UUID player) {
+        if (!occupied) return;
+        occupied = false;
+        chronicle.write(calendarDay(day), Chronicle.Kind.LIBERATED, player, "", "", "");
+        if (player != null) standing.hearFromAfar(player, raidTuning.heroFame() * 2, true);
+    }
+
     public List<LifeEvent> morning(int day, RandomGenerator random) {
+        village.setThrift(afraid(day) ? raidTuning.fearThrift() : 1);
         events.clear();
         if (day <= lastMorning) return List.of();
         lastMorning = day;
@@ -799,7 +876,7 @@ public final class VillageLife {
                         s.markup, s.badDays, s.unpaidWeeks, s.auctionEnds, Map.copyOf(s.costs))).toList(),
                 Map.copyOf(stores.underWay), Map.copyOf(stores.gaps), standing.snapshot(),
                 marketWeekday, hardTimes, List.copyOf(graves), List.copyOf(chronicle.entries()), calendarOffset,
-                justice.snapshot(), government.snapshot());
+                justice.snapshot(), government.snapshot(), fearUntil, occupied);
     }
 
     /** Puts back what was saved, on a village just restored (its villagers remember who they work for). */
@@ -827,6 +904,8 @@ public final class VillageLife {
         if (s.calendarOffset() != null) setCalendarOffset(s.calendarOffset());
         justice.restore(s.justice());
         government.restore(s.government());
+        if (s.fearUntil() != null) fearUntil = s.fearUntil();
+        occupied = Boolean.TRUE.equals(s.occupied());
         applyLaws();
         if (s.graves() != null) graves.addAll(s.graves());
         chronicle.restore(s.chronicle());

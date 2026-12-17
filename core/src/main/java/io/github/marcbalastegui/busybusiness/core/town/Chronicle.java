@@ -20,6 +20,10 @@ public final class Chronicle {
         HARD_TIMES, HARD_TIMES_OVER,
         /** Somebody moved to another village ({@code other}), or came from one. */
         MOVED_OUT, MOVED_IN,
+        /** A pillager raid: repelled ({@code other}: who fought for the village), or lost. */
+        RAID_REPELLED, RAID_LOST,
+        /** The pillagers keep the village, and it is set free again. */
+        OCCUPIED, LIBERATED,
         /** The village empties; {@code extra} is the cause and how many left, "HUNGER:12". */
         EXODUS,
         /** A player: {@code who} is them and {@code name} is empty, for the Minecraft layer to fill in. */

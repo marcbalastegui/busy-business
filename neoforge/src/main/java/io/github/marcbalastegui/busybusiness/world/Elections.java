@@ -60,7 +60,7 @@ public final class Elections {
     static void tick(ServerLevel level, ShopWorld world) {
         if (level.getGameTime() % EVERY != 0) return;
         for (ShopWorld.VillageEntry v : world.villages.values()) {
-            if (v.life == null || !level.isLoaded(v.bell)) continue;
+            if (v.life == null || !level.isLoaded(v.bell) || v.life.occupied()) continue;
             if (reconcile(level, v)) world.setDirty();
             goVote(level, v);
         }

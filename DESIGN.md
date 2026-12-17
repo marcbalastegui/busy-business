@@ -678,6 +678,11 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
       - **El capataz**: comprar 64 del granero a 0,9 veces su valor; entrega semanal de 64 a tu tienda durante 4 semanas, pagada por adelantado (lo que no cabe en el almacén se devuelve en esmeraldas); comprar la finca si está en venta (100 esmeraldas más 40 por jornalero); y, si es tuya, cobrar las ganancias (todo lo que pase de dos semanas de jornales).
       - **En venta**: una de cada cinco al encontrarla; después, si pasa 14 días sin poder pagar a los jornaleros, o una vez al año de media (el dueño se hace mayor).
       - La carne de vaca entra en el catálogo como comida (0,6 esmeraldas, una comida, se estropea en 3 días). El simulador no cambia: ninguna aldea la produce.
+    - **Raids** (hechas así el 17 dic; la raid es la de Minecraft, el mod pone las consecuencias al acabar):
+      - **Rechazada**: se llevan el 15 % de cada almacén de la aldea y hay 3 días de miedo (se gasta en caprichos la quinta parte de lo normal). Cada jugador que mató algún pillager gana 20 puntos de fama con toda la aldea. La crónica dice quién la defendió.
+      - **Perdida** (Minecraft la da por perdida, o se acabó sin vencerla): se llevan la mitad de cada almacén y la mitad de la tesorería, 10 días de miedo, y **arde una casa**: unos fuegos junto a una cama, que se apagan solos a los 15 segundos (lo que se haya quemado, quemado está).
+      - **Raid gorda** = presagio de nivel 3 o más. Si se pierde y queda algún adulto, **los pillagers se quedan la aldea** (lo de Marc): 7 guardias quietos alrededor de la campana (4 si no es gorda), el capitán con el estandarte. Mientras tanto no hay mercado, las tiendas no abren y no se vota; la aldea sale de la comarca. Matando al último guardia, la aldea queda libre y quien lo hizo gana el doble de fama.
+      - Si se pierde y no es gorda, éxodo en fila (los que quedan se marchan).
     - En la fila del éxodo llevan **bultos y cofres en las manos** (mientras no haya mochilas dibujadas) y **una mula cargada cada tres** (camello en el desierto); suena la campana al salir.
 
 ### Orden de trabajo (aprobado por Marc el 16 dic)

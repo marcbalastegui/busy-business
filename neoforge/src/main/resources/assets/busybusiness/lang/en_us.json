@@ -1212,5 +1212,16 @@
   "busybusiness.estate.no_money": "You need %s emeralds on you.",
   "commands.busybusiness.estates.row": "%s (%s) at %s, %s: %s blocks away, %s in the barn",
   "commands.busybusiness.estates.row_sale": "%s (%s) at %s, %s: %s blocks away, %s in the barn. For sale!",
-  "commands.busybusiness.estates.none": "No estates yet: they appear as you visit villages."
+  "commands.busybusiness.estates.none": "No estates yet: they appear as you visit villages.",
+  "busybusiness.chronicle.raid_repelled": "The pillagers attack the village and are driven off. It was defended by %s.",
+  "busybusiness.chronicle.raid_repelled_alone": "The pillagers attack the village and are driven off.",
+  "busybusiness.chronicle.raid_lost": "The pillagers sack the village and burn a house.",
+  "busybusiness.chronicle.occupied": "The pillagers keep the village. Nobody comes or goes without their leave.",
+  "busybusiness.chronicle.liberated": "%s drives the pillagers out. The village is free again.",
+  "busybusiness.chronicle.liberated_alone": "The pillagers leave. The village is free again.",
+  "busybusiness.raid.closed": "With the pillagers in the village, nobody dares to open.",
+  "commands.busybusiness.raid.done": "Raid: %s taken from the storerooms and %s from the treasury. %s",
+  "commands.busybusiness.raid.occupied": "The pillagers keep the village.",
+  "commands.busybusiness.raid.free": "The village is still theirs.",
+  "commands.busybusiness.raid.none": "You are not in a village the mod has woken."
 }

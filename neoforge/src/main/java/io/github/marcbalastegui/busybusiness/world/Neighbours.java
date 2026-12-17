@@ -441,6 +441,10 @@ public final class Neighbours {
             if (store.isEmpty() || !serves(level, v, store.get(), mc)) continue;
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
+            if (Pillagers.occupied(v)) {
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable("busybusiness.raid.closed"), true);
+                return;
+            }
             StoreTrade.open(level, v, store.get(), mc, player);
             return;
         }

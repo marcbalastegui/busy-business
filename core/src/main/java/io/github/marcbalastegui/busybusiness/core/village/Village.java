@@ -46,6 +46,8 @@ public final class Village {
     private long publicWorksSpent;
     /** The village tax as the laws have it: 1 as the tuning says (DESIGN.md 6, "Elecciones y leyes"). */
     private double taxFactor = 1;
+    /** What is spent on extras, over the usual: less while the village is afraid (after a raid). */
+    private double thrift = 1;
     private long luxurySpent;
     private WorksSupplier worksSupplier = budget -> { };
     /** How well each villager works today, 0..1 of their trade's income: hunger and bad nights lower it. */
@@ -717,7 +719,7 @@ public final class Village {
     private void spendOnLuxuries(Villager v) {
         long excess = v.purse() - v.cushion(tuning.cushionDays());
         if (excess <= 0) return;
-        long spend = Math.round(excess * tuning.luxuryRate());
+        long spend = Math.round(excess * tuning.luxuryRate() * thrift);
         if (spend <= 0) return;
         v.pay(spend);
         note(v, Diary.Kind.EXTRAS, null, 0, null, -spend);
@@ -751,6 +753,9 @@ public final class Village {
      */
     /** The laws raise or lower the village tax (DESIGN.md 6, "Elecciones y leyes"). */
     public void setTaxFactor(double factor) { this.taxFactor = Math.max(0, factor); }
+
+    /** What is spent on extras, over the usual (1). */
+    public void setThrift(double factor) { this.thrift = Math.max(0, factor); }
     public double taxFactor() { return taxFactor; }
 
     /**

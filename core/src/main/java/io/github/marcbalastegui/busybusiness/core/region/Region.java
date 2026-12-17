@@ -106,7 +106,8 @@ public final class Region {
     public List<Member> neighbours(String id) {
         Member me = members.get(id);
         if (me == null) return List.of();
-        return members.values().stream().filter(m -> m != me && distance(me, m) <= tuning.neighbourBlocks())
+        // A village the pillagers hold is out of the region: nobody goes there, nor trades with it.
+        return members.values().stream().filter(m -> m != me && !m.life().occupied() && distance(me, m) <= tuning.neighbourBlocks())
                 .sorted(Comparator.comparingDouble(m -> distance(me, m))).limit(tuning.maxNeighbours()).toList();
     }
 

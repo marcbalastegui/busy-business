@@ -1212,5 +1212,16 @@
   "busybusiness.estate.no_money": "Necesitas %s esmeraldas encima.",
   "commands.busybusiness.estates.row": "%s (%s) en %s, %s: a %s bloques, %s en el granero",
   "commands.busybusiness.estates.row_sale": "%s (%s) en %s, %s: a %s bloques, %s en el granero. ¡En venta!",
-  "commands.busybusiness.estates.none": "Aún no hay fincas: aparecen al visitar aldeas."
+  "commands.busybusiness.estates.none": "Aún no hay fincas: aparecen al visitar aldeas.",
+  "busybusiness.chronicle.raid_repelled": "Los pillagers atacan la aldea y son rechazados. La defienden: %s.",
+  "busybusiness.chronicle.raid_repelled_alone": "Los pillagers atacan la aldea y son rechazados.",
+  "busybusiness.chronicle.raid_lost": "Los pillagers saquean la aldea y queman una casa.",
+  "busybusiness.chronicle.occupied": "Los pillagers se quedan con la aldea. Nadie entra ni sale sin su permiso.",
+  "busybusiness.chronicle.liberated": "%s echa a los pillagers. La aldea vuelve a ser libre.",
+  "busybusiness.chronicle.liberated_alone": "Los pillagers se marchan. La aldea vuelve a ser libre.",
+  "busybusiness.raid.closed": "Con los pillagers en la aldea, nadie se atreve a abrir.",
+  "commands.busybusiness.raid.done": "Raid: se llevan %s de los almacenes y %s de la tesorería. %s",
+  "commands.busybusiness.raid.occupied": "Los pillagers se quedan con la aldea.",
+  "commands.busybusiness.raid.free": "La aldea sigue siendo suya.",
+  "commands.busybusiness.raid.none": "No estás en una aldea despierta."
 }

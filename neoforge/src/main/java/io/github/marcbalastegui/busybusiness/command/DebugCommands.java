@@ -30,6 +30,27 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 public final class DebugCommands {
     private DebugCommands() {}
 
+    /** What a raid leaves behind, at the village the player is in, without a raid: repelled (by them), lost, or big and lost. */
+    private static int raid(CommandSourceStack source, boolean lost, boolean big) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var level = player.serverLevel();
+        var world = io.github.marcbalastegui.busybusiness.world.ShopWorld.get(level);
+        var v = io.github.marcbalastegui.busybusiness.world.Analyst.here(player).orElse(null);
+        if (v == null || v.life == null) {
+            source.sendFailure(Component.translatable("commands.busybusiness.raid.none"));
+            return 0;
+        }
+        var r = io.github.marcbalastegui.busybusiness.world.Pillagers.after(level, world, v,
+                lost ? io.github.marcbalastegui.busybusiness.core.life.VillageLife.RaidOutcome.LOST
+                        : io.github.marcbalastegui.busybusiness.core.life.VillageLife.RaidOutcome.REPELLED,
+                big, lost ? java.util.Set.of() : java.util.Set.of(player.getUUID()));
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.raid.done", r.stolen(),
+                io.github.marcbalastegui.busybusiness.core.econ.Money.format(r.treasury()),
+                Component.translatable(r.occupied() ? "commands.busybusiness.raid.occupied"
+                        : "commands.busybusiness.raid.free")), false);
+        return 1;
+    }
+
     /** The estates the mod knows, nearest first: where they are, what they grow, and whether they are for sale. */
     private static int estates(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         var player = source.getPlayerOrException();
@@ -74,6 +95,10 @@ public final class DebugCommands {
                 .then(Commands.literal("village").executes(ctx -> village(ctx.getSource())))
                 .then(Commands.literal("camp").executes(ctx -> camp(ctx.getSource())))
                 .then(Commands.literal("estates").executes(ctx -> estates(ctx.getSource())))
+                .then(Commands.literal("raid")
+                        .then(Commands.literal("repelled").executes(ctx -> raid(ctx.getSource(), false, false)))
+                        .then(Commands.literal("lost").executes(ctx -> raid(ctx.getSource(), true, false)))
+                        .then(Commands.literal("big").executes(ctx -> raid(ctx.getSource(), true, true))))
                 .then(Commands.literal("kiosk").executes(ctx -> kiosk(ctx.getSource())))
                 .then(Commands.literal("market").executes(ctx -> market(ctx.getSource())))
                 .then(Commands.literal("region").executes(ctx -> region(ctx.getSource())))

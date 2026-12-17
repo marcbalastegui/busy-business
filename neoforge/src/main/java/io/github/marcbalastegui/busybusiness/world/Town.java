@@ -723,6 +723,15 @@ public final class Town {
                 yield Component.translatable(key, season(s), parts.length > 1 ? parts[1] : "");
             }
             case PLAYER_NEIGHBOUR, PLAYER_HONOURED, PLAYER_OPENED_SHOP, PLAYER_JAILED, PLAYER_ESCAPED -> Component.translatable(key, playerName(level, e.who()));
+            case RAID_REPELLED -> {
+                List<String> names = new ArrayList<>();
+                for (String n : e.other().split(", ")) {
+                    if (n.startsWith("@")) names.add(playerName(level, UUID.fromString(n.substring(1))));
+                }
+                yield names.isEmpty() ? Component.translatable(key + "_alone") : Component.translatable(key, String.join(", ", names));
+            }
+            case LIBERATED -> e.who() == null ? Component.translatable(key + "_alone")
+                    : Component.translatable(key, playerName(level, e.who()));
             case CAMPAIGN, SNAP_ELECTION -> {
                 List<String> names = new ArrayList<>();
                 for (String n : e.other().split(", ")) {

@@ -217,6 +217,17 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (tarde, Daemon): paso 7, raids, sin probar por Marc
+- Núcleo: `VillageLife.raid` / `liberate` y `RaidTuning`: lo que se llevan, el miedo (`Village.setThrift`), la fama de quien defiende, la aldea tomada y el éxodo. La aldea tomada sale de la comarca. `RaidTest`, 3 pruebas (256 del núcleo).
+- Juego: `world/Pillagers.java`. Sigue las raids de Minecraft en las aldeas del mod; al acabar aplica lo de arriba, quema una casa si se pierde y pone los guardias si los pillagers se quedan la aldea. Prueba de juego nueva (39 de 39).
+- Comando `/busybusiness raid repelled|lost|big`: lo que deja una raid en la aldea donde estás, sin tener que pasarla.
+- **Falta del paso 7**: el **comandante golem** y el **pillager bondadoso** (necesita arte).
+- **Qué probar (Marc)**:
+  1. En una aldea con tiendas, `/busybusiness raid repelled`: dice cuánto se han llevado; la crónica pone que la defendiste y tu fama sube mucho.
+  2. `/busybusiness raid lost`: arde una casa unos segundos (luego se apaga sola), se llevan más, y la aldea se vacía en fila.
+  3. En otra aldea, `/busybusiness raid big`: suena el cuerno y aparecen 7 pillagers quietos alrededor de la campana, uno con el estandarte. Las tiendas no te atienden ("nadie se atreve a abrir"). Mátalos a todos: suena la campana y la crónica dice que la liberaste.
+  4. Una raid de verdad (con presagio): defiéndela matando pillagers y mira la crónica y tu fama al acabar.
+
 ## Hecho el 17 dic (tarde, Daemon): paso 7, fincas, sin probar por Marc
 - Núcleo: `core/region/Estate.java` (la finca: cosecha, jornales, el carro a las aldeas, venta al jugador, entregas semanales, compra de la finca y ganancias) y `Region.offerFood` / `Region.collect` (algo que no es aldea vende comida a las aldeas por la misma vía que las vecinas). Carne de vaca en el catálogo. Una prueba nueva en `RegionTest` (253 del núcleo). Tabla "ENTRE ALDEAS" del simulador sin cambios.
 - Juego: `world/Estates.java`. Una finca por aldea despertada; se construye al acercarte (campo o corral vallado, cobertizo, capataz y jornaleros). Se habla con el capataz y se elige con un clic en el chat. Prueba de juego nueva (38 de 38).
