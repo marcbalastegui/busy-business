@@ -2,7 +2,7 @@
 
 Todo lo que está hecho y aún no has probado, del paso 2 al 8, ordenado para jugarlo seguido. Está dividido en **tandas**: cada una cabe en una sesión y no depende de las siguientes. Los detalles de cada cosa siguen en `docs/PROGRESO.md`. Esta guía es el orden y la lista de comprobación.
 
-**Cómo apuntar lo que veas**: el número de la prueba y "bien", o lo que ha pasado. Por ejemplo: `3.4 el comandante no aparece`. Si algo falla, una captura y el archivo `neoforge/run/logs/latest.log` me ayudan mucho.
+**Cómo apuntar lo que veas**: el número de la prueba y "bien", o lo que ha pasado. Por ejemplo: `6.5 el comandante no aparece`. Si algo falla, una captura y el archivo `neoforge/run/logs/latest.log` me ayudan mucho.
 
 ## Tanda 0: preparación
 
