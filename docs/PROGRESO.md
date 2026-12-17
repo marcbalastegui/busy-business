@@ -217,6 +217,28 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (mediodía, Daemon, segunda parte): los delitos en el juego, sin probar por Marc
+- `world/Crimes.java`. **Delitos del jugador** (en supervivencia; en creativo no cuentan):
+  - **robar**: abrir un cofre o barril de una casa de la aldea y cerrarlo con algo de menos (vale lo que valían los géneros del catálogo);
+  - **romper una casa**: romper bloques de una pieza de la aldea generada o del ayuntamiento y el calabozo (ni tierra, ni caminos, ni cultivos, ni plantas);
+  - **pegar** a un aldeano (a un niño es grave) y **matar** (grave).
+  - En tu propio terreno o en el de tu empresa no cuenta nada.
+- **Testigos**: adultos despiertos de la aldea y golems que te ven, a 16 bloques con luz y a 8 a oscuras. Sin testigos no pasa nada.
+- **Multa**: se cobra en esmeraldas de lo que llevas y, si no llega, de la cuenta de tu empresa en el banco de esa aldea. Si no hay con qué, calabozo.
+- **Calabozo**: edificio nuevo de 5 x 5 que levanta el ayuntamiento propio, con barrotes reforzados delante (bloque nuevo, 8 veces más duro que los de hierro, con el dibujo de los de hierro hasta que llegue el suyo), paja y un cartel de fianza al fondo. Te llevan dentro; sales a los 3 minutos, pagando 20 esmeraldas en el cartel o escapando.
+- **Delito grave**: te quitan todo el inventario; lo recuperas al salir o al pagar al alcalde.
+- **En busca**: si sales del calabozo antes de tiempo, los golems de la aldea van a por ti. Pagas el doble de la multa haciendo clic al alcalde. Sin calabozo en la aldea, quedas en busca directamente.
+- **Aviso en pantalla**, arriba a la derecha: "¡Te han visto!" unos segundos, "Calabozo 2:31 · fianza 20.00" o "En busca · debes 20.00". Es una etiqueta de papel provisional; el dibujo está pedido.
+- **Ladrones**: la noche después de robar, el ladrón lleva la capucha y los ojos le brillan (dibujos de Daemon Designer del 15 dic). Con la **lupa exclusiva** se ve la marca de ladrón o de tramposo sobre su cabeza y en su ficha; **clic derecho con la lupa exclusiva en la mano** lo pilla: el ladrón devuelve lo robado y el tramposo pierde el contrato y te devuelve lo cobrado de más (aviso en el mostrador y en el libro de caja a la mañana siguiente).
+- Crónica: "acaba en el calabozo", "se escapa" y "pillado robando".
+- Prueba de juego nueva `aThiefGoesToTheCellsAndPaysTheirWayOut`: 34 de 34 en verde.
+- **Falta**: las llaves y las puertas cerradas de noche (y con ellas "entrar sin permiso"), el objeto para esconder cosas (esperan a Marc), el robo del almacén de la tienda de otro jugador (multijugador) y los dibujos pedidos.
+- **Qué probar (Marc, en supervivencia)**:
+  1. Abre un cofre de una casa de la aldea delante de un aldeano y saca algo: "¡Te han visto robando!" y te cobran la multa (5 esmeraldas más el doble de lo que vale lo que has sacado). Hazlo de noche a 10 bloques de un aldeano: no te ve.
+  2. Repite: al calabozo. Mira el edificio, los barrotes (cuesta romperlos con pico de hierro) y el cartel del fondo. Paga la fianza con 20 esmeraldas en el inventario, o espera 3 minutos.
+  3. Pega a un aldeano niño con cosas en el inventario: te lo quitan todo. Rompe los barrotes y sal: los golems van a por ti. Haz clic al alcalde con el doble de la multa: deja de buscarte y te devuelve tus cosas.
+  4. Con la lupa exclusiva, de noche, busca un aldeano encapuchado (si algún ladrón ha robado la noche anterior); haz clic con la lupa en la mano: devuelve lo robado. Con un proveedor tramposo, igual: el contrato se rompe.
+
 ## Hecho el 17 dic (mediodía, Daemon): el paso 5 en el núcleo (delitos), sin el juego
 - Nuevo paquete `core/crime`: `Crime`, `CrimeTuning` y `Justice` (en `VillageLife.justice()`, guardada en `LifeState`). Testigos y opinión, multa (5 + el doble de lo robado), calabozo la segunda vez o si es grave (con el inventario confiscado), fianza y "en busca" al escapar.
 - Aldeanos ladrones de noche (hambre o carácter), de la caja o del almacén de cualquier tienda menos la suya. Unos pocos pillados en el momento (multa o un día de calabozo sin trabajar). El resto, con `isThief`/`catchThief` para la lupa exclusiva.

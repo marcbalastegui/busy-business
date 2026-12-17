@@ -73,7 +73,7 @@ public final class Town {
 
     /** Where the village's own buildings stand: null while it has none. Saved with the village. */
     public static final class Places {
-        Place hall, cemetery;
+        Place hall, cemetery, cell;
         BlockPos fire;
         /** Whether the mayor has been moved to the town hall's desk (or brought, if the village had none). */
         boolean mayorMoved;
@@ -89,6 +89,7 @@ public final class Town {
             if (hall != null) t.put("hall", hall.save());
             if (cemetery != null) t.put("cemetery", cemetery.save());
             if (fire != null) t.putLong("fire", fire.asLong());
+            if (cell != null) t.put("cell", cell.save());
             t.putBoolean("mayorMoved", mayorMoved);
             return t;
         }
@@ -97,14 +98,40 @@ public final class Town {
             if (t.contains("hall")) hall = Place.load(t.getCompound("hall"));
             if (t.contains("cemetery")) cemetery = Place.load(t.getCompound("cemetery"));
             if (t.contains("fire")) fire = BlockPos.of(t.getLong("fire"));
+            if (t.contains("cell")) cell = Place.load(t.getCompound("cell"));
             mayorMoved = t.getBoolean("mayorMoved");
         }
 
-        boolean isEmpty() { return hall == null && cemetery == null && fire == null; }
+        boolean isEmpty() { return hall == null && cemetery == null && fire == null && cell == null; }
+
+        public boolean hasCell() { return cell != null; }
+
+        /** Where a prisoner stands, in the middle of the cell. */
+        public BlockPos cellInside() { return cell.at(CELL_W / 2, 0, CELL_D / 2); }
+
+        /** Where they come out: in front of the bars. */
+        public BlockPos cellOutside() { return cell.at(CELL_W / 2, 0, -1); }
+
+        /** Whether this spot is inside the cell (with a little room for the bars). */
+        public boolean inCell(net.minecraft.world.phys.Vec3 at) {
+            BoundingBox b = BoundingBox.fromCorners(cell.at(1, 0, 1), cell.at(CELL_W - 2, CELL_H - 2, CELL_D - 2));
+            return new net.minecraft.world.phys.AABB(b.minX(), b.minY(), b.minZ(), b.maxX() + 1, b.maxY() + 1,
+                    b.maxZ() + 1).inflate(0.6).contains(at);
+        }
+
+        /** The sign inside the cell that takes the bail. */
+        public BlockPos bailSign() { return cell.at(CELL_W / 2, 1, CELL_D - 2); }
+
+        /** Whether this block is part of the village's own buildings (to break it is to break into a house). */
+        public boolean isBuilding(BlockPos pos) {
+            return hall != null && hall.box(HALL_W, HALL_H, HALL_D).isInside(pos)
+                    || cell != null && cell.box(CELL_W, CELL_H, CELL_D).isInside(pos);
+        }
 
         void taken(List<BoundingBox> out) {
             if (hall != null) out.add(hall.box(HALL_W, HALL_H, HALL_D));
             if (cemetery != null) out.add(cemetery.box(CEMETERY_W, 2, CEMETERY_D));
+            if (cell != null) out.add(cell.box(CELL_W, CELL_H, CELL_D));
             if (fire != null) out.add(new BoundingBox(fire).inflatedBy(2));
         }
     }
@@ -134,6 +161,8 @@ public final class Town {
     private static final int CHECK_EVERY_TICKS = 100;
     /** The town hall: blocks across, over the ground (floor and roof included) and from the front to the back. */
     private static final int HALL_W = 7, HALL_H = 6, HALL_D = 7;
+    /** The cells (DESIGN.md 6, "Delitos"): one cell inside walls of stone, with reinforced bars in front. */
+    private static final int CELL_W = 5, CELL_H = 4, CELL_D = 5;
     /** The cemetery, and how far from the bell it keeps at least (not on the square). */
     private static final int CEMETERY_W = 7, CEMETERY_D = 10, CEMETERY_OFF = 20;
     /** Where the gravestones go, in the cemetery's own coordinates: the last dead, as many as there are places. */
@@ -229,7 +258,8 @@ public final class Town {
                     && p.blockPosition().closerThan(v.bell, BUILD_NEAR));
             if (!near) continue;
             Places t = v.town;
-            if (Market.automatic && t.tried != today && (t.hall == null || t.cemetery == null || t.fire == null)
+            if (Market.automatic && t.tried != today && (t.hall == null || t.cemetery == null || t.fire == null
+                    || t.cell == null)
                     && Neighbours.inView(level, v.bell, 48)) {
                 t.tried = today;
                 build(level, v);
@@ -250,6 +280,13 @@ public final class Town {
                 t.hall = p;
                 raiseHall(level, v, p);
                 built.add("hall");
+            });
+        }
+        if (t.cell == null && t.hall != null) {
+            site(level, v, CELL_W, CELL_D, CELL_H, List.of()).ifPresent(p -> {
+                t.cell = p;
+                raiseCell(level, p);
+                built.add("cell");
             });
         }
         if (t.fire == null) {
@@ -340,6 +377,38 @@ public final class Town {
         set(level, p, HALL_W - 2, 1, -1, sign);
         v.town.calendarShown = Integer.MIN_VALUE;
         BuildingSite.freeTrapped(level, p.box(HALL_W, HALL_H, HALL_D));
+    }
+
+    /** The cell: stone walls, a bale of straw to sit on, reinforced bars in front and the bail sign at the back. */
+    private static void raiseCell(ServerLevel level, Place p) {
+        for (int a = 0; a < CELL_W; a++) {
+            for (int b = 0; b < CELL_D; b++) {
+                set(level, p, a, -1, b, Blocks.COBBLESTONE);
+                boolean wall = a == 0 || a == CELL_W - 1 || b == 0 || b == CELL_D - 1;
+                for (int y = 0; y < CELL_H - 1; y++) set(level, p, a, y, b, wall ? Blocks.STONE_BRICKS : Blocks.AIR);
+                set(level, p, a, CELL_H - 1, b, Blocks.STONE_BRICK_SLAB);
+            }
+        }
+        rebar(level, p);
+        set(level, p, 1, 0, CELL_D - 2, Blocks.HAY_BLOCK);
+        set(level, p, CELL_W - 2, 2, CELL_D - 2, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+        set(level, p, CELL_W / 2, 1, CELL_D - 2,
+                Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.NORTH));
+        write(level, p.at(CELL_W / 2, 1, CELL_D - 2), Component.translatable("busybusiness.crime.sign.1"),
+                Component.translatable("busybusiness.crime.sign.2"), Component.translatable("busybusiness.crime.sign.3"),
+                Component.translatable("busybusiness.crime.sign.4"));
+        BuildingSite.freeTrapped(level, p.box(CELL_W, CELL_H, CELL_D));
+    }
+
+    /** Puts the bars of the cell back (after somebody broke out), and an outside lantern. */
+    public static void rebar(ServerLevel level, ShopWorld.VillageEntry v) {
+        if (v.town.cell != null) rebar(level, v.town.cell);
+    }
+
+    private static void rebar(ServerLevel level, Place p) {
+        for (int a = 1; a < CELL_W - 1; a++) {
+            for (int y = 0; y < 2; y++) set(level, p, a, y, 0, ModContent.REINFORCED_BARS.get());
+        }
     }
 
     private static BlockPos deskOf(Place hall) { return hall.at(HALL_W / 2, 0, HALL_D - 2); }

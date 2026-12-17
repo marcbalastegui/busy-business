@@ -167,7 +167,7 @@ public final class CashBook {
         for (SupplyNotice n : in.supplyNotices()) {
             switch (n.kind()) {
                 case SUSPENDED, RESUMED, RESCINDED_UNPAID, REGISTER_CLEARED, ENDED, MINIMUM_CHARGED, BREAKDOWN_AHEAD,
-                     BREAKDOWN, BREAKDOWN_OVER ->
+                     BREAKDOWN, BREAKDOWN_OVER, CHEAT_CAUGHT ->
                         out.add(Concept.of("book.notice.supply." + n.kind().name().toLowerCase(java.util.Locale.ROOT),
                                 Long.toString(n.amount())));
                 default -> { }

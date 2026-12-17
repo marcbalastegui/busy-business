@@ -122,7 +122,8 @@ public final class Magnifier {
             if (v == aimed || v.isBaby() || !player.hasLineOfSight(v)) continue;
             ShopWorld.VillageEntry village = knownVillage(world, v);
             if (village == null) continue;
-            String face = face(opinion(world, village, player, v).orElse(0.0));
+            String mark = holdsExclusive(player) ? crimeMark(village, v) : "";
+            String face = !mark.isEmpty() ? mark : face(opinion(world, village, player, v).orElse(0.0));
             if (!face.isEmpty()) {
                 out.add(new Card(v.getId(), BlockPos.ZERO, Component.empty(), List.of(row(face, Component.empty()))));
             }
@@ -164,6 +165,13 @@ public final class Magnifier {
                     .filter(c -> c.type().professionId().equals(known.get().profession().id())).findFirst();
             company.ifPresent(c -> rows.add(row("", ProducerBuildings.name(c))));
             produce(v, player, company.map(ProducerCompany::id).orElse(mc.getUUID()), rows);
+            // Only the exclusive magnifier sees thieves and cheats (DESIGN.md 6, "Delitos"); a click catches them.
+            if (holdsExclusive(player)) {
+                if (v.life != null && v.life.justice().isThief(mc.getUUID())) {
+                    rows.add(row("thief", text("thief").withColor(BAD)));
+                }
+                if (v.suppliers.isCheating(mc.getUUID())) rows.add(row("cheat", text("cheat").withColor(BAD)));
+            }
         } else if (!mc.isBaby()) {
             rows.add(row("", text("no_village").withColor(FAINT)));
         }
@@ -221,6 +229,12 @@ public final class Magnifier {
             case "opinion_boycott" -> row(face, text("opinion.boycott").withColor(BAD));
             default -> row("customers", text("opinion.neutral"));
         };
+    }
+
+    /** "thief" or "cheat" for one the exclusive magnifier marks, or "". */
+    private static String crimeMark(ShopWorld.VillageEntry v, Villager mc) {
+        if (v.life != null && v.life.justice().isThief(mc.getUUID())) return "thief";
+        return v.suppliers.isCheating(mc.getUUID()) ? "cheat" : "";
     }
 
     /** The face for an opinion that changes how they buy, or "". */

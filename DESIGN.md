@@ -568,6 +568,15 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 - *Propuesta*: un **15 %** de los aldeanos que suministran hacen trampa (las productoras de empresa nunca). Pillados, no vuelven a hacerla.
 - Simulador (365 días, 20 semillas): los robos casi no hunden tiendas (aldea grande, de 4,7 a 5,4 quiebras al año; el resto igual). Una aldea normal sufre unos 26 robos al año (unas 186 esmeraldas de valor) y pilla en el momento a casi un tercio.
 
+**En el juego (17 dic, Daemon; propuestas de Claude, sin probar por Marc):**
+- Robar es sacar algo de un cofre o barril de una casa y cerrarlo con algo de menos. Romper una casa cuenta solo con bloques de construcción (ni tierra, ni caminos, ni cultivos, ni plantas). Matar es grave. En creativo no cuenta nada.
+- La multa se cobra primero de las esmeraldas que llevas y luego de la cuenta de tu empresa en esa aldea.
+- El calabozo es un edificio aparte de 5 x 5 junto al ayuntamiento propio. La fianza se paga en un cartel dentro de la celda. Al alcalde se le paga la deuda de quien está en busca con un clic. Si la aldea no tiene calabozo, quedas en busca directamente.
+- Los barrotes reforzados son 8 veces más duros que los de hierro.
+- El ladrón lleva la capucha la noche siguiente a robar. Pillarlo con la lupa exclusiva es un clic con ella en la mano principal.
+- El aviso en pantalla es provisional (texto en una etiqueta de papel) hasta que llegue el dibujo.
+- Las llaves y las puertas cerradas de noche esperan a que Marc diga cómo se roba una llave.
+
 **Propuestas de Claude pendientes de Marc:**
 - **Robar una llave**: **de día**, agachado y por la espalda de un aldeano que está fuera de casa. Sale o no por suerte; si falla o te ven, es un robo. (De noche no se puede: la casa está cerrada.)
 

@@ -39,6 +39,11 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class ShopGameTests {
     private ShopGameTests() {}
 
+    static {
+        // What the test players do must not land them in the cells; the crime test calls the village's justice itself.
+        io.github.marcbalastegui.busybusiness.world.Crimes.automatic = false;
+    }
+
     /**
      * The test world is kept between runs: the village around this bell starts clean, and a bell is put there.
      */
@@ -1455,6 +1460,92 @@ public final class ShopGameTests {
             helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.desk(again).equals(java.util.Optional.of(desk))
                     && again.town.hasHall(), "saved with the world");
             level.getEntitiesOfClass(Villager.class, around(bell)).forEach(x -> x.discard());
+            world.forgetVillage(bell);
+            for (int x = -5; x <= 5; x++) {
+                for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);
+            }
+        });
+    }
+
+    /**
+     * Crimes (DESIGN.md 6, "Delitos"): seen stealing with no money to pay the fine, the player goes to the cells and
+     * pays the bail; a grave crime empties their pockets, breaking out makes them wanted, and paying the mayor twice
+     * the fine gives their things back.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_crime", timeoutTicks = 600)
+    public static void aThiefGoesToTheCellsAndPaysTheirWayOut(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(6000);
+        BlockPos bell = meadow(level, 9800, 8600);
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.getInventory().clearContent();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        Villager mayor = null, witness = null;
+        for (int i = 0; i < 4; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get() : VillagerProfession.NITWIT));
+            x.moveTo(bell.getX() - 2 + i, bell.getY(), bell.getZ() - 3);
+            x.setNoAi(true);
+            level.addFreshEntity(x);
+            if (i == 0) mayor = x;
+            if (i == 1) witness = x;
+        }
+        Villager theMayor = mayor, theWitness = witness;
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n; };
+        helper.succeedWhen(() -> {
+            if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, theMayor.getUUID());
+            var v = world.villages().get(bell);
+            helper.assertTrue(v != null, "the village is known");
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                var built = io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
+                helper.assertTrue(built.contains("cell"), "the cells go up with the town hall: " + built);
+                step.n = 1;
+            }
+            // Seen stealing, with nothing to pay with: the cells.
+            theWitness.teleportTo(player.getX() + 2, player.getY(), player.getZ());
+            var first = io.github.marcbalastegui.busybusiness.world.Crimes.report(level, player, v,
+                    io.github.marcbalastegui.busybusiness.core.crime.Crime.THEFT, 0);
+            helper.assertTrue(first.outcome() == io.github.marcbalastegui.busybusiness.core.crime.Justice.Outcome.FINE,
+                    "the first time is a fine: " + first);
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Crimes.isJailed(level, player)
+                    && v.town.inCell(player.position()), "unpaid, the cells");
+            // The bail, with emeralds in the pocket.
+            player.getInventory().add(new ItemStack(Items.EMERALD, 20));
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Crimes.useBailSign(level, player), "bail paid");
+            helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Crimes.isJailed(level, player)
+                    && player.getInventory().countItem(Items.EMERALD) == 0, "out, twenty emeralds poorer");
+            // Grave: the pockets are emptied, and the cells keep them.
+            player.getInventory().add(new ItemStack(Items.DIAMOND, 3));
+            theWitness.teleportTo(player.getX() + 2, player.getY(), player.getZ());
+            var grave = io.github.marcbalastegui.busybusiness.world.Crimes.report(level, player, v,
+                    io.github.marcbalastegui.busybusiness.core.crime.Crime.GRAVE, 0);
+            helper.assertTrue(grave.confiscate() && player.getInventory().countItem(Items.DIAMOND) == 0
+                    && io.github.marcbalastegui.busybusiness.world.Crimes.isJailed(level, player), "grave: cells, pockets emptied");
+            ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+            helper.assertTrue(back.crimes.get(player.getUUID()).jailed && !back.crimes.get(player.getUUID()).items.isEmpty(),
+                    "saved with the world");
+            // Out through the bars: wanted.
+            BlockPos out = v.town.cellOutside();
+            player.teleportTo(out.getX() + 0.5, out.getY(), out.getZ() - 3.5);
+            io.github.marcbalastegui.busybusiness.world.Crimes.checkPrisoner(level, player);
+            helper.assertTrue(v.life.justice().isWanted(player.getUUID()), "escaped and wanted");
+            long owed = v.life.justice().owed(player.getUUID()).orElseThrow();
+            player.getInventory().add(new ItemStack(Items.EMERALD,
+                    (int) (owed / io.github.marcbalastegui.busybusiness.core.econ.Money.SCALE)));
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Crimes.payMayor(level, player, v), "paid the mayor");
+            helper.assertTrue(!v.life.justice().isWanted(player.getUUID())
+                    && player.getInventory().countItem(Items.DIAMOND) == 3, "no longer wanted, and the diamonds back");
+            level.getEntitiesOfClass(Villager.class, around(bell)).forEach(x -> x.discard());
+            world.crimes.remove(player.getUUID());
             world.forgetVillage(bell);
             for (int x = -5; x <= 5; x++) {
                 for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);

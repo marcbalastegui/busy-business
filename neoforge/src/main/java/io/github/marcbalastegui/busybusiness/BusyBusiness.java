@@ -21,6 +21,9 @@ public final class BusyBusiness {
     public static final io.github.marcbalastegui.busybusiness.core.econ.Catalog CATALOG = DefaultCatalog.create();
     public static final io.github.marcbalastegui.busybusiness.core.econ.Tuning TUNING =
             io.github.marcbalastegui.busybusiness.core.econ.Tuning.defaults();
+    /** The figures of crime and punishment (DESIGN.md 6, "Delitos"). */
+    public static final io.github.marcbalastegui.busybusiness.core.crime.CrimeTuning CRIME =
+            io.github.marcbalastegui.busybusiness.core.crime.CrimeTuning.defaults();
 
     public BusyBusiness(IEventBus modEventBus, ModContainer modContainer) {
         // Game events (commands, ticks, players) go through NeoForge.EVENT_BUS.
@@ -63,6 +66,15 @@ public final class BusyBusiness {
         // Market day: the sellers from outside at the free stalls (DESIGN.md 6).
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Vendors::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Vendors::onEntityJoin);
+        // Crime and punishment (DESIGN.md 6, "Delitos"): before the others, so that paying the mayor or catching a
+        // thief comes first.
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Crimes::onEntityInteract);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Crimes::onUseBlock);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onBreak);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onCloseContainer);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onHurt);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onDeath);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Carters::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Carters::onEntityJoin);

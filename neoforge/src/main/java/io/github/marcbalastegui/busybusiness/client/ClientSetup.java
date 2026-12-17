@@ -20,6 +20,8 @@ public final class ClientSetup {
         // Under everything else on the screen: the cards are part of the world.
         event.registerBelowAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "magnifier"),
                 MagnifierView::render);
+        // The mark of having been seen, in the cells or wanted (DESIGN.md 6, "Delitos").
+        event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "crime"), CrimeMark::render);
     }
 
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -31,6 +33,7 @@ public final class ClientSetup {
         var renderer = event.getRenderer(EntityType.VILLAGER);
         if (renderer instanceof net.minecraft.client.renderer.entity.VillagerRenderer villagers) {
             villagers.addLayer(new ElderLayer(villagers));
+            villagers.addLayer(new ThiefLayer(villagers));
         }
     }
 }

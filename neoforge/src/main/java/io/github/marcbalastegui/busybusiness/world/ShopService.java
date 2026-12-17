@@ -800,6 +800,7 @@ public final class ShopService {
         Market.tick(level, world);
         Town.tick(level, world);
         Vendors.tick(level, world);
+        Crimes.tick(level, world);
         StaffService.tick(level, world);
         boolean daytime = level.getDayTime() % 24000L < DAYTIME_TICKS;
         for (ShopWorld.ShopEntry s : world.shops.values()) {
@@ -937,8 +938,10 @@ public final class ShopService {
             List<AgencyNotice> agencyNotices = v.agency != null ? v.agency.morning(today) : List.of();
             List<TownHallNotice> townNotices = v.townHall.morning(today);
             refreshVillageShops(level, world, v); // papers done and land lost overnight
-            List<SupplyNotice> supply = v.suppliers.morning(today,
-                    new Random(level.getSeed() ^ v.bell.asLong() * 17 ^ today * 101L));
+            List<SupplyNotice> supply = new ArrayList<>(v.lateSupply);
+            v.lateSupply.clear();
+            supply.addAll(v.suppliers.morning(today,
+                    new Random(level.getSeed() ^ v.bell.asLong() * 17 ^ today * 101L)));
             SupplyService.notes(v, byShop, supply);
             // With someone watching the shop this morning, the day's deliveries come on the carter's mule
             // (DESIGN.md 4.8, hybrid): they are the shop's now, and reach the storerooms when he unloads.

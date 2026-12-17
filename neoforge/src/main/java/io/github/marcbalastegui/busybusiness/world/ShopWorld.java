@@ -79,6 +79,9 @@ public final class ShopWorld extends SavedData {
         public final Town.Places town = new Town.Places();
         /** Its people with their names, and the stores they keep (DESIGN.md 6); null until a player first arrives. */
         public io.github.marcbalastegui.busybusiness.core.life.VillageLife life;
+        /** Suppliers' notices from during the day (a cheat caught), for the next dawn's books (not saved). */
+        public final List<io.github.marcbalastegui.busybusiness.core.supply.SupplyNotice> lateSupply =
+                new java.util.ArrayList<>();
         /** What the core decided about people that is still to be done to the villagers ({@link Lives}). */
         public final Map<UUID, Lives.Move> moves = new java.util.LinkedHashMap<>();
         /** Those the offices cannot do without: they do not age, leave or die yet ({@link Lives#noteSteady}). */
@@ -182,6 +185,8 @@ public final class ShopWorld extends SavedData {
     final Set<UUID> handedContracts = new java.util.HashSet<>();
     /** The number of the newest bankbook of each company's account: older ones are void. */
     final Map<UUID, Integer> bankbooks = new HashMap<>();
+    /** Players in the cells, or whose things a village keeps until they pay (DESIGN.md 6, "Delitos"). */
+    public final Map<UUID, Crimes.Record> crimes = new HashMap<>();
 
     /** Each company's cash book (DESIGN.md 4.9), made at its first dusk with a bank account. */
     final Map<UUID, CashBook> books = new LinkedHashMap<>();
@@ -313,6 +318,7 @@ public final class ShopWorld extends SavedData {
         CompoundTag bb = new CompoundTag();
         bankbooks.forEach((company, n) -> bb.putInt(company.toString(), n));
         tag.put("bankbooks", bb);
+        tag.put("crimes", Crimes.save(crimes));
         Nbt.putText(tag, "books", Nbt.json(books.values().stream().map(CashBook::snapshot).toArray(CashBookState[]::new)));
         return tag;
     }
@@ -336,6 +342,7 @@ public final class ShopWorld extends SavedData {
                 w.books.put(b.company(), CashBook.restore(b));
             }
         }
+        Crimes.load(tag.getCompound("crimes"), w.crimes);
         for (Tag x : tag.getList("handedContracts", Tag.TAG_STRING)) w.handedContracts.add(UUID.fromString(x.getAsString()));
         CompoundTag bb = tag.getCompound("bankbooks");
         for (String k : bb.getAllKeys()) w.bankbooks.put(UUID.fromString(k), bb.getInt(k));

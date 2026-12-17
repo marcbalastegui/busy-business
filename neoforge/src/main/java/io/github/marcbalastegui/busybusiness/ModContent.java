@@ -198,6 +198,14 @@ public final class ModContent {
                     io.github.marcbalastegui.busybusiness.item.ReadablePaperItem.Kind.LICENCE,
                     new Item.Properties().stacksTo(1)));
 
+    /**
+     * The bars of the village cells (DESIGN.md 6, "Delitos"): like iron bars, but much harder to break (Marc: so
+     * that escaping is not easy).
+     */
+    public static final DeferredBlock<net.minecraft.world.level.block.IronBarsBlock> REINFORCED_BARS =
+            BLOCKS.register("reinforced_bars", () -> new net.minecraft.world.level.block.IronBarsBlock(
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(40f, 1200f)));
+
     public static final DeferredItem<io.github.marcbalastegui.busybusiness.item.ReadablePaperItem> INTRODUCTION_LETTER =
             ITEMS.register("introduction_letter", () -> new io.github.marcbalastegui.busybusiness.item.ReadablePaperItem(
                     io.github.marcbalastegui.busybusiness.item.ReadablePaperItem.Kind.LETTER,
@@ -218,6 +226,7 @@ public final class ModContent {
         ITEMS.registerSimpleBlockItem(TILL);
         ITEMS.registerSimpleBlockItem(PRICE_BOARD);
         ITEMS.registerSimpleBlockItem(STALL_TABLE);
+        ITEMS.registerSimpleBlockItem(REINFORCED_BARS);
     }
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StoreroomBlockEntity>> STOREROOM_ENTITY =
