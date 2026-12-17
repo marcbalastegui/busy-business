@@ -501,11 +501,29 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 - **Rumores**: lo ve quien está a menos de 16 bloques. Cada noche, cada aldeano que sabe algo se lo cuenta a 2 vecinos (familia primero), y al que lo oye le cambia la opinión **una cuarta parte** que al testigo. **De oídas, la opinión no pasa de 25 (ni de -25)**: más arriba hay que tratar con el jugador. Un rumor se apaga a los 7 días. Un encargo cumplido o fallado lo cuenta el tendero (y quien recibe el pedido), como un testigo.
 - **Los encargos se deciden al preguntar al tendero**, con el azar fijo de esa tienda y ese día: así no cambian el resto de la vida de la aldea.
 
+### El ayuntamiento propio (paso 4, empezado a concretar con Marc el 17 dic)
+**Decidido por Marc (17 dic):**
+- **Edificio aparte, en la plaza**: junto a la campana, con la mesa del alcalde, el calendario y la crónica. La casa de las oficinas se queda con gestoría y banco. En las aldeas ya hechas se levanta solo al cargarlas, como el mercado.
+- **Calendario**: semanas de 7 días y **año de 4 estaciones de 28 días** (112 días, unas 37 horas de juego). Las estaciones tienen nombre y salen en el calendario; sus efectos (cosechas, fiesta grande) llegan con la cultura (paso 8). Las elecciones (cada 28 días, paso 6) caen una por estación.
+- **Día de mercado, una vez por semana**:
+  - **Descuentos y más oferta en general** (palabras de Marc).
+  - **Vendedores de fuera** en las paradas libres, con género que la aldea no produce.
+  - **Más clientes**: los vecinos gastan más ese día y viene gente de aldeas cercanas.
+  - **La lupa exclusiva** se vende en el quiosco solo ese día (ya decidido el 15 dic). Los tramposos que caza siguen esperando al paso 5.
+- **Fogata cada noche** en la plaza: al anochecer los vecinos se juntan un rato alrededor de una hoguera junto a la campana. **Ir sube la fama** (los que te ven te cogen algo de aprecio) y allí se oyen los rumores del día.
+
+**Sin decidir todavía (preguntar a Marc antes de programar):**
+- **Cementerio**: dónde (parcela generada junto a la aldea o tumbas sueltas), qué pone en la lápida y si el muerto del paso 2 va a su tumba.
+- **Crónica**: cómo se lee (un libro que da el alcalde o una pantalla en el ayuntamiento) y qué apunta (fundación, crisis, alcaldes, muertes, nacimientos, lo que hace el jugador).
+- **Festivos**: cuántos, qué cambia (trabajar menos, productoras que no sirven) y si son por aldea.
+- **La carta de vecindad**: ahora la da el gestor; con ayuntamiento propio, ¿pasa a darla el alcalde?
+- Qué día de la semana es el de mercado (fijo para todas o distinto en cada aldea) y cuánto son los descuentos.
+
 ### Orden de trabajo (aprobado por Marc el 16 dic)
 1. **La aldea vive sola** (núcleo y simulador; hecho): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.
 2. **Eso mismo en el juego**: nombres, tiendas que se ven e intercambios con dinero de verdad.
 3. **El jugador como vecino**: opinión y fama, encargos para un tendero, rumores, y lo que abre cada nivel. Concretado con Marc el 17 dic (arriba).
-4. **Ayuntamiento propio**: edificio, calendario, día de mercado, fogata, cementerio y crónica. Desbloquea la lupa exclusiva.
+4. **Ayuntamiento propio**: edificio, calendario, día de mercado, fogata, cementerio y crónica. Desbloquea la lupa exclusiva. A medio concretar con Marc el 17 dic (arriba).
 5. **Delitos**: llaves, golems, multa y calabozo. Aquí entran los ladrones.
 6. **Elecciones y leyes**.
 7. **Entre aldeas**: migraciones, excursionistas, comercio y fincas.
@@ -516,7 +534,7 @@ Los rasgos de cada cultura se guardan como datos desde el paso 1, aunque se note
 ## 7. Preguntas abiertas
 - **Cambio de nombre**: mirar si "Ecosystem" está libre en CurseForge y Modrinth. Decidir si cambia también el identificador interno (`busybusiness`): los mundos de ahora perderían los bloques y datos del mod.
 - Todas las **cifras**.
-- Duración del año en días de juego.
+- ~~Duración del año en días de juego~~: decidido el 17 dic, 112 días (4 estaciones de 28).
 - Interfaz de cada pantalla.
 - Compatibilidad con otros mods: valor de objetos sin receta, recetas de máquinas. ¿Create como dependencia opcional (correo y paquetería)?
 - Qué hacer con el dinero cuando la empresa ya va bien.
