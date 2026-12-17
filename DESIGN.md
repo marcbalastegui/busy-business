@@ -749,7 +749,13 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 6. **Si te pillan** con algo ilegal, te lo quitan y cuenta como delito, como robar.
 7. **Cuándo**: con la taberna, dentro del paso 8.
 
-**Efectos nuevos: propuestas de Claude** (sin confirmar):
+**Efectos y objetos ilegales, decidido por Marc (17 dic)**:
+- **Efectos que entran**: borracho, resaca, **visiones** ("muy buena": entiendes al gibberish man), **paranoia** como efecto secundario ("muy buena"), **euforia** (y además ves en colores, todo ampliado, como si te fueras a caer todo el rato) y mano firme. **No entra la labia.**
+- **Objetos ilegales que entran**: ganzúa, sello falso y veneno (ya aprobados), **dados cargados**, **salvoconducto falso**, **polvos para dormir**, **capa de ladrón** y **esmeraldas falsas** (para pagar; vienen bien para comprar cosas exclusivas). **No entran** la balanza trucada, el libro de cuentas doble ni el contrabando: "demasiado trámite".
+- **Bodas**: se quedan "de momento", con los cuatro efectos pequeños.
+- *Propuesta de Claude*: qué da cada sustancia. El **humo de hierbas** da visiones y deja paranoia al acabar; el **polvo de setas**, euforia, y después hambre; la **raíz amarga** (ya no sirve para la labia), mano firme, y después náusea.
+
+**Efectos nuevos: propuestas de Claude** (las que entran están arriba):
 1. **Borracho**: la cámara se balancea y de vez en cuando das un paso de lado. Los vecinos te tienen un poco menos de respeto si te ven así.
 2. **Resaca**: a la mañana siguiente de beber mucho, lentitud y cansancio al picar.
 3. **Labia** (raíz amarga): durante un rato los vecinos te venden más barato y te compran más caro. Si alguno lo nota, baja su opinión de ti.
