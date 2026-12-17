@@ -1568,6 +1568,89 @@ public final class ShopGameTests {
         });
     }
 
+    /**
+     * Elections (DESIGN.md 6, "Elecciones y leyes"): the village knows its mayor, the board goes up by the town hall,
+     * a neighbour of honour stands, votes at the board and wins; the old mayor stays at the desk as their clerk, and
+     * the player sets the laws there.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_gov", timeoutTicks = 600)
+    public static void aNeighbourOfHonourIsElectedAndGovernsFromTheDesk(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(6000);
+        BlockPos bell = meadow(level, 11200, 8600);
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        Villager mayor = null;
+        for (int i = 0; i < 5; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get() : VillagerProfession.NITWIT));
+            x.moveTo(bell.getX() - 2 + i, bell.getY(), bell.getZ() - 3);
+            x.setNoAi(true);
+            level.addFreshEntity(x);
+            if (i == 0) mayor = x;
+        }
+        Villager theMayor = mayor;
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n; };
+        helper.succeedWhen(() -> {
+            if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, theMayor.getUUID());
+            var v = world.villages().get(bell);
+            helper.assertTrue(v != null, "the village is known");
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
+                io.github.marcbalastegui.busybusiness.world.Town.settle(level, v);
+                step.n = 1;
+            }
+            var gov = v.life.government();
+            io.github.marcbalastegui.busybusiness.world.Elections.reconcile(level, v);
+            helper.assertTrue(theMayor.getUUID().equals(gov.mayor()), "the village knows its mayor");
+            BlockPos board = io.github.marcbalastegui.busybusiness.world.Town.board(v).orElseThrow();
+            helper.assertTrue(level.getBlockState(board).is(ModContent.ELECTION_BOARD.get()), "the board by the town hall");
+            // A neighbour of honour.
+            var standing = v.life.standing();
+            for (int round = 0; round < 2; round++) {
+                for (var p : v.life.people()) standing.touch(player.getUUID(), p.id(), 60);
+                standing.askForLetter(ShopService.today(v), player.getUUID());
+            }
+            helper.assertTrue(gov.signUp(player.getUUID(), java.util.List.of(
+                    io.github.marcbalastegui.busybusiness.core.life.Government.Law.TAX_LOW)), "they stand");
+            gov.callEarly(ShopService.today(v));
+            int me = -1;
+            for (int i = 0; i < gov.candidates().size(); i++) if (gov.candidates().get(i).id().equals(player.getUUID())) me = i;
+            helper.assertTrue(me >= 0, "on the board: " + gov.candidates());
+            player.teleportTo(board.getX() + 0.5, board.getY(), board.getZ() - 1.5);
+            io.github.marcbalastegui.busybusiness.world.Elections.act(player, new io.github.marcbalastegui.busybusiness.network.GovActionPayload(
+                    io.github.marcbalastegui.busybusiness.network.GovActionPayload.Action.VOTE, false, board.asLong(), Integer.toString(me)));
+            helper.assertTrue(gov.votedFor(player.getUUID()).map(player.getUUID()::equals).orElse(false), "voted at the board");
+            ShopService.liveDays(level, world, v, 4, 0.0);
+            helper.assertTrue(gov.isPlayerMayor() && player.getUUID().equals(gov.mayor()), "elected: " + gov.lastResult());
+            helper.assertTrue(theMayor.getUUID().equals(gov.atTheDesk()), "the old mayor is the clerk");
+            io.github.marcbalastegui.busybusiness.world.Elections.reconcile(level, v);
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.TownHallService.isMayor(theMayor), "and keeps the desk");
+            helper.assertTrue(Math.abs(v.village.taxFactor() - 0.5) < 1e-9, "low taxes in force");
+            player.teleportTo(theMayor.getX() + 1, theMayor.getY(), theMayor.getZ());
+            io.github.marcbalastegui.busybusiness.world.Elections.act(player, new io.github.marcbalastegui.busybusiness.network.GovActionPayload(
+                    io.github.marcbalastegui.busybusiness.network.GovActionPayload.Action.SET_LAWS, true, theMayor.getId(), "CURFEW,TAX_HIGH"));
+            helper.assertTrue(gov.has(io.github.marcbalastegui.busybusiness.core.life.Government.Law.CURFEW)
+                    && Math.abs(v.village.taxFactor() - 1.5) < 1e-9, "the laws set at the desk");
+            ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+            helper.assertTrue(player.getUUID().equals(back.villages().get(bell).life.government().mayor()), "saved with the world");
+            level.getEntitiesOfClass(Villager.class, around(bell)).forEach(x -> x.discard());
+            world.forgetVillage(bell);
+            for (int x = -5; x <= 5; x++) {
+                for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);
+            }
+        });
+    }
+
     private static int countBread(StoreroomBlockEntity room) {
         int n = 0;
         for (int i = 0; i < room.getContainerSize(); i++) {

@@ -217,6 +217,26 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (tarde, Daemon): el paso 6 en el juego (elecciones y leyes), sin probar por Marc
+- **Tablón de elecciones** (bloque nuevo, delante del ayuntamiento, a la izquierda de la puerta; los ayuntamientos ya hechos lo reciben solos). Clic: quién gobierna, las leyes, la tesorería, cuándo se vota y los candidatos con su programa. En campaña, clic en un candidato para votarle (hace falta ser vecino). Modelo provisional con texturas de Minecraft (poste de abeto y dos papeles) hasta que lo dibuje Daemon Designer (`docs/PROMPT_DISENO_ELECCIONES.md`).
+- **Pestaña "Gobierno de la aldea"** en el ayuntamiento: el vecino de honor elige hasta 2 leyes y se presenta (o cambia su programa, o se retira). Si eres alcalde: pones las leyes y pagas obras (5 o 20 esmeraldas de la tesorería).
+- **El despacho sigue al voto**: el elegido toma el oficio de alcalde y va al despacho; el anterior se queda sin oficio. Si gana el jugador, el antiguo alcalde se queda de **secretario** en el despacho y le atiende.
+- **El día de la votación**, de mañana, los mayores van andando a la puerta del ayuntamiento.
+- **Comprar un voto**: agachado, con una esmeralda en la mano, clic a un aldeano en campaña siendo candidato. Su voto cuenta más; si te ve otro, es delito (`BRIBERY`).
+- **Toque de queda**: de noche, al aire libre y fuera de tu terreno, si te ven, multa pequeña una vez por noche. Sin dinero para una multa pequeña, regañina y nada de calabozo.
+- **Precio máximo**: al guardar precios de comida en tu tablón por encima de 1,2 veces el precio justo, se quedan en el tope y te avisa.
+- **Licencias caras**: alquilar un puesto sin ser vecino cuesta el doble; el recargo va a la tesorería. (Comprar terreno ya exige ser vecino, así que ahí no aplica.)
+- Crónica: campaña, anticipadas, elegido (con votos y leyes), leyes cambiadas y obras.
+- Prueba de juego nueva `aNeighbourOfHonourIsElectedAndGovernsFromTheDesk` (tablón, se presenta, vota en el tablón, gana, el alcalde queda de secretario, pone leyes en el despacho, guardado): 35 de 35 en verde. Capturas de las dos pantallas revisadas en es, ca y en.
+- **Qué probar (Marc, en supervivencia)**:
+  1. Ve a una aldea con ayuntamiento: delante, a la izquierda de la puerta, hay un tablón. Clic: alcalde, leyes, tesorería y "Próximas elecciones dentro de N días".
+  2. Con `/time add` llega a los 3 últimos días de la estación: la crónica dice "Elecciones a la vista" y el tablón muestra candidatos. Siendo vecino, haz clic en uno: queda marcado.
+  3. Siendo vecino de honor, en el ayuntamiento abre la pestaña nueva (icono del tablón), marca 1 o 2 leyes y "Presentarme": sales en el tablón en la siguiente campaña.
+  4. Agachado con una esmeralda, clic a un aldeano en campaña: "Le das una esmeralda...". Hazlo delante de otro: delito.
+  5. Si ganas: el antiguo alcalde sigue en el despacho de secretario; en la pestaña ves "Tus leyes" y obras. Pon toque de queda y sal de noche delante de un aldeano: multa pequeña una vez.
+  6. Pon precio máximo y sube el pan en tu tablón muy por encima: se queda en el tope con aviso.
+  7. El día de la votación, por la mañana, los aldeanos van hacia la puerta del ayuntamiento.
+
 ## Hecho el 17 dic (tarde, Daemon): el paso 6 en el núcleo (elecciones y leyes), sin el juego
 - `core/life/Government.java` y `GovTuning`: alcalde, candidatos, campaña de 3 días, votación el último día de cada estación, jugador candidato (vecino de honor) y votante (vecino), compra de votos, jugador alcalde con secretario, leyes, obras y elecciones anticipadas. Guardado en `LifeState`.
 - Leyes conectadas: impuesto (`Village.setTaxFactor`), precio máximo (`capFoodPrices`), ayuda (`relieve`), obras (`orderWorks`), toque de queda (ladrones y delito `CURFEW` de multa pequeña), festivos, licencias (`VillageLife.outsiderFactor`). Delito nuevo `BRIBERY`.

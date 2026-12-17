@@ -212,6 +212,11 @@ public final class ModContent {
             BLOCKS.register("reinforced_bars", () -> new net.minecraft.world.level.block.IronBarsBlock(
                     BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(40f, 1200f)));
 
+    /** The election board by the town hall (DESIGN.md 6, "Elecciones y leyes"). */
+    public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.ElectionBoardBlock> ELECTION_BOARD =
+            BLOCKS.register("election_board", () -> new io.github.marcbalastegui.busybusiness.block.ElectionBoardBlock(
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.SPRUCE_PLANKS).noOcclusion()));
+
     /** The evidence chest of the town hall (DESIGN.md 6, "Delitos"). */
     public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.EvidenceChestBlock> EVIDENCE_CHEST =
             BLOCKS.register("evidence_chest", () -> new io.github.marcbalastegui.busybusiness.block.EvidenceChestBlock(
@@ -247,6 +252,7 @@ public final class ModContent {
         ITEMS.registerSimpleBlockItem(STALL_TABLE);
         ITEMS.registerSimpleBlockItem(REINFORCED_BARS);
         ITEMS.registerSimpleBlockItem(EVIDENCE_CHEST);
+        ITEMS.registerSimpleBlockItem(ELECTION_BOARD);
     }
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StoreroomBlockEntity>> STOREROOM_ENTITY =

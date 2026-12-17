@@ -229,6 +229,9 @@ public final class Crimes {
         if (verdict.outcome() == Justice.Outcome.FINE && pay(level, player, v, verdict.fine(), "crime.entry.fine")) {
             justice.finePaid(verdict.fine());
             player.sendSystemMessage(Component.translatable("busybusiness.crime.fined", Money.format(verdict.fine())));
+        } else if (crime.isMinor()) {
+            // A small thing: without money for it, a scolding, never the cells.
+            player.sendSystemMessage(Component.translatable("busybusiness.crime.let_off"));
         } else {
             jail(level, player, v, verdict.fine(), verdict.confiscate());
         }

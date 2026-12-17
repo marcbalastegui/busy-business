@@ -414,16 +414,28 @@ public final class ShopService {
         Optional<ShopWorld.ShopEntry> entry = shopNear(world, pos);
         if (entry.isEmpty() || entry.get().shop == null || !ownerOrTell(entry.get(), player)) return;
         Shop shop = entry.get().shop;
+        // The price cap of the village's laws (DESIGN.md 6, "Elecciones y leyes"): no food dearer than that.
+        ShopWorld.VillageEntry village = entry.get().bell == null ? null : world.villages.get(entry.get().bell);
+        boolean capped = false;
         for (var e : prices.entrySet()) {
             Good good = BusyBusiness.CATALOG.goods().stream().filter(g -> g.id().equals(e.getKey())).findFirst()
                     .orElse(null);
             if (good == null || !shop.covers(good.sector())) continue;
             long cents = e.getValue();
+            if (village != null && village.life != null
+                    && village.life.government().has(io.github.marcbalastegui.busybusiness.core.life.Government.Law.FOOD_CAP)
+                    && BusyBusiness.CATALOG.foods().stream().anyMatch(f -> f.id().equals(good.id()))) {
+                long cap = Math.round(village.village.fairPrice(good.id()) * village.life.government().tuning().foodCap());
+                if (cents > cap) {
+                    cents = cap;
+                    capped = true;
+                }
+            }
             if (cents <= 0) shop.removePrice(good.id());
             else shop.setPrice(good.id(), Math.min(cents, Money.emeralds(1000)));
         }
         world.setDirty();
-        player.displayClientMessage(Component.translatable("busybusiness.board.saved"), true);
+        player.displayClientMessage(Component.translatable(capped ? "busybusiness.gov.capped" : "busybusiness.board.saved"), true);
     }
 
     public static boolean mayOpenStoreroom(ServerLevel level, BlockPos pos, ServerPlayer player) {
@@ -801,6 +813,7 @@ public final class ShopService {
         Town.tick(level, world);
         Vendors.tick(level, world);
         Crimes.tick(level, world);
+        Elections.tick(level, world);
         StaffService.tick(level, world);
         boolean daytime = level.getDayTime() % 24000L < DAYTIME_TICKS;
         for (ShopWorld.ShopEntry s : world.shops.values()) {

@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceLocation;
  * (LEAVE_STALL, SELL) or the rectangle "x1,z1,x2,z2" (BUY). Checked again there.
  */
 public record TownHallActionPayload(Action action, int mayor, String arg) implements CustomPacketPayload {
-    public enum Action { RENT_STALL, LEAVE_STALL, BUY, SELL, AGENCY, OPEN }
+    public enum Action { RENT_STALL, LEAVE_STALL, BUY, SELL, AGENCY, OPEN, GOVERNMENT }
 
     public static final Type<TownHallActionPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "town_hall_action"));

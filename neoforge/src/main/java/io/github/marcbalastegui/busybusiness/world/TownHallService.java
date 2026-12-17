@@ -180,6 +180,10 @@ public final class TownHallService {
             AgencyService.open(level, mayor, player, Component.empty());
             return;
         }
+        if (p.action() == Action.GOVERNMENT) {
+            Elections.openDesk(level, mayor, player);
+            return;
+        }
         Result r;
         try {
             r = switch (p.action()) {
@@ -191,7 +195,7 @@ public final class TownHallService {
                             Integer.parseInt(parts[2]), Integer.parseInt(parts[3]));
                 }
                 case SELL -> sellBack(level, mayor, player, p.arg());
-                case AGENCY, OPEN -> throw new IllegalStateException();
+                case AGENCY, OPEN, GOVERNMENT -> throw new IllegalStateException();
             };
         } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
             return;
@@ -221,7 +225,8 @@ public final class TownHallService {
             if (d.hall().hasMarket()) {
                 return d.hall().marketStalls().stream()
                         .filter(p -> p.overlaps(counter.getX(), counter.getZ(), counter.getX(), counter.getZ())).findFirst()
-                        .map(p -> paperResult(d.v().agency.rentStallAt(c, p.x1(), p.z1(), p.x2(), p.z2(), d.today())))
+                        .map(p -> outsider(d, player, c, LAND.stallRent()).orElseGet(() ->
+                                paperResult(d.v().agency.rentStallAt(c, p.x1(), p.z1(), p.x2(), p.z2(), d.today()))))
                         .orElseGet(() -> fail("busybusiness.town_hall.error.market"));
             }
             ShopWorld.ShopEntry s = d.world().shops.get(counter);
@@ -230,8 +235,27 @@ public final class TownHallService {
             }
             if (s.shop.hasPremises()) return fail("busybusiness.town_hall.error.already_premises");
             int x = counter.getX(), z = counter.getZ();
+            Optional<Result> refused = outsider(d, player, c, LAND.stallRent());
+            if (refused.isPresent()) return refused.get();
             return paperResult(d.v().agency.rentStallAt(c, x - 1, z - 1, x + 1, z + 1, d.today()));
         });
+    }
+
+    /**
+     * Under "dear licences" (DESIGN.md 6, "Elecciones y leyes") who is not a neighbour pays as much again, to the
+     * treasury, before the paper goes ahead. Empty if it went ahead; the refusal otherwise.
+     */
+    private static Optional<Result> outsider(Desk d, ServerPlayer player, Company c, long price) {
+        if (d.v().life == null) return Optional.empty();
+        long extra = Math.round(price * (d.v().life.outsiderFactor(player.getUUID()) - 1));
+        if (extra <= 0) return Optional.empty();
+        if (!d.v().bank.pay(c.id(), d.today(), io.github.marcbalastegui.busybusiness.core.bank.Concept.of("gov.entry.outsider"), extra)) {
+            return Optional.of(fail("busybusiness.gov.outsider_no_money", io.github.marcbalastegui.busybusiness.core.econ.Money.format(extra)));
+        }
+        d.v().village.addToTreasury(extra);
+        player.sendSystemMessage(Component.translatable("busybusiness.gov.outsider_paid",
+                io.github.marcbalastegui.busybusiness.core.econ.Money.format(extra)));
+        return Optional.empty();
     }
 
     /** Buys the land between four of the player's boundary stones. */

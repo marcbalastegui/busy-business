@@ -268,6 +268,10 @@ public final class Town {
                 build(level, v);
             }
             if (t.hall != null && !t.mayorMoved && level.isLoaded(t.hall.origin())) moveMayor(level, v);
+            if (t.hall != null && level.isLoaded(t.hall.at(1, 0, -1))
+                    && !level.getBlockState(t.hall.at(1, 0, -1)).is(ModContent.ELECTION_BOARD.get())) {
+                putUpBoard(level, t.hall);
+            }
             if (t.hall != null && level.isLoaded(t.evidenceChest()) && level.getBlockState(t.evidenceChest()).isAir()) {
                 set(level, t.hall, 1, 0, 1, ModContent.EVIDENCE_CHEST.get().defaultBlockState()
                         .setValue(io.github.marcbalastegui.busybusiness.block.EvidenceChestBlock.FACING, Direction.EAST));
@@ -526,6 +530,7 @@ public final class Town {
     /** Moves the mayor and writes the signs now, without waiting for a player near (for the game tests). */
     public static boolean settle(ServerLevel level, ShopWorld.VillageEntry v) {
         if (v.town.hall != null && !v.town.mayorMoved) moveMayor(level, v);
+        if (v.town.hall != null) putUpBoard(level, v.town.hall);
         showCalendar(level, v);
         showGraves(level, v);
         return v.town.mayorMoved;
@@ -718,16 +723,62 @@ public final class Town {
                 yield Component.translatable(key, season(s), parts.length > 1 ? parts[1] : "");
             }
             case PLAYER_NEIGHBOUR, PLAYER_HONOURED, PLAYER_OPENED_SHOP, PLAYER_JAILED, PLAYER_ESCAPED -> Component.translatable(key, playerName(level, e.who()));
+            case CAMPAIGN, SNAP_ELECTION -> {
+                List<String> names = new ArrayList<>();
+                for (String n : e.other().split(", ")) {
+                    names.add(n.startsWith("@") ? playerName(level, UUID.fromString(n.substring(1))) : n);
+                }
+                yield Component.translatable(key, String.join(", ", names));
+            }
+            case ELECTED -> {
+                String[] parts = e.extra().split("\\|", -1);
+                String[] votes = parts[0].split("/");
+                yield Component.translatable(key, e.name().isEmpty() ? playerName(level, e.who()) : e.name(),
+                        votes[0], votes.length > 1 ? votes[1] : "", lawsLine(parts.length > 1 ? parts[1] : ""));
+            }
+            case LAWS_CHANGED -> Component.translatable(key, playerName(level, e.who()), lawsLine(e.extra()));
+            case WORKS_ORDERED -> Component.translatable(key, playerName(level, e.who()),
+                    io.github.marcbalastegui.busybusiness.core.econ.Money.format(Long.parseLong(e.extra())));
             default -> Component.translatable(key, e.name(), e.other());
         };
     }
 
-    private static String playerName(ServerLevel level, UUID id) {
+    static String playerName(ServerLevel level, UUID id) {
         if (id == null) return "?";
         var online = level.getServer().getPlayerList().getPlayer(id);
         if (online != null) return online.getGameProfile().getName();
         var cache = level.getServer().getProfileCache();
         return cache == null ? "?" : cache.get(id).map(p -> p.getName()).orElse("?");
+    }
+
+    /** The laws, as words: "impuestos bajos y toque de queda", or "ninguna ley". */
+    static Component lawsLine(String laws) {
+        List<String> names = java.util.Arrays.stream(laws.split(",")).filter(s -> !s.isBlank()).toList();
+        if (names.isEmpty()) return Component.translatable("busybusiness.law.none");
+        Component out = Component.translatable("busybusiness.law." + names.get(0).toLowerCase(Locale.ROOT));
+        if (names.size() > 1) {
+            out = Component.translatable("busybusiness.law.and", out,
+                    Component.translatable("busybusiness.law." + names.get(1).toLowerCase(Locale.ROOT)));
+        }
+        return out;
+    }
+
+    /** Where the town hall's door is (outside it), if the village has its own. */
+    public static Optional<BlockPos> hallDoor(ShopWorld.VillageEntry v) {
+        return Optional.ofNullable(v.town.hall).map(h -> h.at(HALL_W / 2, 0, -1));
+    }
+
+    /** Where the election board stands: before the town hall, left of the door. */
+    public static Optional<BlockPos> board(ShopWorld.VillageEntry v) {
+        return Optional.ofNullable(v.town.hall).map(h -> h.at(1, 0, -1));
+    }
+
+    private static void putUpBoard(ServerLevel level, Place hall) {
+        BlockPos at = hall.at(1, 0, -1);
+        if (!level.getBlockState(at).canBeReplaced() || !level.getBlockState(at.below()).isSolid()) return;
+        level.setBlock(at, ModContent.ELECTION_BOARD.get().defaultBlockState()
+                .setValue(io.github.marcbalastegui.busybusiness.block.ElectionBoardBlock.FACING,
+                        hall.rotation().rotate(Direction.NORTH)), Block.UPDATE_ALL);
     }
 
     /** Whether this is the chronicle of some village. */

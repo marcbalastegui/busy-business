@@ -243,6 +243,11 @@ public final class Government {
         return spent;
     }
 
+    /** The village votes early, from today (the debug command and the game tests). */
+    public void callEarly(int day) {
+        if (!campaignOpen()) open(day, true);
+    }
+
     /** The mayor was caught in a crime: the village votes again. */
     public void caught(int day, UUID who) {
         if (isMayor(who) && !campaignOpen()) open(day, true);
@@ -315,7 +320,8 @@ public final class Government {
             voteDate = -1;
             return;
         }
-        String names = String.join(", ", candidates.stream().map(c -> c.player() ? "" : nameOf(c.id())).toList());
+        // A player's name is not known here: "@" and their id, for the Minecraft layer to fill in.
+        String names = String.join(", ", candidates.stream().map(c -> c.player() ? "@" + c.id() : nameOf(c.id())).toList());
         chronicle.write(today, early ? Chronicle.Kind.SNAP_ELECTION : Chronicle.Kind.CAMPAIGN, null, "", names, "");
     }
 

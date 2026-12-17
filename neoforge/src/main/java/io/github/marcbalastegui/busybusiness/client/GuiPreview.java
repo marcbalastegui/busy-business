@@ -183,6 +183,24 @@ public final class GuiPreview {
         };
     }
 
+    /** The government: at the board in a campaign, or at the desk of a player mayor. */
+    private static io.github.marcbalastegui.busybusiness.network.GovPayload gov(boolean desk) {
+        var cands = List.of(
+                new io.github.marcbalastegui.busybusiness.network.GovPayload.Candidate("Dario Pajar", false, false, List.of("TAX_LOW", "MORE_HOLIDAYS")),
+                new io.github.marcbalastegui.busybusiness.network.GovPayload.Candidate("Iria Roble", false, false, List.of("POOR_RELIEF", "FOOD_CAP")),
+                new io.github.marcbalastegui.busybusiness.network.GovPayload.Candidate("Marc", true, true, List.of("CURFEW")));
+        List<Component> last = List.of(Component.translatable("busybusiness.gov.last.winner", "Dario Pajar", 9),
+                Component.translatable("busybusiness.gov.last.row", "Iria Roble", 5),
+                Component.translatable("busybusiness.gov.last.row", "Elma Retama", 2));
+        return desk
+                ? new io.github.marcbalastegui.busybusiness.network.GovPayload(true, -1, "Marc", true, "Dario Pajar",
+                        List.of("TAX_LOW", "CURFEW"), 6240, -1, false, 12, List.of(), -1, Component.empty(), true, null,
+                        true, last, Component.translatable("busybusiness.gov.msg.laws_set"))
+                : new io.github.marcbalastegui.busybusiness.network.GovPayload(false, 0, "Dario Pajar", false, "",
+                        List.of("TAX_LOW", "MORE_HOLIDAYS"), 6240, 2, false, 2, cands, 2, Component.empty(), false,
+                        List.of("CURFEW"), false, List.of(), Component.empty());
+    }
+
     /** The lined sash with an emerald and a diamond in its pockets, and the sash in the hotbar. */
     private static Screen sash() {
         var inv = new net.minecraft.world.entity.player.Inventory(null);
@@ -260,6 +278,8 @@ public final class GuiPreview {
         out.add(new Shot("counter_register", () -> new CounterScreen(counter(CounterPayload.State.REGISTER_FIRST, 0))));
         out.add(new Shot("storeroom", GuiPreview::storeroom));
         out.add(new Shot("lined_sash", GuiPreview::sash));
+        out.add(new Shot("gov_board", () -> new GovernmentScreen(gov(false))));
+        out.add(new Shot("gov_desk", () -> new GovernmentScreen(gov(true))));
         out.add(new Shot("letter", () -> new LetterScreen(new LetterScreen.Data("Panadería Marc", 12, "agency", "120, 64"))));
         out.add(new Shot("letter_town_hall", () -> new LetterScreen(
                 new LetterScreen.Data("Compañía General de Panaderías del Norte", 3, "town_hall", "-1204, 388"))));
