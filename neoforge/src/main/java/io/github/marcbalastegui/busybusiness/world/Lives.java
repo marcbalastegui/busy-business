@@ -51,6 +51,8 @@ public final class Lives {
     private static final int GONE_PAST = ShopService.VILLAGE_RADIUS + 8;
     /** Seconds somebody walks out (or in) before they are simply taken there. */
     private static final int WALK_SECONDS = 150;
+    /** A player this near sees the column; this near the bell they go to, they have got there; steps ahead aimed at. */
+    private static final int WATCHED = 64, ARRIVED = 24, STEP = 20;
     /** Days a departure is waited for if the villager never turns up again. */
     private static final int FORGET_AFTER_DAYS = 28;
     private static final int DAY_TICKS = 24000;
@@ -65,6 +67,9 @@ public final class Lives {
         /** In the column of a village that empties: who walks in front of them, and the pack animal they lead. */
         Column column;
         UUID beast;
+        /** The bell of the village they go to, if the region knows it; and what they carry in their hand. */
+        BlockPos far;
+        net.minecraft.world.item.ItemStack carry = net.minecraft.world.item.ItemStack.EMPTY;
 
         Walk(ServerLevel level, BlockPos bell, BlockPos to, boolean out) {
             this.level = level;
@@ -84,6 +89,7 @@ public final class Lives {
     private static final class Column {
         final BlockPos to;
         final List<UUID> order = new java.util.ArrayList<>();
+        BlockPos far;
 
         Column(BlockPos to) { this.to = to; }
     }
@@ -202,11 +208,15 @@ public final class Lives {
             return false;
         }
         if (w == null || w.level != level) {
-            Vec3 away = mc.position().subtract(Vec3.atCenterOf(v.bell));
+            BlockPos far = destination(level, mc);
+            Vec3 away = far != null ? new Vec3(far.getX() - v.bell.getX(), 0, far.getZ() - v.bell.getZ())
+                    : mc.position().subtract(Vec3.atCenterOf(v.bell));
             if (away.horizontalDistanceSqr() < 1) away = new Vec3(level.random.nextDouble() - 0.5, 0, level.random.nextDouble() - 0.5);
             away = new Vec3(away.x, 0, away.z).normalize().scale(GONE_PAST + 12);
             BlockPos to = surface(level, v.bell.offset((int) away.x, 0, (int) away.z));
-            WALKS.put(mc.getUUID(), new Walk(level, v.bell, to, true));
+            Walk walk = new Walk(level, v.bell, to, true);
+            walk.far = far;
+            WALKS.put(mc.getUUID(), walk);
             CustomerVisits.release(mc);
         }
         return false; // done when they are gone (the entity is no longer there)
@@ -216,22 +226,38 @@ public final class Lives {
     private static void joinColumn(ServerLevel level, ShopWorld.VillageEntry v, Villager mc) {
         Column c = COLUMNS.get(v.bell);
         if (c == null) {
-            double a = (v.bell.asLong() * 2654435761L % 360) * Math.PI / 180;
+            BlockPos far = destination(level, mc);
+            // The way out is the way to where they go (Marc, 17 Dec: they must get there walking).
+            double a = far != null ? Math.atan2(far.getZ() - v.bell.getZ(), far.getX() - v.bell.getX())
+                    : (v.bell.asLong() * 2654435761L % 360) * Math.PI / 180;
             c = new Column(surface(level, v.bell.offset((int) (Math.cos(a) * (GONE_PAST + 12)), 0,
                     (int) (Math.sin(a) * (GONE_PAST + 12)))));
+            c.far = far;
             COLUMNS.put(v.bell, c);
             level.playSound(null, v.bell, SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 3f, 0.5f);
         }
         Walk w = new Walk(level, v.bell, c.to, true);
         w.column = c;
+        w.far = c.far;
         w.seconds = WALK_SECONDS * 2; // the column goes slowly
         c.order.add(mc.getUUID());
         CustomerVisits.release(mc);
-        mc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(
-                c.order.size() % 2 == 0 ? net.minecraft.world.item.Items.CHEST
-                        : io.github.marcbalastegui.busybusiness.ModContent.TRAVEL_BUNDLE.get()));
+        w.carry = new net.minecraft.world.item.ItemStack(c.order.size() % 2 == 0 ? net.minecraft.world.item.Items.CHEST
+                : io.github.marcbalastegui.busybusiness.ModContent.TRAVEL_BUNDLE.get());
+        mc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, w.carry.copy());
         if (c.order.size() % WALKERS_PER_BEAST == 1) w.beast = beast(level, v, mc);
         WALKS.put(mc.getUUID(), w);
+    }
+
+    /** The bell of the village this villager is on their way to, if the region sent them to one. */
+    private static BlockPos destination(ServerLevel level, Villager mc) {
+        return ShopWorld.get(level).region.headingTo(mc.getUUID())
+                .map(m -> new BlockPos(m.x(), mc.getBlockY(), m.z())).orElse(null);
+    }
+
+    /** Whether a player is near enough to see them walk. */
+    private static boolean watched(ServerLevel level, Villager mc) {
+        return level.getNearestPlayer(mc, WATCHED) != null;
     }
 
     /** A loaded mule (a camel in the desert) on a lead, behind them. */
@@ -320,7 +346,13 @@ public final class Lives {
             if (!(level.getEntity(e.getKey()) instanceof Villager mc) || !mc.isAlive()) return true;
             w.seconds--;
             double fromBell = Math.sqrt(mc.blockPosition().distSqr(w.bell));
-            if (w.out && (fromBell > GONE_PAST || w.seconds <= 0)) {
+            // What they carry: Minecraft empties a villager's hand now and then (Marc's test: the packs got lost).
+            if (!w.carry.isEmpty() && mc.getMainHandItem().isEmpty()) {
+                mc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, w.carry.copy());
+            }
+            boolean there = w.far != null && mc.blockPosition().closerThan(w.far, ARRIVED);
+            // They leave the world only where nobody sees it: whoever follows them sees them walk on, to the end.
+            if (w.out && (there || (fromBell > GONE_PAST || w.seconds <= 0) && !watched(level, mc))) {
                 level.sendParticles(ParticleTypes.POOF, mc.getX(), mc.getY() + 0.6, mc.getZ(), 6, 0.2, 0.3, 0.2, 0.02);
                 if (w.beast != null && level.getEntity(w.beast) instanceof net.minecraft.world.entity.Mob beast) {
                     level.sendParticles(ParticleTypes.POOF, beast.getX(), beast.getY() + 0.8, beast.getZ(), 8, 0.3, 0.4, 0.3, 0.02);
@@ -337,7 +369,7 @@ public final class Lives {
             if (w.column != null) {
                 // Behind the one before, if they are still on their way; the first one to the way out.
                 int i = w.column.order.indexOf(e.getKey());
-                BlockPos target = w.to;
+                BlockPos target = w.far != null && fromBell > GONE_PAST - 8 ? onTheWay(level, mc, w.far) : w.to;
                 if (i > 0 && level.getEntity(w.column.order.get(i - 1)) instanceof Villager ahead && ahead.isAlive()) {
                     target = ahead.blockPosition();
                 }
@@ -349,12 +381,21 @@ public final class Lives {
                 CustomerVisits.release(mc);
                 return true;
             }
+            BlockPos aim = w.out && w.far != null && fromBell > GONE_PAST - 8 ? onTheWay(level, mc, w.far) : w.to;
             var target = mc.getBrain().getMemory(MemoryModuleType.WALK_TARGET);
-            if (target.isEmpty() || !target.get().getTarget().currentBlockPosition().equals(w.to)) {
-                mc.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(w.to, 0.55f, 3));
+            if (target.isEmpty() || !target.get().getTarget().currentBlockPosition().equals(aim)) {
+                mc.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(aim, 0.55f, 3));
             }
             return false;
         });
+    }
+
+    /** A step of the road to a village far away: a place a little ahead, towards it (it is too far to aim at). */
+    private static BlockPos onTheWay(ServerLevel level, Villager mc, BlockPos far) {
+        Vec3 dir = new Vec3(far.getX() - mc.getX(), 0, far.getZ() - mc.getZ());
+        if (dir.horizontalDistance() < STEP) return surface(level, far);
+        dir = dir.normalize().scale(STEP);
+        return surface(level, BlockPos.containing(mc.getX() + dir.x, mc.getY(), mc.getZ() + dir.z));
     }
 
     /** Out of the world, giving back their bed and workstation. */

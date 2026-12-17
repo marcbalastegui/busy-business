@@ -100,9 +100,15 @@ public final class Keys {
 
     public static void onUseBlock(PlayerInteractEvent.RightClickBlock event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !(event.getLevel() instanceof ServerLevel level)
-                || event.getHand() != InteractionHand.MAIN_HAND || !Crimes.counts(player)) return;
+                || event.getHand() != InteractionHand.MAIN_HAND) return;
         BlockPos pos = event.getPos();
         if (!(level.getBlockState(pos).getBlock() instanceof DoorBlock)) return;
+        if (player.isShiftKeyDown() && tryKey(level, player, pos)) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS);
+            return;
+        }
+        if (!Crimes.counts(player)) return;
         Optional<ShopWorld.VillageEntry> v = Crimes.village(level, pos)
                 .filter(x -> Crimes.isHouse(level, x, pos) && !Crimes.ownLand(x, player, pos));
         if (v.isEmpty() || !mayOpen(level, player, v.get(), pos)) {
@@ -113,6 +119,25 @@ public final class Keys {
             player.displayClientMessage(Component.translatable(isNight(level) ? "busybusiness.key.locked"
                     : "busybusiness.key.not_welcome"), true);
         }
+    }
+
+    /**
+     * Crouched with a key in hand, a click on a door says whether it is that key's (Marc, 17 Dec): a lock that turns,
+     * or one that does not.
+     */
+    private static boolean tryKey(ServerLevel level, ServerPlayer player, BlockPos door) {
+        Optional<CompoundTag> k = keyData(player.getMainHandItem());
+        if (k.isEmpty() || !k.get().hasUUID("owner")) return false;
+        boolean fits = ownerOf(level, door).filter(o -> o.getUUID().equals(k.get().getUUID("owner"))).isPresent();
+        if (fits) {
+            level.playSound(null, door, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.8f, 1.6f);
+            level.playSound(null, door, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 0.8f, 1.2f);
+        } else {
+            level.playSound(null, door, SoundEvents.CHEST_LOCKED, SoundSource.BLOCKS, 1f, 1f);
+        }
+        player.displayClientMessage(Component.translatable(fits ? "busybusiness.key.fits" : "busybusiness.key.not_this",
+                player.getMainHandItem().getHoverName()), true);
+        return true;
     }
 
     /** Whether the door opens for the player; going in at night with a stolen key is reported. Public for the tests. */

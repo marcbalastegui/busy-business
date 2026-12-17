@@ -35,7 +35,7 @@ import java.util.UUID;
 /**
  * Employees in the world (DESIGN.md 4.10, decided on 13 Dec): villagers without a trade are hired at the agency
  * (or the town hall where there is no clerk), on its "Staff" bookmark. A hired villager carries a visible name and
- * does not take a trade while employed. Simple version: the shop assistant does not walk to the counter; with one,
+ * does not take a trade while employed. The shop assistant works behind their counter in the stores' hours; with one,
  * the shop is open all day. Wages are the table's. Server side only.
  */
 public final class StaffService {
@@ -270,6 +270,71 @@ public final class StaffService {
         v.staffNotes.addAll(v.staff.setShops(byCompany, ShopService.today(v)));
     }
 
+    // ---------------------------------------------------------------- the assistant at the counter
+
+    /**
+     * The assistant works behind their counter, like a keeper at their stall (Marc's test, 17 Dec: they wandered off
+     * and did not come back). Hours and the minute before turning up there are the keepers'.
+     */
+    private static final int OPENS = 1000, CLOSES = 11000, LOST_TICKS = 60 * 20;
+
+    private static final class Post {
+        final ServerLevel level;
+        BlockPos spot, look;
+        int lost;
+
+        Post(ServerLevel level) { this.level = level; }
+    }
+
+    private static final Map<UUID, Post> POSTS = new java.util.HashMap<>();
+
+    /** Where the assistant of this shop stands: behind the counter, the other side from the queue. */
+    private static Optional<BlockPos> behind(ServerLevel level, BlockPos counter) {
+        var state = level.getBlockState(counter);
+        if (!state.hasProperty(io.github.marcbalastegui.busybusiness.block.ShopPartBlock.FACING)) return Optional.empty();
+        var front = state.getValue(io.github.marcbalastegui.busybusiness.block.ShopPartBlock.FACING);
+        return Optional.ofNullable(CustomerVisits.standable(level, counter.relative(front.getOpposite())));
+    }
+
+    private static void post(ServerLevel level, ShopWorld world, Employee e, Villager villager) {
+        long time = Math.floorMod(level.getDayTime(), 24000L);
+        Optional<ShopWorld.ShopEntry> shop = world.shops.values().stream().filter(s -> s.shop != null && s.shop == e.shop())
+                .findFirst();
+        Optional<BlockPos> spot = shop.filter(s -> level.isLoaded(s.counter)).flatMap(s -> behind(level, s.counter));
+        if (time < OPENS || time >= CLOSES || spot.isEmpty() || villager.isSleeping()) {
+            POSTS.remove(villager.getUUID());
+            return;
+        }
+        Post p = POSTS.computeIfAbsent(villager.getUUID(), k -> new Post(level));
+        p.spot = spot.get();
+        List<BlockPos> queue = CustomerVisits.queue(level, shop.get().counter);
+        p.look = (queue.isEmpty() ? shop.get().counter : queue.get(0)).above();
+    }
+
+    /** Every tick: assistants keep to their counter, unless something scares them away. */
+    static void steer(ServerLevel level) {
+        POSTS.entrySet().removeIf(en -> en.getValue().level == level && !(level.getEntity(en.getKey()) instanceof Villager));
+        POSTS.forEach((id, p) -> {
+            if (p.level != level || !(level.getEntity(id) instanceof Villager mc) || mc.isPassenger()) return;
+            var brain = mc.getBrain();
+            if (brain.isActive(net.minecraft.world.entity.schedule.Activity.PANIC)
+                    || brain.isActive(net.minecraft.world.entity.schedule.Activity.HIDE)
+                    || brain.isActive(net.minecraft.world.entity.schedule.Activity.RAID)) return;
+            boolean there = mc.position().distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(p.spot)) < 1.5;
+            p.lost = there ? 0 : p.lost + 1;
+            if (p.lost > LOST_TICKS) { // lost on the way: they turn up there
+                mc.moveTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(p.spot));
+                p.lost = 0;
+            }
+            CustomerVisits.hold(mc, p.spot, p.look);
+        });
+    }
+
+    /** Test hook: where the assistant works now, if they are at work. */
+    public static Optional<BlockPos> postOf(Villager villager) {
+        return Optional.ofNullable(POSTS.get(villager.getUUID())).map(p -> p.spot);
+    }
+
     /**
      * Every check: hired villagers carry their name and keep no trade; the name comes off once the job ends.
      */
@@ -282,6 +347,7 @@ public final class StaffService {
                 working.add(e.villager());
                 if (!(level.getEntity(e.villager()) instanceof Villager villager)) continue;
                 keepWithoutTrade(villager);
+                if (e.role() == Role.SHOP_ASSISTANT) post(level, world, e, villager);
                 Component name = Component.translatable("busybusiness.staff.tag", roleName(e.role()),
                         v.agency == null ? "" : v.agency.company(e.company()).map(Company::name).orElse(""));
                 if (!name.equals(villager.getCustomName())) {
@@ -290,6 +356,7 @@ public final class StaffService {
                     villager.getPersistentData().putBoolean(NAME_TAG, true);
                 }
             }
+            POSTS.keySet().removeIf(id -> v.staff.employees().stream().anyMatch(x -> x.villager().equals(id) && !x.isActive()));
             if (!clear) continue;
             for (Villager villager : level.getEntitiesOfClass(Villager.class,
                     new AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS),

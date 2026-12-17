@@ -222,7 +222,8 @@ public final class DebugCommands {
         var near = region.neighbours(id);
         source.sendSuccess(() -> Component.translatable("commands.busybusiness.region.head",
                 io.github.marcbalastegui.busybusiness.world.Regions.name(v), near.size(), region.coming(id)), false);
-        var me = region.member(id).orElseThrow();
+        var me = region.member(id).orElse(null);
+        if (me == null) return near.size(); // not in the region (only on the test server)
         for (var n : near) {
             source.sendSuccess(() -> Component.translatable(n.id().startsWith("far:")
                     ? "commands.busybusiness.region.row_far" : "commands.busybusiness.region.row", n.name(),

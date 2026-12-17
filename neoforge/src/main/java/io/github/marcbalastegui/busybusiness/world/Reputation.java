@@ -228,7 +228,9 @@ public final class Reputation {
                 case NEIGHBOUR -> "busybusiness.letter.not_yet_honour";
                 case HONOURED -> "busybusiness.letter.already";
             };
-            say(player, who, Component.translatable(why));
+            // How far they are, so that "not yet" is not a wall (fame is shown as a whole number).
+            say(player, who, Component.translatable(why, (int) Math.floor(standing.fame(me)),
+                    standing.nextAt(me).map(Double::intValue).orElse(0)));
         }
         return true;
     }

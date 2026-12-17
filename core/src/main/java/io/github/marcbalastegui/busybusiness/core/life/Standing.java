@@ -61,6 +61,8 @@ public final class Standing {
         final int days;
         UUID player;
         int dueDay = -1;
+        /** What the keeper set aside from the till for it when it was taken: the player is paid that, whatever comes. */
+        long held;
 
         Errand(UUID id, UUID store, UUID keeper, ErrandKind kind, String good, int units, UUID recipient, long pay,
                int offeredDay) {
@@ -100,6 +102,9 @@ public final class Standing {
         /** The last day to do it, or -1 while it is on offer. */
         public int dueDay() { return dueDay; }
     }
+
+    /** Each store's last day an errand of theirs was taken: one a day (it is not offered again once done). */
+    private final Map<UUID, Integer> takenOn = new HashMap<>();
 
     /** What somebody saw a player do: those who know tell it on, and it changes what the others think. */
     static final class Rumour {
@@ -337,6 +342,7 @@ public final class Standing {
         errands.removeIf(e -> e.player == null && e.offeredDay < day);
         Optional<Errand> mine = errands.stream().filter(e -> e.store.equals(store)).findFirst();
         if (mine.isPresent()) return mine.filter(e -> e.player == null);
+        if (takenOn.getOrDefault(store, Integer.MIN_VALUE) == day) return Optional.empty(); // today's is done
         Optional<LocalStore> s = stores.all().stream().filter(x -> x.id().equals(store)).findFirst();
         if (s.isEmpty() || s.get().isForSale() || people.get(s.get().keeper) == null || people.get(s.get().keeper).ill) {
             return Optional.empty();
@@ -396,6 +402,12 @@ public final class Standing {
         if (e.isEmpty()) return false;
         e.get().player = player;
         e.get().dueDay = day + tuning.errandDays() - 1 + 2 * e.get().days; // there and back
+        takenOn.put(e.get().store, day);
+        // The keeper sets the money aside now: what the till does meanwhile does not leave the player unpaid.
+        storeOf(e.get().store).ifPresent(s -> {
+            e.get().held = Math.min(e.get().pay, s.shop.till());
+            s.shop.takeFromTill(e.get().held);
+        });
         return true;
     }
 
@@ -410,12 +422,13 @@ public final class Standing {
         if (found.isEmpty()) return Optional.empty();
         Errand e = found.get();
         errands.remove(e);
-        Optional<LocalStore> store = stores.all().stream().filter(s -> s.id().equals(e.store)).findFirst();
-        long paid = 0;
+        Optional<LocalStore> store = storeOf(e.store);
+        long paid = e.held;
         if (store.isPresent()) {
             if (e.kind == ErrandKind.BRING) store.get().shop.stock(e.good, e.units);
-            paid = Math.min(e.pay, store.get().shop.till());
-            store.get().shop.takeFromTill(paid);
+            long more = Math.min(e.pay - paid, store.get().shop.till()); // only if it could not all be set aside
+            store.get().shop.takeFromTill(more);
+            paid += more;
         }
         // The keeper, and whoever got the parcel, tell it on.
         deed(day, player, List.of(e.keeper), tuning.errandDone());
@@ -427,8 +440,19 @@ public final class Standing {
     /** The player gives up their errand: as if it had not been done in time. */
     public void giveUp(int day, UUID player) { errandOf(player).ifPresent(e -> fail(day, e)); }
 
-    private void fail(int day, Errand e) {
+    private Optional<LocalStore> storeOf(UUID store) {
+        return stores.all().stream().filter(s -> s.id().equals(store)).findFirst();
+    }
+
+    /** An errand that will not be done: what was set aside goes back to the till. */
+    private void drop(Errand e) {
         errands.remove(e);
+        if (e.held > 0) storeOf(e.store).ifPresent(s -> s.shop.addToTill(e.held));
+        e.held = 0;
+    }
+
+    private void fail(int day, Errand e) {
+        drop(e);
         deed(day, e.player, List.of(e.keeper), tuning.errandFailed());
         notes.add(new Note(day, Note.Kind.ERRAND_FAILED, e.player, e.keeper, e.id));
     }
@@ -441,7 +465,7 @@ public final class Standing {
             boolean gone = !people.containsKey(e.keeper)
                     || e.recipient != null && e.place == null && !people.containsKey(e.recipient);
             if (e.player != null && day >= e.dueDay && !gone) fail(day, e);
-            else if (gone) errands.remove(e); // nobody to blame: it is let go of
+            else if (gone) drop(e); // nobody to blame: it is let go of
         }
         spread(day, random);
         for (Map<UUID, Double> of : opinions.values()) {
@@ -492,7 +516,8 @@ public final class Standing {
                 rumours.stream().map(r -> new StandingState.RumourState(r.player, r.change, r.day, List.copyOf(r.knowers))).toList(),
                 errands.stream().map(e -> new StandingState.ErrandState(e.id, e.store, e.keeper, e.kind.name(), e.good,
                         e.units, e.recipient, e.place, e.recipientName, e.days, e.pay, e.offeredDay, e.player,
-                        e.dueDay)).toList());
+                        e.dueDay, e.held)).toList(),
+                takenOn.entrySet().stream().map(t -> new StandingState.TakenState(t.getKey(), t.getValue())).toList());
     }
 
     void restore(StandingState s) {
@@ -515,8 +540,10 @@ public final class Standing {
                         e.recipient(), e.pay(), e.offeredDay(), e.place(), e.recipientName(), e.days());
                 x.player = e.player();
                 x.dueDay = e.dueDay();
+                x.held = e.held();
                 errands.add(x);
             }
         }
+        if (s.taken() != null) s.taken().forEach(t -> takenOn.put(t.store(), t.day()));
     }
 }

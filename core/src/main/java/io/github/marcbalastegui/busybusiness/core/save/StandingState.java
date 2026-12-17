@@ -5,7 +5,10 @@ import java.util.UUID;
 
 /** What a village thinks of each player, its rumours and its errands, to save and load (DESIGN.md 6). */
 public record StandingState(List<OpinionState> opinions, List<LetterState> letters, List<UUID> landedBefore,
-                            List<RumourState> rumours, List<ErrandState> errands) {
+                            List<RumourState> rumours, List<ErrandState> errands, List<TakenState> taken) {
+
+    /** The last day an errand of the store was taken. */
+    public record TakenState(UUID store, int day) {}
 
     public record OpinionState(UUID player, UUID person, double value) {}
 
@@ -16,5 +19,5 @@ public record StandingState(List<OpinionState> opinions, List<LetterState> lette
     /** good, recipient and player are null when there is none; dueDay is -1 while it is on offer. */
     public record ErrandState(UUID id, UUID store, UUID keeper, String kind, String good, int units, UUID recipient,
                               String place, String recipientName, int days,
-                              long pay, int offeredDay, UUID player, int dueDay) {}
+                              long pay, int offeredDay, UUID player, int dueDay, long held) {}
 }

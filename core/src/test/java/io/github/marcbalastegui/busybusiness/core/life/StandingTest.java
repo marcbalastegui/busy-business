@@ -199,10 +199,10 @@ class StandingTest {
         village(12);
         LocalStore s = aStore();
         Standing.Errand e = standing.offerOf(day, s.id()).orElseThrow();
+        long till = s.shop().till();
         assertTrue(standing.take(day, player, e.id()));
         assertFalse(standing.take(day, player, e.id()), "one at a time");
         assertTrue(standing.offerOf(day, s.id()).isEmpty(), "nothing more while it is under way");
-        long till = s.shop().till();
         int stock = e.good() == null ? 0 : s.shop().stockOf(e.good());
         long paid = standing.done(day, player).orElseThrow();
         assertEquals(e.pay(), paid);
@@ -211,6 +211,34 @@ class StandingTest {
         assertEquals(tuning.errandDone(), standing.opinion(player, s.keeper()));
         if (e.recipient() != null) assertEquals(tuning.parcelReceived(), standing.opinion(player, e.recipient()));
         assertTrue(standing.errandOf(player).isEmpty());
+    }
+
+    /** Marc's first test (17 Dec): the same errand again for the same person, paid 0. */
+    @Test
+    void anErrandDoneIsNotOfferedAgainAndIsPaidEvenIfTheTillEmptiesMeanwhile() {
+        village(12);
+        LocalStore s = aStore();
+        Standing.Errand e = standing.offerOf(day, s.id()).orElseThrow();
+        assertTrue(standing.take(day, player, e.id()));
+        s.shop().takeFromTill(s.shop().till()); // the keeper spends all that was left
+        assertEquals(e.pay(), standing.done(day, player).orElseThrow(), "what was set aside is paid");
+        assertTrue(standing.offerOf(day, s.id()).isEmpty(), "one a day: today's is done");
+        live(1);
+        s.shop().addToTill(Money.emeralds(50));
+        Standing.Errand next = standing.offerOf(day, s.id()).orElseThrow();
+        assertNotEquals(e.id(), next.id(), "a new day, a new errand");
+    }
+
+    @Test
+    void anErrandGivenUpGivesTheMoneyBackToTheTill() {
+        village(12);
+        LocalStore s = aStore();
+        Standing.Errand e = standing.offerOf(day, s.id()).orElseThrow();
+        long till = s.shop().till();
+        standing.take(day, player, e.id());
+        assertEquals(till - e.pay(), s.shop().till());
+        standing.giveUp(day, player);
+        assertEquals(till, s.shop().till());
     }
 
     @Test

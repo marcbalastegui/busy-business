@@ -247,7 +247,8 @@ public final class ModContent {
     /** The election board by the town hall (DESIGN.md 6, "Elecciones y leyes"). */
     public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.ElectionBoardBlock> ELECTION_BOARD =
             BLOCKS.register("election_board", () -> new io.github.marcbalastegui.busybusiness.block.ElectionBoardBlock(
-                    BlockBehaviour.Properties.ofFullCopy(Blocks.SPRUCE_PLANKS).noOcclusion()));
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.SPRUCE_PLANKS).noOcclusion()
+                            .explosionResistance(1200f))); // a creeper at night took it away (Marc's test, 17 Dec)
 
     /** The evidence chest of the town hall (DESIGN.md 6, "Delitos"). */
     public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.EvidenceChestBlock> EVIDENCE_CHEST =

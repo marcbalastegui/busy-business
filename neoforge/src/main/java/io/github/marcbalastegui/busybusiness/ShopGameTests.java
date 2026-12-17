@@ -41,14 +41,15 @@ public final class ShopGameTests {
     private ShopGameTests() {}
 
     static {
-        // The test villages are a few hundred blocks apart: as a region they would trade with each other.
-        io.github.marcbalastegui.busybusiness.world.Regions.enabled = false;
-        io.github.marcbalastegui.busybusiness.world.Assaults.automatic = false;
-    }
-
-    static {
-        // What the test players do must not land them in the cells; the crime test calls the village's justice itself.
-        io.github.marcbalastegui.busybusiness.world.Crimes.automatic = false;
+        // NeoForge loads this class in any development game too (runClient), only to list the tests: the switches
+        // below are for the test server alone, or Marc's own test world would run without region, crimes or assaults.
+        if (net.neoforged.neoforge.gametest.GameTestHooks.isGametestServer()) {
+            // The test villages are a few hundred blocks apart: as a region they would trade with each other.
+            io.github.marcbalastegui.busybusiness.world.Regions.enabled = false;
+            io.github.marcbalastegui.busybusiness.world.Assaults.automatic = false;
+            // What the test players do must not land them in the cells; the crime test calls the justice itself.
+            io.github.marcbalastegui.busybusiness.world.Crimes.automatic = false;
+        }
     }
 
     /**

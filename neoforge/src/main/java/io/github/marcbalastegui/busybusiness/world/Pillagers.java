@@ -12,7 +12,12 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.monster.AbstractIllager;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.item.ItemStack;
@@ -20,6 +25,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 
 import java.util.ArrayList;
@@ -176,7 +182,13 @@ public final class Pillagers {
 
     // ---------------------------------------------------------------- the occupied village
 
-    /** The pillagers stay: guards around the bell, the captain with the banner. Only for show: they do not move. */
+    /** How far from the bell the guards go. */
+    private static final int GUARD_ROUND = 12;
+
+    /**
+     * The pillagers stay: guards around the bell, the captain with the banner. They keep to the square and fight
+     * golems and players (Marc's test, 17 Dec: standing still, one golem killed them all), not the villagers left.
+     */
     private static void occupy(ServerLevel level, ShopWorld.VillageEntry v, boolean big) {
         int n = big ? 7 : 4;
         Random random = new Random(v.bell.asLong());
@@ -191,7 +203,6 @@ public final class Pillagers {
             guard.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, yaw, 0);
             guard.setYHeadRot(yaw);
             guard.setYBodyRot(yaw);
-            guard.setNoAi(true);
             guard.setPersistenceRequired();
             if (guard instanceof net.minecraft.world.entity.monster.Pillager) {
                 guard.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW));
@@ -204,9 +215,28 @@ public final class Pillagers {
                 guard.setDropChance(EquipmentSlot.HEAD, 0f);
             }
             guard.getPersistentData().putLong(OCCUPIER, v.bell.asLong());
+            arm(guard);
             level.addFreshEntity(guard);
         }
         level.playSound(null, v.bell, SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 4f, 0.8f);
+    }
+
+    /** What a guard does: keep to the square round the bell and fight who comes for it, never the villagers. */
+    private static void arm(AbstractIllager guard) {
+        BlockPos bell = BlockPos.of(guard.getPersistentData().getLong(OCCUPIER));
+        guard.setNoAi(false); // the guards of worlds from before stood still
+        guard.restrictTo(bell, GUARD_ROUND);
+        guard.targetSelector.removeAllGoals(g -> true);
+        guard.targetSelector.addGoal(1, new HurtByTargetGoal(guard, Raider.class).setAlertOthers());
+        guard.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(guard, Player.class, true));
+        guard.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(guard, IronGolem.class, true));
+        guard.goalSelector.addGoal(7, new MoveTowardsRestrictionGoal(guard, 1.0));
+    }
+
+    /** The guards are made anew each time they are loaded: what they do is put back then. */
+    public static void onEntityJoin(EntityJoinLevelEvent event) {
+        if (!event.getLevel().isClientSide() && event.getEntity() instanceof AbstractIllager g
+                && g.getPersistentData().contains(OCCUPIER) && event.loadedFromDisk()) arm(g);
     }
 
     /** The guards of an occupied village that are standing now. */

@@ -4,6 +4,21 @@ Todo lo que está hecho y aún no has probado, del paso 2 al 8, ordenado para ju
 
 **Cómo apuntar lo que veas**: el número de la prueba y "bien", o lo que ha pasado. Por ejemplo: `6.5 el comandante no aparece`. Si algo falla, una captura y el archivo `neoforge/run/logs/latest.log` me ayudan mucho.
 
+## Tanda R: repetir lo arreglado el 18 dic (empieza por aquí)
+
+Tras tu primera prueba arreglé 9 fallos (lista en `docs/PROGRESO.md`, "Hecho el 18 dic"). Lo que hay que mirar otra vez, en un mundo nuevo:
+
+R.1 `/busybusiness region` junto a una aldea: ya no da error, y lista las aldeas vecinas (también las "de oídas", que aún no has visitado). Si sale 0, dime a qué distancia está la otra aldea.
+R.2 En supervivencia, abre un cofre de una casa delante de un aldeano y saca algo: "¡Te han visto robando!" (antes no pasaba nada).
+R.3 Encargos: cumple uno. Cobras lo que dijo el tendero. Vuelve a hablarle agachado el mismo día: no tiene otro. Al día siguiente, uno distinto.
+R.4 Agachado al gestor sin tener la carta: te dice tu fama y cuánta hace falta.
+R.5 Pega a un niño delante de un golem, en una aldea con calabozo (`/busybusiness townhall`): calabozo, no muerte. Rompe los barrotes y sal: el golem que te alcance te devuelve al calabozo.
+R.6 De noche, una puerta de casa: "Cerrada con llave". Con la llave de un vecino en la mano, agachado y clic en puertas: suena distinto en la suya.
+R.7 Dependiente: contrátalo, y de 1000 a 11000 (`/time set 1000`) va detrás del mostrador y se queda. Por la tarde-noche, vida normal.
+R.8 `/busybusiness exodus` con otra aldea cerca: la fila sale hacia ella, nadie pierde la mochila y, si los sigues, siguen andando.
+R.9 Aldea tomada (6.3): los guardias se mueven por la plaza, pelean contra el golem y contra ti, y no atacan a los aldeanos.
+R.10 Tablón de elecciones: si vuelve a desaparecer, dime qué había pasado cerca (creeper, asalto, obras).
+
 ## Tanda 0: preparación
 
 1. Arranca el juego desde la carpeta del repo:

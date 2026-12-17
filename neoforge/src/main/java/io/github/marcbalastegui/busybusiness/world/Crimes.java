@@ -181,6 +181,11 @@ public final class Crimes {
 
     /** Hurting a villager; a child is grave. A blow that kills is left to {@link #onDeath}. */
     public static void onHurt(LivingIncomingDamageEvent event) {
+        if (event.getEntity() instanceof ServerPlayer caught && event.getSource().getEntity() instanceof IronGolem
+                && caught.level() instanceof ServerLevel golemLevel && arrest(golemLevel, caught)) {
+            event.setCanceled(true);
+            return;
+        }
         if (!(event.getEntity() instanceof Villager mc) || !(mc.level() instanceof ServerLevel level)
                 || !(event.getSource().getEntity() instanceof ServerPlayer player) || !counts(player)) return;
         if (event.getAmount() >= mc.getHealth()) return;
@@ -362,8 +367,29 @@ public final class Crimes {
         BlockPos in = v.town.cellInside();
         player.stopRiding();
         player.teleportTo(level, in.getX() + 0.5, in.getY(), in.getZ() + 0.5, player.getYRot(), player.getXRot());
+        calm(level, player); // in the cells the debt is being paid: nobody goes for them there
         player.sendSystemMessage(Component.translatable("busybusiness.crime.jailed",
                 BusyBusiness.CRIME.jailSeconds() / 60, Money.format(BusyBusiness.CRIME.bail())));
+    }
+
+    /**
+     * The golems are the police (DESIGN.md 6, "Delitos"): a wanted player a golem reaches is taken to the cells of
+     * the village that wants them, not killed. Without cells there, the blow lands as usual.
+     */
+    static boolean arrest(ServerLevel level, ServerPlayer player) {
+        if (player.isCreative() || player.isSpectator() || isJailed(level, player)) return false;
+        for (ShopWorld.VillageEntry v : ShopWorld.get(level).villages.values()) {
+            if (v.life == null || !v.town.hasCell() || !v.life.justice().isWanted(player.getUUID())
+                    || !player.blockPosition().closerThan(v.bell, ShopService.VILLAGE_RADIUS + GOLEMS_REACH)) continue;
+            long owed = v.life.justice().owed(player.getUUID()).orElse(0L);
+            v.life.justice().settled(player.getUUID());
+            player.sendSystemMessage(Component.translatable("busybusiness.crime.arrested"));
+            jail(level, player, v, owed, false);
+            ShopWorld.get(level).setDirty();
+            update(level, player);
+            return true;
+        }
+        return false;
     }
 
     public static boolean isJailed(ServerLevel level, ServerPlayer player) {

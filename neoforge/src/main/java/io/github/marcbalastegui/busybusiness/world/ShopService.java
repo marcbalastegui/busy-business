@@ -821,6 +821,7 @@ public final class ShopService {
         CustomerVisits.steer(level); // every tick: customers keep to their place in the queue
         Carters.steer(level); // and the carts roll behind their mules
         Neighbours.steer(level); // keepers stay behind their counters
+        StaffService.steer(level); // and the assistants behind theirs
         Town.steer(level, ShopWorld.get(level)); // at dusk, the villagers round the fire
         Labels.tick(level);
         if (level.getGameTime() % CHECK_EVERY_TICKS != 0) return;

@@ -217,6 +217,20 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 18 dic (Daemon Code): arreglos de la primera prueba de Marc
+Los 9 fallos de la prueba del 17 dic (sección 🧪 de la nota del vault). 43 de 43 pruebas de juego y el núcleo en verde.
+1. **La causa de tres fallos a la vez** (comarca, delitos y llaves, y en parte el calabozo): en el juego de desarrollo (`runClient`) NeoForge carga la clase de las pruebas automáticas para listarlas, y su arranque apagaba la comarca, los delitos automáticos y los asaltos **en la partida de Marc**. Ahora solo se apagan en el servidor de pruebas (`GameTestHooks.isGametestServer()`). En el mod publicado no pasaba. Además, `/busybusiness region` ya no da "No value present" si la aldea no está en la comarca.
+2. **Encargos**: al cumplir uno, la tienda volvía a "sortear" el del día con la misma semilla y salía el mismo. Ahora cada tienda da **un encargo al día** y, cumplido, no hay otro hasta mañana. El tendero **aparta el dinero al aceptarlo**: aunque la caja se vacíe, se cobra (antes salía 0). Si no se hace, el dinero vuelve a la caja. *Propuesta de Claude.*
+3. **La carta de vecindad no era un fallo**: con 3 encargos no se llega a la fama 20 (el simulador dice 5 a 7 días de encargos). Ahora el gestor y el alcalde dicen cuánta fama tienes y cuánta hace falta ("Fama: 6 de 20").
+4. **Golems**: a quien está en busca y un golem alcanza, lo **detiene** y lo lleva al calabozo de esa aldea, en vez de matarlo. Sin calabozo, el golpe va como siempre. Al entrar en el calabozo, los golems se calman. *Propuesta de Claude.*
+5. **Llaves**: agachado con una llave en la mano, clic en una puerta: suena una cerradura que gira si es la suya ("La llave encaja") o una que no ("Esta llave no es de esta puerta"). Petición de Marc.
+6. **Tablón de elecciones**: no he encontrado nada del mod que lo quite. Lo más probable es una explosión (un creeper): aguantaba como una tabla. Ahora aguanta explosiones y, si falta, se vuelve a poner aunque haya un agujero debajo (antes no volvía). **Sin confirmar la causa.**
+7. **Éxodo**: Minecraft vacía la mano de los aldeanos de vez en cuando; ahora la mochila se les vuelve a poner. La fila sale **hacia la aldea a la que van** y sigue andando hacia ella mientras alguien la vea: solo desaparece donde nadie mira, o al llegar. Si la sigues hasta el final, desaparece al llegar y aparece el día que dice el núcleo, entrando a pie (eso no ha cambiado).
+8. **Aldea tomada**: los guardias tenían la IA apagada a propósito (adorno) y un golem los mataba. Ahora pelean, atados a 12 bloques de la campana, y no atacan a los aldeanos.
+9. **Dependientes**: estaba hecho así a propósito (versión sencilla, `DESIGN.md` 4.10: no iban al mostrador). Ahora van detrás de su mostrador de 1000 a 11000.
+
+**Pendiente**: las peticiones de Marc (ayuntamiento con cama, troncos en la fogata, vendedores que llegan andando con textura y puesto). Y repetir en el juego lo de la tanda 3, la 5 y el 6.3, que no se pudo probar por el fallo de los interruptores.
+
 ## Pruebas de Marc: guía única en `docs/PRUEBAS.md` (17 dic, noche)
 Todo lo que falta por probar, del paso 2 al 8, en 8 tandas ordenadas para jugarlas seguidas. Comando nuevo para probar sin esperar: `/busybusiness townhall all` levanta también templo y taberna aunque la aldea sea pequeña.
 

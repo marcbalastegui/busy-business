@@ -116,6 +116,16 @@ public final class Region {
     /** Days on the road between two villages. */
     public int travelDays(Member a, Member b) { return Math.max(1, (int) Math.ceil(distance(a, b) / tuning.blocksPerDay())); }
 
+    /** The village somebody who left is on their way to, if they are on the road. */
+    public Optional<Member> headingTo(UUID person) {
+        for (var en : arrivals.entrySet()) {
+            for (Arrival a : en.getValue()) {
+                if (a.family().stream().anyMatch(e -> e.person().id().equals(person))) return member(en.getKey());
+            }
+        }
+        return Optional.empty();
+    }
+
     /** Grown-ups and children on their way to this village. */
     public int coming(String id) {
         return arrivals.getOrDefault(id, List.of()).stream().mapToInt(a -> a.family().size()).sum();

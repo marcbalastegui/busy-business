@@ -986,7 +986,9 @@ public final class Town {
 
     private static void putUpBoard(ServerLevel level, Place hall) {
         BlockPos at = hall.at(1, 0, -1);
-        if (!level.getBlockState(at).canBeReplaced() || !level.getBlockState(at.below()).isSolid()) return;
+        if (!level.getBlockState(at).canBeReplaced()) return;
+        // Whatever took it may have left a hole: the ground is filled before it goes up again.
+        if (!level.getBlockState(at.below()).isSolid()) level.setBlock(at.below(), Blocks.COARSE_DIRT.defaultBlockState(), Block.UPDATE_ALL);
         level.setBlock(at, ModContent.ELECTION_BOARD.get().defaultBlockState()
                 .setValue(io.github.marcbalastegui.busybusiness.block.ElectionBoardBlock.FACING,
                         hall.rotation().rotate(Direction.NORTH)), Block.UPDATE_ALL);
