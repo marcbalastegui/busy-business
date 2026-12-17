@@ -605,6 +605,15 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 6. **Raids**: no las habíamos tenido en cuenta.
 7. **Pillagers bondadosos**: viven en paz con los aldeanos. En una raid, los pillagers van primero a por él porque lo ven como un traidor; después le ponen "TRAITOR" en su casa y dejan alguna marca o huella.
 
+**Concretado con Marc (17 dic: "sí a todas" a las propuestas de Claude)**:
+1. **Fiestas**: la música se oye a unos 48 bloques y no deja dormir. Paso 8 (fiestas grandes).
+2. **Comandante golem**: vive en el calabozo, que pasa a llamarse **comisaría**, y cobra él las multas y deudas en lugar del alcalde. Si lo matan, la aldea queda sin protección unos días. *Pendiente*: qué más significa "aldeas protegidas" (¿contra las raids?).
+3. **Beerman**: el de los **rumores**. Invitándole a una cerveza cuenta lo que pasa en la aldea y en las de al lado (quién roba, qué tienda va mal, quién se muda). Vive en la taberna y nunca trabaja.
+4. **Aldeas grandes**: tamaño por número de vecinos (aldea, pueblo, ciudad); las ciudades tienen edificios y tipos de aldeano propios. Paso 8, con las culturas.
+5. **Templo y cura**: al entrar se oyen cánticos. El cura **casa, bautiza y entierra**: lleva el registro de las familias (herencias) y la crónica del cementerio. Templo genérico, sin dogma.
+6. **Raids**: un golpe a la economía: roban de los almacenes, queman algún edificio y dejan miedo unos días (menos gasto, más ahorro). Defenderla da mucha fama. Paso 7 u 8.
+7. **Pillager bondadoso**: llega como vecino raro; vende ballestas y flechas o avisa de las raids un día antes. En una raid van a por él primero; si muere, su casa queda marcada con "TRAITOR" y un hacha clavada. Necesita arte de Daemon Designer.
+
 ### Orden de trabajo (aprobado por Marc el 16 dic)
 1. **La aldea vive sola** (núcleo y simulador; hecho): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.
 2. **Eso mismo en el juego**: nombres, tiendas que se ven e intercambios con dinero de verdad.
