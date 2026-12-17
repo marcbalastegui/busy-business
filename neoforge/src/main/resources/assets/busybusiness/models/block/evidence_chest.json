@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "busybusiness:block/evidence_chest_top",
+    "bottom": "busybusiness:block/evidence_chest_bottom",
+    "side": "busybusiness:block/evidence_chest_side",
+    "front": "busybusiness:block/evidence_chest_front"
+  }
+}

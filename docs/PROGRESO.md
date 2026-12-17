@@ -217,6 +217,17 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (tarde, Daemon, cuarta parte): faja de 3 huecos, arcón de decomisos y aviso en la mira, sin probar por Marc
+- **Faja de 3 huecos** con su pantalla propia (dibujo de Daemon Designer: forro rojo, tres bolsillos y "No te la pueden quitar"). 16 de cada cosa como mucho; no se puede meter una faja en otra. Solo se salva **una** faja en el calabozo; al morir se cae como todo.
+- **Arcón de decomisos** (bloque nuevo, en la esquina delantera izquierda del ayuntamiento; los ayuntamientos ya hechos lo reciben solos): al salir del calabozo o pagar lo que debes, tus cosas te esperan ahí; clic y te las devuelve. Si aún debes algo: "Primero tienes que pagar lo que debes". Romperlo es delito grave y no suelta nada.
+- **Aviso en la mira** (rectificación de Marc): al verte salen marcas alrededor de la mira que apuntan a cada aldeano o golem que te ha visto, naranja si está delante y rojo si está al lado o detrás; suena un golpe grave y un latido; a veces el que te ha visto silba (dos notas). La tarjeta de calabozo y de "en busca" sigue igual.
+- Prueba de juego de delitos ampliada (dos fajas, arcón): 34 de 34 en verde.
+- **Qué probar (Marc, en supervivencia)**:
+  1. Haz una faja y ábrela con clic derecho: forro rojo con 3 bolsillos; no admite más de 16 por bolsillo.
+  2. Lleva dos fajas y comete un delito grave: te quitan todo menos una faja.
+  3. Paga o cumple el calabozo: "Tus cosas te esperan en el arcón". Ve al ayuntamiento y haz clic al arcón (dentro, a la izquierda de la puerta): te devuelve todo. Escápate antes y prueba el arcón: no te lo da hasta pagar.
+  4. Roba delante de un aldeano que esté a tu espalda: marca roja en la mira hacia él, golpe y latido. Con uno delante, naranja. Repite hasta oír el silbido.
+
 ## Hecho el 17 dic (mediodía, Daemon, tercera parte): llaves, faja con forro y pagar al golem, sin probar por Marc
 - `world/Keys.java`: de noche las puertas de las casas de la aldea no se abren sin la llave del dueño (el de la cama más cercana). De día, solo si el dueño te tiene en 10 de opinión o más. Con 30 o más te da la llave la primera vez que le hablas. Robarla: agachado, mano vacía, de día y por la espalda de un aldeano a más de 8 bloques de su cama; sale el 30 % de las veces, un intento al día por aldeano. Si falla, se da cuenta y es un robo; si sale, otros pueden verte. Entrar de noche con llave robada cuenta como entrar sin permiso.
 - `item/LinedSashItem.java`: faja con forro de 9 huecos (clic derecho para abrirla). Ni ella ni lo de dentro se confisca. Receta: cuero, lana, cuero.

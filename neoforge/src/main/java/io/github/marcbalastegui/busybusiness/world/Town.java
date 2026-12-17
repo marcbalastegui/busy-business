@@ -119,6 +119,9 @@ public final class Town {
                     b.maxZ() + 1).inflate(0.6).contains(at);
         }
 
+        /** Where the evidence chest stands in the town hall, by the door. */
+        public BlockPos evidenceChest() { return hall.at(1, 0, 1); }
+
         /** The sign inside the cell that takes the bail. */
         public BlockPos bailSign() { return cell.at(CELL_W / 2, 1, CELL_D - 2); }
 
@@ -265,6 +268,10 @@ public final class Town {
                 build(level, v);
             }
             if (t.hall != null && !t.mayorMoved && level.isLoaded(t.hall.origin())) moveMayor(level, v);
+            if (t.hall != null && level.isLoaded(t.evidenceChest()) && level.getBlockState(t.evidenceChest()).isAir()) {
+                set(level, t.hall, 1, 0, 1, ModContent.EVIDENCE_CHEST.get().defaultBlockState()
+                        .setValue(io.github.marcbalastegui.busybusiness.block.EvidenceChestBlock.FACING, Direction.EAST));
+            }
             showCalendar(level, v);
             showGraves(level, v);
             light(level, v);
@@ -369,6 +376,8 @@ public final class Town {
         set(level, p, HALL_W - 2, 0, row, Blocks.BOOKSHELF);
         set(level, p, HALL_W - 2, 1, row, Blocks.BOOKSHELF);
         set(level, p, door, 3, HALL_D / 2, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+        set(level, p, 1, 0, 1, ModContent.EVIDENCE_CHEST.get().defaultBlockState()
+                .setValue(io.github.marcbalastegui.busybusiness.block.EvidenceChestBlock.FACING, Direction.EAST));
         // Outside: the name over the door and the calendar beside it.
         BlockState sign = Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.NORTH);
         set(level, p, door, 2, -1, sign);

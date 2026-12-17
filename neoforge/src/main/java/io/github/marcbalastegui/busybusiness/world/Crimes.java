@@ -129,6 +129,10 @@ public final class Crimes {
         if (!(event.getPlayer() instanceof ServerPlayer player) || !(event.getLevel() instanceof ServerLevel level)) return;
         if (!counts(player) || isJailed(level, player)) return;
         BlockPos pos = event.getPos();
+        if (event.getState().is(ModContent.EVIDENCE_CHEST.get())) {
+            village(level, pos).ifPresent(v -> report(level, player, v, Crime.GRAVE, 0));
+            return;
+        }
         if (!isBuildingBlock(event.getState())) return;
         village(level, pos).filter(v -> isHouse(level, v, pos) && !ownLand(v, player, pos))
                 .ifPresent(v -> report(level, player, v, Crime.BREAK_IN, 0));
@@ -139,6 +143,12 @@ public final class Crimes {
         if (!(event.getEntity() instanceof ServerPlayer player) || !(event.getLevel() instanceof ServerLevel level)) return;
         BlockPos pos = event.getPos();
         if (bail(level, player, pos)) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS);
+            return;
+        }
+        if (event.getHand() == InteractionHand.MAIN_HAND && level.getBlockState(pos).is(ModContent.EVIDENCE_CHEST.get())) {
+            openEvidence(level, player, pos);
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
             return;
@@ -207,12 +217,13 @@ public final class Crimes {
                                   long stolen, UUID unaware) {
         List<UUID> witnesses = new ArrayList<>(witnesses(level, player, v));
         if (unaware != null) witnesses.remove(unaware);
-        boolean golem = golemSaw(level, player);
+        List<IronGolem> golems = golemsThatSaw(level, player);
+        boolean golem = !golems.isEmpty();
         Justice justice = v.life.justice();
         Justice.Verdict verdict = justice.report(ShopService.today(v), player.getUUID(), crime, stolen, witnesses, golem);
         if (verdict.outcome() == Justice.Outcome.UNSEEN) return verdict;
         SEEN_UNTIL.put(player.getUUID(), level.getGameTime() + SEEN_TICKS);
-        level.playSound(null, player.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 1f, 1f);
+        seen(level, player, witnesses, golems);
         player.sendSystemMessage(Component.translatable("busybusiness.crime.seen",
                 Component.translatable("busybusiness.crime.kind." + crime.name().toLowerCase(java.util.Locale.ROOT))));
         if (verdict.outcome() == Justice.Outcome.FINE && pay(level, player, v, verdict.fine(), "crime.entry.fine")) {
@@ -237,10 +248,40 @@ public final class Crimes {
         return out;
     }
 
-    private static boolean golemSaw(ServerLevel level, ServerPlayer player) {
+    private static List<IronGolem> golemsThatSaw(ServerLevel level, ServerPlayer player) {
         double sight = sight(level, player);
         return level.getEntitiesOfClass(IronGolem.class, player.getBoundingBox().inflate(sight)).stream()
-                .anyMatch(g -> g.distanceTo(player) <= sight && g.hasLineOfSight(player));
+                .filter(g -> g.distanceTo(player) <= sight && g.hasLineOfSight(player)).toList();
+    }
+
+    /** Chance that a villager who saw it whistles (proposal of Claude). */
+    private static final double WHISTLE = 0.35;
+
+    /**
+     * Tells the player where they were seen from (the marks round the crosshair and the thump, on their side), and
+     * now and then one who saw it whistles: two notes going up (Marc, 17 Dec).
+     */
+    private static void seen(ServerLevel level, ServerPlayer player, List<UUID> witnesses, List<IronGolem> golems) {
+        List<net.minecraft.world.phys.Vec3> from = new ArrayList<>();
+        Villager whistler = null;
+        for (UUID id : witnesses) {
+            if (level.getEntity(id) instanceof Villager mc) {
+                from.add(mc.getEyePosition());
+                if (whistler == null) whistler = mc;
+            }
+        }
+        golems.forEach(g -> from.add(g.getEyePosition()));
+        var payload = new io.github.marcbalastegui.busybusiness.network.SeenPayload(from);
+        if (player.connection != null && player.connection.hasChannel(payload.type())) {
+            PacketDistributor.sendToPlayer(player, payload);
+        }
+        if (whistler != null && level.getRandom().nextDouble() < WHISTLE) {
+            BlockPos at = whistler.blockPosition();
+            level.playSound(null, at, SoundEvents.NOTE_BLOCK_FLUTE.value(), SoundSource.NEUTRAL, 1.2f, 1.4f);
+            var server = level.getServer();
+            server.tell(new net.minecraft.server.TickTask(server.getTickCount() + 4, () ->
+                    level.playSound(null, at, SoundEvents.NOTE_BLOCK_FLUTE.value(), SoundSource.NEUTRAL, 1.2f, 1.9f)));
+        }
     }
 
     private static double sight(ServerLevel level, ServerPlayer player) {
@@ -290,10 +331,15 @@ public final class Crimes {
         r.fine = fine;
         if (confiscate) {
             var inv = player.getInventory();
+            boolean spared = false;
             for (int i = 0; i < inv.getContainerSize(); i++) {
                 ItemStack s = inv.getItem(i);
-                // The lined sash, and what is in it, is never found (DESIGN.md 6, "Delitos", Marc 17 Dec).
-                if (s.isEmpty() || s.is(ModContent.LINED_SASH.get())) continue;
+                // One lined sash, and what is in it, is never found (DESIGN.md 6, "Delitos", Marc 17 Dec).
+                if (s.isEmpty()) continue;
+                if (!spared && s.is(ModContent.LINED_SASH.get())) {
+                    spared = true;
+                    continue;
+                }
                 r.items.add(s.save(level.registryAccess()));
                 inv.setItem(i, ItemStack.EMPTY);
             }
@@ -361,15 +407,50 @@ public final class Crimes {
 
     private static void release(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, String why) {
         ShopWorld world = ShopWorld.get(level);
-        Record r = world.crimes.remove(player.getUUID());
+        Record r = world.crimes.get(player.getUUID());
         if (v.town.hasCell()) {
             BlockPos out = v.town.cellOutside();
             player.teleportTo(level, out.getX() + 0.5, out.getY(), out.getZ() + 0.5, player.getYRot(), player.getXRot());
         }
         player.sendSystemMessage(Component.translatable(why));
-        if (r != null) giveBack(level, player, r);
+        if (r != null) handOver(level, player, v, r);
         world.setDirty();
         update(level, player);
+    }
+
+    /**
+     * Free of the village: what it took waits in the town hall's evidence chest (Daemon Designer's proposal, approved
+     * by Marc on 17 Dec), or comes straight back where there is none.
+     */
+    private static void handOver(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, Record r) {
+        r.jailed = false;
+        if (r.items.isEmpty()) {
+            ShopWorld.get(level).crimes.remove(player.getUUID());
+        } else if (v.town.hasHall()) {
+            player.sendSystemMessage(Component.translatable("busybusiness.crime.at_chest"));
+        } else {
+            ShopWorld.get(level).crimes.remove(player.getUUID());
+            giveBack(level, player, r);
+        }
+    }
+
+    /** The evidence chest: gives back what the village kept, once paid. Public for the game tests. */
+    public static boolean openEvidence(ServerLevel level, ServerPlayer player, BlockPos pos) {
+        Optional<ShopWorld.VillageEntry> v = village(level, pos);
+        if (v.isEmpty()) return false;
+        Record r = ShopWorld.get(level).crimes.get(player.getUUID());
+        if (r == null || !r.bell.equals(v.get().bell) || r.items.isEmpty()) {
+            player.displayClientMessage(Component.translatable("busybusiness.crime.chest_nothing"), true);
+            return false;
+        }
+        if (r.jailed || v.get().life.justice().isWanted(player.getUUID())) {
+            player.displayClientMessage(Component.translatable("busybusiness.crime.chest_pay_first"), true);
+            return false;
+        }
+        ShopWorld.get(level).crimes.remove(player.getUUID());
+        giveBack(level, player, r);
+        ShopWorld.get(level).setDirty();
+        return true;
     }
 
     private static void giveBack(ServerLevel level, ServerPlayer player, Record r) {
@@ -494,10 +575,7 @@ public final class Crimes {
         calm(level, player);
         player.sendSystemMessage(Component.translatable("busybusiness.crime.settled"));
         Record r = ShopWorld.get(level).crimes.get(player.getUUID());
-        if (r != null && !r.jailed && r.bell.equals(v.bell)) {
-            ShopWorld.get(level).crimes.remove(player.getUUID());
-            giveBack(level, player, r);
-        }
+        if (r != null && !r.jailed && r.bell.equals(v.bell)) handOver(level, player, v, r);
         ShopWorld.get(level).setDirty();
         update(level, player);
         return true;

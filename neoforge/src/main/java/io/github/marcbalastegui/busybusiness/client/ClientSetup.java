@@ -14,6 +14,7 @@ public final class ClientSetup {
 
     public static void screens(RegisterMenuScreensEvent event) {
         event.register(ModContent.STOREROOM_MENU.get(), StoreroomScreen::new);
+        event.register(ModContent.SASH_MENU.get(), SashScreen::new);
     }
 
     public static void layers(RegisterGuiLayersEvent event) {

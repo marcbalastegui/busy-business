@@ -1071,5 +1071,10 @@
   "busybusiness.key.stolen": "You take %s's key without them noticing.",
   "busybusiness.key.noticed": "%s noticed!",
   "busybusiness.key.wary": "They are on their guard today.",
-  "busybusiness.crime.golem_paid": "You pay the golem; it will take it to the mayor."
+  "busybusiness.crime.golem_paid": "You pay the golem; it will take it to the mayor.",
+  "busybusiness.sash.safe": "They cannot take it from you",
+  "block.busybusiness.evidence_chest": "Evidence Chest",
+  "busybusiness.crime.at_chest": "Your things wait for you in the evidence chest at the town hall.",
+  "busybusiness.crime.chest_nothing": "They keep nothing of yours here.",
+  "busybusiness.crime.chest_pay_first": "First you have to pay what you owe."
 }

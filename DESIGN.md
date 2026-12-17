@@ -588,8 +588,22 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 - De día te dejan pasar con **10** de opinión o más (un encargo hecho). Con **30** o más, la primera vez que le hablas te da la llave.
 - Robar la llave sale un **30 %** de las veces, un intento por aldeano y día. "Fuera de casa" es a más de 8 bloques de su cama.
 - Entrar de noche con una llave robada cuenta como entrar sin permiso (si alguien te ve), una vez por puerta y noche.
-- Propuestas de Daemon Designer pendientes de Marc (`docs/ENTREGA_DISENO_DELITOS.md`): faja de **3** huecos de 16 como mucho, una sola a la vez, y que se caiga al morir (ahora son 9 huecos, como aprobó Marc); arcón de decomisos en el ayuntamiento que se abre pagando la multa (romperlo sería grave); un "¡eh!" del aldeano al verte.
-- La faja se hace con cuero, lana y cuero en fila. Hasta que lleguen sus dibujos, la llave se ve como un gancho de cuerda trampa y la faja como cuero.
+- La faja se hace con cuero, lana y cuero en fila.
+
+**Decidido por Marc (17 dic, tercera tanda)**:
+- **Faja de 3 huecos** (propuesta de Daemon Designer): 16 de cada cosa como mucho, solo se salva **una** faja en el calabozo y al morir se cae como todo lo demás.
+- **Arcón de decomisos** en el ayuntamiento (propuesta de Daemon Designer): lo que te quitan por un delito grave espera ahí. Se abre con un clic cuando ya no debes nada (fianza o multa pagadas). Romperlo es delito grave.
+- **Aviso al verte, rectificado**: en vez de la tarjeta con el ojo, marcas alrededor de la mira que apuntan hacia quien te ha visto (como los pasos en Fortnite): **naranja** si está delante, **rojo** si está al lado o detrás. Con un **golpe seco dramático**, como si se te parara el corazón, y a veces **un silbido** del que te ha visto. Lo del "¡eh!" queda sustituido por esto.
+- *Propuestas de Claude, sin confirmar*: delante es a menos de 60 grados de donde miras; el silbido sale un 35 % de las veces (dos notas de flauta subiendo); las marcas duran 3,5 segundos; el golpe se hace con sonidos de Minecraft (explosión grave y muy baja más el latido del warden) hasta que haya uno propio. El arcón no suelta nada al romperlo.
+
+### Ideas sueltas de Marc (17 dic, sin detallar)
+1. **Fiestas**: durante las fiestas no se puede dormir por la música.
+2. **Comandante golem**: en la comisaría hay un jefe, el comandante golem. Las aldeas pasan a estar protegidas.
+3. **Beerman**: el gordo que vive en el bar o la taberna. Función por decidir.
+4. **Aldeas grandes**: más distinción entre verdaderas civilizaciones y pueblos pequeños. Las grandes tienen grandes iglesias, más tipos de aldeanos, etc.
+5. **Grandes iglesias**: con cura (función por decidir). Al entrar siempre se oyen cánticos.
+6. **Raids**: no las habíamos tenido en cuenta.
+7. **Pillagers bondadosos**: viven en paz con los aldeanos. En una raid, los pillagers van primero a por él porque lo ven como un traidor; después le ponen "TRAITOR" en su casa y dejan alguna marca o huella.
 
 ### Orden de trabajo (aprobado por Marc el 16 dic)
 1. **La aldea vive sola** (núcleo y simulador; hecho): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.

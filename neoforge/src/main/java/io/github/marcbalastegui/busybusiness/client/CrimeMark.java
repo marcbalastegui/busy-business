@@ -14,7 +14,9 @@ import net.minecraft.world.item.Items;
  * The mark on the screen (DESIGN.md 6, "Delitos": Marc wants it like the stars of GTA, in the mod's own look), drawn by
  * Daemon Designer on 17 Dec: a card of paper in the top right corner.
  * <ul>
- *   <li>seen: an eye that blinks open;</li>
+ *   <li>seen: marks round the crosshair that point to who saw it (Marc, 17 Dec, like the footsteps in Fortnite):
+ *   orange for one in front, whom the player can see, red for one beside or behind; with a deep thump and a
+ *   heartbeat, as if the heart stopped;</li>
  *   <li>in the cells: the folded fine and the time left;</li>
  *   <li>wanted: the eye and three places for seals of red wax, one for each time caught, and what is owed.</li>
  * </ul>
@@ -23,40 +25,73 @@ public final class CrimeMark {
     private CrimeMark() {}
 
     private static final ResourceLocation FRAME = sprite("frame"), EYE_OPEN = sprite("eye_open"),
-            EYE_HALF = sprite("eye_half"), SEAL_FULL = sprite("seal_full"), SEAL_EMPTY = sprite("seal_empty"),
+            SEAL_FULL = sprite("seal_full"), SEAL_EMPTY = sprite("seal_empty"),
             FINE = sprite("fine");
     private static final int INK = 0xFF3A2E1E, PAD = 3, H = 22;
 
     private static CrimePayload now = new CrimePayload(CrimePayload.State.NONE, 0, "");
-    /** When the eye last opened, to blink twice. */
-    private static long seenAt = -1;
 
     private static ResourceLocation sprite(String name) {
         return ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "crime/" + name);
     }
 
-    public static void show(CrimePayload p) {
+    /** Where the player was seen from, and when (game time). */
+    private static final java.util.List<net.minecraft.world.phys.Vec3> FROM = new java.util.ArrayList<>();
+    private static long fromAt = -1;
+    /** How long the marks stay, and how long they take to fade, in ticks. */
+    private static final int MARKS = 70, FADE = 25, RADIUS = 16;
+    private static final int ORANGE = 0xE8892A, SCARLET = 0xD42A1E;
+
+    public static void seen(io.github.marcbalastegui.busybusiness.network.SeenPayload p) {
         Minecraft mc = Minecraft.getInstance();
-        if (p.stateOf() == CrimePayload.State.SEEN && now.stateOf() != CrimePayload.State.SEEN && mc.level != null) {
-            seenAt = mc.level.getGameTime();
+        if (mc.level == null) return;
+        FROM.clear();
+        FROM.addAll(p.from());
+        fromAt = mc.level.getGameTime();
+        var sounds = mc.getSoundManager();
+        sounds.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(), 0.45f, 0.35f));
+        sounds.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                net.minecraft.sounds.SoundEvents.WARDEN_HEARTBEAT, 0.7f, 1.0f));
+    }
+
+    /** The marks round the crosshair, each pointing where one who saw it stands. */
+    private static void marks(GuiGraphics g, Minecraft mc) {
+        if (fromAt < 0 || mc.player == null) return;
+        long age = mc.level.getGameTime() - fromAt;
+        if (age > MARKS) return;
+        int alpha = age < MARKS - FADE ? 255 : (int) (255 * (MARKS - age) / (double) FADE);
+        float cx = g.guiWidth() / 2f, cy = g.guiHeight() / 2f;
+        var me = mc.player.getEyePosition();
+        for (var at : FROM) {
+            double dx = at.x - me.x, dz = at.z - me.z;
+            float towards = (float) (net.minecraft.util.Mth.atan2(dz, dx) * (180 / Math.PI)) - 90f;
+            float rel = net.minecraft.util.Mth.wrapDegrees(towards - mc.player.getYRot());
+            int colour = (alpha << 24) | (Math.abs(rel) < 60 ? ORANGE : SCARLET);
+            var pose = g.pose();
+            for (int i = -3; i <= 3; i++) {
+                pose.pushPose();
+                pose.translate(cx, cy, 0);
+                pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(rel + i * 5));
+                int thick = i == 0 ? 4 : Math.abs(i) == 3 ? 2 : 3;
+                g.fill(-1, -RADIUS - thick, 2, -RADIUS, colour);
+                pose.popPose();
+            }
         }
+    }
+
+    public static void show(CrimePayload p) {
         now = p;
     }
 
     public static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui || mc.level == null || now.stateOf() == CrimePayload.State.NONE) return;
+        if (mc.options.hideGui || mc.level == null) return;
+        marks(g, mc);
+        if (now.stateOf() == CrimePayload.State.NONE) return;
         Font font = mc.font;
-        long t = mc.level.getGameTime();
         switch (now.stateOf()) {
-            case SEEN -> {
-                // Open, half, open, half, open: it blinks twice, then stays open.
-                long since = t - seenAt;
-                boolean half = since < 16 && since / 4 % 2 == 1;
-                int x = g.guiWidth() - H - 6;
-                g.blitSprite(FRAME, x, 6, H, H);
-                g.blitSprite(half ? EYE_HALF : EYE_OPEN, x + PAD, 6 + PAD, 16, 16);
-            }
+            case SEEN -> { } // the marks round the crosshair say it
             case JAILED -> {
                 String time = String.format("%d:%02d", now.seconds() / 60, now.seconds() % 60);
                 int w = PAD + 16 + 3 + font.width(time) + PAD + 1;

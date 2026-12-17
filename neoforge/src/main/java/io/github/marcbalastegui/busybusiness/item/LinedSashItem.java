@@ -1,30 +1,32 @@
 package io.github.marcbalastegui.busybusiness.item;
 
+import io.github.marcbalastegui.busybusiness.ModContent;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
-import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
 
 /**
- * The lined sash (DESIGN.md 6, "Delitos", decided by Marc on 17 Dec): a sash with pockets on the inside, worn under
- * the clothes. It keeps nine stacks, and neither the sash nor what is in it is ever taken in the cells. Opened with a
- * right click, like a row of a chest.
+ * The lined sash (DESIGN.md 6, "Delitos", decided by Marc on 17 Dec, with Daemon Designer's limits): a sash with
+ * three pockets on the inside, worn under the clothes, sixteen of a thing in each at most. Neither it nor what is in
+ * it is taken in the cells, but only one sash a player carries is spared, and it drops on dying like everything else.
  */
 public final class LinedSashItem extends Item {
-    public static final int SIZE = 9;
+    public static final int SIZE = 3, MAX = 16;
 
     public LinedSashItem(Properties properties) { super(properties); }
 
@@ -38,69 +40,100 @@ public final class LinedSashItem extends Item {
         return InteractionResultHolder.sidedSuccess(sash, level.isClientSide());
     }
 
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> lines,
+                                net.minecraft.world.item.TooltipFlag flag) {
+        lines.add(Component.translatable("item.busybusiness.lined_sash.tip").withStyle(net.minecraft.ChatFormatting.GRAY));
+    }
+
     /** The pockets, written back into the sash at every change. */
-    private static final class Pockets extends SimpleContainer {
+    static class Pockets extends SimpleContainer {
         private final ItemStack sash;
 
         Pockets(ItemStack sash) {
             super(SIZE);
             this.sash = sash;
+            if (sash.isEmpty()) return;
             NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
             sash.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(items);
-            for (int i = 0; i < SIZE; i++) setItem(i, items.get(i));
+            for (int i = 0; i < SIZE; i++) super.setItem(i, items.get(i));
         }
+
+        @Override
+        public int getMaxStackSize() { return MAX; }
 
         @Override
         public void setChanged() {
             super.setChanged();
-            sash.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(getItems()));
+            if (!sash.isEmpty()) sash.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(getItems()));
         }
     }
 
-    /** A row of a chest that will not let the sash itself be moved, nor a sash be put into it. */
-    private static final class Menu extends ChestMenu {
-        private final ItemStack sash;
-        private final Pockets pockets;
+    /** A pocket: sixteen at most, and no sash in a sash. */
+    private static final class Pocket extends Slot {
+        Pocket(Container c, int i, int x, int y) { super(c, i, x, y); }
 
-        Menu(int id, Inventory inv, Pockets pockets, ItemStack sash) {
-            super(MenuType.GENERIC_9x1, id, inv, pockets, 1);
+        @Override
+        public int getMaxStackSize() { return MAX; }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) { return !(stack.getItem() instanceof LinedSashItem); }
+    }
+
+    /** The three pockets over the player's inventory. The sash itself cannot be moved while it is open. */
+    public static final class Menu extends AbstractContainerMenu {
+        /** Where the pockets are on the screen (client.SashScreen draws them there). */
+        public static final int POCKET_X = 62, POCKET_Y = 36, INVENTORY_Y = 86;
+        private final ItemStack sash;
+        private final Container pockets;
+
+        Menu(int id, Inventory inv, Container pockets, ItemStack sash) {
+            super(ModContent.SASH_MENU.get(), id);
             this.sash = sash;
             this.pockets = pockets;
+            for (int i = 0; i < SIZE; i++) addSlot(new Pocket(pockets, i, POCKET_X + i * 18, POCKET_Y));
+            for (int r = 0; r < 3; r++) {
+                for (int c = 0; c < 9; c++) addSlot(new Slot(inv, c + r * 9 + 9, 8 + c * 18, INVENTORY_Y + r * 18));
+            }
+            for (int c = 0; c < 9; c++) addSlot(new Slot(inv, c, 8 + c * 18, INVENTORY_Y + 58));
+        }
+
+        /** On the player's side. */
+        public static Menu client(int id, Inventory inv) {
+            return new Menu(id, inv, new Pockets(ItemStack.EMPTY), ItemStack.EMPTY);
         }
 
         @Override
         public void clicked(int slot, int button, ClickType type, Player player) {
-            if (slot >= 0 && slot < slots.size() && slots.get(slot).getItem() == sash) return;
-            if (type == ClickType.SWAP && button >= 0 && button < 9 && player.getInventory().getItem(button) == sash) return;
+            if (!sash.isEmpty()) {
+                if (slot >= 0 && slot < slots.size() && slots.get(slot).getItem() == sash) return;
+                if (type == ClickType.SWAP && button >= 0 && button < 9 && player.getInventory().getItem(button) == sash) return;
+            }
             super.clicked(slot, button, type, player);
         }
 
         @Override
-        public void removed(Player player) {
-            super.removed(player);
-            // No sash in a sash: back to the pocket of the player.
-            for (int i = 0; i < SIZE; i++) {
-                ItemStack s = pockets.getItem(i);
-                if (s.getItem() instanceof LinedSashItem) {
-                    pockets.setItem(i, ItemStack.EMPTY);
-                    if (!player.getInventory().add(s)) player.drop(s, false);
-                }
+        public ItemStack quickMoveStack(Player player, int index) {
+            Slot slot = slots.get(index);
+            if (!slot.hasItem()) return ItemStack.EMPTY;
+            ItemStack stack = slot.getItem();
+            ItemStack before = stack.copy();
+            if (index < SIZE) {
+                if (!moveItemStackTo(stack, SIZE, slots.size(), true)) return ItemStack.EMPTY;
+            } else if (stack.getItem() instanceof LinedSashItem || !moveItemStackTo(stack, 0, SIZE, false)) {
+                return ItemStack.EMPTY;
             }
-            pockets.setChanged();
+            if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY);
+            else slot.setChanged();
+            return before;
         }
 
         @Override
         public boolean stillValid(Player player) {
-            if (sash.isEmpty()) return false;
+            if (sash.isEmpty()) return true;
             var inv = player.getInventory();
             for (int i = 0; i < inv.getContainerSize(); i++) if (inv.getItem(i) == sash) return true;
             return false;
         }
-    }
-
-    @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> lines,
-                                net.minecraft.world.item.TooltipFlag flag) {
-        lines.add(Component.translatable("item.busybusiness.lined_sash.tip").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 }

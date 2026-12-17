@@ -1071,5 +1071,10 @@
   "busybusiness.key.stolen": "Le quitas la llave a %s sin que se dé cuenta.",
   "busybusiness.key.noticed": "¡%s se ha dado cuenta!",
   "busybusiness.key.wary": "Hoy ya anda con cuidado.",
-  "busybusiness.crime.golem_paid": "Le pagas al golem; se lo llevará al alcalde."
+  "busybusiness.crime.golem_paid": "Le pagas al golem; se lo llevará al alcalde.",
+  "busybusiness.sash.safe": "No te la pueden quitar",
+  "block.busybusiness.evidence_chest": "Arcón de decomisos",
+  "busybusiness.crime.at_chest": "Tus cosas te esperan en el arcón de decomisos del ayuntamiento.",
+  "busybusiness.crime.chest_nothing": "Aquí no guardan nada tuyo.",
+  "busybusiness.crime.chest_pay_first": "Primero tienes que pagar lo que debes."
 }

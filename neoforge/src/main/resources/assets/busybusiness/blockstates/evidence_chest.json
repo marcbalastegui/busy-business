@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "busybusiness:block/evidence_chest"
+    },
+    "facing=east": {
+      "model": "busybusiness:block/evidence_chest",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "busybusiness:block/evidence_chest",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "busybusiness:block/evidence_chest",
+      "y": 270
+    }
+  }
+}

@@ -183,6 +183,28 @@ public final class GuiPreview {
         };
     }
 
+    /** The lined sash with an emerald and a diamond in its pockets, and the sash in the hotbar. */
+    private static Screen sash() {
+        var inv = new net.minecraft.world.entity.player.Inventory(null);
+        inv.setItem(0, new net.minecraft.world.item.ItemStack(io.github.marcbalastegui.busybusiness.ModContent.LINED_SASH.get()));
+        var menu = io.github.marcbalastegui.busybusiness.item.LinedSashItem.Menu.client(0, inv);
+        menu.getSlot(0).set(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EMERALD, 12));
+        menu.getSlot(1).set(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 3));
+        Screen inner = new SashScreen(menu, inv, Component.translatable("item.busybusiness.lined_sash"));
+        return new Screen(inner.getTitle()) {
+            @Override
+            protected void init() { inner.init(minecraft, width, height); }
+
+            @Override
+            public void render(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+                inner.render(g, mouseX, mouseY, partialTick);
+            }
+
+            @Override
+            public void renderBackground(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float pt) { }
+        };
+    }
+
     /** A price board with the first {@code n} sample goods. */
     private static io.github.marcbalastegui.busybusiness.network.BoardPayload board(int n) {
         List<io.github.marcbalastegui.busybusiness.network.BoardPayload.Row> rows = List.of(
@@ -237,6 +259,7 @@ public final class GuiPreview {
         out.add(new Shot("counter_no_premises", () -> new CounterScreen(counter(CounterPayload.State.NO_PREMISES, 0))));
         out.add(new Shot("counter_register", () -> new CounterScreen(counter(CounterPayload.State.REGISTER_FIRST, 0))));
         out.add(new Shot("storeroom", GuiPreview::storeroom));
+        out.add(new Shot("lined_sash", GuiPreview::sash));
         out.add(new Shot("letter", () -> new LetterScreen(new LetterScreen.Data("Panadería Marc", 12, "agency", "120, 64"))));
         out.add(new Shot("letter_town_hall", () -> new LetterScreen(
                 new LetterScreen.Data("Compañía General de Panaderías del Norte", 3, "town_hall", "-1204, 388"))));

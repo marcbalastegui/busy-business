@@ -1071,5 +1071,10 @@
   "busybusiness.key.stolen": "Li prens la clau a %s sense que se n'adoni.",
   "busybusiness.key.noticed": "%s se n'ha adonat!",
   "busybusiness.key.wary": "Avui ja va amb compte.",
-  "busybusiness.crime.golem_paid": "Pagues al gòlem; ho portarà a l'alcalde."
+  "busybusiness.crime.golem_paid": "Pagues al gòlem; ho portarà a l'alcalde.",
+  "busybusiness.sash.safe": "No te la poden prendre",
+  "block.busybusiness.evidence_chest": "Arca de decomisos",
+  "busybusiness.crime.at_chest": "Les teves coses t'esperen a l'arca de decomisos de l'ajuntament.",
+  "busybusiness.crime.chest_nothing": "Aquí no guarden res teu.",
+  "busybusiness.crime.chest_pay_first": "Primer has de pagar el que deus."
 }

@@ -42,6 +42,12 @@ public final class ModContent {
             net.minecraft.world.inventory.MenuType<io.github.marcbalastegui.busybusiness.block.StoreroomMenu>> STOREROOM_MENU =
             MENUS.register("storeroom", () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(
                     io.github.marcbalastegui.busybusiness.block.StoreroomMenu::client));
+    /** The lined sash's pockets (DESIGN.md 6, "Delitos"). */
+    public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>,
+            net.minecraft.world.inventory.MenuType<io.github.marcbalastegui.busybusiness.item.LinedSashItem.Menu>> SASH_MENU =
+            MENUS.register("lined_sash", () -> new net.minecraft.world.inventory.MenuType<>(
+                    io.github.marcbalastegui.busybusiness.item.LinedSashItem.Menu::client,
+                    net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
     public static final DeferredRegister<VillagerProfession> PROFESSIONS =
             DeferredRegister.create(Registries.VILLAGER_PROFESSION, BusyBusiness.MOD_ID);
 
@@ -206,6 +212,11 @@ public final class ModContent {
             BLOCKS.register("reinforced_bars", () -> new net.minecraft.world.level.block.IronBarsBlock(
                     BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(40f, 1200f)));
 
+    /** The evidence chest of the town hall (DESIGN.md 6, "Delitos"). */
+    public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.EvidenceChestBlock> EVIDENCE_CHEST =
+            BLOCKS.register("evidence_chest", () -> new io.github.marcbalastegui.busybusiness.block.EvidenceChestBlock(
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.DARK_OAK_PLANKS).strength(5f, 1200f)));
+
     /** The key of a villager's house (DESIGN.md 6, "Delitos"): given by who thinks very well of the player, or stolen. */
     public static final DeferredItem<Item> HOUSE_KEY =
             ITEMS.registerSimpleItem("house_key", new Item.Properties().stacksTo(1));
@@ -235,6 +246,7 @@ public final class ModContent {
         ITEMS.registerSimpleBlockItem(PRICE_BOARD);
         ITEMS.registerSimpleBlockItem(STALL_TABLE);
         ITEMS.registerSimpleBlockItem(REINFORCED_BARS);
+        ITEMS.registerSimpleBlockItem(EVIDENCE_CHEST);
     }
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StoreroomBlockEntity>> STOREROOM_ENTITY =
