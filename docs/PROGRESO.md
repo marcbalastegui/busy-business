@@ -217,6 +217,18 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (tarde, Daemon): paso 7, comandante golem y pillager bondadoso, sin probar por Marc
+- `world/Guardians.java`: el comandante en la puerta del calabozo (ahora "comisaría" en los textos), que repone golems y cobra a quien esté en busca; si muere, 5 días sin él. El pillager bondadoso: vende ballestas y flechas, avisa del mal presagio y, si muere, le marcan la casa con TRAITOR y un hacha. Prueba de juego nueva (40 de 40).
+- Arte pedido: `docs/PROMPT_DISENO_PILLAGER_BONDADOSO.md`.
+- **Con esto el paso 7 está hecho** (falta que Marc lo pruebe).
+- **Qué probar (Marc)**:
+  1. Una aldea con ayuntamiento y calabozo: delante de la puerta del calabozo aparece un golem llamado "Comandante" y se queda por allí.
+  2. Ponte en busca (escápate del calabozo) y habla con el alcalde: te dice que lo cobra el comandante. Haz clic derecho al comandante: pagas y se calman.
+  3. Mata al comandante: la crónica lo cuenta, y durante 5 días no aparece otro (con `/time add 24000` lo puedes adelantar). Al sexto día llega uno nuevo.
+  4. En una aldea grande puede vivir "X, el pillager". Haz clic derecho y compra una ballesta o flechas con esmeraldas.
+  5. Bebe una botella ominosa o mata a un capitán pillager y acércate a esa aldea: él avisa por el chat.
+  6. En la raid, mira que los pillagers van a por él. Si muere, junto a su cama aparece el cartel TRAITOR en rojo y un hacha colgada.
+
 ## Hecho el 17 dic (tarde, Daemon): paso 7, raids, sin probar por Marc
 - Núcleo: `VillageLife.raid` / `liberate` y `RaidTuning`: lo que se llevan, el miedo (`Village.setThrift`), la fama de quien defiende, la aldea tomada y el éxodo. La aldea tomada sale de la comarca. `RaidTest`, 3 pruebas (256 del núcleo).
 - Juego: `world/Pillagers.java`. Sigue las raids de Minecraft en las aldeas del mod; al acabar aplica lo de arriba, quema una casa si se pierde y pone los guardias si los pillagers se quedan la aldea. Prueba de juego nueva (39 de 39).

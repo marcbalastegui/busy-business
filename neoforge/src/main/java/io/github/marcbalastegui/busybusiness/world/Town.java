@@ -730,6 +730,7 @@ public final class Town {
                 }
                 yield names.isEmpty() ? Component.translatable(key + "_alone") : Component.translatable(key, String.join(", ", names));
             }
+            case GOOD_PILLAGER_CAME, TRAITOR_MARKED -> Component.translatable(key, e.name());
             case LIBERATED -> e.who() == null ? Component.translatable(key + "_alone")
                     : Component.translatable(key, playerName(level, e.who()));
             case CAMPAIGN, SNAP_ELECTION -> {

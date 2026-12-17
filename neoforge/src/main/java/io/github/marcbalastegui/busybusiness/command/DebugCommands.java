@@ -88,6 +88,7 @@ public final class DebugCommands {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         io.github.marcbalastegui.busybusiness.world.Hikers.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Estates.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Guardians.register(dispatcher);
         dispatcher.register(Commands.literal(BusyBusiness.MOD_ID)
                 .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("simulate").executes(ctx -> simulate(ctx.getSource())))

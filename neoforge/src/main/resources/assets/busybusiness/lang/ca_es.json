@@ -1223,5 +1223,17 @@
   "commands.busybusiness.raid.done": "Raid: s'enduen %s dels magatzems i %s de la tresoreria. %s",
   "commands.busybusiness.raid.occupied": "Els pillagers es queden el poble.",
   "commands.busybusiness.raid.free": "El poble continua sent seu.",
-  "commands.busybusiness.raid.none": "No ets en un poble despert."
+  "commands.busybusiness.raid.none": "No ets en un poble despert.",
+  "busybusiness.commander.name": "Comandant",
+  "busybusiness.commander.go_to_him": "Això ho cobra el comandant, a la porta de la comissaria.",
+  "busybusiness.chronicle.commander_fell": "Maten el comandant golem. La comissaria queda buida uns dies.",
+  "busybusiness.chronicle.commander_new": "Arriba un comandant golem nou a la comissaria.",
+  "busybusiness.chronicle.good_pillager_came": "%s, un pillager que diu que ha deixat els seus, ve a viure al poble.",
+  "busybusiness.chronicle.traitor_marked": "%s mor a mans dels pillagers. Li marquen la casa: TRAITOR, i una destral clavada.",
+  "busybusiness.good_pillager.name": "%s, el pillager",
+  "busybusiness.good_pillager.hello": "Ja no vaig amb ells, però sé fer ballestes. T'interessa?",
+  "busybusiness.good_pillager.crossbow": "Ballesta: %s maragdes",
+  "busybusiness.good_pillager.arrows": "%s fletxes: %s maragdes",
+  "busybusiness.good_pillager.warns": "Sento olor dels meus. Algú porta el mal presagi: prepareu-vos, que vénen.",
+  "commands.busybusiness.guardians.row": "Comandant: %s. Pillager bondadós: %s."
 }

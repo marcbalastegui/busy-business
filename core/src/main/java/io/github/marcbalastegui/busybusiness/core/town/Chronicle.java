@@ -24,6 +24,10 @@ public final class Chronicle {
         RAID_REPELLED, RAID_LOST,
         /** The pillagers keep the village, and it is set free again. */
         OCCUPIED, LIBERATED,
+        /** The commander golem is killed, and a new one comes. */
+        COMMANDER_FELL, COMMANDER_NEW,
+        /** The good pillager comes to live ({@code name}), and is killed in a raid: his house is marked. */
+        GOOD_PILLAGER_CAME, TRAITOR_MARKED,
         /** The village empties; {@code extra} is the cause and how many left, "HUNGER:12". */
         EXODUS,
         /** A player: {@code who} is them and {@code name} is empty, for the Minecraft layer to fill in. */

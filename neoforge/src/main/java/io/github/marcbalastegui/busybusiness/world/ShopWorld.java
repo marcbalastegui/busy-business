@@ -86,6 +86,14 @@ public final class ShopWorld extends SavedData {
         public final Map<UUID, Lives.Move> moves = new java.util.LinkedHashMap<>();
         /** The day the whole village left (DESIGN.md 6, "Entre aldeas"): those leaving that day go in a column. */
         public int columnDay = -1;
+        /** The day a new commander golem comes, after one was killed (0: he is there, or never was). */
+        public int commanderBack;
+        /** The last day the commander's golems were counted. */
+        public int golemDay = -1;
+        /** The good pillager's name, "dead" once killed, or empty if none came. */
+        public String goodPillager = "";
+        /** The last day he warned of a raid. */
+        public int omenWarnedDay = -1;
         /** The name it had while it was only heard of (DESIGN.md 6, "Entre aldeas"); null: made from the bell. */
         public String placeName;
         /** Whether the villages around it were looked up (once; for worlds from before step 7 too). */
@@ -280,6 +288,8 @@ public final class ShopWorld extends SavedData {
             if (v.life != null) Nbt.putText(t, "life", Nbt.json(v.life.snapshot()));
             if (!v.moves.isEmpty()) t.put("moves", Lives.save(v.moves));
             if (v.columnDay >= 0) t.putInt("columnDay", v.columnDay);
+            t.putInt("commanderBack", v.commanderBack);
+            t.putString("goodPillager", v.goodPillager);
             if (v.placeName != null) t.putString("placeName", v.placeName);
             t.putBoolean("lookedAround", v.lookedAround);
             if (v.standingSettled) t.putBoolean("standingSettled", true);
@@ -420,6 +430,8 @@ public final class ShopWorld extends SavedData {
             if (t.contains("town")) v.town.load(t.getCompound("town"));
             if (t.contains("moves")) Lives.load(t.getCompound("moves"), v.moves);
             v.columnDay = t.contains("columnDay") ? t.getInt("columnDay") : -1;
+            v.commanderBack = t.getInt("commanderBack");
+            v.goodPillager = t.getString("goodPillager");
             if (t.contains("placeName")) v.placeName = t.getString("placeName");
             v.lookedAround = t.getBoolean("lookedAround");
             for (Tag id : t.getList("steady", Tag.TAG_INT_ARRAY)) v.steady.add(net.minecraft.nbt.NbtUtils.loadUUID(id));

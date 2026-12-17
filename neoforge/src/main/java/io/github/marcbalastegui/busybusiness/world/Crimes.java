@@ -531,7 +531,12 @@ public final class Crimes {
         ShopWorld.VillageEntry v = found.get();
         boolean handled = false;
         if (TownHallService.isMayor(mc) && v.life.justice().isWanted(player.getUUID())) {
-            handled = settle(level, player, v);
+            if (Guardians.hasCommander(level, v)) {
+                player.displayClientMessage(Component.translatable("busybusiness.commander.go_to_him"), true);
+                handled = true;
+            } else {
+                handled = settle(level, player, v);
+            }
         } else if (player.getMainHandItem().is(ModContent.EXCLUSIVE_MAGNIFIER.get())) {
             handled = catchThief(level, player, v, mc) | catchCheat(level, player, v, mc);
         }

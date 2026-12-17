@@ -1223,5 +1223,17 @@
   "commands.busybusiness.raid.done": "Raid: se llevan %s de los almacenes y %s de la tesorería. %s",
   "commands.busybusiness.raid.occupied": "Los pillagers se quedan con la aldea.",
   "commands.busybusiness.raid.free": "La aldea sigue siendo suya.",
-  "commands.busybusiness.raid.none": "No estás en una aldea despierta."
+  "commands.busybusiness.raid.none": "No estás en una aldea despierta.",
+  "busybusiness.commander.name": "Comandante",
+  "busybusiness.commander.go_to_him": "Eso lo cobra el comandante, en la puerta de la comisaría.",
+  "busybusiness.chronicle.commander_fell": "Matan al comandante golem. La comisaría queda vacía unos días.",
+  "busybusiness.chronicle.commander_new": "Llega un comandante golem nuevo a la comisaría.",
+  "busybusiness.chronicle.good_pillager_came": "%s, un pillager que dice haber dejado a los suyos, viene a vivir a la aldea.",
+  "busybusiness.chronicle.traitor_marked": "%s muere a manos de los pillagers. Le marcan la casa: TRAITOR, y un hacha clavada.",
+  "busybusiness.good_pillager.name": "%s, el pillager",
+  "busybusiness.good_pillager.hello": "Ya no voy con ellos, pero sé hacer ballestas. ¿Te interesa?",
+  "busybusiness.good_pillager.crossbow": "Ballesta: %s esmeraldas",
+  "busybusiness.good_pillager.arrows": "%s flechas: %s esmeraldas",
+  "busybusiness.good_pillager.warns": "Huelo a los míos. Alguien trae el mal presagio: preparaos, que vienen.",
+  "commands.busybusiness.guardians.row": "Comandante: %s. Pillager bondadoso: %s."
 }

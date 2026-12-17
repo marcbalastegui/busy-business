@@ -1664,6 +1664,71 @@ public final class ShopGameTests {
      * in their hands, a loaded mule), and the ones the neighbour village has room for are on their way there.
      */
     /**
+     * The commander golem (DESIGN.md 6, "Entre aldeas"): he stands at the cells' door, the wanted pay him and not the
+     * mayor; killed, the cells stay empty for five days. The good pillager: killed, his house is marked TRAITOR.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_guardians", timeoutTicks = 400)
+    public static void theCommanderGuardsTheCellsAndTheGoodPillagersHouseIsMarkedWhenHeDies(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(6000);
+        BlockPos bell = meadow(level, -19600, 8600);
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 4; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get() : VillagerProfession.NITWIT));
+            x.moveTo(bell.getX() - 2 + i, bell.getY(), bell.getZ() - 3);
+            x.setNoAi(true);
+            level.addFreshEntity(x);
+            people.add(x);
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n; };
+        helper.succeedWhen(() -> {
+            var v = world.villages().get(bell);
+            if (v == null) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            helper.assertTrue(v != null, "the village is known");
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                var built = io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
+                helper.assertTrue(built.contains("cell"), "the cells: " + built);
+                step.n = 1;
+            }
+            if (step.n == 1) {
+                io.github.marcbalastegui.busybusiness.world.Guardians.watch(level, world, v);
+                var commander = io.github.marcbalastegui.busybusiness.world.Guardians.commanderOf(level, v);
+                helper.assertTrue(commander.isPresent(), "the commander stands at the cells");
+                helper.assertTrue(commander.get().blockPosition().closerThan(v.town.cellOutside(), 4), "at the door");
+                // He is killed: the cells stay empty, and no other comes the same day.
+                commander.get().hurt(level.damageSources().playerAttack(player), 1000f);
+                step.n = 2;
+            }
+            if (step.n == 2) {
+                helper.assertTrue(v.commanderBack == io.github.marcbalastegui.busybusiness.world.ShopService.today(v)
+                        + io.github.marcbalastegui.busybusiness.world.Guardians.EMPTY_DAYS, "five days without him");
+                io.github.marcbalastegui.busybusiness.world.Guardians.watch(level, world, v);
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Guardians.commanderOf(level, v).isEmpty(),
+                        "no new commander yet");
+                var him = io.github.marcbalastegui.busybusiness.world.Guardians.comeToLive(level, world, v);
+                helper.assertTrue(him.isPresent() && !v.goodPillager.isEmpty(), "the good pillager comes");
+                him.get().setNoAi(true);
+                him.get().hurt(level.damageSources().generic(), 1000f);
+                step.n = 3;
+            }
+            helper.assertTrue("dead".equals(v.goodPillager), "he is dead");
+            helper.assertTrue(v.life.chronicle().entries().stream().anyMatch(e ->
+                    e.kind() == io.github.marcbalastegui.busybusiness.core.town.Chronicle.Kind.TRAITOR_MARKED), "the chronicle says so");
+            people.forEach(net.minecraft.world.entity.Entity::discard);
+        });
+    }
+
+    /**
      * A big raid lost (DESIGN.md 6, "Entre aldeas"): the pillagers keep the village, standing guard round the bell with
      * their captain's banner, and its stores do not open; killing the last guard sets it free.
      */

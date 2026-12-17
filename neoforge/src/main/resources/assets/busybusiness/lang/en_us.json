@@ -1223,5 +1223,17 @@
   "commands.busybusiness.raid.done": "Raid: %s taken from the storerooms and %s from the treasury. %s",
   "commands.busybusiness.raid.occupied": "The pillagers keep the village.",
   "commands.busybusiness.raid.free": "The village is still theirs.",
-  "commands.busybusiness.raid.none": "You are not in a village the mod has woken."
+  "commands.busybusiness.raid.none": "You are not in a village the mod has woken.",
+  "busybusiness.commander.name": "Commander",
+  "busybusiness.commander.go_to_him": "The commander collects that, at the watch house door.",
+  "busybusiness.chronicle.commander_fell": "The commander golem is killed. The watch house stands empty for some days.",
+  "busybusiness.chronicle.commander_new": "A new commander golem comes to the watch house.",
+  "busybusiness.chronicle.good_pillager_came": "%s, a pillager who says he left his own, comes to live in the village.",
+  "busybusiness.chronicle.traitor_marked": "%s dies at the pillagers' hands. They mark his house: TRAITOR, and an axe in the wall.",
+  "busybusiness.good_pillager.name": "%s the pillager",
+  "busybusiness.good_pillager.hello": "I do not ride with them any more, but I can make crossbows. Interested?",
+  "busybusiness.good_pillager.crossbow": "Crossbow: %s emeralds",
+  "busybusiness.good_pillager.arrows": "%s arrows: %s emeralds",
+  "busybusiness.good_pillager.warns": "I can smell my own. Someone carries the bad omen: get ready, they are coming.",
+  "commands.busybusiness.guardians.row": "Commander: %s. Good pillager: %s."
 }
