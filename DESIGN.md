@@ -714,7 +714,13 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 
 **Tamaños y materiales por bioma, hechos el 17 dic**: tal cual los puntos 2 y 3. Los edificios ya levantados no se rehacen.
 
-**Templo y boda, hechos el 17 dic** (las cifras son propuesta de Claude): el templo aparece en pueblos y ciudades. La boda cuesta 5 esmeraldas, que van a la tesorería, y se casa contigo quien tenga opinión de ti de 70 o más, sea adulto, esté soltero y no sea mayor. *Pendiente*: qué cambia al estar casado (¿vive contigo, te ayuda en la tienda, hereda?). El canto del templo es provisional: el sonido del allay más grave, hasta tener un audio de coro de verdad.
+**Templo y boda, hechos el 17 dic** (las cifras son propuesta de Claude): el templo aparece en pueblos y ciudades. La boda cuesta 5 esmeraldas, que van a la tesorería, y se casa contigo quien tenga opinión de ti de 70 o más, sea adulto, esté soltero y no sea mayor. **Marc (17 dic)**: sí a las cuatro cosas al estar casado (vive contigo, te ayuda en la tienda, hereda, su familia te quiere más), **pero no sabe si quiere bodas en el mod**: no quiere que sean algo importante. Pide propuestas de esos efectos **sin añadirlos todavía**. Propuestas de Claude, en versión pequeña:
+  1. **Vive contigo**: duerme en una cama de tu casa y pasa allí la noche. Nada más: no hay que cuidarle ni darle de comer.
+  2. **Te ayuda en la tienda**: solo cuando tú no estás y no tienes dependiente, atiende media jornada, gratis y vendiendo un poco menos que un empleado.
+  3. **Hereda**: si mueres, las esmeraldas que llevabas no se caen al suelo: las guarda y te las devuelve al hablarle.
+  4. **Su familia**: una sola vez, sus padres, hermanos e hijos suben 10 su opinión de ti.
+  - Para que no pese: sin hijos con el jugador, sin barras de cariño, sin misiones de pareja y sin enfado si no le haces caso. El cura solo lo ofrece si le preguntas.
+  - Si al final no las quieres, se quita la boda del jugador y el cura solo casa a los vecinos entre ellos (sale en la crónica). El canto del templo es provisional: el sonido del allay más grave, hasta tener un audio de coro de verdad.
 
 **Beerman: propuestas nuevas de Claude** (sin confirmar):
 1. **El que conoce a todo el mundo**: en la taberna sabe quién busca trabajo, en esa aldea y en las vecinas. Por una ronda te presenta a un trabajador (con su oficio y lo que pide) y lo contratas allí mismo. Encaja con la norma de delegar: es la oficina de empleo de la época. *La que recomiendo.*
