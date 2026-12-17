@@ -206,6 +206,14 @@ public final class ModContent {
             BLOCKS.register("reinforced_bars", () -> new net.minecraft.world.level.block.IronBarsBlock(
                     BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(40f, 1200f)));
 
+    /** The key of a villager's house (DESIGN.md 6, "Delitos"): given by who thinks very well of the player, or stolen. */
+    public static final DeferredItem<Item> HOUSE_KEY =
+            ITEMS.registerSimpleItem("house_key", new Item.Properties().stacksTo(1));
+    /** The lined sash (DESIGN.md 6, "Delitos"): what is in its pockets is never taken in the cells. */
+    public static final DeferredItem<io.github.marcbalastegui.busybusiness.item.LinedSashItem> LINED_SASH =
+            ITEMS.register("lined_sash", () -> new io.github.marcbalastegui.busybusiness.item.LinedSashItem(
+                    new Item.Properties().stacksTo(1)));
+
     public static final DeferredItem<io.github.marcbalastegui.busybusiness.item.ReadablePaperItem> INTRODUCTION_LETTER =
             ITEMS.register("introduction_letter", () -> new io.github.marcbalastegui.busybusiness.item.ReadablePaperItem(
                     io.github.marcbalastegui.busybusiness.item.ReadablePaperItem.Kind.LETTER,
@@ -247,6 +255,7 @@ public final class ModContent {
     private static void addToCreativeTab(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(MAGNIFIER);
+            event.accept(LINED_SASH);
             event.accept(EXCLUSIVE_MAGNIFIER);
         }
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {

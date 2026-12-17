@@ -187,6 +187,8 @@ public final class ShopWorld extends SavedData {
     final Map<UUID, Integer> bankbooks = new HashMap<>();
     /** Players in the cells, or whose things a village keeps until they pay (DESIGN.md 6, "Delitos"). */
     public final Map<UUID, Crimes.Record> crimes = new HashMap<>();
+    /** "player/villager": the keys villagers have given, each only once (DESIGN.md 6, "Delitos"). */
+    public final Set<String> keysGiven = new java.util.HashSet<>();
 
     /** Each company's cash book (DESIGN.md 4.9), made at its first dusk with a bank account. */
     final Map<UUID, CashBook> books = new LinkedHashMap<>();
@@ -319,6 +321,9 @@ public final class ShopWorld extends SavedData {
         bankbooks.forEach((company, n) -> bb.putInt(company.toString(), n));
         tag.put("bankbooks", bb);
         tag.put("crimes", Crimes.save(crimes));
+        ListTag keys = new ListTag();
+        keysGiven.forEach(k -> keys.add(net.minecraft.nbt.StringTag.valueOf(k)));
+        tag.put("keysGiven", keys);
         Nbt.putText(tag, "books", Nbt.json(books.values().stream().map(CashBook::snapshot).toArray(CashBookState[]::new)));
         return tag;
     }
@@ -343,6 +348,7 @@ public final class ShopWorld extends SavedData {
             }
         }
         Crimes.load(tag.getCompound("crimes"), w.crimes);
+        for (Tag x : tag.getList("keysGiven", Tag.TAG_STRING)) w.keysGiven.add(x.getAsString());
         for (Tag x : tag.getList("handedContracts", Tag.TAG_STRING)) w.handedContracts.add(UUID.fromString(x.getAsString()));
         CompoundTag bb = tag.getCompound("bankbooks");
         for (String k : bb.getAllKeys()) w.bankbooks.put(UUID.fromString(k), bb.getInt(k));

@@ -24,11 +24,10 @@ Marc lo quiere **como las estrellas de GTA, pero con el estilo del mod**. Va en 
 - `block/reinforced_bars.png`, 16 × 16: **barrotes reforzados** (Marc: que no sea fácil romperlos). Más gruesos que los barrotes de hierro, con remaches y una pletina en medio. Se usa como un panel (igual que `iron_bars`), así que dibuja también `block/reinforced_bars_edge.png` si hace falta para los cantos.
 - *Propuesta de Claude*: un **arcón de decomisos** dentro del ayuntamiento, donde van las cosas que te quitan. Se abre pagando la multa. `block/evidence_chest_*.png` como un cofre (o un barril cerrado con candado, lo que quede mejor).
 
-## 3. El objeto para esconder cosas
+## 3. La faja con forro (decidido por Marc el 17 dic)
 
-Marc quiere **un objeto que esconda tus cosas para que nunca te las puedan quitar** cuando te vacían el inventario. Cómo es está por decidir: **propón tú**.
-- *Ideas de Claude, para elegir*: una **faja con forro** (un cinturón con bolsillos interiores, guarda pocas cosas y va encima) o una **baldosa suelta** (un bloque que pones en tu casa y guarda cosas debajo del suelo).
-- La textura del objeto, 16 × 16, y su pantalla si la necesita (con la misma presentación que las demás de `docs/GUI_OFICINAS.md`).
+Una **faja con bolsillos por dentro**, que se lleva bajo la ropa: guarda 9 cosas y nunca te la quitan en el calabozo. Se abre como una fila de cofre (pantalla de vanilla, no hace falta dibujarla).
+- `item/lined_sash.png`, 16 × 16: una faja de tela o cuero enrollada, con el forro de otro color asomando. Que no se confunda con el cuero ni con la mochila (`item/backpack.png`).
 
 ## 4. La llave
 

@@ -71,6 +71,8 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Crimes::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Crimes::onUseBlock);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onBreak);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, io.github.marcbalastegui.busybusiness.world.Keys::onUseBlock);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Keys::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onCloseContainer);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onHurt);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onDeath);

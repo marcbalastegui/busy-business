@@ -217,6 +217,18 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (mediodía, Daemon, tercera parte): llaves, faja con forro y pagar al golem, sin probar por Marc
+- `world/Keys.java`: de noche las puertas de las casas de la aldea no se abren sin la llave del dueño (el de la cama más cercana). De día, solo si el dueño te tiene en 10 de opinión o más. Con 30 o más te da la llave la primera vez que le hablas. Robarla: agachado, mano vacía, de día y por la espalda de un aldeano a más de 8 bloques de su cama; sale el 30 % de las veces, un intento al día por aldeano. Si falla, se da cuenta y es un robo; si sale, otros pueden verte. Entrar de noche con llave robada cuenta como entrar sin permiso.
+- `item/LinedSashItem.java`: faja con forro de 9 huecos (clic derecho para abrirla). Ni ella ni lo de dentro se confisca. Receta: cuero, lana, cuero.
+- Pagar la deuda a un golem con un clic (añadido de Marc): se la lleva al alcalde y los golems se calman. Al pagar al alcalde también se calman.
+- La prueba de juego de delitos comprueba también la faja y el pago al golem: 34 de 34 en verde.
+- **Qué probar (Marc, en supervivencia)**:
+  1. De noche, intenta abrir la puerta de una casa: "Cerrada con llave". De día, en una casa cuyo dueño no te conoce: "Aquí no te conocen lo bastante".
+  2. Haz encargos a un tendero hasta que te aprecie mucho y háblale: te da la llave de su casa; con ella entras de noche.
+  3. De día, agáchate detrás de un aldeano lejos de su casa y haz clic con la mano vacía: o le quitas la llave o se da cuenta y te multan. Entra de noche con esa llave delante de alguien: "entrando en una casa ajena".
+  4. Haz una faja (cuero, lana, cuero), mete cosas, comete un delito grave: te lo quitan todo menos la faja con lo suyo.
+  5. Escápate del calabozo y, con los golems pegándote, haz clic a uno con las esmeraldas que debes: se calman.
+
 ## Hecho el 17 dic (mediodía, Daemon, segunda parte): los delitos en el juego, sin probar por Marc
 - `world/Crimes.java`. **Delitos del jugador** (en supervivencia; en creativo no cuentan):
   - **robar**: abrir un cofre o barril de una casa de la aldea y cerrarlo con algo de menos (vale lo que valían los géneros del catálogo);

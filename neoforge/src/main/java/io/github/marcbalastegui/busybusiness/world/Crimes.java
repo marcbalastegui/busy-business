@@ -190,7 +190,7 @@ public final class Crimes {
                 .ifPresent(v -> report(level, player, v, Crime.GRAVE, 0));
     }
 
-    private static boolean counts(ServerPlayer player) {
+    static boolean counts(ServerPlayer player) {
         return automatic && !player.isCreative() && !player.isSpectator();
     }
 
@@ -199,7 +199,14 @@ public final class Crimes {
     /** The player did this here: who saw it decides what follows. Public for the game tests. */
     public static Justice.Verdict report(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, Crime crime,
                                          long stolen) {
-        List<UUID> witnesses = witnesses(level, player, v);
+        return report(level, player, v, crime, stolen, null);
+    }
+
+    /** The same, with somebody who did not notice (whose key was taken from behind). */
+    static Justice.Verdict report(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, Crime crime,
+                                  long stolen, UUID unaware) {
+        List<UUID> witnesses = new ArrayList<>(witnesses(level, player, v));
+        if (unaware != null) witnesses.remove(unaware);
         boolean golem = golemSaw(level, player);
         Justice justice = v.life.justice();
         Justice.Verdict verdict = justice.report(ShopService.today(v), player.getUUID(), crime, stolen, witnesses, golem);
@@ -285,9 +292,11 @@ public final class Crimes {
             var inv = player.getInventory();
             for (int i = 0; i < inv.getContainerSize(); i++) {
                 ItemStack s = inv.getItem(i);
-                if (!s.isEmpty()) r.items.add(s.save(level.registryAccess()));
+                // The lined sash, and what is in it, is never found (DESIGN.md 6, "Delitos", Marc 17 Dec).
+                if (s.isEmpty() || s.is(ModContent.LINED_SASH.get())) continue;
+                r.items.add(s.save(level.registryAccess()));
+                inv.setItem(i, ItemStack.EMPTY);
             }
-            inv.clearContent();
             player.sendSystemMessage(Component.translatable("busybusiness.crime.confiscated"));
         }
         if (!v.town.hasCell()) {
@@ -422,6 +431,14 @@ public final class Crimes {
      * took and a cheating supplier loses the contracts and returns what they charged for goods they kept.
      */
     public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        if (event.getHand() == InteractionHand.MAIN_HAND && event.getTarget() instanceof IronGolem golem
+                && event.getLevel() instanceof ServerLevel golemLevel && event.getEntity() instanceof ServerPlayer payer) {
+            if (payGolem(golemLevel, payer, golem)) {
+                event.setCanceled(true);
+                event.setCancellationResult(InteractionResult.SUCCESS);
+            }
+            return;
+        }
         if (event.getHand() != InteractionHand.MAIN_HAND || !(event.getTarget() instanceof Villager mc)
                 || !(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof ServerPlayer player)
                 || player.isSpectator() || mc.isBaby()) return;
@@ -440,6 +457,33 @@ public final class Crimes {
         }
     }
 
+    /**
+     * The wanted can pay a golem what they owe, since the golems are on them and the mayor is far (Marc, 17 Dec): the
+     * golem takes it to the mayor. Public for the game tests.
+     */
+    public static boolean payGolem(ServerLevel level, ServerPlayer player, IronGolem golem) {
+        Optional<ShopWorld.VillageEntry> v = ShopWorld.get(level).villages.values().stream()
+                .filter(x -> x.life != null && x.life.justice().isWanted(player.getUUID())
+                        && x.bell.closerThan(golem.blockPosition(), ShopService.VILLAGE_RADIUS + 32))
+                .findFirst();
+        if (v.isEmpty()) return false;
+        settle(level, player, v.get());
+        if (!v.get().life.justice().isWanted(player.getUUID())) {
+            player.sendSystemMessage(Component.translatable("busybusiness.crime.golem_paid"));
+        }
+        return true;
+    }
+
+    /** The golems of the village stop going for this player. */
+    private static void calm(ServerLevel level, ServerPlayer player) {
+        for (IronGolem g : level.getEntitiesOfClass(IronGolem.class, player.getBoundingBox().inflate(GOLEMS_REACH * 2))) {
+            if (player.getUUID().equals(g.getPersistentAngerTarget()) || g.getTarget() == player) {
+                g.stopBeingAngry();
+                g.setTarget(null);
+            }
+        }
+    }
+
     private static boolean settle(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v) {
         long owed = v.life.justice().owed(player.getUUID()).orElse(0L);
         if (!pay(level, player, v, owed, "crime.entry.fine")) {
@@ -447,6 +491,7 @@ public final class Crimes {
             return true;
         }
         v.life.justice().settled(player.getUUID());
+        calm(level, player);
         player.sendSystemMessage(Component.translatable("busybusiness.crime.settled"));
         Record r = ShopWorld.get(level).crimes.get(player.getUUID());
         if (r != null && !r.jailed && r.bell.equals(v.bell)) {
@@ -546,7 +591,7 @@ public final class Crimes {
     }
 
     /** A house of the village: a piece of the village as it was generated, or a building the village put up. */
-    private static boolean isHouse(ServerLevel level, ShopWorld.VillageEntry v, BlockPos pos) {
+    static boolean isHouse(ServerLevel level, ShopWorld.VillageEntry v, BlockPos pos) {
         return v.town.isBuilding(pos) || level.structureManager().getStructureWithPieceAt(pos, StructureTags.VILLAGE).isValid();
     }
 
@@ -560,7 +605,7 @@ public final class Crimes {
     }
 
     /** Land the player or their company holds here: what is on it is theirs. */
-    private static boolean ownLand(ShopWorld.VillageEntry v, ServerPlayer player, BlockPos pos) {
+    static boolean ownLand(ShopWorld.VillageEntry v, ServerPlayer player, BlockPos pos) {
         UUID company = v.agency == null ? null : v.agency.companyOf(player.getUUID()).map(c -> c.id()).orElse(null);
         return v.townHall.plots().stream().anyMatch(p -> p.holder() != null
                 && (p.holder().equals(player.getUUID()) || p.holder().equals(company))

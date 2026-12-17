@@ -1060,5 +1060,16 @@
   "busybusiness.concept.short.crime.entry.bail": "Fianza",
   "busybusiness.concept.supply.entry.refund": "Devolución del proveedor: %s",
   "busybusiness.concept.name.supply.entry.refund": "devolución de proveedor",
-  "busybusiness.concept.short.supply.entry.refund": "Devolución"
+  "busybusiness.concept.short.supply.entry.refund": "Devolución",
+  "item.busybusiness.house_key": "Llave de casa",
+  "item.busybusiness.lined_sash": "Faja con forro",
+  "item.busybusiness.lined_sash.tip": "Lo que guardes en sus bolsillos nunca te lo quitan.",
+  "busybusiness.key.of": "Llave de casa de %s",
+  "busybusiness.key.locked": "Cerrada con llave.",
+  "busybusiness.key.not_welcome": "Aquí no te conocen lo bastante para dejarte pasar.",
+  "busybusiness.key.given": "%s te da la llave de su casa.",
+  "busybusiness.key.stolen": "Le quitas la llave a %s sin que se dé cuenta.",
+  "busybusiness.key.noticed": "¡%s se ha dado cuenta!",
+  "busybusiness.key.wary": "Hoy ya anda con cuidado.",
+  "busybusiness.crime.golem_paid": "Le pagas al golem; se lo llevará al alcalde."
 }

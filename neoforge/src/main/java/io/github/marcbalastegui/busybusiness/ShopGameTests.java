@@ -1525,11 +1525,13 @@ public final class ShopGameTests {
                     && player.getInventory().countItem(Items.EMERALD) == 0, "out, twenty emeralds poorer");
             // Grave: the pockets are emptied, and the cells keep them.
             player.getInventory().add(new ItemStack(Items.DIAMOND, 3));
+            player.getInventory().add(new ItemStack(ModContent.LINED_SASH.get()));
             theWitness.teleportTo(player.getX() + 2, player.getY(), player.getZ());
             var grave = io.github.marcbalastegui.busybusiness.world.Crimes.report(level, player, v,
                     io.github.marcbalastegui.busybusiness.core.crime.Crime.GRAVE, 0);
             helper.assertTrue(grave.confiscate() && player.getInventory().countItem(Items.DIAMOND) == 0
                     && io.github.marcbalastegui.busybusiness.world.Crimes.isJailed(level, player), "grave: cells, pockets emptied");
+            helper.assertTrue(player.getInventory().countItem(ModContent.LINED_SASH.get()) == 1, "but not the lined sash");
             ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
             helper.assertTrue(back.crimes.get(player.getUUID()).jailed && !back.crimes.get(player.getUUID()).items.isEmpty(),
                     "saved with the world");
@@ -1541,7 +1543,13 @@ public final class ShopGameTests {
             long owed = v.life.justice().owed(player.getUUID()).orElseThrow();
             player.getInventory().add(new ItemStack(Items.EMERALD,
                     (int) (owed / io.github.marcbalastegui.busybusiness.core.econ.Money.SCALE)));
-            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Crimes.payMayor(level, player, v), "paid the mayor");
+            // The golems are on them: they pay one, who takes it to the mayor.
+            var golem = EntityType.IRON_GOLEM.create(level);
+            golem.moveTo(player.getX() + 2, player.getY(), player.getZ());
+            golem.setNoAi(true);
+            level.addFreshEntity(golem);
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Crimes.payGolem(level, player, golem), "paid a golem");
+            golem.discard();
             helper.assertTrue(!v.life.justice().isWanted(player.getUUID())
                     && player.getInventory().countItem(Items.DIAMOND) == 3, "no longer wanted, and the diamonds back");
             level.getEntitiesOfClass(Villager.class, around(bell)).forEach(x -> x.discard());

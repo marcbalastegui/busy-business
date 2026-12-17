@@ -577,8 +577,18 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 - El aviso en pantalla es provisional (texto en una etiqueta de papel) hasta que llegue el dibujo.
 - Las llaves y las puertas cerradas de noche esperan a que Marc diga cómo se roba una llave.
 
-**Propuestas de Claude pendientes de Marc:**
-- **Robar una llave**: **de día**, agachado y por la espalda de un aldeano que está fuera de casa. Sale o no por suerte; si falla o te ven, es un robo. (De noche no se puede: la casa está cerrada.)
+**Decidido por Marc (17 dic, segunda tanda):**
+- **Robar una llave**: de día, agachado, con la mano vacía y por la espalda de un aldeano que está fuera de casa. Sale o no por suerte; si falla o te ven, es un robo. De noche no se puede.
+- **El objeto para esconder es una faja con forro** de 9 huecos: va en el inventario y ni ella ni lo que guarda te lo quitan nunca.
+- **Se le puede pagar la deuda a un golem**, que se la lleva al alcalde: con los golems pegándote no llegas al ayuntamiento (añadido de Marc). Al pagar, los golems se calman.
+- Aprobadas las cifras propuestas: 5 % de ladrones por carácter, 15 % de proveedores tramposos, un 30 % pillados en el acto, sin multa al pillarlos con la lupa y pago al alcalde con un clic.
+
+**Llaves y faja en el juego (17 dic, Daemon; propuestas de Claude, sin probar por Marc):**
+- La puerta es del aldeano cuya cama está más cerca (a 8 bloques como mucho). Las puertas de las casas sin dueño también están cerradas de noche.
+- De día te dejan pasar con **10** de opinión o más (un encargo hecho). Con **30** o más, la primera vez que le hablas te da la llave.
+- Robar la llave sale un **30 %** de las veces, un intento por aldeano y día. "Fuera de casa" es a más de 8 bloques de su cama.
+- Entrar de noche con una llave robada cuenta como entrar sin permiso (si alguien te ve), una vez por puerta y noche.
+- La faja se hace con cuero, lana y cuero en fila. Hasta que lleguen sus dibujos, la llave se ve como un gancho de cuerda trampa y la faja como cuero.
 
 ### Orden de trabajo (aprobado por Marc el 16 dic)
 1. **La aldea vive sola** (núcleo y simulador; hecho): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.

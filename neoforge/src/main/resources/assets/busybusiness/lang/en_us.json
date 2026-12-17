@@ -1060,5 +1060,16 @@
   "busybusiness.concept.short.crime.entry.bail": "Bail",
   "busybusiness.concept.supply.entry.refund": "Supplier refund: %s",
   "busybusiness.concept.name.supply.entry.refund": "supplier refund",
-  "busybusiness.concept.short.supply.entry.refund": "Refund"
+  "busybusiness.concept.short.supply.entry.refund": "Refund",
+  "item.busybusiness.house_key": "House Key",
+  "item.busybusiness.lined_sash": "Lined Sash",
+  "item.busybusiness.lined_sash.tip": "What you keep in its pockets is never taken from you.",
+  "busybusiness.key.of": "Key to %s's house",
+  "busybusiness.key.locked": "Locked.",
+  "busybusiness.key.not_welcome": "They don't know you well enough here to let you in.",
+  "busybusiness.key.given": "%s gives you the key to their house.",
+  "busybusiness.key.stolen": "You take %s's key without them noticing.",
+  "busybusiness.key.noticed": "%s noticed!",
+  "busybusiness.key.wary": "They are on their guard today.",
+  "busybusiness.crime.golem_paid": "You pay the golem; it will take it to the mayor."
 }

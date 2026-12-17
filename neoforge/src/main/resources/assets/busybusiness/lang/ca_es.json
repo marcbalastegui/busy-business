@@ -1060,5 +1060,16 @@
   "busybusiness.concept.short.crime.entry.bail": "Fiança",
   "busybusiness.concept.supply.entry.refund": "Devolució del proveïdor: %s",
   "busybusiness.concept.name.supply.entry.refund": "devolució de proveïdor",
-  "busybusiness.concept.short.supply.entry.refund": "Devolució"
+  "busybusiness.concept.short.supply.entry.refund": "Devolució",
+  "item.busybusiness.house_key": "Clau de casa",
+  "item.busybusiness.lined_sash": "Faixa folrada",
+  "item.busybusiness.lined_sash.tip": "El que guardis a les seves butxaques mai no t'ho prenen.",
+  "busybusiness.key.of": "Clau de casa de %s",
+  "busybusiness.key.locked": "Tancada amb clau.",
+  "busybusiness.key.not_welcome": "Aquí no et coneixen prou per deixar-te passar.",
+  "busybusiness.key.given": "%s et dona la clau de casa seva.",
+  "busybusiness.key.stolen": "Li prens la clau a %s sense que se n'adoni.",
+  "busybusiness.key.noticed": "%s se n'ha adonat!",
+  "busybusiness.key.wary": "Avui ja va amb compte.",
+  "busybusiness.crime.golem_paid": "Pagues al gòlem; ho portarà a l'alcalde."
 }
