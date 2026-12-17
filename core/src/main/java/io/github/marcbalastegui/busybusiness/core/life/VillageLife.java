@@ -521,7 +521,36 @@ public final class VillageLife {
         if (player != null) standing.hearFromAfar(player, raidTuning.heroFame() * 2, true);
     }
 
+    // ---------------------------------------------------------------- size (DESIGN.md 6, paso 8, point 2)
+
+    /** Village, town or city, by grown-ups: up to 15, 16 to 39, 40 or more. */
+    public enum Size {
+        VILLAGE, TOWN, CITY;
+
+        public static Size of(int adults) { return adults >= 40 ? CITY : adults >= 16 ? TOWN : VILLAGE; }
+    }
+
+    private Size size;
+
+    /** The grown-ups who live here. */
+    public int adults() {
+        return (int) people.values().stream().filter(p -> !p.isChild() && village.villager(p.id()).isPresent()).count();
+    }
+
+    /** What the village is now: it changes in the morning, and the chronicle says so. */
+    public Size size() { return size == null ? Size.of(adults()) : size; }
+
+    private void measure(int day) {
+        Size now = Size.of(adults());
+        if (size != null && now != size) {
+            chronicle.write(calendarDay(day), now.ordinal() > size.ordinal() ? Chronicle.Kind.GREW : Chronicle.Kind.SHRANK,
+                    null, "", "", now.name());
+        }
+        size = now;
+    }
+
     public List<LifeEvent> morning(int day, RandomGenerator random) {
+        measure(day);
         village.setThrift(afraid(day) ? raidTuning.fearThrift() : 1);
         events.clear();
         if (day <= lastMorning) return List.of();
@@ -937,7 +966,8 @@ public final class VillageLife {
                         s.markup, s.badDays, s.unpaidWeeks, s.auctionEnds, Map.copyOf(s.costs))).toList(),
                 Map.copyOf(stores.underWay), Map.copyOf(stores.gaps), standing.snapshot(),
                 marketWeekday, hardTimes, List.copyOf(graves), List.copyOf(chronicle.entries()), calendarOffset,
-                justice.snapshot(), government.snapshot(), fearUntil, occupied, assaultDay, assaultFrom);
+                justice.snapshot(), government.snapshot(), fearUntil, occupied, assaultDay, assaultFrom,
+                size == null ? null : size.name());
     }
 
     /** Puts back what was saved, on a village just restored (its villagers remember who they work for). */
@@ -969,6 +999,7 @@ public final class VillageLife {
         occupied = Boolean.TRUE.equals(s.occupied());
         if (s.assaultDay() != null) assaultDay = s.assaultDay();
         if (s.assaultFrom() != null) assaultFrom = s.assaultFrom();
+        if (s.size() != null) size = Size.valueOf(s.size());
         applyLaws();
         if (s.graves() != null) graves.addAll(s.graves());
         chronicle.restore(s.chronicle());

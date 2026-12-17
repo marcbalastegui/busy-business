@@ -1246,5 +1246,10 @@
   "busybusiness.direction.2": "south",
   "busybusiness.direction.3": "west",
   "commands.busybusiness.assault.now": "Assault now, from the %s.",
-  "commands.busybusiness.assault.tomorrow": "Assault tomorrow, from the %s. A good pillager, if there is one, will warn."
+  "commands.busybusiness.assault.tomorrow": "Assault tomorrow, from the %s. A good pillager, if there is one, will warn.",
+  "busybusiness.chronicle.grew": "With so many people, the village is now %s.",
+  "busybusiness.chronicle.shrank": "So many have left that it is %s again.",
+  "busybusiness.size.village": "a village",
+  "busybusiness.size.town": "a town",
+  "busybusiness.size.city": "a city"
 }

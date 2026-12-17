@@ -5,6 +5,7 @@ import io.github.marcbalastegui.busybusiness.core.life.Person;
 import io.github.marcbalastegui.busybusiness.core.town.Calendar;
 import io.github.marcbalastegui.busybusiness.core.town.Chronicle;
 import io.github.marcbalastegui.busybusiness.core.town.Grave;
+import io.github.marcbalastegui.busybusiness.core.life.Names;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -296,7 +297,7 @@ public final class Town {
         if (t.cell == null && t.hall != null) {
             site(level, v, CELL_W, CELL_D, CELL_H, List.of()).ifPresent(p -> {
                 t.cell = p;
-                raiseCell(level, p);
+                raiseCell(level, p, Palette.of(v));
                 built.add("cell");
             });
         }
@@ -343,19 +344,52 @@ public final class Town {
         level.setBlock(at, Block.updateFromNeighbourShapes(turned, level, at), Block.UPDATE_ALL);
     }
 
+    /**
+     * The materials of the village's own buildings, by its biome (DESIGN.md 6, paso 8, point 3): oak in the plains,
+     * sandstone in the desert, acacia in the savanna, spruce in the taiga and spruce under snow in the snow. Only what
+     * goes up from now on: what is built stays as it is.
+     */
+    public record Palette(Block floor, Block plinth, Block wall, Block corner, Block roof, Block roofTop, Block door,
+                          Block sign, Block cellWall, Block cellTop, Block cellFloor) {
+        public static Palette of(String culture) {
+            return switch (culture) {
+                case "desert" -> new Palette(Blocks.SMOOTH_SANDSTONE, Blocks.CUT_SANDSTONE, Blocks.SMOOTH_SANDSTONE,
+                        Blocks.CHISELED_SANDSTONE, Blocks.CUT_SANDSTONE, Blocks.SMOOTH_SANDSTONE_SLAB, Blocks.BIRCH_DOOR,
+                        Blocks.BIRCH_WALL_SIGN, Blocks.SANDSTONE, Blocks.SANDSTONE_SLAB, Blocks.SMOOTH_SANDSTONE);
+                case "savanna" -> new Palette(Blocks.STONE_BRICKS, Blocks.COBBLESTONE, Blocks.ORANGE_TERRACOTTA,
+                        Blocks.STRIPPED_ACACIA_LOG, Blocks.ACACIA_PLANKS, Blocks.ACACIA_SLAB, Blocks.ACACIA_DOOR,
+                        Blocks.ACACIA_WALL_SIGN, Blocks.STONE_BRICKS, Blocks.STONE_BRICK_SLAB, Blocks.COBBLESTONE);
+                case "taiga" -> new Palette(Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.SPRUCE_PLANKS,
+                        Blocks.STRIPPED_SPRUCE_LOG, Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_SLAB, Blocks.SPRUCE_DOOR,
+                        Blocks.SPRUCE_WALL_SIGN, Blocks.MOSSY_STONE_BRICKS, Blocks.STONE_BRICK_SLAB, Blocks.COBBLESTONE);
+                case "snowy" -> new Palette(Blocks.STONE_BRICKS, Blocks.COBBLESTONE, Blocks.WHITE_TERRACOTTA,
+                        Blocks.STRIPPED_SPRUCE_LOG, Blocks.SPRUCE_PLANKS, Blocks.SNOW_BLOCK, Blocks.SPRUCE_DOOR,
+                        Blocks.SPRUCE_WALL_SIGN, Blocks.STONE_BRICKS, Blocks.SNOW_BLOCK, Blocks.COBBLESTONE);
+                default -> new Palette(Blocks.STONE_BRICKS, Blocks.COBBLESTONE, Blocks.WHITE_TERRACOTTA,
+                        Blocks.STRIPPED_OAK_LOG, Blocks.OAK_PLANKS, Blocks.OAK_SLAB, Blocks.OAK_DOOR,
+                        Blocks.OAK_WALL_SIGN, Blocks.STONE_BRICKS, Blocks.STONE_BRICK_SLAB, Blocks.COBBLESTONE);
+            };
+        }
+
+        public static Palette of(ShopWorld.VillageEntry v) {
+            return of(v.life == null ? Names.PLAINS : v.life.culture());
+        }
+    }
+
     /** The town hall: a small stone and timber house with the mayor's desk, a lectern and the calendar outside. */
     private static void raiseHall(ServerLevel level, ShopWorld.VillageEntry v, Place p) {
+        Palette k = Palette.of(v);
         for (int a = 0; a < HALL_W; a++) {
             for (int b = 0; b < HALL_D; b++) {
-                set(level, p, a, -1, b, Blocks.STONE_BRICKS);
+                set(level, p, a, -1, b, k.floor());
                 boolean wall = a == 0 || a == HALL_W - 1 || b == 0 || b == HALL_D - 1;
                 boolean corner = (a == 0 || a == HALL_W - 1) && (b == 0 || b == HALL_D - 1);
                 for (int y = 0; y < 4; y++) {
-                    set(level, p, a, y, b, !wall ? Blocks.AIR : corner ? Blocks.STRIPPED_SPRUCE_LOG
-                            : y == 0 ? Blocks.COBBLESTONE : Blocks.WHITE_TERRACOTTA);
+                    set(level, p, a, y, b, !wall ? Blocks.AIR : corner ? k.corner()
+                            : y == 0 ? k.plinth() : k.wall());
                 }
-                set(level, p, a, 4, b, Blocks.SPRUCE_PLANKS);
-                set(level, p, a, 5, b, wall ? Blocks.AIR : Blocks.SPRUCE_SLAB);
+                set(level, p, a, 4, b, k.roof());
+                set(level, p, a, 5, b, wall ? Blocks.AIR : k.roofTop());
             }
         }
         BlockState pane = Blocks.GLASS_PANE.defaultBlockState();
@@ -367,7 +401,7 @@ public final class Town {
             }
         }
         int door = HALL_W / 2;
-        BlockState lower = Blocks.SPRUCE_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        BlockState lower = k.door().defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
         set(level, p, door, 0, 0, lower);
         set(level, p, door, 1, 0, lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
         // Inside, along the back: bookshelves, the lectern with the chronicle, the mayor's desk and a flower.
@@ -383,7 +417,7 @@ public final class Town {
         set(level, p, 1, 0, 1, ModContent.EVIDENCE_CHEST.get().defaultBlockState()
                 .setValue(io.github.marcbalastegui.busybusiness.block.EvidenceChestBlock.FACING, Direction.EAST));
         // Outside: the name over the door and the calendar beside it.
-        BlockState sign = Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.NORTH);
+        BlockState sign = k.sign().defaultBlockState().setValue(WallSignBlock.FACING, Direction.NORTH);
         set(level, p, door, 2, -1, sign);
         write(level, p.at(door, 2, -1), Component.empty(), Component.translatable("busybusiness.town.hall"),
                 Component.empty(), Component.empty());
@@ -393,20 +427,20 @@ public final class Town {
     }
 
     /** The cell: stone walls, a bale of straw to sit on, reinforced bars in front and the bail sign at the back. */
-    private static void raiseCell(ServerLevel level, Place p) {
+    private static void raiseCell(ServerLevel level, Place p, Palette k) {
         for (int a = 0; a < CELL_W; a++) {
             for (int b = 0; b < CELL_D; b++) {
-                set(level, p, a, -1, b, Blocks.COBBLESTONE);
+                set(level, p, a, -1, b, k.cellFloor());
                 boolean wall = a == 0 || a == CELL_W - 1 || b == 0 || b == CELL_D - 1;
-                for (int y = 0; y < CELL_H - 1; y++) set(level, p, a, y, b, wall ? Blocks.STONE_BRICKS : Blocks.AIR);
-                set(level, p, a, CELL_H - 1, b, Blocks.STONE_BRICK_SLAB);
+                for (int y = 0; y < CELL_H - 1; y++) set(level, p, a, y, b, wall ? k.cellWall() : Blocks.AIR);
+                set(level, p, a, CELL_H - 1, b, k.cellTop());
             }
         }
         rebar(level, p);
         set(level, p, 1, 0, CELL_D - 2, Blocks.HAY_BLOCK);
         set(level, p, CELL_W - 2, 2, CELL_D - 2, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
         set(level, p, CELL_W / 2, 1, CELL_D - 2,
-                Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.NORTH));
+                k.sign().defaultBlockState().setValue(WallSignBlock.FACING, Direction.NORTH));
         write(level, p.at(CELL_W / 2, 1, CELL_D - 2), Component.translatable("busybusiness.crime.sign.1"),
                 Component.translatable("busybusiness.crime.sign.2"), Component.translatable("busybusiness.crime.sign.3"),
                 Component.translatable("busybusiness.crime.sign.4"));
@@ -723,6 +757,8 @@ public final class Town {
                 yield Component.translatable(key, season(s), parts.length > 1 ? parts[1] : "");
             }
             case PLAYER_NEIGHBOUR, PLAYER_HONOURED, PLAYER_OPENED_SHOP, PLAYER_JAILED, PLAYER_ESCAPED -> Component.translatable(key, playerName(level, e.who()));
+            case GREW, SHRANK -> Component.translatable(key, Component.translatable(
+                    "busybusiness.size." + e.extra().toLowerCase(Locale.ROOT)));
             case RAID_REPELLED, ASSAULT_REPELLED -> {
                 List<String> names = new ArrayList<>();
                 for (String n : e.other().split(", ")) {

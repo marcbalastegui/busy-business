@@ -1246,5 +1246,10 @@
   "busybusiness.direction.2": "sur",
   "busybusiness.direction.3": "oeste",
   "commands.busybusiness.assault.now": "Asalto ahora, por el %s.",
-  "commands.busybusiness.assault.tomorrow": "Asalto mañana, por el %s. Si hay pillager bondadoso, avisará."
+  "commands.busybusiness.assault.tomorrow": "Asalto mañana, por el %s. Si hay pillager bondadoso, avisará.",
+  "busybusiness.chronicle.grew": "Con tanta gente, la aldea ya es %s.",
+  "busybusiness.chronicle.shrank": "Se ha ido tanta gente que la aldea vuelve a ser %s.",
+  "busybusiness.size.village": "una aldea",
+  "busybusiness.size.town": "un pueblo",
+  "busybusiness.size.city": "una ciudad"
 }

@@ -217,6 +217,14 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (noche, Daemon): paso 8, tamaños y materiales por bioma, sin probar por Marc
+- Núcleo: `VillageLife.Size` (aldea hasta 15 adultos, pueblo de 16 a 39, ciudad desde 40) y `size()`. Por la mañana se mide; si cambia, lo pone la crónica. Se guarda. Prueba nueva en `RaidTest`.
+- Juego: `Town.Palette`. El ayuntamiento y el calabozo se levantan con los materiales del bioma: roble y terracota blanca en las llanuras, arenisca en el desierto, acacia y terracota naranja en la sabana, abeto en la taiga, y abeto con tejado de nieve en la nieve. **Solo los que se construyan a partir de ahora**: los que ya están no cambian.
+- Aún no: que el tamaño salga en el nombre ("pueblo de X") ni lo que abre cada tamaño (taberna, templo), que va con sus puntos.
+- **Qué probar (Marc)**:
+  1. Despierta una aldea del desierto, una de la sabana y una de la nieve que aún no tengan ayuntamiento: cada ayuntamiento y calabozo sale con sus materiales.
+  2. En una aldea que llegue a 16 adultos, la crónica dice que ya es un pueblo.
+
 ## Hecho el 17 dic (noche, Daemon): paso 8, asaltos, sin probar por Marc
 - Núcleo: `VillageLife.planAssault` / `assault` (en `RaidTuning`, las cifras de los asaltos). Prueba nueva en `RaidTest`.
 - Juego: `world/Assaults.java`. Comando `/busybusiness assault now|tomorrow`. Prueba de juego nueva (41 de 41).

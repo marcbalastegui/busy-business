@@ -26,6 +26,8 @@ public final class Chronicle {
         OCCUPIED, LIBERATED,
         /** A band of pillagers, with no omen: repelled ({@code other}: who fought), or not. */
         ASSAULT_REPELLED, ASSAULT_LOST,
+        /** The village grows into a town or a city, or shrinks back; {@code extra} is the new size. */
+        GREW, SHRANK,
         /** The commander golem is killed, and a new one comes. */
         COMMANDER_FELL, COMMANDER_NEW,
         /** The good pillager comes to live ({@code name}), and is killed in a raid: his house is marked. */

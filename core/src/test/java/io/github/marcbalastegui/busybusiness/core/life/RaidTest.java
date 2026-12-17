@@ -143,4 +143,24 @@ class RaidTest {
         assertTrue(life.chronicle().entries().stream().anyMatch(e -> e.kind() == Chronicle.Kind.ASSAULT_LOST));
         assertTrue(before > 0);
     }
+
+    @Test
+    void aVillageOfSixteenIsATownAndTheChronicleSaysWhenItGrows() {
+        assertEquals(VillageLife.Size.VILLAGE, VillageLife.Size.of(15));
+        assertEquals(VillageLife.Size.TOWN, VillageLife.Size.of(16));
+        assertEquals(VillageLife.Size.CITY, VillageLife.Size.of(40));
+        village(14);
+        live(2);
+        assertEquals(VillageLife.Size.VILLAGE, life.size());
+        for (int i = 0; i < 3; i++) {
+            village.addVillager(new Villager(new UUID(77, i), catalog.profession(LifeScenario.villageOf(1).keySet().iterator().next()).orElseThrow(), Money.emeralds(5), random));
+        }
+        life.setBeds(30);
+        live(2);
+        assertEquals(VillageLife.Size.TOWN, life.size(), "a town now: " + life.adults());
+        assertTrue(life.chronicle().entries().stream().anyMatch(e -> e.kind() == Chronicle.Kind.GREW && e.extra().equals("TOWN")));
+        VillageLife again = new VillageLife(village, catalog, LifeTuning.defaults(), Names.PLAINS, null, (id, good) -> 0);
+        again.restore(life.snapshot());
+        assertEquals(VillageLife.Size.TOWN, again.size());
+    }
 }

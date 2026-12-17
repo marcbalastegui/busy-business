@@ -1246,5 +1246,10 @@
   "busybusiness.direction.2": "sud",
   "busybusiness.direction.3": "oest",
   "commands.busybusiness.assault.now": "Assalt ara, pel %s.",
-  "commands.busybusiness.assault.tomorrow": "Assalt demà, pel %s. Si hi ha pillager bondadós, avisarà."
+  "commands.busybusiness.assault.tomorrow": "Assalt demà, pel %s. Si hi ha pillager bondadós, avisarà.",
+  "busybusiness.chronicle.grew": "Amb tanta gent, el poble ja és %s.",
+  "busybusiness.chronicle.shrank": "S'ha anat tanta gent que el poble torna a ser %s.",
+  "busybusiness.size.village": "un llogaret",
+  "busybusiness.size.town": "una vila",
+  "busybusiness.size.city": "una ciutat"
 }

@@ -712,6 +712,8 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 
 **Asaltos, hechos así el 17 dic**: la probabilidad es de 1 cada 28 días por aldea, el doble sin golems y 1,5 veces más con más de 50 esmeraldas en la tesorería. Se decide un día antes, y ese día el pillager bondadoso avisa por dónde vienen. Llegan entre las 7 y las 18 si hay un jugador a menos de 128 bloques: 3 a 5 pillagers (el quinto, un vindicator), con el capitán y su estandarte, a 48 bloques por el lado que dijo. Si los matas a todos, se rechaza: se llevan el 5 % de los almacenes, hay 1 día de miedo y quien los mató gana 10 de fama. Si a los 4 minutos queda alguno, se van con lo cogido: el 25 % de los almacenes y 3 días de miedo. Nunca tocan la tesorería ni se quedan la aldea. Si nadie estaba cerca ese día, se decide a cara o cruz.
 
+**Tamaños y materiales por bioma, hechos el 17 dic**: tal cual los puntos 2 y 3. Los edificios ya levantados no se rehacen.
+
 **Beerman: propuestas nuevas de Claude** (sin confirmar):
 1. **El que conoce a todo el mundo**: en la taberna sabe quién busca trabajo, en esa aldea y en las vecinas. Por una ronda te presenta a un trabajador (con su oficio y lo que pide) y lo contratas allí mismo. Encaja con la norma de delegar: es la oficina de empleo de la época. *La que recomiendo.*
 2. **El posadero**: la taberna es posada. Por unas esmeraldas duermes allí y la cama queda como punto de reaparición en ese pueblo. Sirve para viajar entre aldeas sin casa propia.
