@@ -40,6 +40,7 @@ public final class BusyBusiness {
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::layers);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::addLayers);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierView::onRenderLevel);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.DrunkCamera::angles);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::register);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::onTick);
         }
@@ -74,6 +75,9 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Guardians::onDeath);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Assaults::onDeath);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Temple::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Drinks::onExpired);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Tavern::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Tavern::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Temple::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Guardians::onEntityInteract);
         // Crime and punishment (DESIGN.md 6, "Delitos"): before the others, so that paying the mayor or catching a

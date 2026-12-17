@@ -76,7 +76,7 @@ public final class Town {
 
     /** Where the village's own buildings stand: null while it has none. Saved with the village. */
     public static final class Places {
-        Place hall, cemetery, cell, temple;
+        Place hall, cemetery, cell, temple, tavern;
         BlockPos fire;
         /** Whether the mayor has been moved to the town hall's desk (or brought, if the village had none). */
         boolean mayorMoved;
@@ -94,6 +94,7 @@ public final class Town {
             if (fire != null) t.putLong("fire", fire.asLong());
             if (cell != null) t.put("cell", cell.save());
             if (temple != null) t.put("temple", temple.save());
+            if (tavern != null) t.put("tavern", tavern.save());
             t.putBoolean("mayorMoved", mayorMoved);
             return t;
         }
@@ -104,10 +105,16 @@ public final class Town {
             if (t.contains("fire")) fire = BlockPos.of(t.getLong("fire"));
             if (t.contains("cell")) cell = Place.load(t.getCompound("cell"));
             if (t.contains("temple")) temple = Place.load(t.getCompound("temple"));
+            if (t.contains("tavern")) tavern = Place.load(t.getCompound("tavern"));
             mayorMoved = t.getBoolean("mayorMoved");
         }
 
-        boolean isEmpty() { return hall == null && cemetery == null && fire == null && cell == null && temple == null; }
+        boolean isEmpty() { return hall == null && cemetery == null && fire == null && cell == null && temple == null && tavern == null; }
+
+        public boolean hasTavern() { return tavern != null; }
+
+        /** Where the beerman sits: at the table by the door. */
+        public BlockPos beermanSpot() { return tavern.at(TAVERN_W / 2, 0, 2); }
 
         public boolean hasTemple() { return temple != null; }
 
@@ -146,7 +153,8 @@ public final class Town {
         public boolean isBuilding(BlockPos pos) {
             return hall != null && hall.box(HALL_W, HALL_H, HALL_D).isInside(pos)
                     || cell != null && cell.box(CELL_W, CELL_H, CELL_D).isInside(pos)
-                    || temple != null && temple.box(TEMPLE_W, TEMPLE_H, TEMPLE_D).isInside(pos);
+                    || temple != null && temple.box(TEMPLE_W, TEMPLE_H, TEMPLE_D).isInside(pos)
+                    || tavern != null && tavern.box(TAVERN_W, TAVERN_H, TAVERN_D).isInside(pos);
         }
 
         void taken(List<BoundingBox> out) {
@@ -154,6 +162,7 @@ public final class Town {
             if (cemetery != null) out.add(cemetery.box(CEMETERY_W, 2, CEMETERY_D));
             if (cell != null) out.add(cell.box(CELL_W, CELL_H, CELL_D));
             if (temple != null) out.add(temple.box(TEMPLE_W, TEMPLE_H, TEMPLE_D));
+            if (tavern != null) out.add(tavern.box(TAVERN_W, TAVERN_H, TAVERN_D));
             if (fire != null) out.add(new BoundingBox(fire).inflatedBy(2));
         }
     }
@@ -187,6 +196,8 @@ public final class Town {
     private static final int CELL_W = 5, CELL_H = 4, CELL_D = 5;
     /** The temple (DESIGN.md 6, paso 8, point 5): towns and cities have one. */
     private static final int TEMPLE_W = 7, TEMPLE_H = 8, TEMPLE_D = 11;
+    /** The tavern (DESIGN.md 6, paso 8): towns and cities have one, with the beerman. */
+    private static final int TAVERN_W = 7, TAVERN_H = 6, TAVERN_D = 8;
     /** The cemetery, and how far from the bell it keeps at least (not on the square). */
     private static final int CEMETERY_W = 7, CEMETERY_D = 10, CEMETERY_OFF = 20;
     /** Where the gravestones go, in the cemetery's own coordinates: the last dead, as many as there are places. */
@@ -327,6 +338,14 @@ public final class Town {
                 t.temple = p;
                 raiseTemple(level, p, Palette.of(v));
                 built.add("temple");
+            });
+        }
+        if (t.tavern == null && t.hall != null && v.life != null
+                && v.life.size() != io.github.marcbalastegui.busybusiness.core.life.VillageLife.Size.VILLAGE) {
+            site(level, v, TAVERN_W, TAVERN_D, TAVERN_H, List.of()).ifPresent(p -> {
+                t.tavern = p;
+                raiseTavern(level, p, Palette.of(v));
+                built.add("tavern");
             });
         }
         if (t.fire == null) {
@@ -527,6 +546,59 @@ public final class Town {
         write(level, p.at(door, 2, -1), Component.empty(), Component.translatable("busybusiness.temple.sign"),
                 Component.empty(), Component.empty());
         BuildingSite.freeTrapped(level, p.box(TEMPLE_W, TEMPLE_H, TEMPLE_D));
+    }
+
+    /**
+     * The tavern: one room with the counter and the barrels at the back, two tables with stools, and the beerman's
+     * table by the door.
+     */
+    private static void raiseTavern(ServerLevel level, Place p, Palette k) {
+        for (int a = 0; a < TAVERN_W; a++) {
+            for (int b = 0; b < TAVERN_D; b++) {
+                set(level, p, a, -1, b, k.roof());
+                boolean wall = a == 0 || a == TAVERN_W - 1 || b == 0 || b == TAVERN_D - 1;
+                boolean corner = (a == 0 || a == TAVERN_W - 1) && (b == 0 || b == TAVERN_D - 1);
+                for (int y = 0; y < 4; y++) {
+                    set(level, p, a, y, b, !wall ? Blocks.AIR : corner ? k.corner() : y == 0 ? k.plinth() : k.wall());
+                }
+                set(level, p, a, 4, b, k.roof());
+                set(level, p, a, 5, b, wall ? Blocks.AIR : k.roofTop());
+            }
+        }
+        BlockState pane = Blocks.GLASS_PANE.defaultBlockState();
+        for (int y = 1; y <= 2; y++) {
+            set(level, p, 0, y, 3, pane);
+            set(level, p, TAVERN_W - 1, y, 3, pane);
+            set(level, p, 1, y, 0, pane);
+            set(level, p, TAVERN_W - 2, y, 0, pane);
+        }
+        int door = TAVERN_W / 2;
+        BlockState lower = k.door().defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        set(level, p, door, 0, 0, lower);
+        set(level, p, door, 1, 0, lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        // The counter across the back, with a gap at one end, and the barrels behind it.
+        int counter = TAVERN_D - 3;
+        for (int a = 2; a < TAVERN_W - 1; a++) set(level, p, a, 0, counter, k.corner());
+        for (int a = 1; a < TAVERN_W - 1; a++) {
+            set(level, p, a, 0, TAVERN_D - 2, Blocks.BARREL.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.BarrelBlock.FACING, Direction.NORTH));
+            if (a % 2 == 1) set(level, p, a, 1, TAVERN_D - 2, Blocks.BARREL.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.BarrelBlock.FACING, Direction.NORTH));
+        }
+        // Two tables (a post and a plate) with stools, either side of the door.
+        BlockState stool = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.WEST);
+        for (int a : new int[] {1, TAVERN_W - 2}) {
+            set(level, p, a, 0, 2, Blocks.OAK_FENCE);
+            set(level, p, a, 1, 2, Blocks.OAK_PRESSURE_PLATE);
+            set(level, p, a, 0, 3, stool);
+        }
+        set(level, p, door, 3, 2, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+        set(level, p, door, 3, TAVERN_D - 3, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+        BlockState sign = k.sign().defaultBlockState().setValue(WallSignBlock.FACING, Direction.NORTH);
+        set(level, p, door, 2, -1, sign);
+        write(level, p.at(door, 2, -1), Component.empty(), Component.translatable("busybusiness.tavern.sign"),
+                Component.empty(), Component.empty());
+        BuildingSite.freeTrapped(level, p.box(TAVERN_W, TAVERN_H, TAVERN_D));
     }
 
     /** Puts the bars of the cell back (after somebody broke out), and an outside lantern. */

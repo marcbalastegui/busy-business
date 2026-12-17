@@ -110,6 +110,32 @@ public final class ModContent {
      * The bundle on a stick of who leaves in the exodus column (DESIGN.md 6, "Entre aldeas"): holding it, a villager
      * wears the travel pack on their back. Not to be had by the player.
      */
+    // ---------------------------------------------------------------- the tavern (DESIGN.md 6, paso 8)
+
+    public static final DeferredRegister<net.minecraft.world.effect.MobEffect> MOB_EFFECTS =
+            DeferredRegister.create(Registries.MOB_EFFECT, BusyBusiness.MOD_ID);
+
+    public static final DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect> DRUNK =
+            MOB_EFFECTS.register("drunk", io.github.marcbalastegui.busybusiness.world.DrunkEffect::new);
+
+    /** The hangover: slower, and tired at picking. */
+    public static final DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect> HANGOVER =
+            MOB_EFFECTS.register("hangover", () -> new net.minecraft.world.effect.MobEffect(
+                    net.minecraft.world.effect.MobEffectCategory.HARMFUL, 0x7A8C5A) {}
+                    .addAttributeModifier(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED,
+                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "hangover_slow"),
+                            -0.15, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
+                    .addAttributeModifier(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED,
+                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "hangover_tired"),
+                            -0.3, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+
+    public static final DeferredItem<Item> WINE = ITEMS.register("wine",
+            () -> new io.github.marcbalastegui.busybusiness.item.DrinkItem(new Item.Properties().stacksTo(16), true));
+    public static final DeferredItem<Item> BEER = ITEMS.register("beer",
+            () -> new io.github.marcbalastegui.busybusiness.item.DrinkItem(new Item.Properties().stacksTo(16), false));
+    public static final DeferredItem<Item> CIDER = ITEMS.register("cider",
+            () -> new io.github.marcbalastegui.busybusiness.item.DrinkItem(new Item.Properties().stacksTo(16), true));
+
     public static final DeferredItem<Item> TRAVEL_BUNDLE =
             ITEMS.registerSimpleItem("travel_bundle", new Item.Properties().stacksTo(1));
     /** The analyst's magnifier (DESIGN.md 5), from the kiosk. */
@@ -273,10 +299,16 @@ public final class ModContent {
         PROFESSIONS.register(modBus);
         MENUS.register(modBus);
         PIECES.register(modBus);
+        MOB_EFFECTS.register(modBus);
         modBus.addListener(ModContent::addToCreativeTab);
     }
 
     private static void addToCreativeTab(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.FOOD_AND_DRINKS) {
+            event.accept(WINE);
+            event.accept(BEER);
+            event.accept(CIDER);
+        }
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(MAGNIFIER);
             event.accept(LINED_SASH);

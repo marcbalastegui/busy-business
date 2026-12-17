@@ -217,6 +217,30 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (noche, Daemon): paso 8, taberna y beerman, sin probar por Marc
+- Núcleo: fincas **exclusivas** (1 de cada 3): solo tratan con quien les presenta el beerman y venden más barato (75 % del valor, frente al 90 %). `Estate.exclusive` / `knows` / `introduce`.
+- Juego:
+  - `Town` levanta la **taberna** en pueblos y ciudades: barra, barriles, dos mesas con taburetes y cartel. Usa los materiales del bioma.
+  - `world/Tavern.java`: el **beerman** en su mesa junto a la puerta (no es un vecino más; se vuelve a poner si falta). Vende vino (2), cerveza (1) y sidra (1). Retos:
+    - **pulso** (2): agáchate todas las veces que puedas en 4 segundos;
+    - **a beber** (3): jarra a jarra hasta que uno se rinda o se caiga;
+    - **dados** (1).
+    - Si ganas, cobras el doble de lo apostado y algo de fama.
+  - **Contactos** por una ronda (1): te presenta en la finca exclusiva más cercana y te dice dónde está.
+  - Bebidas (`DrinkItem`) y efectos nuevos (`Drinks`, `DrunkEffect`, `client/DrunkCamera`):
+    - desde la tercera bebida en 5 minutos estás **borracho**: la cámara se balancea y a veces das un paso de lado;
+    - a la sexta te caes: ceguera y náusea un rato;
+    - si estabas muy borracho, al pasársele viene la **resaca**: vas más lento y picas más despacio.
+- Hasta que llegue el arte de Designer: las bebidas usan dibujos de Minecraft (miel y leche), los iconos de los efectos salen sin dibujo y el beerman se ve como un aldeano sin oficio. No he copiado texturas de Minecraft al mod, porque no se pueden redistribuir.
+- Pendiente: que los vecinos te respeten menos si te ven borracho; el camello, las sustancias y los objetos ilegales.
+- Prueba de juego nueva (43 de 43).
+- **Qué probar (Marc)**:
+  1. Un pueblo con ayuntamiento: al rato aparece la taberna. Dentro está el beerman en su mesa.
+  2. Clic derecho: te ofrece bebidas, retos y contactos en el chat. Compra 3 cervezas y bébelas: la cámara se balancea y a veces das un paso de lado.
+  3. Pulso: agáchate muy rápido durante 4 segundos. Si haces más que él, te paga el doble.
+  4. A beber: pulsa "Otra jarra" hasta ganarle o caerte.
+  5. Contactos: te dice el nombre de una finca y hacia dónde está. Ve allí: el capataz te atiende. Si vas a una finca exclusiva sin que te presenten, te dice que no trata con desconocidos.
+
 ## Hecho el 17 dic (noche, Daemon): paso 8, templo, cura y boda del jugador, sin probar por Marc
 - Núcleo: `VillageLife.suitors` / `marry` / `spouseOf`. Se casa contigo quien sea adulto, sin pareja, no muy mayor y con opinión de ti de 70 o más. Desde entonces no se empareja con nadie más; se guarda y lo cuenta la crónica. Además, `size()` ahora se calcula siempre al momento.
 - Juego: `Town` levanta el **templo** en los pueblos y ciudades: nave de 7 × 11 con los materiales del bioma, bancos, ventanales, altar con atril y velas, y cartel "Templo". `world/Temple.java` pone al **cura** ante el altar (no es un vecino más: se vuelve a poner si falta). Dentro suena un canto, que de momento es el del allay más grave, provisional. Prueba de juego nueva (42 de 42).

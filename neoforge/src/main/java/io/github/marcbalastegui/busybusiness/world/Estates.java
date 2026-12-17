@@ -330,6 +330,11 @@ public final class Estates {
             int em = pay(player, refund);
             say(player, foreman, Component.translatable("busybusiness.estate.refund", em));
         }
+        if (!x.knows(player.getUUID())) {
+            // An exclusive estate: without the beerman's word, nothing.
+            say(player, foreman, Component.translatable("busybusiness.estate.strangers"));
+            return;
+        }
         Component good = good(x);
         Component owner = x.playerOwner().map(p -> p.equals(player.getUUID())
                         ? (Component) Component.translatable("busybusiness.estate.owner.you")
@@ -438,6 +443,7 @@ public final class Estates {
         Entry e = world.estates.get(id);
         if (e == null || e.origin == null || flat(e.origin, player.blockPosition()) > 40L * 40) return 0;
         Estate x = e.estate;
+        if (!x.knows(player.getUUID())) return 0;
         String foreman = Component.translatable("busybusiness.estate.foreman", x.name()).getString();
         boolean done = switch (action) {
             case "buy" -> {

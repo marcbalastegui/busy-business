@@ -110,6 +110,7 @@ public final class DebugCommands {
         io.github.marcbalastegui.busybusiness.world.Estates.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Guardians.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Temple.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Tavern.register(dispatcher);
         dispatcher.register(Commands.literal(BusyBusiness.MOD_ID)
                 .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("simulate").executes(ctx -> simulate(ctx.getSource())))

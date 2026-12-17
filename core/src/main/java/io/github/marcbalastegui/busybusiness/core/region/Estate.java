@@ -49,10 +49,10 @@ public final class Estate {
      */
     public record Tuning(long wage, int maxStock, double cartShare, int villages, int reach, double bulkFactor,
                          double importFactor, int badDays, double saleChance, long basePrice, long pricePerHand,
-                         double startForSale) {
+                         double startForSale, double exclusiveShare, double exclusiveFactor) {
         public static Tuning defaults() {
             return new Tuning(Money.emeralds(0.4), 640, 0.5, 2, 1500, 0.9, 1.1, 14, 1 / 365.0,
-                    Money.emeralds(100), Money.emeralds(40), 0.2);
+                    Money.emeralds(100), Money.emeralds(40), 0.2, 1 / 3.0, 0.75);
         }
     }
 
@@ -61,7 +61,8 @@ public final class Estate {
 
     public record State(String id, String name, String owner, String kind, int x, int z, int hands, double stock,
                         long till, int badDays, boolean forSale, UUID playerOwner, long earned, int date,
-                        List<Contract> contracts, java.util.Map<UUID, Long> refunds) {}
+                        List<Contract> contracts, java.util.Map<UUID, Long> refunds, Boolean exclusive,
+                        List<UUID> introduced) {}
 
     private final Tuning tuning;
     private final String id;
@@ -81,6 +82,12 @@ public final class Estate {
     private final List<Contract> contracts = new ArrayList<>();
     /** What is owed back to each player, for deliveries that did not fit in their storerooms. */
     private final java.util.Map<UUID, Long> refunds = new java.util.HashMap<>();
+    /**
+     * An estate that only deals with people it knows (Marc, 17 Dec): the tavern's beerman introduces the player.
+     * It sells cheaper than the others.
+     */
+    private final boolean exclusive;
+    private final java.util.Set<UUID> introduced = new java.util.LinkedHashSet<>();
 
     private Estate(Tuning tuning, State s) {
         this.tuning = tuning;
@@ -100,6 +107,8 @@ public final class Estate {
         this.date = s.date();
         if (s.contracts() != null) contracts.addAll(s.contracts());
         if (s.refunds() != null) refunds.putAll(s.refunds());
+        this.exclusive = Boolean.TRUE.equals(s.exclusive());
+        if (s.introduced() != null) introduced.addAll(s.introduced());
     }
 
     /** A new estate, known from calendar date {@code date}: some are for sale from the start. */
@@ -109,8 +118,19 @@ public final class Estate {
         String owner = Names.given(culture, random) + " " + Names.surname(culture, random);
         return new Estate(tuning, new State(id, Names.place(culture, seed), owner, kind.name(), x, z, hands,
                 hands * kind.perHand * 3, Money.emeralds(20), 0, random.nextDouble() < tuning.startForSale(), null, 0,
-                date, List.of(), java.util.Map.of()));
+                date, List.of(), java.util.Map.of(), random.nextDouble() < tuning.exclusiveShare(), List.of()));
     }
+
+    /** Whether it only deals with people it knows. */
+    public boolean exclusive() { return exclusive; }
+
+    /** Whether it deals with this player: an open estate with anybody, an exclusive one with whom it was introduced. */
+    public boolean knows(UUID player) {
+        return !exclusive || introduced.contains(player) || player.equals(playerOwner);
+    }
+
+    /** The beerman vouches for the player. */
+    public void introduce(UUID player) { introduced.add(player); }
 
     public String id() { return id; }
     public String name() { return name; }
@@ -131,7 +151,8 @@ public final class Estate {
 
     /** What the player pays for {@code units} bought here. */
     public long bulkPrice(Catalog catalog, int units) {
-        return Math.round(catalog.good(kind.good).baseValue() * tuning.bulkFactor() * units);
+        double factor = exclusive ? tuning.exclusiveFactor() : tuning.bulkFactor();
+        return Math.round(catalog.good(kind.good).baseValue() * factor * units);
     }
 
     /** What the estate costs. */
@@ -257,7 +278,7 @@ public final class Estate {
 
     public State snapshot() {
         return new State(id, name, owner, kind.name(), x, z, hands, stock, till, badDays, forSale, playerOwner, earned,
-                date, List.copyOf(contracts), java.util.Map.copyOf(refunds));
+                date, List.copyOf(contracts), java.util.Map.copyOf(refunds), exclusive, List.copyOf(introduced));
     }
 
     public static Estate restore(Tuning tuning, State s) { return new Estate(tuning, s); }

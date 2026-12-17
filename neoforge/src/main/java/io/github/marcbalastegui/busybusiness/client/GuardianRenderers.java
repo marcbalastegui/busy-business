@@ -38,6 +38,22 @@ public final class GuardianRenderers {
 
     public static boolean isGoodPillager(Entity e) { return named(e, "busybusiness.good_pillager.name"); }
 
+    /** The villagers with a whole texture of their own, by the key of their name, once the art is there. */
+    private static final java.util.Map<String, ResourceLocation> OWN = java.util.Map.of(
+            "busybusiness.good_pillager.name", GOOD_PILLAGER,
+            "busybusiness.beerman.name", ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/beerman.png"));
+    private static final java.util.Map<ResourceLocation, Boolean> THERE = new java.util.HashMap<>();
+
+    /** The villager's own texture, if they have one and it has been drawn. */
+    static ResourceLocation own(Entity e) {
+        Component name = e.getCustomName();
+        if (name == null || !(name.getContents() instanceof TranslatableContents t)) return null;
+        ResourceLocation tex = OWN.get(t.getKey());
+        if (tex == null) return null;
+        return THERE.computeIfAbsent(tex, x -> net.minecraft.client.Minecraft.getInstance().getResourceManager()
+                .getResource(x).isPresent()) ? tex : null;
+    }
+
     /** The iron golems: the commander wears his sash and badge. */
     public static final class Golems extends IronGolemRenderer {
         public Golems(EntityRendererProvider.Context context) { super(context); }
@@ -65,7 +81,7 @@ public final class GuardianRenderers {
                     @Override
                     public void render(PoseStack pose, MultiBufferSource buffers, int light, Villager villager, float limbSwing,
                                        float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-                        if (isGoodPillager(villager)) return;
+                        if (own(villager) != null) return;
                         layer.render(pose, buffers, light, villager, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch);
                     }
                 });
@@ -76,7 +92,8 @@ public final class GuardianRenderers {
 
         @Override
         public ResourceLocation getTextureLocation(Villager villager) {
-            return isGoodPillager(villager) ? GOOD_PILLAGER : super.getTextureLocation(villager);
+            ResourceLocation tex = own(villager);
+            return tex != null ? tex : super.getTextureLocation(villager);
         }
     }
 }

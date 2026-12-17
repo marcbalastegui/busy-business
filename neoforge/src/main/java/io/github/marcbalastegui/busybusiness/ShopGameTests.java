@@ -1665,6 +1665,76 @@ public final class ShopGameTests {
      * in their hands, a loaded mule), and the ones the neighbour village has room for are on their way there.
      */
     /**
+     * The tavern (DESIGN.md 6, paso 8): a town raises one; the beerman sells beer, three beers make the player drunk,
+     * an arm wrestle won pays twice the bet, and for a round he vouches for the player at an exclusive estate.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_tavern", timeoutTicks = 400)
+    public static void aTownRaisesATavernAndTheBeermanServesChallengesAndVouches(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(6000);
+        BlockPos bell = meadow(level, 23600, 12600);
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 4; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 17; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get() : VillagerProfession.NITWIT));
+            x.moveTo(bell.getX() - 8 + i, bell.getY(), bell.getZ() - 3);
+            x.setNoAi(true);
+            level.addFreshEntity(x);
+            people.add(x);
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n; io.github.marcbalastegui.busybusiness.core.region.Estate estate; };
+        helper.succeedWhen(() -> {
+            var v = world.villages().get(bell);
+            if (v == null) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            helper.assertTrue(v != null, "the village is known");
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                var built = io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
+                helper.assertTrue(built.contains("tavern"), "the tavern goes up: " + built);
+                var beerman = io.github.marcbalastegui.busybusiness.world.Tavern.stand(level, v);
+                player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                player.getInventory().clearContent();
+                player.getInventory().add(new net.minecraft.world.item.ItemStack(Items.EMERALD, 20));
+                player.teleportTo(beerman.getX() + 1, beerman.getY(), beerman.getZ());
+                // An exclusive estate a little way off.
+                step.estate = io.github.marcbalastegui.busybusiness.core.region.Estate.restore(
+                        io.github.marcbalastegui.busybusiness.core.region.Estate.Tuning.defaults(),
+                        new io.github.marcbalastegui.busybusiness.core.region.Estate.State("test-exclusive", "Viñahonda", "X",
+                                "GARDEN", bell.getX() + 400, bell.getZ(), 3, 30, 0, 0, false, null, 0, 0,
+                                List.of(), java.util.Map.of(), true, List.of()));
+                world.estates.put("test-exclusive", new io.github.marcbalastegui.busybusiness.world.Estates.Entry(step.estate, null, true));
+                long b = bell.asLong();
+                var T = new Object() {
+                    int act(String what) { return io.github.marcbalastegui.busybusiness.world.Tavern.act(player, b, what); }
+                };
+                helper.assertTrue(T.act("beer") == 1 && T.act("beer") == 1 && T.act("beer") == 1, "three beers");
+                for (int i = 0; i < 3; i++) io.github.marcbalastegui.busybusiness.world.Drinks.drank(player);
+                helper.assertTrue(player.hasEffect(ModContent.DRUNK), "drunk after three");
+                helper.assertTrue(!step.estate.knows(player.getUUID()), "the estate does not know them");
+                helper.assertTrue(T.act("contact") == 1, "a round for a contact");
+                helper.assertTrue(step.estate.knows(player.getUUID()), "now it does");
+                io.github.marcbalastegui.busybusiness.world.Tavern.armForTest(player, b, 30, 10);
+                step.n = 1;
+                return;
+            }
+            // The arm wrestle ends on the next tick: won, twice the bet back (20 - 3 beers - 1 round = 16, + 4).
+            helper.assertTrue(player.getInventory().countItem(Items.EMERALD) == 20,
+                    "the arm wrestle paid: " + player.getInventory().countItem(Items.EMERALD));
+            world.estates.remove("test-exclusive");
+            people.forEach(net.minecraft.world.entity.Entity::discard);
+            io.github.marcbalastegui.busybusiness.world.Tavern.beermanOf(level, v).ifPresent(net.minecraft.world.entity.Entity::discard);
+        });
+    }
+
+    /**
      * The temple (DESIGN.md 6, paso 8): a town of sixteen grown-ups raises one with the town hall; the priest stands
      * before the altar and marries the player to a villager who thinks very well of them.
      */
