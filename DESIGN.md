@@ -492,11 +492,13 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 - **El terreno ya comprado se queda**: quien ya lo tiene lo conserva y cuenta como vecino en esa aldea. Hacer falta ser vecino para comprar solo vale para lo que se compre desde ahora.
 
 **Propuestas de Claude (17 dic), sin confirmar; cifras provisionales hasta probarlas en el simulador:**
+- **Medido en el simulador** (`:core:simulate`, tabla "EL JUGADOR COMO VECINO", 120 días, 20 semillas): con un encargo al día se es vecino a los 5 a 7 días; cada 3 días, a los 17; cada 7 días, a los 53. Solo comprando, nunca. **Vecino de honor no se llega solo con encargos** (fama de 29 a 34, salvo en aldeas de 7, a los 78 días): queda para lo que traigan los pasos siguientes (fiestas, ayudar en crisis) y la tienda justa del jugador. A decidir por Marc si le parece bien.
 - **La fama es la media de la opinión de todos los adultos de la aldea**, contando 0 a quien no te conoce: el que acaba de llegar es forastero. Opinión de -100 a +100, como la de las tiendas, y se olvida un 1 % al día hacia 0 (las tiendas, un 3 %).
 - **Niveles**: vecino desde fama 20; vecino de honor desde 50. Si la fama cae por debajo de la mitad (10 y 25), el alcalde retira la carta.
 - **Encargos**: cada tendero ofrece como mucho uno al día, se le pide hablando con él (como la venta), con 1 o 2 días de plazo, y uno a la vez por jugador. Paga lo que vale el género a precio de lonja más un 25 %, o una propina fija por el pedido. Cumplir: +10 con el tendero (+5 con quien recibe el pedido). No cumplir: -10 con el tendero.
 - **Qué más mueve la opinión en este paso**: comprar en las tiendas de los vecinos (+1 con el tendero); lo que ya hace tu tienda (trato justo o abuso); pagar bien o mal a tus empleados y despedir sin motivo (con ese empleado y su familia). Los delitos esperan al paso 5; las fiestas y las crisis, al 4.
-- **Rumores**: lo ve quien está a menos de 16 bloques. Cada noche, cada aldeano que sabe algo se lo cuenta a 2 vecinos (familia primero), y al que lo oye le cambia la opinión la mitad que al testigo. Un rumor se apaga a los 7 días.
+- **Rumores**: lo ve quien está a menos de 16 bloques. Cada noche, cada aldeano que sabe algo se lo cuenta a 2 vecinos (familia primero), y al que lo oye le cambia la opinión **una cuarta parte** que al testigo. **De oídas, la opinión no pasa de 25 (ni de -25)**: más arriba hay que tratar con el jugador. Un rumor se apaga a los 7 días. Un encargo cumplido o fallado lo cuenta el tendero (y quien recibe el pedido), como un testigo.
+- **Los encargos se deciden al preguntar al tendero**, con el azar fijo de esa tienda y ese día: así no cambian el resto de la vida de la aldea.
 
 ### Orden de trabajo (aprobado por Marc el 16 dic)
 1. **La aldea vive sola** (núcleo y simulador; hecho): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.

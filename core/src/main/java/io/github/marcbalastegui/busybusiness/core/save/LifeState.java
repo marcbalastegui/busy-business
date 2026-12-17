@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /** The people of a village and the stores they run, to save and load (DESIGN.md 6). */
 public record LifeState(String culture, boolean started, int lastMorning, int emptyFields, List<PersonState> people, List<StoreState> stores,
-                        Map<String, Double> underWay, Map<Integer, Integer> gaps) {
+                        Map<String, Double> underWay, Map<Integer, Integer> gaps, StandingState standing) {
 
     /** Parents and partner are null when there are none. */
     public record PersonState(UUID id, String given, String surname, UUID parentA, UUID parentB, UUID partner,

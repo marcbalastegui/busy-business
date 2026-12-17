@@ -78,6 +78,7 @@ public final class Simulator {
         printTrades(catalog, tuning);
         printProducers(catalog, tuning);
         printLife(catalog, tuning);
+        printNeighbour(catalog, tuning);
     }
 
     /** Villages without a player for a year (DESIGN.md 6). */
@@ -120,6 +121,44 @@ public final class Simulator {
                     avg(runs, r -> r.count(LifeEvent.Kind.STORE_SOLD) + r.count(LifeEvent.Kind.STORE_INHERITED)));
         }
         System.out.println("(mínimo: la aldea con menos adultos de todas; hamb.f: hambrientos al día el último mes)");
+    }
+
+    /** A player who comes to live in a village (DESIGN.md 6, paso 3). */
+    public static List<NeighbourScenario> neighbourScenarios() {
+        return List.of(
+                new NeighbourScenario("Pequeña, un encargo al día", LifeScenario.villageOf(7)),
+                new NeighbourScenario("Normal, un encargo al día", LifeScenario.villageOf(12)),
+                new NeighbourScenario("Grande, un encargo al día", LifeScenario.villageOf(28)),
+                new NeighbourScenario("Normal, cada 3 días", LifeScenario.villageOf(12)).errandEvery(3),
+                new NeighbourScenario("Normal, cada 7 días", LifeScenario.villageOf(12)).errandEvery(7),
+                new NeighbourScenario("Normal, falla 1 de cada 3", LifeScenario.villageOf(12)).failEvery(3),
+                new NeighbourScenario("Normal, solo compra", LifeScenario.villageOf(12)).errandEvery(0),
+                new NeighbourScenario("Normal, ni compra ni encargos", LifeScenario.villageOf(12)).errandEvery(0)
+                        .noShopping());
+    }
+
+    static void printNeighbour(Catalog catalog, Tuning tuning) {
+        System.out.println("\n== EL JUGADOR COMO VECINO: 120 días, media de 20 semillas ==");
+        System.out.printf("%-32s %8s %8s %8s %8s %8s %8s %8s %8s%n", "escenario", "vecino", "honor", "sin vec.",
+                "sin hon.", "fama 60", "fama fin", "encargos", "cobrado");
+        for (NeighbourScenario base : neighbourScenarios()) {
+            List<NeighbourScenario.Result> runs = new ArrayList<>();
+            for (long seed = 1; seed <= 20; seed++) runs.add(base.seed(seed).run(catalog, tuning, LifeTuning.defaults()));
+            System.out.printf("%-32s %8s %8s %8d %8d %8.1f %8.1f %8.1f %8.1f%n", runs.get(0).name(),
+                    dayOf(runs, NeighbourScenario.Result::neighbourDay), dayOf(runs, NeighbourScenario.Result::honouredDay),
+                    runs.stream().filter(r -> r.neighbourDay() < 0).count(),
+                    runs.stream().filter(r -> r.honouredDay() < 0).count(),
+                    runs.stream().mapToDouble(NeighbourScenario.Result::fame60).average().orElse(0),
+                    runs.stream().mapToDouble(NeighbourScenario.Result::fameEnd).average().orElse(0),
+                    runs.stream().mapToDouble(NeighbourScenario.Result::errands).average().orElse(0),
+                    runs.stream().mapToDouble(r -> r.earned() / (double) Money.SCALE).average().orElse(0));
+        }
+        System.out.println("(vecino y honor: día medio en que llega la carta, de las semillas que la consiguen; sin vec. y sin hon.: semillas que no)");
+    }
+
+    private static String dayOf(List<NeighbourScenario.Result> runs, java.util.function.ToIntFunction<NeighbourScenario.Result> f) {
+        var got = runs.stream().mapToInt(f).filter(x -> x >= 0).summaryStatistics();
+        return got.getCount() == 0 ? "nunca" : String.format("%.0f", got.getAverage());
     }
 
     private static double avg(List<LifeScenario.Result> runs,

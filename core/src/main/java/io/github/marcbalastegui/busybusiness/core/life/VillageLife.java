@@ -35,6 +35,7 @@ public final class VillageLife {
     private final LifeTuning tuning;
     private final String culture;
     private final Stores stores;
+    private final Standing standing;
     private final Map<UUID, Person> people = new LinkedHashMap<>();
     private final List<LifeEvent> events = new ArrayList<>();
     private boolean started;
@@ -57,10 +58,13 @@ public final class VillageLife {
         this.tuning = tuning;
         this.culture = culture;
         this.stores = new Stores(village, catalog, tuning, producers, promised);
+        this.standing = new Standing(StandingTuning.defaults(), people, village, catalog, stores);
         village.setWorkFactor(this::workOf);
     }
 
     public Stores stores() { return stores; }
+    /** What the village thinks of each player, its rumours and its errands. */
+    public Standing standing() { return standing; }
     public Collection<Person> people() { return Collections.unmodifiableCollection(people.values()); }
     public Optional<Person> person(UUID id) { return Optional.ofNullable(people.get(id)); }
     public long children() { return people.values().stream().filter(Person::isChild).count(); }
@@ -152,6 +156,7 @@ public final class VillageLife {
         stores.fillGap(day, canKeep, random)
                 .ifPresent(s -> note(day, LifeEvent.Kind.STORE_OPENED, people.get(s.keeper), null, s.id()));
         if (peopleChange) families(day, random);
+        standing.night(day, random);
         return List.copyOf(events);
     }
 
@@ -411,7 +416,7 @@ public final class VillageLife {
                         p.parentB, p.partner, p.childDays, p.age, p.lifespan, p.hunger, p.calmDays, p.ill)).toList(),
                 stores.all().stream().map(s -> new LifeState.StoreState(s.shop.snapshot(), s.openedDay, s.keeper,
                         s.markup, s.badDays, s.unpaidWeeks, s.auctionEnds, Map.copyOf(s.costs))).toList(),
-                Map.copyOf(stores.underWay), Map.copyOf(stores.gaps));
+                Map.copyOf(stores.underWay), Map.copyOf(stores.gaps), standing.snapshot());
     }
 
     /** Puts back what was saved, on a village just restored (its villagers remember who they work for). */
@@ -439,6 +444,7 @@ public final class VillageLife {
         }
         stores.underWay.putAll(s.underWay());
         stores.gaps.putAll(s.gaps());
+        standing.restore(s.standing());
         feedChildren();
     }
 }

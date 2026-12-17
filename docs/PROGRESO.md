@@ -217,11 +217,21 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (mañana, Shell desde el portátil): el paso 3 en el núcleo, sin el juego
+Lo decidido por Marc el 17 dic y las cifras propuestas están en `DESIGN.md` 6, "El jugador como vecino".
+1. **`core/life/Standing`** (una por aldea, `VillageLife.standing()`): la opinión de cada aldeano de cada jugador, la fama (media de los adultos), la carta de vecindad (`askForLetter`, se retira si la fama cae a la mitad), los que ya tenían terreno (`hadLandBefore`, vecinos para siempre), los rumores y los encargos.
+2. **Encargos**: `offerOf(día, tienda)` da el encargo del día de esa tienda (traer género que vende y tiene poco, o llevar un paquete a un vecino); `take`, `done` (el género entra en la tienda y el tendero paga de la caja) y `giveUp`. Si no se hace a tiempo, se enfada el tendero.
+3. **Rumores**: `deed(día, jugador, testigos, cambio)` para lo que alguien ve; `touch` para lo que solo nota uno (`bought` al comprar). Lo oído no pasa de 25.
+4. **Cifras** en `StandingTuning`. **Guardado** en `LifeState.standing` (`save/StandingState`); los mundos de antes lo cargan vacío.
+5. **Simulador**: tabla nueva "EL JUGADOR COMO VECINO" (`sim/NeighbourScenario`). Con un encargo al día, vecino en una semana; el honor no llega solo con encargos (lo comento en `DESIGN.md`, a decidir por Marc).
+- Pruebas: 11 nuevas del núcleo (`StandingTest`), 211 en total, en verde.
+- **Falta, en el juego**: hablar con el tendero para ver y coger su encargo, el paquete y la entrega, la carta de vecindad (papel) que da el gestor, la fama en el resumen de la lupa, los testigos a 16 bloques, que comprar terreno pida ser vecino (con lo ya comprado marcado con `hadLandBefore`) y que la tienda del jugador mueva su fama.
+
 ## Hecho el 17 dic (madrugada, Shell desde el portátil): canas y mesa del mercado, sin probar por Marc
 Conectadas dos de las texturas de Shell · Chat (`docs/ENTREGA_DISENO_VECINOS.md`).
 1. **Canas**: `client/ElderLayer` pinta `elder_overlay.png` sobre los aldeanos que el núcleo cuenta como ancianos (los últimos 40 días de unos 300). Encima de la ropa de cualquier oficio; los gorros quedan por encima. El servidor dice al jugador quién es anciano (`network/EldersPayload`, desde `Neighbours.refresh`, a menos de 128 bloques de la campana).
 2. **Mesa del mercado**: bloque nuevo `stall_table` (Mesa del mercado), con el faldón de rayas hacia el pasillo. Sustituye a las tres escaleras de abeto: las paradas ya montadas cambian las escaleras por mesas solas al cargar la aldea. Está en la pestaña de bloques funcionales y se puede poner a mano. No es bloque de trabajo: no da oficio.
-- Pruebas: 200 del núcleo y 32 de juego en verde. La de juego del mercado ahora comprueba la mesa y hacia dónde mira. Las canas no las cubre ninguna prueba (son solo dibujo).
+- Pruebas: 200 del núcleo (entonces) y 32 de juego en verde. La de juego del mercado ahora comprueba la mesa y hacia dónde mira. Las canas no las cubre ninguna prueba (son solo dibujo).
 - **Sin conectar todavía**: vagabundo, nómada, mochila, cama de paja y cama portátil (no están programados).
 
 **Qué probar en el juego** (Marc):
@@ -267,7 +277,7 @@ La vida del núcleo ya mueve a los aldeanos del juego (`world/Lives.java`). Cóm
    - **Arreglado: el dependiente cambiaba de oficio** sin parar si tenía un bloque de trabajo al lado. Al contratarlo se le quitaba el oficio, pero seguía buscando trabajo y reservaba el bloque. Ahora deja de buscar mientras trabaja y, al despedirlo, vuelve a buscar. Prueba de juego `anAssistantDoesNotTakeTheJobNextToThem`.
    - **Visto en la aldea nevada, sin aclarar**: un aldeano aparece ya metido en un bloque de nieve antes de que se monte nada y se asfixia. No es el mercado; puede ser de Minecraft o de otro edificio del mod.
 3. **Hecha la segunda parte (16 dic, noche, sin probar por Marc)**: nacen, envejecen, mueren, heredan y se van en el juego. Detalle arriba, "Hecho el 16 dic (noche, Shell...)".
-4. **Siguiente: paso 3, el jugador como vecino.** Concretado con Marc el 17 dic (`DESIGN.md` 6, "El jugador como vecino"): fama por aldea, carta de vecindad del alcalde (o del gestor), encargos de traer género y llevar pedidos dentro de la aldea, rumores dentro de la aldea, fama a la vista con la lupa, terreno ya comprado se queda. Las cifras son propuestas de Claude: primero al núcleo y al simulador.
+4. **Siguiente: paso 3, el jugador como vecino.** Concretado con Marc el 17 dic (`DESIGN.md` 6, "El jugador como vecino"): fama por aldea, carta de vecindad del alcalde (o del gestor), encargos de traer género y llevar pedidos dentro de la aldea, rumores dentro de la aldea, fama a la vista con la lupa, terreno ya comprado se queda. Las cifras son propuestas de Claude. **Hecho en el núcleo el 17 dic** (arriba); falta el juego.
 
 **Las productoras están enteras en código.** Toca que Marc pruebe los pasos 2, 3 y 4 en el juego.
 
@@ -298,6 +308,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-17**: paso 3 en el núcleo: opinión de cada aldeano del jugador, fama, carta de vecindad, encargos de los tenderos y rumores, con tabla en el simulador. 11 pruebas nuevas (211). Shell (Claude Code, portátil).
 - **2026-12-17**: paso 3 (el jugador como vecino) concretado con Marc en `DESIGN.md` 6. Shell (Claude Code, portátil).
 - **2026-12-17**: canas en los ancianos y mesa del mercado propia en las paradas (adiós a las escaleras). Shell (Claude Code, portátil).
 - **2026-12-16**: paso 2, segunda parte: los aldeanos del juego nacen, mueren en la cama, se van y llegan andando como decide el núcleo; crianza de Minecraft cortada en las aldeas vivas; papeles con el nombre. 2 pruebas del núcleo y 1 de juego nuevas. Shell (Claude Code, portátil).
