@@ -225,6 +225,8 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
   2. Duerme o haz `/time add 24000` y quédate cerca a partir de la mañana: suena un cuerno, sale "¡Pillagers por el camino del ...!" y llegan 3 a 5 pillagers por ese lado, a por los aldeanos.
   3. Mátalos a todos: suena la campana y la crónica dice que defendiste la aldea.
   4. `/busybusiness assault now` y no hagas nada: a los 4 minutos desaparecen y la crónica dice que se fueron con lo cogido (las tiendas tienen menos género).
+- Arte de Daemon Designer conectado: el excursionista (`hiker.png`) ya sale solo; el comandante lleva su banda roja e insignia, y el pillager bondadoso su cara de pillager y su delantal, sin la ropa de profesión encima (`client/GuardianRenderers.java`, los reconoce por el nombre).
+  5. Mira a un comandante y a un pillager bondadoso de cerca: deben verse con su textura. Si les pones otro nombre con una etiqueta, vuelven a verse normales (es como se les reconoce).
 
 ## Hecho el 17 dic (tarde, Daemon): paso 7, comandante golem y pillager bondadoso, sin probar por Marc
 - `world/Guardians.java`: el comandante en la puerta del calabozo (ahora "comisaría" en los textos), que repone golems y cobra a quien esté en busca; si muere, 5 días sin él. El pillager bondadoso: vende ballestas y flechas, avisa del mal presagio y, si muere, le marcan la casa con TRAITOR y un hacha. Prueba de juego nueva (40 de 40).

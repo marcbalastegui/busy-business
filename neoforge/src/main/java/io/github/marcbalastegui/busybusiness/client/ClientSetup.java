@@ -27,6 +27,8 @@ public final class ClientSetup {
 
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(EntityType.WANDERING_TRADER, CarterRenderer::new);
+        event.registerEntityRenderer(EntityType.IRON_GOLEM, GuardianRenderers.Golems::new);
+        event.registerEntityRenderer(EntityType.VILLAGER, GuardianRenderers.Villagers::new);
     }
 
     /** Grey hair over the villagers' clothes, for the elders. */

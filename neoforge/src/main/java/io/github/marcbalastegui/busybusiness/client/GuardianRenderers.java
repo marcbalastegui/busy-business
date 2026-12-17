@@ -1,0 +1,82 @@
+package io.github.marcbalastegui.busybusiness.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import io.github.marcbalastegui.busybusiness.BusyBusiness;
+import net.minecraft.client.model.VillagerModel;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.IronGolemRenderer;
+import net.minecraft.client.renderer.entity.VillagerRenderer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.layers.VillagerProfessionLayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.npc.Villager;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The looks of the commander golem and the good pillager (art by Daemon Designer, 17 Dec). The client does not see
+ * the server's tags, so they are known by their name, which the server gives as a translation key.
+ */
+public final class GuardianRenderers {
+    private GuardianRenderers() {}
+
+    private static final ResourceLocation COMMANDER =
+            ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/commander_golem.png");
+    private static final ResourceLocation GOOD_PILLAGER =
+            ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/good_pillager.png");
+
+    static boolean named(Entity e, String key) {
+        Component name = e.getCustomName();
+        return name != null && name.getContents() instanceof TranslatableContents t && t.getKey().equals(key);
+    }
+
+    public static boolean isGoodPillager(Entity e) { return named(e, "busybusiness.good_pillager.name"); }
+
+    /** The iron golems: the commander wears his sash and badge. */
+    public static final class Golems extends IronGolemRenderer {
+        public Golems(EntityRendererProvider.Context context) { super(context); }
+
+        @Override
+        public ResourceLocation getTextureLocation(IronGolem golem) {
+            return named(golem, "busybusiness.commander.name") ? COMMANDER : super.getTextureLocation(golem);
+        }
+    }
+
+    /**
+     * The villagers: the good pillager is a whole texture of his own, so the biome and trade clothes are not drawn
+     * over it.
+     */
+    public static final class Villagers extends VillagerRenderer {
+        public Villagers(EntityRendererProvider.Context context) {
+            super(context);
+            List<RenderLayer<Villager, VillagerModel<Villager>>> wrapped = new ArrayList<>();
+            for (RenderLayer<Villager, VillagerModel<Villager>> layer : layers) {
+                if (!(layer instanceof VillagerProfessionLayer<?, ?>)) {
+                    wrapped.add(layer);
+                    continue;
+                }
+                wrapped.add(new RenderLayer<>(this) {
+                    @Override
+                    public void render(PoseStack pose, MultiBufferSource buffers, int light, Villager villager, float limbSwing,
+                                       float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
+                        if (isGoodPillager(villager)) return;
+                        layer.render(pose, buffers, light, villager, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch);
+                    }
+                });
+            }
+            layers.clear();
+            layers.addAll(wrapped);
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(Villager villager) {
+            return isGoodPillager(villager) ? GOOD_PILLAGER : super.getTextureLocation(villager);
+        }
+    }
+}
