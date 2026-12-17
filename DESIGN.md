@@ -604,6 +604,7 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 5. **Grandes iglesias**: con cura (función por decidir). Al entrar siempre se oyen cánticos.
 6. **Raids**: no las habíamos tenido en cuenta.
 7. **Pillagers bondadosos**: viven en paz con los aldeanos. En una raid, los pillagers van primero a por él porque lo ven como un traidor; después le ponen "TRAITOR" en su casa y dejan alguna marca o huella.
+8. **Bares y drogas** (17 dic, tarde): hay que añadir bares con alcohol. Igual que hay alcohol, hay **camellos** que venden droga (efectos por decidir) u **objetos ilegales**, como una llave que abre todas las puertas. *Pendiente*: propuestas de Claude para Marc.
 
 **Concretado con Marc (17 dic: "sí a todas" a las propuestas de Claude)**:
 1. **Fiestas**: la música se oye a unos 48 bloques y no deja dormir. Paso 8 (fiestas grandes).
