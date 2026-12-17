@@ -131,7 +131,8 @@ public final class DebugCommands {
                 .then(Commands.literal("exodus").executes(ctx -> exodus(ctx.getSource())))
                 .then(Commands.literal("neighbours").executes(ctx -> neighbours(ctx.getSource())))
                 .then(Commands.literal("calendar").executes(ctx -> calendar(ctx.getSource())))
-                .then(Commands.literal("townhall").executes(ctx -> townHall(ctx.getSource())))
+                .then(Commands.literal("townhall").executes(ctx -> townHall(ctx.getSource(), false))
+                        .then(Commands.literal("all").executes(ctx -> townHall(ctx.getSource(), true))))
                 .then(Commands.literal("found").then(Commands.argument("type",
                                 com.mojang.brigadier.arguments.StringArgumentType.word())
                         .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
@@ -153,14 +154,20 @@ public final class DebugCommands {
     }
 
     /** Puts up now what the nearest living village lacks of its own town hall: the building, fire and cemetery. */
-    private static int townHall(CommandSourceStack source) {
+    private static int townHall(CommandSourceStack source, boolean anySize) {
         var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()))
                 .filter(v -> v.life != null);
         if (village.isEmpty()) {
             source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
             return 0;
         }
-        var built = io.github.marcbalastegui.busybusiness.world.Town.build(source.getLevel(), village.get());
+        io.github.marcbalastegui.busybusiness.world.Town.anySize = anySize;
+        java.util.List<String> built;
+        try {
+            built = io.github.marcbalastegui.busybusiness.world.Town.build(source.getLevel(), village.get());
+        } finally {
+            io.github.marcbalastegui.busybusiness.world.Town.anySize = false;
+        }
         if (built.isEmpty()) {
             source.sendFailure(Component.translatable("commands.busybusiness.townhall.no"));
             return 0;

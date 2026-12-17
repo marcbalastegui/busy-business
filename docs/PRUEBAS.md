@@ -1,0 +1,107 @@
+# Pruebas en el juego (guía de Marc)
+
+Todo lo que está hecho y aún no has probado, del paso 2 al 8, ordenado para jugarlo seguido. Está dividido en **tandas**: cada una cabe en una sesión y no depende de las siguientes. Los detalles de cada cosa siguen en `docs/PROGRESO.md`. Esta guía es el orden y la lista de comprobación.
+
+**Cómo apuntar lo que veas**: el número de la prueba y "bien", o lo que ha pasado. Por ejemplo: `3.4 el comandante no aparece`. Si algo falla, una captura y el archivo `neoforge/run/logs/latest.log` me ayudan mucho.
+
+## Tanda 0: preparación
+
+1. Arranca el juego desde la carpeta del repo:
+
+```powershell
+.\gradlew.bat :neoforge:runClient
+```
+
+2. Crea un **mundo nuevo** en supervivencia, con trucos activados. Los edificios nuevos (con los materiales del bioma) solo salen en aldeas que aún no tienen ayuntamiento.
+3. Comandos que vas a usar mucho:
+   - `/gamemode creative` y `/gamemode survival`. **Los delitos y los pagos solo cuentan en supervivencia.**
+   - `/time add 24000`: pasa un día. `/time set day` y `/time set night`.
+   - `/give @s emerald 64`.
+   - `/busybusiness village`: la aldea más cercana y su estado.
+   - `/busybusiness townhall`: levanta ya lo que le falte a la aldea más cercana (ayuntamiento, fogata, cementerio, calabozo). `/busybusiness townhall all` hace lo mismo y además **templo y taberna aunque la aldea sea pequeña**.
+4. Las aldeas "despiertan" (el mod empieza a llevarlas) cuando te acercas a menos de 64 bloques de la campana.
+
+## Tanda 1: la aldea viva y tú como vecino (pasos 2 y 3)
+
+1.1 Quédate cerca de una aldea unos días (`/time add 24000` varias veces). Con camas libres y comida, nacen bebés con nombre (míralos de cerca).
+1.2 Dale pan a dos aldeanos: **no** deben criar.
+1.3 Si alguien se va (hambre), anda hacia fuera y desaparece lejos.
+1.4 Mercado con tiendas: mesas con el faldón de rayas hacia el pasillo, cartel en la del centro y género encima.
+1.5 Canas: en una aldea vieja, los ancianos llevan canas. Mira si algún gorro de oficio las tapa.
+1.6 Agachado (mayúsculas + clic derecho) a un tendero: te dice su encargo. Otra vez agachado: aceptado. Cúmplelo (trae el género o entrega el paquete al vecino que dice el paquete): cobras esmeraldas.
+1.7 Acepta un encargo y no lo hagas: a la noche siguiente, aviso de que se ha cansado de esperar.
+1.8 Con la lupa en la mano, Tab: debajo del panel, tu nivel y cómo te ven.
+1.9 Tras unos días de encargos, agachado al gestor: carta de vecindad. Antes de tenerla, comprar terreno en el ayuntamiento te dice que hace falta ser vecino.
+
+## Tanda 2: el pueblo (paso 4)
+
+2.1 `/busybusiness townhall` en una aldea: ayuntamiento de 7 × 7 con la mesa del alcalde, estanterías, atril y farol. Fuera, el cartel y el calendario. El alcalde se muda allí.
+2.2 Clic derecho al atril: la crónica (libro con fechas en negrita).
+2.3 `/busybusiness calendar`: fecha, día de mercado y próxima fiesta. Al amanecer, si es fiesta o mercado, te avisa el chat.
+2.4 Al anochecer, los adultos se sientan alrededor de la fogata junto a la campana. Quédate a 8 bloques a medianoche: te cuentan las noticias.
+2.5 Cementerio vallado lejos de la campana. Cuando alguien muera, aparece su lápida con el cartel.
+2.6 Día de mercado, en una parada libre: un vendedor ambulante quieto. Clic derecho: su puesto.
+2.7 Ese día, el quiosquero vende la **lupa exclusiva** por 45 esmeraldas y una lupa normal.
+
+## Tanda 3: los delitos (paso 5, en supervivencia)
+
+3.1 Abre un cofre de una casa delante de un aldeano y saca algo: "¡Te han visto robando!", marcas en la mira hacia quien te ha visto, y multa.
+3.2 Hazlo de noche a 10 bloques de un aldeano: no te ve.
+3.3 Repite hasta ir al calabozo: barrotes reforzados (cuestan de romper), paja y cartel del fondo. Paga 20 en el cartel o espera 3 minutos.
+3.4 Pega a un niño con cosas encima: te lo quitan todo. Rompe los barrotes y sal: los golems van a por ti. Haz clic a un golem con las esmeraldas que debes: se calman.
+3.5 Sales o pagas: "Tus cosas te esperan en el arcón". Clic al arcón del ayuntamiento: te lo devuelve. Si aún debes algo, no te lo da.
+3.6 Faja (cuero, lana, cuero): clic derecho la abre, 3 bolsillos de 16. Lleva dos y comete un delito grave: solo se salva una.
+3.7 De noche las puertas de las casas no se abren: "Cerrada con llave". Un tendero que te aprecia mucho te da la llave al hablarle.
+3.8 De día, agachado y con la mano vacía, por la espalda de un aldeano lejos de su casa: le robas la llave, o se da cuenta.
+3.9 Con la lupa exclusiva, de noche: un aldeano encapuchado es un ladrón. Clic con la lupa: devuelve lo robado.
+
+## Tanda 4: las elecciones (paso 6)
+
+4.1 A la izquierda de la puerta del ayuntamiento hay un tablón de elecciones con poste, tres carteles, tejadillo y urna. Clic: alcalde, leyes, tesorería y cuándo se vota.
+4.2 Con `/time add` llega a los 3 últimos días de la estación: "Elecciones a la vista" y candidatos en el tablón. Siendo vecino, clic en uno: lo votas.
+4.3 Siendo vecino de honor, en el ayuntamiento abre la pestaña del pliego con sello: marca 1 o 2 leyes y "Presentarme".
+4.4 Agachado, con una esmeralda en la mano, clic a un aldeano en campaña: le compras el voto. Delante de otro, es delito.
+4.5 Si ganas: el antiguo alcalde queda de secretario. Pon toque de queda y sal de noche delante de un aldeano: multa pequeña, una vez por noche.
+4.6 Pon precio máximo y sube el pan en tu tablón: se queda en el tope, con aviso.
+4.7 El día de la votación, por la mañana, los aldeanos van hacia la puerta del ayuntamiento.
+
+## Tanda 5: la comarca (paso 7)
+
+5.1 Visita dos aldeas a menos de 1.500 bloques. En cada una, `/busybusiness region`: su nombre, la otra como vecina y otras marcadas "(de oídas)". Ve a una de oídas: al llegar, conserva el mismo nombre.
+5.2 Abre el mercado en una aldea con vecinas: los vendedores se llaman "Vendedor de (vecina)".
+5.3 Encargos varios días: alguna vez, llevar un paquete a alguien de otra aldea. Entrégalo allí y cobra.
+5.4 `/busybusiness exodus`: suena la campana y casi todos salen en fila, con mochila del bioma, bultos o cofres y mulas. La crónica dice que la aldea se vacía. En la vecina, días después, llegan andando.
+5.5 Haz un encargo o un delito en una aldea: días después, tu fama en la vecina se mueve la mitad.
+5.6 Lejos de las aldeas (más de 250 bloques), `/busybusiness camp`: tienda de lana, fogata y 2 o 3 excursionistas con su ropa. Clic derecho: noticias de las aldeas. Si uno busca casa, pincha una aldea: días después llega allí. Con pan en la mano, te compran.
+5.7 `/busybusiness estates`: las fincas con coordenadas. Ve a una: se construye al acercarte (campo, corral o huerto, y cobertizo). Clic al capataz: compra 64, entrega semanal, comprar la finca si está en venta. Los jornaleros te mandan al capataz.
+
+## Tanda 6: raids, comandante y pillager bondadoso (pasos 7 y 8)
+
+6.1 En una aldea con tiendas, `/busybusiness raid repelled`: dice cuánto se han llevado; la crónica dice que la defendiste y tu fama sube.
+6.2 `/busybusiness raid lost`: arde una casa unos segundos, se llevan más y la aldea se vacía en fila.
+6.3 En otra aldea, `/busybusiness raid big`: cuerno y 7 pillagers quietos alrededor de la campana, uno con estandarte. Las tiendas no abren. Mátalos a todos: campana y "liberada" en la crónica.
+6.4 Una raid de verdad (con mal presagio): defiéndela y mira la crónica y tu fama al acabar.
+6.5 Delante de la comisaría (el calabozo), un golem "Comandante" con banda roja e insignia. Estando en busca, el alcalde te manda a él; clic derecho y pagas.
+6.6 Mata al comandante: 5 días sin otro; al sexto vuelve uno.
+6.7 En una aldea grande puede vivir "X, el pillager", con cara de pillager y delantal. Clic derecho: ballesta (6) o 16 flechas (2).
+6.8 Con mal presagio (bebe una botella ominosa), acércate a su aldea: te avisa por el chat. Si muere en la raid, junto a su cama sale el cartel TRAITOR y un hacha colgada.
+6.9 En una aldea con pillager bondadoso, `/busybusiness assault tomorrow`: te avisa de que mañana vienen y por qué camino. Al día siguiente por la mañana, cerca: cuerno, "¡Pillagers por el camino del ...!" y 3 a 5 pillagers por ese lado.
+6.10 Mátalos: campana y defensa en la crónica. Con `/busybusiness assault now` y sin hacer nada: a los 4 minutos se van y la crónica dice que se llevaron género.
+
+## Tanda 7: cultura (paso 8)
+
+7.1 Despierta una aldea del desierto, una de la sabana y una de la nieve sin ayuntamiento, y haz `/busybusiness townhall`: ayuntamiento y calabozo de arenisca, de acacia y terracota naranja, y de abeto con tejado de nieve.
+7.2 Si una aldea llega a 16 adultos, la crónica dice que ya es un pueblo, y al rato salen templo y taberna solos. Para no esperar: `/busybusiness townhall all`.
+7.3 **Templo**: bancos mirando al altar, velas encendidas y un canto suave de vez en cuando. El cura en el altar. Háblale sin que nadie te quiera mucho: te dice que vuelvas.
+7.4 Si un vecino soltero te tiene en mucho aprecio (70 o más, con muchos encargos), el cura te lo ofrece en el chat. Clic: 5 esmeraldas, campanas y boda en la crónica. Esto cuesta llegar; si no llegas, sáltalo.
+7.5 **Taberna**: barra, barriles, dos mesas con taburetes y cartel, con los materiales del bioma. El beerman en su mesa junto a la puerta (de momento, con pinta de aldeano sin oficio).
+7.6 Clic derecho al beerman: bebidas, retos y contactos en dorado. Compra 3 cervezas y bébelas: la cámara se balancea y a veces das un paso de lado. A la sexta bebida te caes.
+7.7 Espera a que se pase la borrachera fuerte: resaca, vas más lento y picas más despacio.
+7.8 Pulso: agáchate muy rápido durante 4 segundos. Si haces más que él, te paga el doble.
+7.9 A beber: "Otra jarra" hasta ganarle o caerte. Dados: a ver qué sale.
+7.10 Contactos: te dice el nombre de una finca, hacia dónde y a cuántos bloques. Ve allí: el capataz te atiende. En una finca exclusiva a la que nadie te ha presentado: "Aquí no tratamos con desconocidos".
+
+## Pendiente de arte (no es fallo)
+
+- Bebidas con el dibujo de la miel y la leche; iconos de borracho y resaca vacíos; el beerman como aldeano sin oficio.
+- El canto del templo es provisional (el del allay más grave).

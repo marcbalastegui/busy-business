@@ -217,6 +217,9 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Pruebas de Marc: guía única en `docs/PRUEBAS.md` (17 dic, noche)
+Todo lo que falta por probar, del paso 2 al 8, en 8 tandas ordenadas para jugarlas seguidas. Comando nuevo para probar sin esperar: `/busybusiness townhall all` levanta también templo y taberna aunque la aldea sea pequeña.
+
 ## Hecho el 17 dic (noche, Daemon): paso 8, taberna y beerman, sin probar por Marc
 - Núcleo: fincas **exclusivas** (1 de cada 3): solo tratan con quien les presenta el beerman y venden más barato (75 % del valor, frente al 90 %). `Estate.exclusive` / `knows` / `introduce`.
 - Juego:

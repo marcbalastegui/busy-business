@@ -196,6 +196,8 @@ public final class Town {
     private static final int CELL_W = 5, CELL_H = 4, CELL_D = 5;
     /** The temple (DESIGN.md 6, paso 8, point 5): towns and cities have one. */
     private static final int TEMPLE_W = 7, TEMPLE_H = 8, TEMPLE_D = 11;
+    /** For trying it out ({@code /busybusiness townhall all}): the temple and tavern go up in a village of any size. */
+    public static boolean anySize;
     /** The tavern (DESIGN.md 6, paso 8): towns and cities have one, with the beerman. */
     private static final int TAVERN_W = 7, TAVERN_H = 6, TAVERN_D = 8;
     /** The cemetery, and how far from the bell it keeps at least (not on the square). */
@@ -333,7 +335,7 @@ public final class Town {
             });
         }
         if (t.temple == null && t.hall != null && v.life != null
-                && v.life.size() != io.github.marcbalastegui.busybusiness.core.life.VillageLife.Size.VILLAGE) {
+                && (anySize || v.life.size() != io.github.marcbalastegui.busybusiness.core.life.VillageLife.Size.VILLAGE)) {
             site(level, v, TEMPLE_W, TEMPLE_D, TEMPLE_H, List.of()).ifPresent(p -> {
                 t.temple = p;
                 raiseTemple(level, p, Palette.of(v));
@@ -341,7 +343,7 @@ public final class Town {
             });
         }
         if (t.tavern == null && t.hall != null && v.life != null
-                && v.life.size() != io.github.marcbalastegui.busybusiness.core.life.VillageLife.Size.VILLAGE) {
+                && (anySize || v.life.size() != io.github.marcbalastegui.busybusiness.core.life.VillageLife.Size.VILLAGE)) {
             site(level, v, TAVERN_W, TAVERN_D, TAVERN_H, List.of()).ifPresent(p -> {
                 t.tavern = p;
                 raiseTavern(level, p, Palette.of(v));
