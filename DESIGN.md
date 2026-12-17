@@ -670,6 +670,14 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
       - **Comida**: la compran a 1,5 veces su valor (lejos de las tiendas vale más), solo la que necesitan para los días que les quedan y mientras les llegue el dinero (llevan de 4 a 12 esmeraldas). Se paga en esmeraldas enteras.
       - **Mudanza**: la mitad de los campamentos tienen a alguien que busca casa. Le recomiendas una aldea con un clic en el chat; si allí hay sitio y no pasan hambre, va (con su parte del dinero) y llega tras los días de camino. Si no, se niega. La crónica dice "llega de un campamento del monte".
       - Hasta que Daemon Designer dibuje su ropa, se ven como el comerciante errante (encargo en `docs/PROMPT_DISENO_EXCURSIONISTAS.md`).
+    - **Fincas** (hechas así el 17 dic):
+      - Una por cada aldea que el mod despierta, a 220 o 420 bloques, nunca en mar, río, playa ni montaña, ni a menos de 200 bloques de una aldea o 400 de otra finca. Llanura y desierto, trigo; sabana, taiga y nieve, ganado (carne de vaca); una de cada tres, huerto (zanahorias).
+      - Viven en el núcleo aunque nadie esté cerca: de 2 a 4 jornaleros, cada uno trae 8 de trigo o de zanahoria al día, o 3 de carne. Cobran 0,4 esmeraldas al día. El granero guarda 640.
+      - **El carro**: cada día lleva la mitad del granero a las 2 aldeas más cercanas (a menos de 1.500 bloques), que la pagan como la comida de las vecinas. Tres de trigo hacen una comida.
+      - **Se construyen** la primera vez que un jugador pasa a menos de 96 bloques, en suelo llano cerca de su sitio: campo vallado de 9 × 9 con agua en el centro (o corral con vacas, caldero y paja), cobertizo de tablones con tejado de losas, el capataz en la puerta y los jornaleros con azada.
+      - **El capataz**: comprar 64 del granero a 0,9 veces su valor; entrega semanal de 64 a tu tienda durante 4 semanas, pagada por adelantado (lo que no cabe en el almacén se devuelve en esmeraldas); comprar la finca si está en venta (100 esmeraldas más 40 por jornalero); y, si es tuya, cobrar las ganancias (todo lo que pase de dos semanas de jornales).
+      - **En venta**: una de cada cinco al encontrarla; después, si pasa 14 días sin poder pagar a los jornaleros, o una vez al año de media (el dueño se hace mayor).
+      - La carne de vaca entra en el catálogo como comida (0,6 esmeraldas, una comida, se estropea en 3 días). El simulador no cambia: ninguna aldea la produce.
     - En la fila del éxodo llevan **bultos y cofres en las manos** (mientras no haya mochilas dibujadas) y **una mula cargada cada tres** (camello en el desierto); suena la campana al salir.
 
 ### Orden de trabajo (aprobado por Marc el 16 dic)

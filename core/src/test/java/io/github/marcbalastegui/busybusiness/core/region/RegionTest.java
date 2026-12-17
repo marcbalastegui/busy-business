@@ -256,6 +256,46 @@ class RegionTest {
     }
 
     @Test
+    void anEstateSendsItsHarvestToTheNearestVillagesIsPaidAndServesThePlayer() {
+        int a = town(12, 0, 2), b = town(10, 1000, 2);
+        Estate estate = Estate.found(Estate.Tuning.defaults(), "estate:1", Estate.Kind.WHEAT, 300, 0, Names.PLAINS, 4, 0);
+        assertTrue(estate.hands() >= 2 && estate.hands() <= 4);
+        for (int n = 0; n < 30; n++) {
+            live(1);
+            estate.liveUntil(region, catalog, lives.get(a).calendarDay(day), random);
+        }
+        assertTrue(estate.till() > Money.emeralds(20) - 30 * estate.hands() * Estate.Tuning.defaults().wage(),
+                "the villages paid for some of it: " + Money.format(estate.till()));
+        assertTrue(estate.stock() > 0 && estate.stock() <= Estate.Tuning.defaults().maxStock());
+        // The player: in bulk, a weekly delivery, and the estate itself when it is for sale.
+        int before = estate.stock();
+        assertTrue(estate.sell(64, estate.bulkPrice(catalog, 64)));
+        assertEquals(before - 64, estate.stock());
+        assertTrue(!estate.sell(100000, 0), "not more than there is");
+        UUID shop = UUID.randomUUID();
+        estate.sign(player, shop, 32, 2, Money.emeralds(10));
+        int date = estate.date();
+        var first = estate.liveUntil(region, catalog, date + 7, random);
+        assertEquals(1, first.size());
+        assertEquals(32, first.get(0).units());
+        assertEquals(shop, first.get(0).contract().shop());
+        estate.liveUntil(region, catalog, date + 14, random);
+        assertTrue(estate.contracts().isEmpty(), "two weeks and it is done");
+        Estate forSale = null;
+        for (long seed = 0; forSale == null; seed++) {
+            Estate e = Estate.found(Estate.Tuning.defaults(), "estate:" + seed, Estate.Kind.CATTLE, 300, 0, Names.PLAINS, seed, 0);
+            if (e.forSale()) forSale = e;
+        }
+        assertTrue(forSale.buy(player));
+        assertEquals(java.util.Optional.of(player), forSale.playerOwner());
+        forSale.liveUntil(region, catalog, 60, random);
+        Estate back = Estate.restore(Estate.Tuning.defaults(), forSale.snapshot());
+        assertEquals(forSale.earned(), back.earned());
+        assertEquals(forSale.date(), back.date());
+        assertTrue(lives.get(b).people().size() > 0);
+    }
+
+    @Test
     void whatIsOnTheRoadIsSaved() {
         int from = town(12, 0, 2);
         town(10, 1400, 12);

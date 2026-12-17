@@ -35,7 +35,9 @@ public final class DefaultCatalog {
                 .addGood(new Good("minecraft:carrot", FOOD, Money.emeralds(0.25), 8, 0.5))
                 .addGood(new Good("minecraft:potato", FOOD, Money.emeralds(0.25), 8, 0.5))
                 .addGood(new Good("minecraft:wheat", MATERIALS, Money.emeralds(0.1)))
-                .addGood(new Good("minecraft:cobblestone", MATERIALS, Money.emeralds(0.05)));
+                .addGood(new Good("minecraft:cobblestone", MATERIALS, Money.emeralds(0.05)))
+                // From the cattle estates (DESIGN.md 6, "Entre aldeas"; provisional figures): a meal, and it keeps 3 days.
+                .addGood(new Good("minecraft:beef", FOOD, Money.emeralds(0.6), 3, 1));
 
         Need eat = new Need("minecraft:bread", 1.0, 3, 100);
 

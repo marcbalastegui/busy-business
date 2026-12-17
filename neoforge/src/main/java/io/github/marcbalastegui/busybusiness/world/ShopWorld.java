@@ -182,6 +182,8 @@ public final class ShopWorld extends SavedData {
     public final Map<String, io.github.marcbalastegui.busybusiness.core.region.FarVillage> far = new LinkedHashMap<>();
     /** The hikers' camps in the wild (DESIGN.md 6, "Entre aldeas"). */
     public final Map<String, Hikers.Entry> camps = new LinkedHashMap<>();
+    /** The estates in the country, one for each village woken (DESIGN.md 6, "Entre aldeas"). */
+    public final Map<String, Estates.Entry> estates = new LinkedHashMap<>();
     /** Shared by all the banks of this dimension (DESIGN.md 4.5). */
     final DefaulterRegistry defaulters = new DefaulterRegistry(BankTuning.defaults().registerBlocksPerDay());
     /** Company names and who had a company or a grant where (DESIGN.md 3). */
@@ -344,6 +346,7 @@ public final class ShopWorld extends SavedData {
         tag.put("keysGiven", keys);
         Nbt.putText(tag, "books", Nbt.json(books.values().stream().map(CashBook::snapshot).toArray(CashBookState[]::new)));
         Nbt.putText(tag, "region", Nbt.json(region.snapshot()));
+        Nbt.putText(tag, "estates", Nbt.json(estates.values().stream().map(Estates::save).toArray(Estates.Saved[]::new)));
         Nbt.putText(tag, "camps", Nbt.json(camps.values().stream().map(Hikers::save).toArray(Hikers.Saved[]::new)));
         Nbt.putText(tag, "far", Nbt.json(far.values().stream()
                 .map(io.github.marcbalastegui.busybusiness.core.region.FarVillage::snapshot)
@@ -470,6 +473,12 @@ public final class ShopWorld extends SavedData {
                 v.agency.restorePending(List.of(Nbt.json(pending, PendingPaperState[].class)), shopsById::get);
             }
         });
+        if (tag.contains("estates")) {
+            for (Estates.Saved s : Nbt.json(Nbt.getText(tag, "estates"), Estates.Saved[].class)) {
+                Estates.Entry e = Estates.load(s);
+                w.estates.put(e.estate.id(), e);
+            }
+        }
         if (tag.contains("camps")) {
             for (Hikers.Saved s : Nbt.json(Nbt.getText(tag, "camps"), Hikers.Saved[].class)) {
                 Hikers.Entry e = Hikers.load(s);

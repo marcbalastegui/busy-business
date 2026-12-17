@@ -215,6 +215,26 @@ public final class Region {
     }
 
     /**
+     * Something outside the villages (an estate) offers {@code meals} of food to {@code village} for tomorrow: it
+     * joins what the neighbours offer, and is paid its part of the bill like them ({@link #collect}).
+     */
+    public void offerFood(String from, String village, double meals) {
+        if (!members.containsKey(village)) return;
+        if (meals <= 0) {
+            Map<String, Double> o = offers.get(village);
+            if (o != null) o.remove(from);
+            return;
+        }
+        offers.computeIfAbsent(village, k -> new HashMap<>()).put(from, meals);
+    }
+
+    /** What the villages paid {@code who} for its food since the last call. */
+    public long collect(String who) {
+        Long c = owed.remove(who);
+        return c == null ? 0 : c;
+    }
+
+    /**
      * Someone from outside the region's villages (a hiker the player sent there) comes to live in {@code to}: they
      * arrive on the calendar date {@code date}.
      *

@@ -39,6 +39,7 @@ public final class FarVillages {
     static void lookAround(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {
         if (!Regions.enabled) return;
         v.lookedAround = true;
+        Estates.lookAround(level, world, v);
         world.setDirty();
         var sets = level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET);
         Optional<Holder.Reference<StructureSet>> villages = sets.getHolder(BuiltinStructureSets.VILLAGES);

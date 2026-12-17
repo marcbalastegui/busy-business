@@ -568,6 +568,24 @@ public final class ShopService {
         return slots;
     }
 
+    /**
+     * Goods from outside the village's suppliers (an estate's weekly delivery) go into a shop's storerooms: what
+     * does not fit is not delivered.
+     *
+     * @return how many went in
+     */
+    static int deliverFromOutside(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry entry, String good, int units) {
+        if (entry.shop == null || units <= 0) return 0;
+        List<ItemStack> slots = virtualRoom(entry);
+        int in = slots == null ? 0 : fit(slots, new ItemStack(item(good)), units);
+        if (in <= 0) return 0;
+        entry.shop.stock(good, in);
+        if (loaded(level, entry.counter)) writeStorerooms(level, world, entry);
+        else entry.storeroomsBehind = true;
+        world.setDirty();
+        return in;
+    }
+
     /** Puts up to {@code units} of {@code like} into these slots (a copy of the storerooms): returns how many fit. */
     static int fit(List<ItemStack> slots, ItemStack like, int units) {
         int left = units;
@@ -816,6 +834,7 @@ public final class ShopService {
         Elections.tick(level, world);
         FarVillages.tick(level, world);
         Hikers.tick(level, world);
+        Estates.tick(level, world);
         StaffService.tick(level, world);
         boolean daytime = level.getDayTime() % 24000L < DAYTIME_TICKS;
         for (ShopWorld.ShopEntry s : world.shops.values()) {

@@ -217,6 +217,18 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (tarde, Daemon): paso 7, fincas, sin probar por Marc
+- Núcleo: `core/region/Estate.java` (la finca: cosecha, jornales, el carro a las aldeas, venta al jugador, entregas semanales, compra de la finca y ganancias) y `Region.offerFood` / `Region.collect` (algo que no es aldea vende comida a las aldeas por la misma vía que las vecinas). Carne de vaca en el catálogo. Una prueba nueva en `RegionTest` (253 del núcleo). Tabla "ENTRE ALDEAS" del simulador sin cambios.
+- Juego: `world/Estates.java`. Una finca por aldea despertada; se construye al acercarte (campo o corral vallado, cobertizo, capataz y jornaleros). Se habla con el capataz y se elige con un clic en el chat. Prueba de juego nueva (38 de 38).
+- Comando `/busybusiness estates`: todas las fincas conocidas, con coordenadas, distancia, granero y si están en venta.
+- **Qué probar (Marc)**:
+  1. Despierta una aldea y escribe `/busybusiness estates`: sale su finca con coordenadas. Ve allí: al acercarte se construye (campo de trigo vallado con agua en el centro, o corral con vacas, o huerto de zanahorias) y un cobertizo al lado.
+  2. Clic derecho al capataz (en la puerta del cobertizo): dice de quién es, cuántos jornaleros tiene y qué hay en el granero, y salen opciones en dorado.
+  3. Con esmeraldas encima, pincha "Comprar 64": te da 64 de trigo (o lo que sea) y te cobra.
+  4. Con una tienda tuya, pincha la entrega semanal: a los 7 días de juego te llegan 64 a la tienda, durante 4 semanas.
+  5. Si alguna sale "¡En venta!", cómprala y vuelve días después: el capataz te deja cobrar las ganancias.
+  6. Los jornaleros (clic derecho) te mandan al capataz.
+
 ## Hecho el 17 dic (tarde, Daemon): paso 7, excursionistas, sin probar por Marc
 - Núcleo: `core/region/Camp.java` (el campamento: quiénes son, noticias, comida, quién busca casa y la recomendación) y `Region.send` (alguien de fuera de las aldeas llega a una). Una prueba nueva en `RegionTest` (252 del núcleo).
 - Juego: `world/Hikers.java`. Campamentos que salen solos cuando andas lejos de las aldeas: tienda de lana, fogata encendida y 2 o 3 excursionistas alrededor del fuego. Se guardan con el mundo; al irse quitan la tienda y la fogata. Prueba de juego nueva (37 de 37).

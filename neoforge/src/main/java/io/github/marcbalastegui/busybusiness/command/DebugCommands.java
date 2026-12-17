@@ -30,6 +30,24 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 public final class DebugCommands {
     private DebugCommands() {}
 
+    /** The estates the mod knows, nearest first: where they are, what they grow, and whether they are for sale. */
+    private static int estates(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var world = io.github.marcbalastegui.busybusiness.world.ShopWorld.get(player.serverLevel());
+        var list = world.estates.values().stream().sorted(java.util.Comparator.comparingDouble(e ->
+                Math.hypot(e.estate.x() - player.getX(), e.estate.z() - player.getZ()))).toList();
+        if (list.isEmpty()) source.sendFailure(Component.translatable("commands.busybusiness.estates.none"));
+        for (var e : list) {
+            var x = e.estate;
+            source.sendSuccess(() -> Component.translatable(x.forSale() ? "commands.busybusiness.estates.row_sale"
+                    : "commands.busybusiness.estates.row", x.name(),
+                    new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                            net.minecraft.resources.ResourceLocation.parse(x.kind().good))).getHoverName(),
+                    x.x(), x.z(), (int) Math.hypot(x.x() - player.getX(), x.z() - player.getZ()), x.stock()), false);
+        }
+        return list.size();
+    }
+
     /** A hikers' camp near the player now, to see it without waiting. */
     private static int camp(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         var player = source.getPlayerOrException();
@@ -48,12 +66,14 @@ public final class DebugCommands {
     public static void register(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         io.github.marcbalastegui.busybusiness.world.Hikers.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Estates.register(dispatcher);
         dispatcher.register(Commands.literal(BusyBusiness.MOD_ID)
                 .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("simulate").executes(ctx -> simulate(ctx.getSource())))
                 .then(Commands.literal("day").executes(ctx -> day(ctx.getSource())))
                 .then(Commands.literal("village").executes(ctx -> village(ctx.getSource())))
                 .then(Commands.literal("camp").executes(ctx -> camp(ctx.getSource())))
+                .then(Commands.literal("estates").executes(ctx -> estates(ctx.getSource())))
                 .then(Commands.literal("kiosk").executes(ctx -> kiosk(ctx.getSource())))
                 .then(Commands.literal("market").executes(ctx -> market(ctx.getSource())))
                 .then(Commands.literal("region").executes(ctx -> region(ctx.getSource())))

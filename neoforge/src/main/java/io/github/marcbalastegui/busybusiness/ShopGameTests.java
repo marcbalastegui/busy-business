@@ -1664,6 +1664,64 @@ public final class ShopGameTests {
      * in their hands, a loaded mule), and the ones the neighbour village has room for are on their way there.
      */
     /**
+     * An estate in the country (DESIGN.md 6, "Entre aldeas"): built on level ground with its fenced field, water and
+     * shed; the foreman at the door sells a lot from the barn for emeralds; and it is saved with the world.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_estates", timeoutTicks = 200)
+    public static void anEstateIsBuiltWithItsFieldAndShedAndTheForemanSellsFromTheBarn(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos centre = meadow(level, 17600, 8600);
+        level.setBlockAndUpdate(centre, Blocks.AIR.defaultBlockState());
+        ShopWorld world = ShopWorld.get(level);
+        var estate = io.github.marcbalastegui.busybusiness.core.region.Estate.found(
+                io.github.marcbalastegui.busybusiness.world.Estates.TUNING, "estate:test",
+                io.github.marcbalastegui.busybusiness.core.region.Estate.Kind.WHEAT, centre.getX(), centre.getZ(),
+                "plains", 7, (int) (level.getDayTime() / 24000L));
+        var entry = new io.github.marcbalastegui.busybusiness.world.Estates.Entry(estate, null, false);
+        world.estates.put(estate.id(), entry);
+        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Estates.build(level, world, entry), "level ground for it");
+        BlockPos g = entry.origin;
+        helper.assertTrue(level.getBlockState(g.offset(0, -1, 0)).is(Blocks.FARMLAND), "the field");
+        helper.assertTrue(level.getBlockState(g.offset(0, 0, 0)).is(Blocks.WHEAT), "with wheat");
+        helper.assertTrue(level.getBlockState(g.offset(4, -1, 4)).is(Blocks.WATER), "and water in the middle");
+        helper.assertTrue(level.getBlockState(g.offset(-1, 0, 4)).is(Blocks.OAK_FENCE), "the fence");
+        helper.assertTrue(level.getBlockState(g.offset(9, 0, 4)).is(Blocks.OAK_FENCE_GATE), "with a gate");
+        helper.assertTrue(level.getBlockState(g.offset(11, 0, 0)).is(Blocks.OAK_LOG), "the shed");
+        helper.assertTrue(level.getBlockState(g.offset(13, 0, 0)).isAir(), "with its door open");
+        io.github.marcbalastegui.busybusiness.world.Estates.stand(level, entry);
+        List<Villager> people = level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(g).inflate(24),
+                v -> v.getPersistentData().contains(io.github.marcbalastegui.busybusiness.world.Estates.TAG));
+        helper.assertTrue(people.size() == 1 + Math.min(3, estate.hands()), "the foreman and the hands: " + people.size());
+        helper.assertTrue(people.stream().filter(v -> v.getPersistentData()
+                .getBoolean(io.github.marcbalastegui.busybusiness.world.Estates.TAG + "_foreman")).count() == 1, "one foreman");
+        // Buying a lot from the barn.
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(g.getX() + 13.5, g.getY(), g.getZ() - 2.5);
+        player.getInventory().add(new ItemStack(Items.EMERALD, 64));
+        // A few days of harvest first, with no village to send it to.
+        estate.liveUntil(world.region, BusyBusiness.CATALOG, estate.date() + 4, new java.util.Random(1));
+        int stock = estate.stock();
+        boolean enough = stock >= io.github.marcbalastegui.busybusiness.world.Estates.LOT;
+        helper.assertTrue(enough, "the barn fills: " + stock);
+        int done = io.github.marcbalastegui.busybusiness.world.Estates.act(player, estate.id(), "buy");
+        if (enough) {
+            helper.assertTrue(done == 1, "they sell a lot");
+            helper.assertTrue(player.getInventory().countItem(Items.WHEAT) == io.github.marcbalastegui.busybusiness.world.Estates.LOT,
+                    "the wheat is the player's");
+            helper.assertTrue(player.getInventory().countItem(Items.EMERALD) < 64, "paid in emeralds");
+            helper.assertTrue(estate.stock() == stock - io.github.marcbalastegui.busybusiness.world.Estates.LOT, "out of the barn");
+        } else {
+            helper.assertTrue(done == 0, "not with so little in the barn");
+        }
+        ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+        helper.assertTrue(back.estates.get(estate.id()).origin.equals(g), "the estate is saved, with where it stands");
+        helper.assertTrue(back.estates.get(estate.id()).estate.stock() == estate.stock(), "and its barn");
+        people.forEach(net.minecraft.world.entity.Entity::discard);
+        world.estates.remove(estate.id());
+        helper.succeed();
+    }
+
+    /**
      * Hikers camp in the wild (DESIGN.md 6, "Entre aldeas"): a tent and a fire with two or three of them around it;
      * offered bread, they buy some for emeralds; and the one looking for a home goes to the village the player says.
      */
