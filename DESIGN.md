@@ -720,6 +720,25 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 3. **El retador**: te reta a pulsos o a beber, y quien gana se lleva esmeraldas y fama en la taberna. Es diversión, sin peso en el negocio.
 4. **El de las cuentas viejas**: presta dinero a los vecinos y te vende sus deudas con descuento (si cobras, ganas). Se mete en el terreno del banco, así que lo veo peor.
 
+**Beerman, decidido por Marc (17 dic)**: hace **dos cosas**:
+- **Retador**: te reta a pulsos o a beber, y os jugáis esmeraldas y fama.
+- **Contactos exclusivos**: te presenta **fincas que no puedes contratar solo con el gestor**. Es la puerta a proveedores que la gestoría no ofrece.
+
+**Creepy man, decidido por Marc (17 dic)**: vive en una casa de **madera reforzada** para que nadie entre. **Nunca sale**: solo se le ve mirando por la ventana. Entrar es difícil, porque si rompes se enteran. Dentro **esconde un sótano**. Qué hay en el sótano está *pendiente*: Marc piensa en pociones, cadáveres o aldeanos zombi, pero quiere algo original. Propuestas de Claude:
+1. **El archivo**: lleva años mirando por la ventana y lo ha apuntado todo. Un fichero con una carpeta por vecino: quién robó y no lo pillaron, quién debe, quién engaña a quién (sale de lo que de verdad ha pasado en la aldea). Llevarte una carpeta resuelve un robo o te da algo con lo que presionar a alguien. *La que recomiendo*: es original y está atada al juego.
+2. **El que la aldea dio por muerto**: abajo vive alguien que la crónica da por muerto o por ido (el viejo alcalde, un tendero quebrado). Si lo sacas, la aldea se entera de la mentira.
+3. **El falsificador**: sellos, cartas y monedas falsas. Es de donde salen los objetos ilegales de los camellos.
+4. **El jardín de la noche**: setas que brillan, una fuente oscura y un allay en una jaula que le trae cosas de las casas. Si liberas al allay, devuelve lo robado.
+
+**Bares y camellos: lo que falta que decida Marc** (propuestas de Claude, sin confirmar):
+1. **Taberna**: el bar es la taberna de los pueblos, la del beerman. Se vende vino, cerveza y sidra (objetos nuevos).
+2. **Sustancias inventadas de época**, nada real: polvo de setas, raíz amarga, humo de hierbas.
+3. **Efectos con pago**: cada cosa da algo bueno un rato (velocidad, fuerza, ver de noche) y algo malo después (náusea, hambre, lentitud). Con el alcohol, beber mucho emborracha.
+4. **El camello sale de noche**, en un callejón de los pueblos y ciudades, con capucha. Si lo ve un golem, lo persigue.
+5. **Objetos ilegales**: una **ganzúa** en vez de la llave universal (abre una puerta y se puede romper), un **sello falso** para firmar contratos a nombre de otro, y **veneno**.
+6. **Si te pillan** con algo ilegal, te lo quitan y cuenta como delito, como robar.
+7. **Cuándo**: con la taberna, dentro del paso 8.
+
 ### Orden de trabajo (aprobado por Marc el 16 dic)
 1. **La aldea vive sola** (núcleo y simulador; hecho): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.
 2. **Eso mismo en el juego**: nombres, tiendas que se ven e intercambios con dinero de verdad.
