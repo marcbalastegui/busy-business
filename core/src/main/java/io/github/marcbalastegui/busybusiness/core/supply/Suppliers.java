@@ -60,6 +60,7 @@ public final class Suppliers {
         int take(SupplyContract contract, int units);
     }
 
+    private java.util.function.IntPredicate holiday = d -> false;
     public void setDock(Dock dock) { this.dock = dock; }
 
     public Suppliers(Village village, Catalog catalog, Bank bank, DefaulterRegistry registry, Location location,
@@ -80,6 +81,9 @@ public final class Suppliers {
 
     /** The village's producer companies, or null if it was not given any. */
     public Producers producers() { return producers; }
+
+    /** Which days are holidays: nobody delivers, and nobody owes anything for it (DESIGN.md 6, Marc 17 Dec). */
+    public void setHoliday(java.util.function.IntPredicate holiday) { this.holiday = holiday; }
 
     private Optional<ProducerCompany> company(UUID id) {
         return producers == null ? Optional.empty() : producers.company(id);
@@ -316,7 +320,7 @@ public final class Suppliers {
     }
 
     private void deliver(SupplyContract c, int today, RandomGenerator random, List<SupplyNotice> notices) {
-        if (!c.isRunning() || today <= c.startDay() || today > c.endDay()) return;
+        if (!c.isRunning() || today <= c.startDay() || today > c.endDay() || holiday.test(today)) return;
         if (c.status() == SupplyContract.Status.SUSPENDED) {
             c.recordRefused(c.dailyUnits());
             return;

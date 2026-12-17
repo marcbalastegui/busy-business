@@ -1,6 +1,6 @@
 # CLAUDE.md: normas para Claude en este repo
 
-Este es **Busy Business**, un mod de Minecraft de Marc (`marcbalastegui`). Lo programa entero la IA (Claude Code y los Claude de Marc); Marc decide el diseño, prueba en el juego y hace los commits.
+Este es **Busy Business**, un mod de Minecraft de Marc (`marcbalastegui`). Lo programa entero la IA (Claude Code y los Claude de Marc); Marc decide el diseño y prueba en el juego. Desde el 17 dic 2026, **Claude hace el commit y el push** al cerrar cada bloque de trabajo (en este repo y en el vault).
 
 ## Antes de tocar nada
 
@@ -16,7 +16,7 @@ La fuente de verdad del diseño también vive en el vault de Obsidian de Marc (`
 - **Nunca uses rayas largas (em dash).** Comas, dos puntos o paréntesis.
 - Marc está aprendiendo: en temas técnicos nuevos (Gradle, NeoForge, Git), explica desde cero y con analogías.
 - No digas nada que no sepas seguro. Si no está claro, pregunta o dilo.
-- Tras cada cambio de código, dale el **mensaje de commit listo para copiar** (conventional commits, en castellano). Ejemplo: `feat(core): demanda por profesión con saturación`.
+- Tras cada bloque de trabajo, **haz tú el commit y el push** (conventional commits, en castellano) y dile a Marc el mensaje que has usado. Ejemplo: `feat(core): demanda por profesión con saturación`.
 
 ## Normas de diseño (no negociables)
 

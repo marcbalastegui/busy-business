@@ -79,6 +79,51 @@ public final class Simulator {
         printProducers(catalog, tuning);
         printLife(catalog, tuning);
         printNeighbour(catalog, tuning);
+        printTownHall(catalog, tuning);
+    }
+
+    /** The village's own town hall (DESIGN.md 6, paso 4): the same villages with and without market days and holidays. */
+    static void printTownHall(Catalog catalog, Tuning tuning) {
+        System.out.println("\n== EL AYUNTAMIENTO PROPIO: 365 días sin jugador, media de 20 semillas, sin y con mercado y festivos ==");
+        System.out.printf("%-32s %7s %7s %7s %7s %7s %9s %7s %7s %7s%n", "escenario", "hambre", "servido", "bolsa",
+                "quiebra", "se van", "visitas", "tumbas", "crónica", "malos");
+        List<java.util.function.Supplier<LifeScenario>> bases = List.of(
+                () -> new LifeScenario("Pequeña, 7 adultos", LifeScenario.villageOf(7)),
+                () -> new LifeScenario("Normal, 12 adultos", LifeScenario.villageOf(12)),
+                () -> new LifeScenario("Grande, 28 adultos", LifeScenario.villageOf(28)),
+                () -> new LifeScenario("Sequía y aislada, con jugador", LifeScenario.villageOf(12)).drought(100, 40)
+                        .roadsCut().playerNear());
+        for (var base : bases) {
+            for (boolean hall : new boolean[]{false, true}) {
+                List<LifeScenario.Result> runs = new ArrayList<>();
+                for (long seed = 1; seed <= 20; seed++) {
+                    LifeScenario s = base.get().seed(seed);
+                    if (!hall) s.withoutTownHall();
+                    runs.add(s.run(catalog, tuning, LifeTuning.defaults()));
+                }
+                System.out.printf("%-32s %7.2f %6.0f%% %7.2f %7.1f %7.1f %9.1f %7.1f %7.1f %7.1f%n",
+                        (hall ? "  con: " : "  sin: ") + runs.get(0).name(), avg(runs, r -> r.hungry()),
+                        avg(runs, r -> r.served() * 100), avg(runs, r -> r.purse() / Money.SCALE),
+                        avg(runs, r -> r.count(LifeEvent.Kind.STORE_BROKE)), avg(runs, r -> r.count(LifeEvent.Kind.LEFT)),
+                        avg(runs, r -> r.visitors() / (double) Money.SCALE), avg(runs, r -> r.graves()),
+                        avg(runs, r -> r.chronicle()), avg(runs, r -> r.hardTimes()));
+            }
+        }
+        System.out.println("(visitas: esmeraldas que gastan al año los de otras aldeas; crónica: líneas escritas; malos: épocas de hambre apuntadas)");
+        System.out.println("\n== LA FOGATA: 120 días, solo ir a la fogata cada noche (sin comprar ni encargos) ==");
+        System.out.printf("%-32s %8s %8s %8s %8s%n", "escenario", "vecino", "sin vec.", "fama 60", "fama fin");
+        for (double share : new double[]{0.25, 0.5, 1.0}) {
+            List<NeighbourScenario.Result> runs = new ArrayList<>();
+            for (long seed = 1; seed <= 20; seed++) {
+                runs.add(new NeighbourScenario("Normal, con " + Math.round(share * 100) + "% del pueblo",
+                        LifeScenario.villageOf(12)).errandEvery(0).noShopping().campfire(share).seed(seed)
+                        .run(catalog, tuning, LifeTuning.defaults()));
+            }
+            System.out.printf("%-32s %8s %8d %8.1f %8.1f%n", runs.get(0).name(),
+                    dayOf(runs, NeighbourScenario.Result::neighbourDay), runs.stream().filter(r -> r.neighbourDay() < 0).count(),
+                    runs.stream().mapToDouble(NeighbourScenario.Result::fame60).average().orElse(0),
+                    runs.stream().mapToDouble(NeighbourScenario.Result::fameEnd).average().orElse(0));
+        }
     }
 
     /** Villages without a player for a year (DESIGN.md 6). */

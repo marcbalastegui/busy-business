@@ -71,6 +71,11 @@ public final class Stores {
     final Map<Integer, Integer> gaps = new HashMap<>();
     double roads = 1;
     private double foodFromOutside;
+    /** Market day (DESIGN.md 6): keepers stock more and sell for less. 1 and 0 on other days. */
+    private double stockFactor = 1;
+    private double discount;
+    /** Sellers from outside on market day: they come in the morning and go with their money at night. */
+    private final List<Shop> vendors = new ArrayList<>();
 
     /**
      * @param producers the village's companies, or null if it has none
@@ -86,6 +91,9 @@ public final class Stores {
     }
 
     public List<LocalStore> all() { return Collections.unmodifiableList(stores); }
+
+    /** The sellers from outside here today, for the Minecraft layer to put on free stalls. */
+    public List<Shop> vendors() { return Collections.unmodifiableList(vendors); }
 
     public Optional<LocalStore> of(UUID keeper) {
         return stores.stream().filter(s -> keeper.equals(s.keeper)).findFirst();
@@ -140,9 +148,21 @@ public final class Stores {
      * @param works   how much of their work each villager does today, 0..1
      */
     void morning(int day, double harvest, ToDoubleFunction<Villager> works) {
+        morning(day, harvest, works, 1, 0);
+    }
+
+    /**
+     * @param stockFactor keepers want this many times their usual stock (market day)
+     * @param discount    and lower their prices this much, never below their least margin
+     */
+    void morning(int day, double harvest, ToDoubleFunction<Villager> works, double stockFactor, double discount) {
+        this.stockFactor = stockFactor;
+        this.discount = discount;
         List<Source> sources = sources(harvest, works);
-        foodFromOutside = (tuning.foodImport() + village.villagers().size() * tuning.foodImportPerHead()) * roads;
-        boolean cart = day % tuning.importEvery() == 0;
+        foodFromOutside = (tuning.foodImport() + village.villagers().size() * tuning.foodImportPerHead()) * roads
+                * stockFactor;
+        // On market day the cart comes too: more on offer.
+        boolean cart = day % tuning.importEvery() == 0 || stockFactor > 1;
         // They take turns to be the first to choose.
         List<LocalStore> turn = new ArrayList<>(stores);
         if (!turn.isEmpty()) Collections.rotate(turn, day % turn.size());
@@ -205,7 +225,7 @@ public final class Stores {
 
     private void buyFood(LocalStore s, List<Source> sources) {
         double use = dailyUse().getOrDefault(Village.FOOD, 0.0) * share(s);
-        double missing = use * tuning.foodDays()
+        double missing = use * tuning.foodDays() * stockFactor
                 - catalog.foods().stream().mapToDouble(f -> s.shop.stockOf(f.id()) * f.meals()).sum();
         // Bread first, then other food for what is still missing, and at last what comes from outside.
         // Producers sell to every store alike: none can take it all and leave the others with the dear food.
@@ -224,7 +244,7 @@ public final class Stores {
         for (var use : dailyUse().entrySet()) {
             String good = use.getKey();
             if (!s.shop.covers(catalog.good(good).sector())) continue;
-            int target = (int) Math.ceil(use.getValue() * share * (tuning.importEvery() + 1));
+            int target = (int) Math.ceil(use.getValue() * share * (tuning.importEvery() + 1) * stockFactor);
             int missing = target - s.shop.stockOf(good);
             missing -= buyHere(s, sources, good, missing);
             // A store opens with its shelves filled, without waiting for the next cart.
@@ -246,8 +266,8 @@ public final class Stores {
         }
         if (bought == 0) return 0;
         s.shop.takeFromTill(price * bought);
+        addCost(s, good, price, bought);
         s.shop.stock(good, bought);
-        s.costs.put(good, price);
         taken.forEach((x, n) -> {
             if (x.company != null) {
                 producers.recordMade(x.company, n);
@@ -266,9 +286,19 @@ public final class Stores {
         int n = (int) Math.min(units, s.shop.till() / price);
         if (n <= 0) return 0;
         s.shop.takeFromTill(price * n);
+        addCost(s, good, price, n);
         s.shop.stock(good, n);
-        s.costs.put(good, price);
         return n;
+    }
+
+    /**
+     * What a unit of the good has cost the keeper, on average over what they have in store: dear bread from outside
+     * on top of cheap bread from the village does not make it all dear (a market-day discount would never show).
+     */
+    private static void addCost(LocalStore s, String good, long price, int units) {
+        int have = s.shop.stockOf(good);
+        long before = s.costs.getOrDefault(good, price);
+        s.costs.put(good, Math.round((before * (double) have + price * (double) units) / (have + units)));
     }
 
     /** Fair price times what this keeper asks for, matching cheaper shops, and never at a loss. */
@@ -279,12 +309,55 @@ public final class Stores {
                 s.shop.removePrice(g.id());
                 continue;
             }
-            long price = Math.round(village.fairPrice(g.id()) * s.markup);
+            long price = Math.round(village.fairPrice(g.id()) * s.markup * (1 - discount));
             long rival = village.shops().stream().filter(x -> x != s.shop && x.covers(g.sector()))
                     .flatMap(x -> x.offer(g.id()).stream()).mapToLong(Long::longValue).min().orElse(Long.MAX_VALUE);
+            // A discount eats into what the keeper asks, never below their least margin.
             long floor = (long) Math.ceil(s.costs.getOrDefault(g.id(), 0L) * tuning.minMargin());
             s.shop.setPrice(g.id(), Math.max(1, Math.max(floor, Math.min(price, rival))));
         }
+    }
+
+    /**
+     * Sellers from outside come to the market with what the village uses and nobody here makes (DESIGN.md 6): at
+     * most {@code count}, each with a part of those goods, at the fair price. Not what a shop of the village already
+     * sells: they would take the bread out of its mouth (the simulator saw a general store go broke).
+     */
+    void vendorsCome(int count, RandomGenerator random) {
+        List<String> missing = dailyUse().entrySet().stream()
+                .filter(e -> !e.getKey().equals(Village.FOOD) && !madeHere(e.getKey()) && !onSale(e.getKey()))
+                .map(Map.Entry::getKey)
+                .sorted().toList();
+        int n = Math.min(count, missing.size());
+        for (int i = 0; i < n; i++) {
+            Shop shop = new Shop(new UUID(random.nextLong(), random.nextLong()), "", DefaultCatalog.MATERIALS);
+            shop.setSectors(Set.of(DefaultCatalog.MATERIALS, DefaultCatalog.TOOLS, DefaultCatalog.FOOD));
+            shop.setStaffed(true);
+            for (int j = i; j < missing.size(); j += n) {
+                String good = missing.get(j);
+                shop.stock(good, (int) Math.max(2, Math.ceil(dailyUse().get(good) * tuning.importEvery() * stockFactor)));
+                shop.setPrice(good, Math.max(1, village.fairPrice(good)));
+            }
+            vendors.add(shop);
+            village.addShop(shop);
+        }
+    }
+
+    /** Whether a shop of the village has it on sale this morning. */
+    private boolean onSale(String good) {
+        return village.shops().stream().anyMatch(x -> x.offer(good).isPresent());
+    }
+
+    /** Whether somebody in the village, or one of its companies, makes this good. */
+    private boolean madeHere(String good) {
+        return village.villagers().stream().anyMatch(v -> catalog.production(v.profession().id(), good) > 0)
+                || producers != null && producers.companies().stream().anyMatch(c -> c.type().output(good).isPresent());
+    }
+
+    /** The sellers from outside go home, with what they sold: that money leaves the village. */
+    void vendorsGo() {
+        for (Shop v : vendors) village.removeShop(v.id());
+        vendors.clear();
     }
 
     // ---------------------------------------------------------------- evening
@@ -311,8 +384,9 @@ public final class Stores {
                     s.unpaidWeeks++;
                 }
             }
-            // Enough for the next purchases and the rent stays in the till; the rest is the keeper's.
-            pay(s, s.shop.till() - workingCapital(s) - rent());
+            // Enough for the next purchases and the rent stays in the till; the rest is the keeper's. On market day
+            // they leave it all: they sold out and have to fill the shelves again (the simulator saw a store go broke).
+            if (stockFactor <= 1) pay(s, s.shop.till() - workingCapital(s) - rent());
             if (s.badDays >= tuning.badDaysToClose() || s.unpaidWeeks >= tuning.unpaidToClose()) broke.add(s);
         }
         return broke;

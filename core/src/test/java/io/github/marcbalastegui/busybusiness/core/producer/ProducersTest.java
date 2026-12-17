@@ -93,6 +93,20 @@ class ProducersTest {
         return notices.stream().filter(n -> n.kind() == kind).count();
     }
 
+    // ---- holidays
+
+    @Test
+    void onAHolidayNobodyDeliversAndNobodyOwesForIt() {
+        ProducerCompany farm = found("farm");
+        String good = farm.type().outputs().get(0).goodId();
+        sign(farm, good, suppliers.minDailyUnits(farm.id(), good));
+        producers.setHoliday(d -> d == 3);
+        suppliers.setHoliday(d -> d == 3);
+        List<SupplyNotice> notices = mornings(1, 5);
+        assertEquals(4, count(notices, SupplyNotice.Kind.DELIVERED));
+        assertEquals(0, count(notices, SupplyNotice.Kind.DELIVERY_MISSED) + count(notices, SupplyNotice.Kind.DELIVERY_SHORT));
+    }
+
     // ---- founding
 
     @Test

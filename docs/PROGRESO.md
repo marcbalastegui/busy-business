@@ -297,7 +297,7 @@ La vida del núcleo ya mueve a los aldeanos del juego (`world/Lives.java`). Cóm
 3. **Hecha la segunda parte (16 dic, noche, sin probar por Marc)**: nacen, envejecen, mueren, heredan y se van en el juego. Detalle arriba, "Hecho el 16 dic (noche, Shell...)".
 4. **Siguiente: paso 3, el jugador como vecino.** Concretado con Marc el 17 dic (`DESIGN.md` 6, "El jugador como vecino"): fama por aldea, carta de vecindad del alcalde (o del gestor), encargos de traer género y llevar pedidos dentro de la aldea, rumores dentro de la aldea, fama a la vista con la lupa, terreno ya comprado se queda. Las cifras son propuestas de Claude. **Hecho en el núcleo y en el juego el 17 dic** (arriba), sin probar por Marc.
 
-5. **Paso 4, el ayuntamiento propio, a medio concretar con Marc (17 dic)**: decididos edificio, calendario, día de mercado y fogata (`DESIGN.md` 6, "El ayuntamiento propio"). **Faltan por decidir** cementerio, crónica, festivos, quién da la carta de vecindad, qué día es el de mercado y cuánto descuento. Preguntárselo a Marc antes de programar nada. Marc pidió el 17 dic no tocar más código en esta sesión.
+5. **Paso 4, el ayuntamiento propio**: concretado con Marc el 17 dic y **hecho en el núcleo y el simulador** (`core/town`: `Calendar`, `Chronicle`, `Grave`, `TownTuning`; mercado, fogata, cementerio, crónica y festivos en `VillageLife`, `Stores`, `Village`, `Standing`, `Producers` y `Suppliers`). Detalle y propuestas de Claude en `DESIGN.md` 6, "Hecho en el núcleo". 13 pruebas nuevas (227 del núcleo) y las 32 de juego en verde. En el simulador, con mercado y festivos la aldea está igual o mejor (más servido, más bolsa, menos quiebras en las grandes). **Siguiente: el paso 4 en el juego** (edificio del ayuntamiento en la plaza, calendario, crónica como libro del alcalde, cementerio, fogata, vendedores en las paradas libres, carta de vecindad del alcalde).
 
 **Las productoras están enteras en código.** Toca que Marc pruebe los pasos 2, 3 y 4 en el juego.
 
@@ -328,6 +328,8 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-17**: paso 4 en el núcleo y el simulador: calendario, día de mercado por aldea (descuento, visitantes, vendedores de fuera), festivos, fogata, cementerio y crónica. 227 pruebas del núcleo y 32 de juego en verde. Daemon (Claude Code).
+- **2026-12-17**: paso 4 concretado del todo con Marc (cementerio, crónica, festivos, carta de vecindad del alcalde, día de mercado por aldea con 15 %). Sin código. Daemon (Claude Code).
 - **2026-12-17**: paso 4 (ayuntamiento propio) a medio concretar con Marc en `DESIGN.md` 6. Sin código. Shell (Claude Code, portátil).
 - **2026-12-17**: paso 3 en el juego: encargos hablando agachado con los tenderos, paquete, carta de vecindad del gestor, terreno solo para vecinos, fama en la lupa, la tienda y las compras mueven la fama. Shell (Claude Code, portátil).
 - **2026-12-17**: paso 3 en el núcleo: opinión de cada aldeano del jugador, fama, carta de vecindad, encargos de los tenderos y rumores, con tabla en el simulador. 11 pruebas nuevas (211). Shell (Claude Code, portátil).

@@ -1,12 +1,19 @@
 package io.github.marcbalastegui.busybusiness.core.save;
 
+import io.github.marcbalastegui.busybusiness.core.town.Chronicle;
+import io.github.marcbalastegui.busybusiness.core.town.Grave;
+
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** The people of a village and the stores they run, to save and load (DESIGN.md 6). */
+/**
+ * The people of a village and the stores they run, to save and load (DESIGN.md 6). Market day, graves and chronicle
+ * came with the town hall: a world from before has them null, and the village starts them afresh.
+ */
 public record LifeState(String culture, boolean started, int lastMorning, int emptyFields, List<PersonState> people, List<StoreState> stores,
-                        Map<String, Double> underWay, Map<Integer, Integer> gaps, StandingState standing) {
+                        Map<String, Double> underWay, Map<Integer, Integer> gaps, StandingState standing,
+                        Integer marketWeekday, boolean hardTimes, List<Grave> graves, List<Chronicle.Entry> chronicle) {
 
     /** Parents and partner are null when there are none. */
     public record PersonState(UUID id, String given, String surname, UUID parentA, UUID parentB, UUID partner,

@@ -49,6 +49,12 @@ public final class Village {
     /** How well each villager works today, 0..1 of their trade's income: hunger and bad nights lower it. */
     private java.util.function.ToDoubleFunction<Villager> workFactor = v -> 1;
     private boolean fieldsFeed = true;
+    /** Today, larders are filled this many times as much (market day, DESIGN.md 6). Back to 1 after the day. */
+    private double stockUp = 1;
+    /** People from nearby villages who come to shop today, and what each brings (market day). */
+    private int visitors;
+    private long visitorPurse;
+    private long visitorsSpent;
     /**
      * Shops each villager already went to today at their counter, with the player there (DESIGN.md 4.3): the day's
      * shopping does not take them there again. Not saved: after a restart, at worst a villager goes twice in a day.
@@ -133,6 +139,20 @@ public final class Village {
 
     /** Whether those who make food still get their own from the fields: not in a drought. */
     public void setFieldsFeed(boolean fieldsFeed) { this.fieldsFeed = fieldsFeed; }
+
+    /**
+     * Market day (DESIGN.md 6): for the next day only, the neighbours fill their larders {@code stockUp} times as much,
+     * and {@code count} people from nearby villages come with {@code purse} each to spend. Their money comes from
+     * outside: it is the village's gain.
+     */
+    public void setMarketDay(double stockUp, int count, long purse) {
+        this.stockUp = Math.max(1, stockUp);
+        this.visitors = Math.max(0, count);
+        this.visitorPurse = Math.max(0, purse);
+    }
+
+    /** Everything visitors from other villages have spent here, in cents. */
+    public long visitorsSpent() { return visitorsSpent; }
 
     /** Meals a day this villager gives to children. */
     public void setChildrenMeals(UUID villagerId, double mealsPerDay) {
@@ -391,6 +411,9 @@ public final class Village {
         List<Villager> order = new ArrayList<>(villagers);
         Collections.shuffle(order, new java.util.Random(random.nextLong()));
         for (Villager v : order) goShopping(v, wanted, bought, unserved, random, null);
+        for (int i = 0; i < visitors; i++) visit(bought, random);
+        stockUp = 1;
+        visitors = 0;
 
         int hungry = 0;
         for (Villager v : villagers) {
@@ -438,7 +461,8 @@ public final class Village {
         for (Need need : needs) {
             String good = need.goodId();
             double have = v.atHome(good);
-            double missing = need.targetStock() - have;
+            // On market day they fill the larder for the week; tools and materials are bought when they are needed.
+            double missing = need.targetStock() * (only == null && good.equals(FOOD) ? stockUp : 1) - have;
             if (only != null && (selfSupplies(v, good) || !only.covers(catalog.good(good).sector()))) continue;
             if (selfSupplies(v, good)) {
                 // Producers cover their own needs first (the farmer eats their own bread): no shop involved.
@@ -503,6 +527,32 @@ public final class Village {
             bought.merge(good, sold, Integer::sum);
             if (sold < want) unserved.merge(good, (double) (want - sold), Double::sum);
             judgeDeal(v, shop, good, price, fair);
+        }
+    }
+
+    /**
+     * Somebody from a nearby village on market day: a few things that catch their eye, at a fair enough price, from
+     * whichever shop has them cheapest. They hold no opinion of the shops: they do not live here.
+     */
+    private void visit(Map<String, Integer> bought, RandomGenerator random) {
+        long purse = visitorPurse;
+        // Not food: they eat at home, and the bread is for the people who live here.
+        List<String> goods = new ArrayList<>(catalog.goods().stream().filter(g -> catalog.foods().stream()
+                        .noneMatch(f -> f.id().equals(g.id()))).map(g -> g.id())
+                .filter(g -> shops.stream().anyMatch(s -> offerOf(s, g).isPresent())).toList());
+        Collections.shuffle(goods, new java.util.Random(random.nextLong()));
+        for (String good : goods.subList(0, Math.min(3, goods.size()))) {
+            long most = Math.round(fairPrice(good) * tuning.normalTolerance());
+            Optional<Shop> shop = shops.stream().filter(s -> offerOf(s, good).filter(p -> p <= most).isPresent())
+                    .min(Comparator.comparingLong(s -> offerOf(s, good).orElseThrow()));
+            if (shop.isEmpty()) continue;
+            long price = shop.get().offer(good).orElseThrow();
+            int units = (int) Math.min(1 + random.nextInt(3), purse / price);
+            int sold = units <= 0 ? 0 : shop.get().sell(good, units);
+            if (sold == 0) continue;
+            purse -= sold * price;
+            visitorsSpent += sold * price;
+            bought.merge(good, sold, Integer::sum);
         }
     }
 

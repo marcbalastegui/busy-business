@@ -1,0 +1,55 @@
+package io.github.marcbalastegui.busybusiness.core.town;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * The village chronicle (DESIGN.md 6, Marc 17 Dec): a book the mayor gives, written up to date each time it is
+ * opened. It keeps the names as they were, since people may be gone when somebody reads it.
+ */
+public final class Chronicle {
+    public enum Kind {
+        /** The chronicle starts: the first day the village lived with the mod. */
+        FOUNDED,
+        /** A season starts; {@code extra} is the season and the year, "SPRING:2". */
+        SEASON,
+        BORN, GREW_UP, COUPLE, CAME_TO_LIVE, LEFT, DIED, DIED_OF_OLD_AGE,
+        STORE_OPENED, STORE_BROKE, STORE_INHERITED, STORE_FOR_SALE, STORE_SOLD, STORE_GONE,
+        HARD_TIMES, HARD_TIMES_OVER,
+        /** A player: {@code who} is them and {@code name} is empty, for the Minecraft layer to fill in. */
+        PLAYER_NEIGHBOUR, PLAYER_HONOURED, PLAYER_OPENED_SHOP
+    }
+
+    /**
+     * @param other  the name of the other person (partner, parent, who they inherit from), or ""
+     * @param extra  anything else the line needs, or ""
+     */
+    public record Entry(int day, Kind kind, UUID who, String name, String other, String extra) {}
+
+    private final List<Entry> entries = new ArrayList<>();
+    private final int size;
+
+    public Chronicle(int size) { this.size = Math.max(2, size); }
+
+    public List<Entry> entries() { return Collections.unmodifiableList(entries); }
+
+    /** What was written on this day. */
+    public List<Entry> of(int day) { return entries.stream().filter(e -> e.day() == day).toList(); }
+
+    public void write(int day, Kind kind, UUID who, String name, String other, String extra) {
+        entries.add(new Entry(day, kind, who, name == null ? "" : name, other == null ? "" : other,
+                extra == null ? "" : extra));
+        // The first line, how it began, always stays.
+        while (entries.size() > size) entries.remove(1);
+    }
+
+    /** A player did something worth writing down. */
+    public void player(int day, Kind kind, UUID player) { write(day, kind, player, "", "", ""); }
+
+    public void restore(List<Entry> saved) {
+        entries.clear();
+        if (saved != null) entries.addAll(saved);
+    }
+}

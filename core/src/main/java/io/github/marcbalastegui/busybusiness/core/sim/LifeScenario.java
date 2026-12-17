@@ -6,6 +6,8 @@ import io.github.marcbalastegui.busybusiness.core.life.LifeEvent;
 import io.github.marcbalastegui.busybusiness.core.life.LifeTuning;
 import io.github.marcbalastegui.busybusiness.core.life.Names;
 import io.github.marcbalastegui.busybusiness.core.life.VillageLife;
+import io.github.marcbalastegui.busybusiness.core.town.Chronicle;
+import io.github.marcbalastegui.busybusiness.core.town.TownTuning;
 import io.github.marcbalastegui.busybusiness.core.village.Village;
 
 import java.util.EnumMap;
@@ -19,9 +21,13 @@ public final class LifeScenario {
      * @param hungry    average of villagers without food a day
      * @param hungryEnd the same over the last 30 days
      * @param served    share of what villagers wanted that somebody sold them
+     * @param visitors  what people from other villages spent on market days, in cents
+     * @param graves    graves in the cemetery
+     * @param chronicle lines in the chronicle, and how many of them are hard times
      */
     public record Result(String name, int adults, int lowest, long children, double hungry, double hungryEnd,
-                         double served, double purse, int stores, Map<LifeEvent.Kind, Integer> events) {
+                         double served, double purse, int stores, Map<LifeEvent.Kind, Integer> events,
+                         long visitors, int graves, int chronicle, int hardTimes) {
         public int count(LifeEvent.Kind kind) { return events.getOrDefault(kind, 0); }
     }
 
@@ -34,6 +40,7 @@ public final class LifeScenario {
     private boolean roadsCut;
     private boolean playerNear;
     private long seed = 42;
+    private TownTuning town = TownTuning.defaults();
 
     public LifeScenario(String name, Map<String, Integer> trades) {
         this.name = name;
@@ -47,6 +54,13 @@ public final class LifeScenario {
     public LifeScenario roadsCut() { this.roadsCut = true; return this; }
     public LifeScenario playerNear() { this.playerNear = true; return this; }
     public LifeScenario seed(long seed) { this.seed = seed; return this; }
+    /** Without market days or holidays: the village as it was before its own town hall. */
+    public LifeScenario withoutTownHall() {
+        TownTuning d = TownTuning.defaults();
+        this.town = new TownTuning(0, 1, 1, 0, 0, 0, d.campfire(), d.campfireCap(), 0, d.hardTimes(), d.hardTimesOver(),
+                d.chronicleSize());
+        return this;
+    }
 
     /** A village of this many adults: a farmer for every six, and the other trades in turn. */
     public static Map<String, Integer> villageOf(int adults) {
@@ -72,6 +86,8 @@ public final class LifeScenario {
         Village village = Scenario.buildVillage(catalog, tuning, random, trades);
         VillageLife life = new VillageLife(village, catalog, lifeTuning, Names.PLAINS, null, (id, good) -> 0);
         life.setBeds(village.villagers().size() + spareBeds);
+        life.setTownTuning(town);
+        life.setMarketSeed(seed);
         Map<LifeEvent.Kind, Integer> events = new EnumMap<>(LifeEvent.Kind.class);
         double hungry = 0, hungryEnd = 0, wanted = 0, unserved = 0;
         int lowest = village.villagers().size();
@@ -94,6 +110,7 @@ public final class LifeScenario {
         return new Result(name, village.villagers().size(), lowest, life.children(), hungry / days,
                 hungryEnd / Math.min(30, days), wanted == 0 ? 1 : 1 - unserved / wanted,
                 village.villagers().stream().mapToLong(v -> v.purse()).average().orElse(0), life.stores().all().size(),
-                events);
+                events, village.visitorsSpent(), life.graves().size(), life.chronicle().entries().size(),
+                (int) life.chronicle().entries().stream().filter(e -> e.kind() == Chronicle.Kind.HARD_TIMES).count());
     }
 }

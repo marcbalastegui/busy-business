@@ -501,7 +501,7 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 - **Rumores**: lo ve quien está a menos de 16 bloques. Cada noche, cada aldeano que sabe algo se lo cuenta a 2 vecinos (familia primero), y al que lo oye le cambia la opinión **una cuarta parte** que al testigo. **De oídas, la opinión no pasa de 25 (ni de -25)**: más arriba hay que tratar con el jugador. Un rumor se apaga a los 7 días. Un encargo cumplido o fallado lo cuenta el tendero (y quien recibe el pedido), como un testigo.
 - **Los encargos se deciden al preguntar al tendero**, con el azar fijo de esa tienda y ese día: así no cambian el resto de la vida de la aldea.
 
-### El ayuntamiento propio (paso 4, empezado a concretar con Marc el 17 dic)
+### El ayuntamiento propio (paso 4, concretado con Marc el 17 dic)
 **Decidido por Marc (17 dic):**
 - **Edificio aparte, en la plaza**: junto a la campana, con la mesa del alcalde, el calendario y la crónica. La casa de las oficinas se queda con gestoría y banco. En las aldeas ya hechas se levanta solo al cargarlas, como el mercado.
 - **Calendario**: semanas de 7 días y **año de 4 estaciones de 28 días** (112 días, unas 37 horas de juego). Las estaciones tienen nombre y salen en el calendario; sus efectos (cosechas, fiesta grande) llegan con la cultura (paso 8). Las elecciones (cada 28 días, paso 6) caen una por estación.
@@ -512,18 +512,32 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
   - **La lupa exclusiva** se vende en el quiosco solo ese día (ya decidido el 15 dic). Los tramposos que caza siguen esperando al paso 5.
 - **Fogata cada noche** en la plaza: al anochecer los vecinos se juntan un rato alrededor de una hoguera junto a la campana. **Ir sube la fama** (los que te ven te cogen algo de aprecio) y allí se oyen los rumores del día.
 
-**Sin decidir todavía (preguntar a Marc antes de programar):**
-- **Cementerio**: dónde (parcela generada junto a la aldea o tumbas sueltas), qué pone en la lápida y si el muerto del paso 2 va a su tumba.
-- **Crónica**: cómo se lee (un libro que da el alcalde o una pantalla en el ayuntamiento) y qué apunta (fundación, crisis, alcaldes, muertes, nacimientos, lo que hace el jugador).
-- **Festivos**: cuántos, qué cambia (trabajar menos, productoras que no sirven) y si son por aldea.
-- **La carta de vecindad**: ahora la da el gestor; con ayuntamiento propio, ¿pasa a darla el alcalde?
-- Qué día de la semana es el de mercado (fijo para todas o distinto en cada aldea) y cuánto son los descuentos.
+**Decidido por Marc (17 dic, segunda ronda; eran propuestas de Claude y Marc las aprueba tal cual):**
+- **Cementerio**: una parcela pequeña junto a la aldea, generada con ella. Cada muerto del paso 2 tiene su lápida con nombre, fechas y oficio.
+- **Crónica**: un libro que da el alcalde y que se pone al día al abrirlo (como el libro de caja). Apunta la fundación, las estaciones, nacimientos y muertes, crisis de hambre y lo que hace el jugador (hacerse vecino, abrir tienda).
+- **Festivos**: uno por estación (cuatro al año), iguales en todas las aldeas por ahora. Ese día los vecinos no trabajan y las productoras no sirven. Festivos propios de cada aldea, con la cultura (paso 8).
+- **La carta de vecindad la da el alcalde.** Donde aún no haya ayuntamiento propio, la sigue dando el gestor.
+- **Día de mercado distinto en cada aldea**, sacado de la semilla (prepara que vendedores y clientes vayan de un mercado a otro, paso 7). **Descuento del 15 %** (cifra provisional).
+
+**Hecho en el núcleo (17 dic, Daemon).** Las propuestas de Claude de este bloque las **aprobó Marc el 17 dic** tal cual:
+- **Calendario** (`core/town/Calendar`): el día 0 del mundo es el primero de la primera primavera, así que todas las aldeas de un mundo van a la misma fecha. el festivo es el día 14 de cada estación.
+- **Día de mercado**: cada aldea saca su día de la semana de un número propio (en el juego, la semilla del mundo y la posición de la campana). Ese día:
+  - los tenderos bajan un 15 % lo que piden, pero **nunca por debajo de su margen mínimo** (sin ese tope, la tienda general de una aldea de 12 quebraba), y quieren 1,5 veces su género de siempre;
+  - los vecinos llenan la despensa de **comida** 1,5 veces más (si también hacían acopio de herramientas y materiales, la tienda general se quedaba días sin vender);
+  - viene **1 visitante por cada 4 adultos** con 3 esmeraldas cada uno. Compran de todo menos comida (el pan es para los de la aldea) y su dinero entra de fuera;
+  - los **vendedores de fuera** (2 como mucho, y no más que paradas libres) traen solo lo que la aldea usa y **ni hace ni vende ya nadie del pueblo** (si competían con la tienda general, la hundían). Se van de noche con lo que ganaron.
+- **Festivos**: paran los oficios y las productoras, y los contratos no entregan ese día sin indemnización. ese día se cobra igual y la comida sigue saliendo de campos y animales (sin eso, el simulador veía hambre y tiendas quebrando).
+- **Fogata**: cada adulto que está piensa 1 punto mejor del jugador, una vez por noche y **hasta 30**. Con la mitad del pueblo cada noche y nada más, la carta de vecino llega hacia el día 59; la de honor nunca, hace falta hacer cosas. Allí se cuentan las líneas de la crónica de ese día y del anterior.
+- **Cementerio**: una lápida por muerto (hambre o vejez) con nombre, día de nacimiento, día de muerte y oficio. Quien ya era adulto al llegar el jugador puede haber nacido "antes del año 1".
+- **Crónica**: fundación (el primer día que la aldea vive con el mod), cada estación, nacimientos, mayorías de edad, parejas, llegadas, idas, muertes, tiendas (abre, quiebra, hereda, se vende, desaparece), **épocas de hambre** (cuando un tercio pasa hambre, y cuando baja de un décimo) y el jugador (carta de vecino, de honor, abre tienda). Guarda 400 líneas; la primera no se borra nunca. Mundos de antes: la crónica empieza el día que se cargan.
+- **Arreglo de paso**: el coste de cada género de una tienda de vecino es ahora la media de lo que tiene en el almacén, no lo último que pagó (si no, el pan de fuera, más caro, impedía cualquier descuento).
+- Cifras en `TownTuning`. En el simulador, tabla "El ayuntamiento propio" (las mismas aldeas sin y con mercado y festivos) y tabla "La fogata".
 
 ### Orden de trabajo (aprobado por Marc el 16 dic)
 1. **La aldea vive sola** (núcleo y simulador; hecho): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.
 2. **Eso mismo en el juego**: nombres, tiendas que se ven e intercambios con dinero de verdad.
 3. **El jugador como vecino**: opinión y fama, encargos para un tendero, rumores, y lo que abre cada nivel. Concretado con Marc el 17 dic (arriba).
-4. **Ayuntamiento propio**: edificio, calendario, día de mercado, fogata, cementerio y crónica. Desbloquea la lupa exclusiva. A medio concretar con Marc el 17 dic (arriba).
+4. **Ayuntamiento propio**: edificio, calendario, día de mercado, fogata, cementerio y crónica. Desbloquea la lupa exclusiva. Concretado con Marc el 17 dic (arriba).
 5. **Delitos**: llaves, golems, multa y calabozo. Aquí entran los ladrones.
 6. **Elecciones y leyes**.
 7. **Entre aldeas**: migraciones, excursionistas, comercio y fincas.

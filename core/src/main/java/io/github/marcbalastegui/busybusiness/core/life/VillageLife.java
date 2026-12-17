@@ -4,6 +4,10 @@ import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
 import io.github.marcbalastegui.busybusiness.core.producer.Producers;
 import io.github.marcbalastegui.busybusiness.core.save.LifeState;
 import io.github.marcbalastegui.busybusiness.core.shop.Shop;
+import io.github.marcbalastegui.busybusiness.core.town.Calendar;
+import io.github.marcbalastegui.busybusiness.core.town.Chronicle;
+import io.github.marcbalastegui.busybusiness.core.town.Grave;
+import io.github.marcbalastegui.busybusiness.core.town.TownTuning;
 import io.github.marcbalastegui.busybusiness.core.village.Village;
 import io.github.marcbalastegui.busybusiness.core.village.VillageDayReport;
 import io.github.marcbalastegui.busybusiness.core.village.Villager;
@@ -34,6 +38,7 @@ public final class VillageLife {
     private final Village village;
     private final LifeTuning tuning;
     private final String culture;
+    private final Catalog catalog;
     private final Stores stores;
     private final Standing standing;
     private final Map<UUID, Person> people = new LinkedHashMap<>();
@@ -52,14 +57,60 @@ public final class VillageLife {
     /** Who keeps the village's offices running: they do not age, leave or die of hunger (yet). */
     private Predicate<UUID> steady = id -> false;
 
+    // The village's own town hall (DESIGN.md 6, "El ayuntamiento propio").
+    private TownTuning town = TownTuning.defaults();
+    private final Chronicle chronicle;
+    private final List<Grave> graves = new ArrayList<>();
+    /** 0..6, or -1 until it is known: then the culture decides, so that it is never left without one. */
+    private int marketWeekday = -1;
+    private int freeStalls = Integer.MAX_VALUE;
+    /** The day being lived: the one of the last morning. */
+    private int today;
+    private boolean hardTimes;
+
     public VillageLife(Village village, Catalog catalog, LifeTuning tuning, String culture, Producers producers,
                        ToDoubleBiFunction<UUID, String> promised) {
         this.village = village;
         this.tuning = tuning;
         this.culture = culture;
+        this.catalog = catalog;
         this.stores = new Stores(village, catalog, tuning, producers, promised);
-        this.standing = new Standing(StandingTuning.defaults(), people, village, catalog, stores);
+        this.chronicle = new Chronicle(town.chronicleSize());
+        this.standing = new Standing(StandingTuning.defaults(), people, village, catalog, stores, chronicle);
         village.setWorkFactor(this::workOf);
+        if (producers != null) producers.setHoliday(this::isHoliday);
+    }
+
+    // ---------------------------------------------------------------- the town hall
+
+    public void setTownTuning(TownTuning town) { this.town = town; }
+    public TownTuning townTuning() { return town; }
+    public Chronicle chronicle() { return chronicle; }
+    /** The cemetery, in the order they were buried. */
+    public List<Grave> graves() { return Collections.unmodifiableList(graves); }
+
+    /** The weekday of this village's market, from a number of its own (DESIGN.md 6: each village has its own). */
+    public void setMarketSeed(long seed) { marketWeekday = Calendar.marketWeekday(seed); }
+    public int marketWeekday() { return marketWeekday >= 0 ? marketWeekday : Calendar.marketWeekday(culture.hashCode()); }
+    public boolean isMarketDay(int day) { return Calendar.weekday(day) == marketWeekday(); }
+    public boolean isHoliday(int day) { return Calendar.isHoliday(day, town); }
+
+    /** Stalls of the market nobody uses: sellers from outside come to as many as there are, up to the tuning. */
+    public void setFreeStalls(int stalls) { this.freeStalls = Math.max(0, stalls); }
+
+    /**
+     * The player by the campfire at night (DESIGN.md 6): who is there thinks a little better of them, once a night.
+     *
+     * @param present the villagers around the fire, as the Minecraft layer sees them
+     * @return whether it counted
+     */
+    public boolean campfire(int night, UUID player, Iterable<UUID> present) {
+        return standing.campfire(night, player, present, town.campfire(), town.campfireCap());
+    }
+
+    /** What is told by the fire: what the chronicle wrote today and yesterday. */
+    public List<Chronicle.Entry> news(int day) {
+        return chronicle.entries().stream().filter(e -> e.day() >= day - 1 && e.day() <= day).toList();
     }
 
     public Stores stores() { return stores; }
@@ -106,6 +157,16 @@ public final class VillageLife {
         return hasBed(v.id()) ? work : work * tuning.tiredWork();
     }
 
+    /**
+     * How much this villager makes today for the stores, 0..1. On a holiday nobody works (DESIGN.md 6), but fields
+     * and animals do not rest: food still comes. The day is paid as any other (a proposal of Claude's: without it, the
+     * simulator saw hunger and stores going broke).
+     */
+    private double makesToday(Villager v) {
+        if (isHoliday(today) && catalog.foods().stream().noneMatch(f -> catalog.makes(v.profession().id(), f.id()))) return 0;
+        return workOf(v);
+    }
+
     /** Beds go to whoever has been in the village longest. */
     public boolean hasBed(UUID id) {
         return people.size() <= beds || !people.containsKey(id)
@@ -119,8 +180,10 @@ public final class VillageLife {
         events.clear();
         if (day <= lastMorning) return List.of();
         lastMorning = day;
+        today = day;
         meetEverybody(day, random);
         if (!started) {
+            chronicle.write(day, Chronicle.Kind.FOUNDED, null, "", "", "");
             started = true;
             firstCouples(random);
             stores.openFirst(day, canKeep, random);
@@ -132,7 +195,17 @@ public final class VillageLife {
             s.shop.setStaffed(!ill);
             s.shop.setPlayerPresence(ill ? tuning.sickWork() : 1);
         }
-        stores.morning(day, harvest, this::workOf);
+        if (Calendar.seasonStarts(day)) {
+            chronicle.write(day, Chronicle.Kind.SEASON, null, "", "", Calendar.season(day).name() + ":" + Calendar.year(day));
+        }
+        boolean market = isMarketDay(day);
+        stores.morning(day, harvest, this::makesToday, market ? town.marketStock() : 1, market ? town.marketDiscount() : 0);
+        if (market) {
+            stores.vendorsCome(Math.min(town.vendors(), freeStalls), random);
+            int adults = village.villagers().size();
+            village.setMarketDay(town.stockUp(), Math.max(1, (int) Math.round(adults * town.visitorsPerAdult())),
+                    town.visitorPurse());
+        }
         return List.copyOf(events);
     }
 
@@ -143,6 +216,7 @@ public final class VillageLife {
      */
     public List<LifeEvent> evening(int day, VillageDayReport report, boolean playerNear, RandomGenerator random) {
         events.clear();
+        stores.vendorsGo();
         meetEverybody(day, random); // who turned up, or was missed, since the morning
         for (LocalStore s : stores.evening(day, report)) {
             note(day, LifeEvent.Kind.STORE_BROKE, people.get(s.keeper), null, s.id());
@@ -157,11 +231,37 @@ public final class VillageLife {
                 .ifPresent(s -> note(day, LifeEvent.Kind.STORE_OPENED, people.get(s.keeper), null, s.id()));
         if (peopleChange) families(day, random);
         standing.night(day, random);
+        hardTimes(day, report);
         return List.copyOf(events);
     }
 
     private void note(int day, LifeEvent.Kind kind, Person who, UUID other, UUID store) {
         events.add(new LifeEvent(day, kind, who == null ? null : who.id(), who == null ? "" : who.name(), other, store));
+        Chronicle.Kind line = switch (kind) {
+            case FELL_ILL, TOOK_TO_THE_FIELDS -> null; // too everyday for the chronicle
+            default -> Chronicle.Kind.valueOf(kind.name());
+        };
+        String otherName = other == null || !people.containsKey(other) ? "" : people.get(other).name();
+        if (line != null) chronicle.write(day, line, who == null ? null : who.id(), who == null ? "" : who.name(), otherName, "");
+        if (who != null && (kind == LifeEvent.Kind.DIED || kind == LifeEvent.Kind.DIED_OF_OLD_AGE)) {
+            String trade = village.villager(who.id()).map(v -> v.profession().id()).orElse(Village.JOBLESS);
+            graves.add(new Grave(who.id(), who.name(), day - who.age - tuning.childDays(), day, trade,
+                    kind == LifeEvent.Kind.DIED_OF_OLD_AGE));
+        }
+    }
+
+    /** When many go hungry the chronicle notes hard times, and when it is over, that too. */
+    private void hardTimes(int day, VillageDayReport report) {
+        int adults = village.villagers().size();
+        if (adults == 0) return;
+        double share = report.hungry() / (double) adults;
+        if (!hardTimes && share >= town.hardTimes()) {
+            hardTimes = true;
+            chronicle.write(day, Chronicle.Kind.HARD_TIMES, null, "", "", "");
+        } else if (hardTimes && share < town.hardTimesOver()) {
+            hardTimes = false;
+            chronicle.write(day, Chronicle.Kind.HARD_TIMES_OVER, null, "", "", "");
+        }
     }
 
     /** Villagers who turned up get a name; those who are no longer there are let go of. */
@@ -416,7 +516,8 @@ public final class VillageLife {
                         p.parentB, p.partner, p.childDays, p.age, p.lifespan, p.hunger, p.calmDays, p.ill)).toList(),
                 stores.all().stream().map(s -> new LifeState.StoreState(s.shop.snapshot(), s.openedDay, s.keeper,
                         s.markup, s.badDays, s.unpaidWeeks, s.auctionEnds, Map.copyOf(s.costs))).toList(),
-                Map.copyOf(stores.underWay), Map.copyOf(stores.gaps), standing.snapshot());
+                Map.copyOf(stores.underWay), Map.copyOf(stores.gaps), standing.snapshot(),
+                marketWeekday, hardTimes, List.copyOf(graves), List.copyOf(chronicle.entries()));
     }
 
     /** Puts back what was saved, on a village just restored (its villagers remember who they work for). */
@@ -445,6 +546,12 @@ public final class VillageLife {
         stores.underWay.putAll(s.underWay());
         stores.gaps.putAll(s.gaps());
         standing.restore(s.standing());
+        if (s.marketWeekday() != null && s.marketWeekday() >= 0) marketWeekday = s.marketWeekday();
+        hardTimes = s.hardTimes();
+        if (s.graves() != null) graves.addAll(s.graves());
+        chronicle.restore(s.chronicle());
+        // A world from before the chronicle: it starts today, as if founded now.
+        if (started && chronicle.entries().isEmpty()) chronicle.write(lastMorning, Chronicle.Kind.FOUNDED, null, "", "", "");
         feedChildren();
     }
 }

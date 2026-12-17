@@ -4,6 +4,7 @@ import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
 import io.github.marcbalastegui.busybusiness.core.econ.Good;
 import io.github.marcbalastegui.busybusiness.core.econ.Money;
 import io.github.marcbalastegui.busybusiness.core.save.StandingState;
+import io.github.marcbalastegui.busybusiness.core.town.Chronicle;
 import io.github.marcbalastegui.busybusiness.core.village.Village;
 
 import java.util.ArrayList;
@@ -110,8 +111,13 @@ public final class Standing {
     private final List<Rumour> rumours = new ArrayList<>();
     private final List<Errand> errands = new ArrayList<>();
     private final List<Note> notes = new ArrayList<>();
+    private final Chronicle chronicle;
+    /** The last night each player sat by the fire: once a night counts. Not saved (at worst, twice after a restart). */
+    private final Map<UUID, Integer> campfire = new HashMap<>();
 
-    Standing(StandingTuning tuning, Map<UUID, Person> people, Village village, Catalog catalog, Stores stores) {
+    Standing(StandingTuning tuning, Map<UUID, Person> people, Village village, Catalog catalog, Stores stores,
+             Chronicle chronicle) {
+        this.chronicle = chronicle;
         this.tuning = tuning;
         this.people = people;
         this.village = village;
@@ -166,8 +172,11 @@ public final class Standing {
     }
 
     /** What somebody heard moves their opinion, but only up to {@link StandingTuning#hearsayCap}. */
-    private void hear(UUID player, UUID person, double change) {
-        double now = opinion(player, person), cap = tuning.hearsayCap();
+    private void hear(UUID player, UUID person, double change) { upTo(player, person, change, tuning.hearsayCap()); }
+
+    /** Moves an opinion, but not beyond {@code cap} either way (nor back, if it is beyond already). */
+    private void upTo(UUID player, UUID person, double change, double cap) {
+        double now = opinion(player, person);
         double next = change > 0 ? Math.min(now + change, Math.max(now, cap)) : Math.max(now + change, Math.min(now, -cap));
         touch(player, person, next - now);
     }
@@ -182,6 +191,21 @@ public final class Standing {
             if (o == null) continue;
             touch(player, v.id(), o * tuning.shopShare()); // with what is forgotten each night, it settles at o
         }
+    }
+
+    /**
+     * The player sits by the campfire at night (DESIGN.md 6): each grown-up there thinks a little better of them, up
+     * to {@code cap}. Once a night.
+     *
+     * @return whether it counted (not if they had already been tonight)
+     */
+    boolean campfire(int night, UUID player, Iterable<UUID> present, double each, double cap) {
+        if (campfire.getOrDefault(player, Integer.MIN_VALUE) >= night) return false;
+        campfire.put(player, night);
+        for (UUID p : present) {
+            if (people.containsKey(p) && !people.get(p).isChild()) upTo(player, p, each, cap);
+        }
+        return true;
     }
 
     /** The player bought from a keeper of the village. */
@@ -216,6 +240,8 @@ public final class Standing {
         Level next = Level.values()[level(player).ordinal() + 1];
         letters.put(player, next);
         notes.add(new Note(day, Note.Kind.LETTER_GIVEN, player, null, null));
+        chronicle.player(day, next == Level.HONOURED ? Chronicle.Kind.PLAYER_HONOURED : Chronicle.Kind.PLAYER_NEIGHBOUR,
+                player);
         return Optional.of(next);
     }
 

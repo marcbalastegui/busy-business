@@ -41,6 +41,7 @@ public final class Producers {
     private ToDoubleBiFunction<UUID, String> promised = (company, good) -> 0;
     private ToLongFunction<String> price;
     private int today;
+    private java.util.function.IntPredicate holiday = d -> false;
     private double inputUsedToday;
     private long worksSales;
 
@@ -140,6 +141,9 @@ public final class Producers {
                 .limit(tuning.maxWorkers()).toList();
     }
 
+    /** Which days are holidays: nobody works and the companies make nothing (DESIGN.md 6, Marc 17 Dec). */
+    public void setHoliday(java.util.function.IntPredicate holiday) { this.holiday = holiday; }
+
     public boolean inBreakdown(ProducerCompany c) {
         return c.breakdownStart >= 0 && today >= c.breakdownStart
                 && today < c.breakdownStart + tuning.breakdownDays();
@@ -152,7 +156,7 @@ public final class Producers {
     public double outputToday(ProducerCompany c, String goodId) { return output(c, goodId, true); }
 
     private double output(ProducerCompany c, String goodId, boolean now) {
-        if (now && inBreakdown(c)) return 0;
+        if (now && (inBreakdown(c) || holiday.test(today))) return 0;
         double full = c.type().output(goodId).map(o -> o.unitsPerWorker() * workers(c).size()).orElse(0.0);
         ProducerType.Input input = c.type().input();
         if (input == null || full == 0) return full;

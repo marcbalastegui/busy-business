@@ -20,7 +20,7 @@ public final class LocalStore {
     int unpaidWeeks;
     /** Last day of the auction, or -1. */
     int auctionEnds = -1;
-    /** What a unit of each good cost the last time. */
+    /** What a unit of each good costs, on average over what is in store. */
     final Map<String, Long> costs = new HashMap<>();
 
     LocalStore(Shop shop, int openedDay, UUID keeper, double markup) {

@@ -167,7 +167,13 @@ class StandingTest {
     @Test
     void errandsArePaidInWholeEmeralds() {
         village(12);
+        // Goods brought are paid in whole emeralds (a parcel, with a tip).
         Standing.Errand e = standing.offerOf(day, aStore().id()).orElseThrow();
+        for (int i = 0; i < 30 && e.kind() != Standing.ErrandKind.BRING; i++) {
+            live(1);
+            e = standing.offerOf(day, aStore().id()).orElseThrow();
+        }
+        assertEquals(Standing.ErrandKind.BRING, e.kind());
         assertEquals(0, e.pay() % Money.SCALE);
         assertTrue(e.pay() > 0);
     }
