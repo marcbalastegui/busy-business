@@ -1251,5 +1251,13 @@
   "busybusiness.chronicle.shrank": "Se ha ido tanta gente que la aldea vuelve a ser %s.",
   "busybusiness.size.village": "una aldea",
   "busybusiness.size.town": "un pueblo",
-  "busybusiness.size.city": "una ciudad"
+  "busybusiness.size.city": "una ciudad",
+  "busybusiness.temple.sign": "Templo",
+  "busybusiness.priest.name": "El cura",
+  "busybusiness.priest.nobody": "Que la paz te acompañe. Cuando alguien de aquí te quiera bien de verdad, ven y os caso.",
+  "busybusiness.priest.who": "¿Vienes a casarte? Son %s esmeraldas para el templo. Dime con quién:",
+  "busybusiness.priest.marry": "Casarte con %s",
+  "busybusiness.priest.married": "Ya estás casado con %s. Cuídalo.",
+  "busybusiness.priest.wedded": "Os declaro casados: %s y %s.",
+  "busybusiness.chronicle.player_wedding": "%s se casa en el templo con %s."
 }

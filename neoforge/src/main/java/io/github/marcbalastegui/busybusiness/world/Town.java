@@ -29,6 +29,8 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CandleBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
@@ -74,7 +76,7 @@ public final class Town {
 
     /** Where the village's own buildings stand: null while it has none. Saved with the village. */
     public static final class Places {
-        Place hall, cemetery, cell;
+        Place hall, cemetery, cell, temple;
         BlockPos fire;
         /** Whether the mayor has been moved to the town hall's desk (or brought, if the village had none). */
         boolean mayorMoved;
@@ -91,6 +93,7 @@ public final class Town {
             if (cemetery != null) t.put("cemetery", cemetery.save());
             if (fire != null) t.putLong("fire", fire.asLong());
             if (cell != null) t.put("cell", cell.save());
+            if (temple != null) t.put("temple", temple.save());
             t.putBoolean("mayorMoved", mayorMoved);
             return t;
         }
@@ -100,10 +103,23 @@ public final class Town {
             if (t.contains("cemetery")) cemetery = Place.load(t.getCompound("cemetery"));
             if (t.contains("fire")) fire = BlockPos.of(t.getLong("fire"));
             if (t.contains("cell")) cell = Place.load(t.getCompound("cell"));
+            if (t.contains("temple")) temple = Place.load(t.getCompound("temple"));
             mayorMoved = t.getBoolean("mayorMoved");
         }
 
-        boolean isEmpty() { return hall == null && cemetery == null && fire == null && cell == null; }
+        boolean isEmpty() { return hall == null && cemetery == null && fire == null && cell == null && temple == null; }
+
+        public boolean hasTemple() { return temple != null; }
+
+        /** Where the priest stands: before the altar, facing the door. */
+        public BlockPos priestSpot() { return temple.at(TEMPLE_W / 2, 0, TEMPLE_D - 3); }
+
+        public BlockPos templeDoor() { return temple.at(TEMPLE_W / 2, 0, 0); }
+
+        /** Inside the temple, where the chant is heard. */
+        public BoundingBox templeInside() {
+            return BoundingBox.fromCorners(temple.at(1, 0, 1), temple.at(TEMPLE_W - 2, TEMPLE_H - 3, TEMPLE_D - 2));
+        }
 
         public boolean hasCell() { return cell != null; }
 
@@ -129,13 +145,15 @@ public final class Town {
         /** Whether this block is part of the village's own buildings (to break it is to break into a house). */
         public boolean isBuilding(BlockPos pos) {
             return hall != null && hall.box(HALL_W, HALL_H, HALL_D).isInside(pos)
-                    || cell != null && cell.box(CELL_W, CELL_H, CELL_D).isInside(pos);
+                    || cell != null && cell.box(CELL_W, CELL_H, CELL_D).isInside(pos)
+                    || temple != null && temple.box(TEMPLE_W, TEMPLE_H, TEMPLE_D).isInside(pos);
         }
 
         void taken(List<BoundingBox> out) {
             if (hall != null) out.add(hall.box(HALL_W, HALL_H, HALL_D));
             if (cemetery != null) out.add(cemetery.box(CEMETERY_W, 2, CEMETERY_D));
             if (cell != null) out.add(cell.box(CELL_W, CELL_H, CELL_D));
+            if (temple != null) out.add(temple.box(TEMPLE_W, TEMPLE_H, TEMPLE_D));
             if (fire != null) out.add(new BoundingBox(fire).inflatedBy(2));
         }
     }
@@ -167,6 +185,8 @@ public final class Town {
     private static final int HALL_W = 7, HALL_H = 6, HALL_D = 7;
     /** The cells (DESIGN.md 6, "Delitos"): one cell inside walls of stone, with reinforced bars in front. */
     private static final int CELL_W = 5, CELL_H = 4, CELL_D = 5;
+    /** The temple (DESIGN.md 6, paso 8, point 5): towns and cities have one. */
+    private static final int TEMPLE_W = 7, TEMPLE_H = 8, TEMPLE_D = 11;
     /** The cemetery, and how far from the bell it keeps at least (not on the square). */
     private static final int CEMETERY_W = 7, CEMETERY_D = 10, CEMETERY_OFF = 20;
     /** Where the gravestones go, in the cemetery's own coordinates: the last dead, as many as there are places. */
@@ -299,6 +319,14 @@ public final class Town {
                 t.cell = p;
                 raiseCell(level, p, Palette.of(v));
                 built.add("cell");
+            });
+        }
+        if (t.temple == null && t.hall != null && v.life != null
+                && v.life.size() != io.github.marcbalastegui.busybusiness.core.life.VillageLife.Size.VILLAGE) {
+            site(level, v, TEMPLE_W, TEMPLE_D, TEMPLE_H, List.of()).ifPresent(p -> {
+                t.temple = p;
+                raiseTemple(level, p, Palette.of(v));
+                built.add("temple");
             });
         }
         if (t.fire == null) {
@@ -445,6 +473,60 @@ public final class Town {
                 Component.translatable("busybusiness.crime.sign.2"), Component.translatable("busybusiness.crime.sign.3"),
                 Component.translatable("busybusiness.crime.sign.4"));
         BuildingSite.freeTrapped(level, p.box(CELL_W, CELL_H, CELL_D));
+    }
+
+    /**
+     * The temple: a long hall with the door at the front, tall windows on the sides, two rows of pews either side of
+     * an aisle, and the altar at the back with candles. Generic, with no creed (DESIGN.md 6).
+     */
+    private static void raiseTemple(ServerLevel level, Place p, Palette k) {
+        for (int a = 0; a < TEMPLE_W; a++) {
+            for (int b = 0; b < TEMPLE_D; b++) {
+                set(level, p, a, -1, b, a == TEMPLE_W / 2 ? k.plinth() : k.floor());
+                boolean wall = a == 0 || a == TEMPLE_W - 1 || b == 0 || b == TEMPLE_D - 1;
+                boolean corner = (a == 0 || a == TEMPLE_W - 1) && (b == 0 || b == TEMPLE_D - 1);
+                for (int y = 0; y < 5; y++) {
+                    set(level, p, a, y, b, !wall ? Blocks.AIR : corner ? k.corner() : y == 0 ? k.plinth() : k.wall());
+                }
+                set(level, p, a, 5, b, k.roof());
+                set(level, p, a, 6, b, wall ? Blocks.AIR : k.roofTop());
+                set(level, p, a, 7, b, Blocks.AIR);
+            }
+        }
+        BlockState pane = Blocks.GLASS_PANE.defaultBlockState();
+        for (int b = 2; b < TEMPLE_D - 1; b += 2) {
+            for (int y = 1; y <= 3; y++) {
+                set(level, p, 0, y, b, pane);
+                set(level, p, TEMPLE_W - 1, y, b, pane);
+            }
+        }
+        // A round window over the door, and the door.
+        set(level, p, TEMPLE_W / 2, 3, 0, pane);
+        int door = TEMPLE_W / 2;
+        BlockState lower = k.door().defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        set(level, p, door, 0, 0, lower);
+        set(level, p, door, 1, 0, lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        // The pews, facing the altar.
+        BlockState pew = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH);
+        for (int b = 2; b <= TEMPLE_D - 5; b += 2) {
+            for (int a : new int[] {1, 2, TEMPLE_W - 3, TEMPLE_W - 2}) set(level, p, a, 0, b, pew);
+        }
+        // The altar: a lectern between two lit candles, and lanterns hanging.
+        int altar = TEMPLE_D - 2;
+        set(level, p, door, 0, altar, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, Direction.NORTH));
+        for (int a : new int[] {door - 1, door + 1}) {
+            set(level, p, a, 0, altar, k.corner());
+            set(level, p, a, 1, altar, Blocks.WHITE_CANDLE.defaultBlockState()
+                    .setValue(CandleBlock.CANDLES, 3).setValue(CandleBlock.LIT, true));
+        }
+        for (int b : new int[] {3, TEMPLE_D - 4}) {
+            set(level, p, door, 4, b, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+        }
+        BlockState sign = k.sign().defaultBlockState().setValue(WallSignBlock.FACING, Direction.NORTH);
+        set(level, p, door, 2, -1, sign);
+        write(level, p.at(door, 2, -1), Component.empty(), Component.translatable("busybusiness.temple.sign"),
+                Component.empty(), Component.empty());
+        BuildingSite.freeTrapped(level, p.box(TEMPLE_W, TEMPLE_H, TEMPLE_D));
     }
 
     /** Puts the bars of the cell back (after somebody broke out), and an outside lantern. */
@@ -757,6 +839,7 @@ public final class Town {
                 yield Component.translatable(key, season(s), parts.length > 1 ? parts[1] : "");
             }
             case PLAYER_NEIGHBOUR, PLAYER_HONOURED, PLAYER_OPENED_SHOP, PLAYER_JAILED, PLAYER_ESCAPED -> Component.translatable(key, playerName(level, e.who()));
+            case PLAYER_WEDDING -> Component.translatable(key, playerName(level, e.who()), e.name());
             case GREW, SHRANK -> Component.translatable(key, Component.translatable(
                     "busybusiness.size." + e.extra().toLowerCase(Locale.ROOT)));
             case RAID_REPELLED, ASSAULT_REPELLED -> {

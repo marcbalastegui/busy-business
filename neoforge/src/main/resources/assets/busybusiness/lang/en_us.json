@@ -1251,5 +1251,13 @@
   "busybusiness.chronicle.shrank": "So many have left that it is %s again.",
   "busybusiness.size.village": "a village",
   "busybusiness.size.town": "a town",
-  "busybusiness.size.city": "a city"
+  "busybusiness.size.city": "a city",
+  "busybusiness.temple.sign": "Temple",
+  "busybusiness.priest.name": "The priest",
+  "busybusiness.priest.nobody": "Peace be with you. When someone here truly cares for you, come and I will marry you.",
+  "busybusiness.priest.who": "Come to be married? It is %s emeralds for the temple. Tell me to whom:",
+  "busybusiness.priest.marry": "Marry %s",
+  "busybusiness.priest.married": "You are already married to %s. Look after them.",
+  "busybusiness.priest.wedded": "I declare you married: %s and %s.",
+  "busybusiness.chronicle.player_wedding": "%s marries %s in the temple."
 }

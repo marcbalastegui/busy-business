@@ -217,6 +217,14 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (noche, Daemon): paso 8, templo, cura y boda del jugador, sin probar por Marc
+- Núcleo: `VillageLife.suitors` / `marry` / `spouseOf`. Se casa contigo quien sea adulto, sin pareja, no muy mayor y con opinión de ti de 70 o más. Desde entonces no se empareja con nadie más; se guarda y lo cuenta la crónica. Además, `size()` ahora se calcula siempre al momento.
+- Juego: `Town` levanta el **templo** en los pueblos y ciudades: nave de 7 × 11 con los materiales del bioma, bancos, ventanales, altar con atril y velas, y cartel "Templo". `world/Temple.java` pone al **cura** ante el altar (no es un vecino más: se vuelve a poner si falta). Dentro suena un canto, que de momento es el del allay más grave, provisional. Prueba de juego nueva (42 de 42).
+- **Qué probar (Marc)**:
+  1. Un pueblo (16 adultos o más) con ayuntamiento: al rato aparece el templo. Entra: bancos mirando al altar, velas encendidas y un canto suave de vez en cuando.
+  2. Habla con el cura sin que nadie te quiera mucho: te dice que vuelvas.
+  3. Sube la opinión de un vecino soltero (encargos, compras) a 70 o más y vuelve: el cura te lo ofrece en el chat. Haz clic: pagas 5 esmeraldas, suenan las campanas y la crónica lo apunta.
+
 ## Hecho el 17 dic (noche, Daemon): paso 8, tamaños y materiales por bioma, sin probar por Marc
 - Núcleo: `VillageLife.Size` (aldea hasta 15 adultos, pueblo de 16 a 39, ciudad desde 40) y `size()`. Por la mañana se mide; si cambia, lo pone la crónica. Se guarda. Prueba nueva en `RaidTest`.
 - Juego: `Town.Palette`. El ayuntamiento y el calabozo se levantan con los materiales del bioma: roble y terracota blanca en las llanuras, arenisca en el desierto, acacia y terracota naranja en la sabana, abeto en la taiga, y abeto con tejado de nieve en la nieve. **Solo los que se construyan a partir de ahora**: los que ya están no cambian.

@@ -1251,5 +1251,13 @@
   "busybusiness.chronicle.shrank": "S'ha anat tanta gent que el poble torna a ser %s.",
   "busybusiness.size.village": "un llogaret",
   "busybusiness.size.town": "una vila",
-  "busybusiness.size.city": "una ciutat"
+  "busybusiness.size.city": "una ciutat",
+  "busybusiness.temple.sign": "Temple",
+  "busybusiness.priest.name": "El capellà",
+  "busybusiness.priest.nobody": "Que la pau t'acompanyi. Quan algú d'aquí t'estimi de debò, vine i us caso.",
+  "busybusiness.priest.who": "Véns a casar-te? Són %s maragdes per al temple. Digues amb qui:",
+  "busybusiness.priest.marry": "Casar-te amb %s",
+  "busybusiness.priest.married": "Ja estàs casat amb %s. Cuida-ho.",
+  "busybusiness.priest.wedded": "Us declaro casats: %s i %s.",
+  "busybusiness.chronicle.player_wedding": "%s es casa al temple amb %s."
 }

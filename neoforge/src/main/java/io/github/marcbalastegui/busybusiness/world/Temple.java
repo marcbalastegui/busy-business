@@ -1,0 +1,181 @@
+package io.github.marcbalastegui.busybusiness.world;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.LongArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import io.github.marcbalastegui.busybusiness.BusyBusiness;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * The temple and its priest (DESIGN.md 6, paso 8, point 5). Towns and cities raise one ({@link Town}); inside, a chant
+ * is heard. The priest stands before the altar: he marries the player to a villager who thinks very well of them
+ * (Marc, 17 Dec), for a few emeralds. The weddings, births and burials of the village go in its chronicle already.
+ * <p>
+ * The priest is not one of the villagers: like the estate's foreman, he is not saved, and stands there again when a
+ * player comes near.
+ */
+public final class Temple {
+    private Temple() {}
+
+    public static final String PRIEST = BusyBusiness.MOD_ID + ":priest";
+    public static final String COMMAND = BusyBusiness.MOD_ID + "_wed";
+    /** What the wedding costs, in emeralds. */
+    public static final int FEE = 5;
+    private static final int EVERY = 40;
+    private static final int NEAR = 64;
+
+    static void tick(ServerLevel level, ShopWorld world) {
+        if (level.getGameTime() % EVERY != 0) return;
+        for (ShopWorld.VillageEntry v : world.villages.values()) {
+            if (v.life == null || !v.town.hasTemple() || !level.isLoaded(v.town.priestSpot())) continue;
+            if (level.getNearestPlayer(v.bell.getX(), v.bell.getY(), v.bell.getZ(), NEAR, false) == null) continue;
+            if (priestOf(level, v).isEmpty()) stand(level, v);
+            chant(level, v);
+        }
+    }
+
+    public static Optional<Villager> priestOf(ServerLevel level, ShopWorld.VillageEntry v) {
+        return level.getEntitiesOfClass(Villager.class, new AABB(v.town.priestSpot()).inflate(16),
+                x -> x.isAlive() && x.getPersistentData().contains(PRIEST)).stream().findFirst();
+    }
+
+    /** The priest stands before the altar, facing the pews. */
+    public static Villager stand(ServerLevel level, ShopWorld.VillageEntry v) {
+        Villager x = EntityType.VILLAGER.create(level);
+        BlockPos at = v.town.priestSpot();
+        x.setVillagerData(x.getVillagerData().setProfession(VillagerProfession.CLERIC).setLevel(5));
+        x.setCustomName(Component.translatable("busybusiness.priest.name"));
+        x.setNoAi(true);
+        x.setInvulnerable(true);
+        x.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        // Looking down the aisle, to the door.
+        BlockPos door = v.town.templeDoor();
+        float yaw = (float) Math.toDegrees(Math.atan2(-(door.getX() - at.getX()), door.getZ() - at.getZ()));
+        x.setYRot(yaw);
+        x.setYHeadRot(yaw);
+        x.setYBodyRot(yaw);
+        x.getPersistentData().putLong(PRIEST, v.bell.asLong());
+        level.addFreshEntity(x);
+        return x;
+    }
+
+    /** Whoever is inside hears the chant (a provisional sound: a choir needs its own audio). */
+    private static void chant(ServerLevel level, ShopWorld.VillageEntry v) {
+        var inside = v.town.templeInside();
+        for (ServerPlayer p : level.players()) {
+            if (!inside.isInside(p.blockPosition())) continue;
+            if (level.random.nextInt(3) != 0) continue;
+            p.playNotifySound(SoundEvents.ALLAY_AMBIENT_WITHOUT_ITEM, SoundSource.AMBIENT, 0.5f,
+                    0.5f + level.random.nextFloat() * 0.15f);
+        }
+    }
+
+    public static void onEntityJoin(EntityJoinLevelEvent event) {
+        if (event.loadedFromDisk() && event.getEntity().getPersistentData().contains(PRIEST)) event.setCanceled(true);
+    }
+
+    public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        Entity target = event.getTarget();
+        if (!target.getPersistentData().contains(PRIEST)) return;
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        if (event.getHand() != InteractionHand.MAIN_HAND || !(event.getLevel() instanceof ServerLevel level)
+                || !(event.getEntity() instanceof ServerPlayer player) || player.isSpectator()) return;
+        ShopWorld.VillageEntry v = ShopWorld.get(level).villages.get(BlockPos.of(target.getPersistentData().getLong(PRIEST)));
+        if (v == null || v.life == null) return;
+        Component name = target.getCustomName();
+        Optional<UUID> spouse = v.life.spouseOf(player.getUUID());
+        if (spouse.isPresent()) {
+            player.sendSystemMessage(Component.translatable("busybusiness.errand.says", name,
+                    Component.translatable("busybusiness.priest.married", nameOf(v, spouse.get()))));
+            return;
+        }
+        List<UUID> suitors = v.life.suitors(player.getUUID());
+        if (suitors.isEmpty()) {
+            player.sendSystemMessage(Component.translatable("busybusiness.errand.says", name,
+                    Component.translatable("busybusiness.priest.nobody")));
+            return;
+        }
+        player.sendSystemMessage(Component.translatable("busybusiness.errand.says", name,
+                Component.translatable("busybusiness.priest.who", FEE)));
+        MutableComponent line = Component.literal(" ");
+        for (UUID s : suitors.subList(0, Math.min(5, suitors.size()))) {
+            Component text = Component.literal(nameOf(v, s));
+            line.append(Component.literal("[").append(text).append("] ").withStyle(st -> st.withColor(ChatFormatting.GOLD)
+                    .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/" + COMMAND + " " + v.bell.asLong() + " " + s))
+                    .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                            Component.translatable("busybusiness.priest.marry", text)))));
+        }
+        player.sendSystemMessage(line);
+    }
+
+    private static String nameOf(ShopWorld.VillageEntry v, UUID person) {
+        return v.life.people().stream().filter(p -> p.id().equals(person)).map(p -> p.name()).findFirst().orElse("?");
+    }
+
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal(COMMAND)
+                .then(Commands.argument("bell", LongArgumentType.longArg())
+                        .then(Commands.argument("person", StringArgumentType.word())
+                                .executes(ctx -> wed(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "bell"),
+                                        UUID.fromString(StringArgumentType.getString(ctx, "person")))))));
+    }
+
+    /** The wedding: the player pays the priest, and the bells ring. Public for the tests. */
+    public static int wed(ServerPlayer player, long bell, UUID person) {
+        ServerLevel level = player.serverLevel();
+        ShopWorld world = ShopWorld.get(level);
+        ShopWorld.VillageEntry v = world.villages.get(BlockPos.of(bell));
+        if (v == null || v.life == null) return 0;
+        Optional<Villager> priest = priestOf(level, v);
+        if (priest.isEmpty() || priest.get().distanceTo(player) > 8) return 0;
+        if (player.getInventory().countItem(Items.EMERALD) < FEE && !player.getAbilities().instabuild) {
+            player.displayClientMessage(Component.translatable("busybusiness.estate.no_money", FEE), true);
+            return 0;
+        }
+        if (!v.life.marry(ShopService.today(v), player.getUUID(), person)) return 0;
+        int left = player.getAbilities().instabuild ? 0 : FEE;
+        for (var s : player.getInventory().items) {
+            if (left <= 0) break;
+            if (!s.is(Items.EMERALD)) continue;
+            int n = Math.min(left, s.getCount());
+            s.shrink(n);
+            left -= n;
+        }
+        v.village.addToTreasury(io.github.marcbalastegui.busybusiness.core.econ.Money.emeralds(FEE));
+        Component says = Component.translatable("busybusiness.errand.says", priest.get().getCustomName(),
+                Component.translatable("busybusiness.priest.wedded", player.getDisplayName(), nameOf(v, person)));
+        for (ServerPlayer p : level.players()) {
+            if (p.blockPosition().closerThan(v.bell, ShopService.VILLAGE_RADIUS + 32)) p.sendSystemMessage(says);
+        }
+        level.playSound(null, v.bell, SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 3f, 1f);
+        level.playSound(null, priest.get().blockPosition(), SoundEvents.VILLAGER_CELEBRATE, SoundSource.NEUTRAL, 1f, 1f);
+        world.setDirty();
+        return 1;
+    }
+}

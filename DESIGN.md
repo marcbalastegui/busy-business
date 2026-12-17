@@ -714,6 +714,8 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 
 **Tamaños y materiales por bioma, hechos el 17 dic**: tal cual los puntos 2 y 3. Los edificios ya levantados no se rehacen.
 
+**Templo y boda, hechos el 17 dic** (las cifras son propuesta de Claude): el templo aparece en pueblos y ciudades. La boda cuesta 5 esmeraldas, que van a la tesorería, y se casa contigo quien tenga opinión de ti de 70 o más, sea adulto, esté soltero y no sea mayor. *Pendiente*: qué cambia al estar casado (¿vive contigo, te ayuda en la tienda, hereda?). El canto del templo es provisional: el sonido del allay más grave, hasta tener un audio de coro de verdad.
+
 **Beerman: propuestas nuevas de Claude** (sin confirmar):
 1. **El que conoce a todo el mundo**: en la taberna sabe quién busca trabajo, en esa aldea y en las vecinas. Por una ronda te presenta a un trabajador (con su oficio y lo que pide) y lo contratas allí mismo. Encaja con la norma de delegar: es la oficina de empleo de la época. *La que recomiendo.*
 2. **El posadero**: la taberna es posada. Por unas esmeraldas duermes allí y la cama queda como punto de reaparición en ese pueblo. Sirve para viajar entre aldeas sin casa propia.

@@ -1665,6 +1665,72 @@ public final class ShopGameTests {
      * in their hands, a loaded mule), and the ones the neighbour village has room for are on their way there.
      */
     /**
+     * The temple (DESIGN.md 6, paso 8): a town of sixteen grown-ups raises one with the town hall; the priest stands
+     * before the altar and marries the player to a villager who thinks very well of them.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_temple", timeoutTicks = 400)
+    public static void aTownRaisesATempleAndThePriestMarriesThePlayer(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(6000);
+        BlockPos bell = meadow(level, -19600, -8600);
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 4; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 17; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get() : VillagerProfession.NITWIT));
+            x.moveTo(bell.getX() - 8 + i, bell.getY(), bell.getZ() - 3);
+            x.setNoAi(true);
+            level.addFreshEntity(x);
+            people.add(x);
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        player.getInventory().add(new net.minecraft.world.item.ItemStack(Items.EMERALD, 10));
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n; int wed; java.util.UUID bride; };
+        helper.succeedWhen(() -> {
+            var v = world.villages().get(bell);
+            if (v == null) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            helper.assertTrue(v != null, "the village is known");
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                step.n = 1;
+            }
+            helper.assertTrue(v.life.size() != io.github.marcbalastegui.busybusiness.core.life.VillageLife.Size.VILLAGE,
+                    "a town: " + v.life.adults());
+            if (step.n == 1) {
+                var built = io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
+                helper.assertTrue(built.contains("temple"), "the temple goes up: " + built);
+                step.n = 2;
+            }
+            var priest = io.github.marcbalastegui.busybusiness.world.Temple.priestOf(level, v)
+                    .orElseGet(() -> io.github.marcbalastegui.busybusiness.world.Temple.stand(level, v));
+            helper.assertTrue(level.getBlockState(v.town.priestSpot().relative(net.minecraft.core.Direction.UP, 0)).isAir(),
+                    "room for him");
+            if (step.n == 2) {
+                v.life.people().forEach(p -> v.life.standing().touch(player.getUUID(), p.id(), 80));
+                var suitors = v.life.suitors(player.getUUID());
+                helper.assertTrue(!suitors.isEmpty(), "someone would marry them");
+                player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                player.teleportTo(priest.getX() + 1, priest.getY(), priest.getZ());
+                step.bride = suitors.get(0);
+                step.wed = io.github.marcbalastegui.busybusiness.world.Temple.wed(player, bell.asLong(), step.bride);
+                step.n = 3;
+            }
+            helper.assertTrue(step.wed == 1, "married");
+            helper.assertTrue(v.life.spouseOf(player.getUUID()).orElseThrow().equals(step.bride), "to them");
+            helper.assertTrue(player.getInventory().countItem(Items.EMERALD) == 5,
+                    "five emeralds to the temple: " + player.getInventory().countItem(Items.EMERALD));
+            people.forEach(net.minecraft.world.entity.Entity::discard);
+            priest.discard();
+        });
+    }
+
+    /**
      * An assault (Marc, 17 Dec): a band of three to five pillagers walks in from one side of the village; killed to the
      * last, the assault is repelled, and whoever killed them is named in the chronicle.
      */

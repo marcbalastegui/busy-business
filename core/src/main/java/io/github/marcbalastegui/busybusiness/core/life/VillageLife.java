@@ -537,8 +537,8 @@ public final class VillageLife {
         return (int) people.values().stream().filter(p -> !p.isChild() && village.villager(p.id()).isPresent()).count();
     }
 
-    /** What the village is now: it changes in the morning, and the chronicle says so. */
-    public Size size() { return size == null ? Size.of(adults()) : size; }
+    /** What the village is now (the chronicle says when it changes, in the morning). */
+    public Size size() { return Size.of(adults()); }
 
     private void measure(int day) {
         Size now = Size.of(adults());
@@ -547,6 +547,43 @@ public final class VillageLife {
                     null, "", "", now.name());
         }
         size = now;
+    }
+
+    // ---------------------------------------------------------------- the player's wedding (Marc, 17 Dec)
+
+    /** From what opinion of the player a villager would marry them. */
+    public static final double MARRY_AT = 70;
+
+    /** Whom each player married here (the villager). */
+    private final Map<UUID, UUID> spouses = new LinkedHashMap<>();
+
+    /** The villager this player married here, if any. */
+    public Optional<UUID> spouseOf(UUID player) { return Optional.ofNullable(spouses.get(player)); }
+
+    /** Whether this villager is married to a player. */
+    public boolean marriedToAPlayer(UUID person) { return spouses.containsValue(person); }
+
+    /** Who here would marry the player: grown-ups with no partner who think very well of them. */
+    public List<UUID> suitors(UUID player) {
+        if (spouses.containsKey(player)) return List.of();
+        return people.values().stream()
+                .filter(p -> !p.isChild() && p.partner == null && !isElder(p) && !marriedToAPlayer(p.id())
+                        && village.villager(p.id()).isPresent() && standing.opinion(player, p.id()) >= MARRY_AT)
+                .sorted(java.util.Comparator.comparingDouble((Person p) -> -standing.opinion(player, p.id())))
+                .map(Person::id).toList();
+    }
+
+    /**
+     * The priest marries them: the villager is the player's from now on (no other partner for them), and everyone
+     * in the village hears of it. False if the villager would not.
+     */
+    public boolean marry(int day, UUID player, UUID person) {
+        if (!suitors(player).contains(person)) return false;
+        spouses.put(player, person);
+        Person p = people.get(person);
+        chronicle.write(calendarDay(day), Chronicle.Kind.PLAYER_WEDDING, player, p.name(), "", "");
+        standing.touch(player, person, 100);
+        return true;
     }
 
     public List<LifeEvent> morning(int day, RandomGenerator random) {
@@ -861,7 +898,7 @@ public final class VillageLife {
 
     private List<Person> singles(RandomGenerator random) {
         List<Person> out = new ArrayList<>(people.values().stream()
-                .filter(p -> !p.isChild() && p.partner == null).toList());
+                .filter(p -> !p.isChild() && p.partner == null && !marriedToAPlayer(p.id())).toList());
         Collections.shuffle(out, new java.util.Random(random.nextLong()));
         return out;
     }
@@ -967,7 +1004,9 @@ public final class VillageLife {
                 Map.copyOf(stores.underWay), Map.copyOf(stores.gaps), standing.snapshot(),
                 marketWeekday, hardTimes, List.copyOf(graves), List.copyOf(chronicle.entries()), calendarOffset,
                 justice.snapshot(), government.snapshot(), fearUntil, occupied, assaultDay, assaultFrom,
-                size == null ? null : size.name());
+                size == null ? null : size.name(),
+                spouses.entrySet().stream().collect(java.util.stream.Collectors.toMap(e -> e.getKey().toString(),
+                        e -> e.getValue().toString(), (a, b) -> a, LinkedHashMap::new)));
     }
 
     /** Puts back what was saved, on a village just restored (its villagers remember who they work for). */
@@ -1000,6 +1039,7 @@ public final class VillageLife {
         if (s.assaultDay() != null) assaultDay = s.assaultDay();
         if (s.assaultFrom() != null) assaultFrom = s.assaultFrom();
         if (s.size() != null) size = Size.valueOf(s.size());
+        if (s.spouses() != null) s.spouses().forEach((k, x) -> spouses.put(UUID.fromString(k), UUID.fromString(x)));
         applyLaws();
         if (s.graves() != null) graves.addAll(s.graves());
         chronicle.restore(s.chronicle());

@@ -163,4 +163,25 @@ class RaidTest {
         again.restore(life.snapshot());
         assertEquals(VillageLife.Size.TOWN, again.size());
     }
+
+    @Test
+    void thePlayerMarriesAVillagerWhoThinksVeryWellOfThem() {
+        village(14);
+        live(5);
+        assertTrue(life.suitors(player).isEmpty(), "nobody knows them yet");
+        UUID single = life.people().stream().filter(p -> !p.isChild() && p.partner() == null)
+                .map(Person::id).filter(id -> village.villager(id).isPresent()).findFirst().orElseThrow();
+        life.standing().touch(player, single, 80);
+        assertEquals(List.of(single), life.suitors(player));
+        assertTrue(life.marry(day, player, single));
+        assertEquals(single, life.spouseOf(player).orElseThrow());
+        assertTrue(life.suitors(player).isEmpty(), "one is enough");
+        assertTrue(life.chronicle().entries().stream().anyMatch(e -> e.kind() == Chronicle.Kind.PLAYER_WEDDING));
+        live(60);
+        assertTrue(life.people().stream().filter(p -> p.id().equals(single)).allMatch(p -> p.partner() == null),
+                "nobody else takes them");
+        VillageLife again = new VillageLife(village, catalog, LifeTuning.defaults(), Names.PLAINS, null, (id, good) -> 0);
+        again.restore(life.snapshot());
+        assertEquals(single, again.spouseOf(player).orElseThrow());
+    }
 }

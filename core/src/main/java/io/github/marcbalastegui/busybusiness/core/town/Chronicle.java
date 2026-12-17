@@ -28,6 +28,8 @@ public final class Chronicle {
         ASSAULT_REPELLED, ASSAULT_LOST,
         /** The village grows into a town or a city, or shrinks back; {@code extra} is the new size. */
         GREW, SHRANK,
+        /** A player marries a villager in the temple: {@code who} is the player, {@code name} the villager. */
+        PLAYER_WEDDING,
         /** The commander golem is killed, and a new one comes. */
         COMMANDER_FELL, COMMANDER_NEW,
         /** The good pillager comes to live ({@code name}), and is killed in a raid: his house is marked. */
