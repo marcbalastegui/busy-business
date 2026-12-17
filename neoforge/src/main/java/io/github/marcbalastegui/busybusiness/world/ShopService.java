@@ -960,8 +960,12 @@ public final class ShopService {
             var report = v.village.simulateDay(new Random(level.getSeed() ^ v.bell.asLong() * 31 ^ v.village.day()));
             if (v.life != null) {
                 // Only the day lived now can have had the player there: the missed ones were lived without them.
+                // What the customers think of a player's shop is, little by little, what they think of the player.
+                Reputation.settle(v);
+                for (ShopWorld.ShopEntry s : shops) v.life.standing().shopKept(s.owner, s.shop.id());
                 boolean near = d == days - 1 && Lives.playerNear(level, v.bell);
                 Lives.record(v, v.life.evening(today, report, near, lifeLuck), today);
+                Reputation.tell(level, v);
             }
             Analyst.dayClosed(level, v);
             Map<Shop, ShopDayLedger> pages = new LinkedHashMap<>();

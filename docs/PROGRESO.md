@@ -217,6 +217,24 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (mañana, segunda parte): el paso 3 en el juego, sin probar por Marc
+Cómo se juega (propuestas de Claude del 17 dic, en `DESIGN.md` 6, "En el juego"). Todo en `world/Reputation.java`.
+1. **Encargos**: hablar **agachado** (mayúsculas + clic derecho) con un tendero de aldea dice su encargo del día; hablarle otra vez agachado lo acepta. Para traer género: volver con él en el inventario y hablarle agachado. Para llevar un paquete: te da un **paquete** con el nombre del destinatario; clic derecho con el paquete en la mano sobre ese vecino. Se cobra en esmeraldas. Si se pasa el plazo, aviso por el chat y el tendero se enfada.
+2. **Carta de vecindad**: hablar agachado con el **gestor** (o el alcalde donde no hay gestor). Si la fama llega, te da la carta (objeto); si no, te dice que aún no te conocen bastante. Si te la retiran, aviso por el chat.
+3. **Terreno**: comprar terreno en el ayuntamiento pide ser vecino. Quien ya tenía terreno en esa aldea antes de esta versión cuenta como vecino para siempre (se mira la primera noche, `VillageEntry.standingSettled`).
+4. **Fama con la lupa**: en el resumen de la aldea (Tab), una línea debajo del panel: "Aquí eres vecino: te aprecian. Te tienen en mejor concepto: Alba Trigal, ...". Con palabras, sin números.
+5. **Lo que mueve la opinión**: comprar a un tendero (+1 con él); cada noche, lo que cada cliente piensa de tu tienda tira un poco de lo que piensa de ti (a la larga, lo mismo: una tienda justa sube tu fama y una abusona la baja).
+- **Sin hacer todavía**: los empleados (pagar bien o mal, despedir) no mueven la fama; ningún acto del jugador tiene testigos a 16 bloques (llegan con los delitos, paso 5).
+- **Texturas provisionales**: el paquete usa la del saco de Minecraft y la carta la de la carta de presentación. Hace falta encargar `item/parcel.png` y `item/neighbour_letter.png`.
+- Pruebas: 213 del núcleo y 32 de juego en verde. La prueba del mercado hace ahora un encargo entero (hablar, aceptar, traer o entregar, cobrar).
+
+**Qué probar en el juego** (Marc):
+1. En una aldea con mercado, agáchate y habla con un tendero: te dice su encargo. Otra vez agachado: aceptado.
+2. Cúmplelo (trae el género o entrega el paquete al vecino que dice el paquete). Deberías cobrar esmeraldas.
+3. Acepta otro y no lo hagas: a la noche siguiente, aviso de que se ha cansado de esperar.
+4. Tab con la lupa en la mano: debajo del panel, tu nivel y cómo te ven.
+5. Haz encargos unos días y habla agachado con el gestor: carta de vecindad. Antes de tenerla, comprar terreno en el ayuntamiento debería decir que hace falta ser vecino.
+
 ## Hecho el 17 dic (mañana, Shell desde el portátil): el paso 3 en el núcleo, sin el juego
 Lo decidido por Marc el 17 dic y las cifras propuestas están en `DESIGN.md` 6, "El jugador como vecino".
 1. **`core/life/Standing`** (una por aldea, `VillageLife.standing()`): la opinión de cada aldeano de cada jugador, la fama (media de los adultos), la carta de vecindad (`askForLetter`, se retira si la fama cae a la mitad), los que ya tenían terreno (`hadLandBefore`, vecinos para siempre), los rumores y los encargos.
@@ -225,7 +243,7 @@ Lo decidido por Marc el 17 dic y las cifras propuestas están en `DESIGN.md` 6, 
 4. **Cifras** en `StandingTuning`. **Guardado** en `LifeState.standing` (`save/StandingState`); los mundos de antes lo cargan vacío.
 5. **Simulador**: tabla nueva "EL JUGADOR COMO VECINO" (`sim/NeighbourScenario`). Con un encargo al día, vecino en una semana; el honor no llega solo con encargos (lo comento en `DESIGN.md`, a decidir por Marc).
 - Pruebas: 11 nuevas del núcleo (`StandingTest`), 211 en total, en verde.
-- **Falta, en el juego**: hablar con el tendero para ver y coger su encargo, el paquete y la entrega, la carta de vecindad (papel) que da el gestor, la fama en el resumen de la lupa, los testigos a 16 bloques, que comprar terreno pida ser vecino (con lo ya comprado marcado con `hadLandBefore`) y que la tienda del jugador mueva su fama.
+- **El juego**: hecho en la segunda parte (arriba), salvo testigos y empleados.
 
 ## Hecho el 17 dic (madrugada, Shell desde el portátil): canas y mesa del mercado, sin probar por Marc
 Conectadas dos de las texturas de Shell · Chat (`docs/ENTREGA_DISENO_VECINOS.md`).
@@ -277,7 +295,7 @@ La vida del núcleo ya mueve a los aldeanos del juego (`world/Lives.java`). Cóm
    - **Arreglado: el dependiente cambiaba de oficio** sin parar si tenía un bloque de trabajo al lado. Al contratarlo se le quitaba el oficio, pero seguía buscando trabajo y reservaba el bloque. Ahora deja de buscar mientras trabaja y, al despedirlo, vuelve a buscar. Prueba de juego `anAssistantDoesNotTakeTheJobNextToThem`.
    - **Visto en la aldea nevada, sin aclarar**: un aldeano aparece ya metido en un bloque de nieve antes de que se monte nada y se asfixia. No es el mercado; puede ser de Minecraft o de otro edificio del mod.
 3. **Hecha la segunda parte (16 dic, noche, sin probar por Marc)**: nacen, envejecen, mueren, heredan y se van en el juego. Detalle arriba, "Hecho el 16 dic (noche, Shell...)".
-4. **Siguiente: paso 3, el jugador como vecino.** Concretado con Marc el 17 dic (`DESIGN.md` 6, "El jugador como vecino"): fama por aldea, carta de vecindad del alcalde (o del gestor), encargos de traer género y llevar pedidos dentro de la aldea, rumores dentro de la aldea, fama a la vista con la lupa, terreno ya comprado se queda. Las cifras son propuestas de Claude. **Hecho en el núcleo el 17 dic** (arriba); falta el juego.
+4. **Siguiente: paso 3, el jugador como vecino.** Concretado con Marc el 17 dic (`DESIGN.md` 6, "El jugador como vecino"): fama por aldea, carta de vecindad del alcalde (o del gestor), encargos de traer género y llevar pedidos dentro de la aldea, rumores dentro de la aldea, fama a la vista con la lupa, terreno ya comprado se queda. Las cifras son propuestas de Claude. **Hecho en el núcleo y en el juego el 17 dic** (arriba), sin probar por Marc.
 
 **Las productoras están enteras en código.** Toca que Marc pruebe los pasos 2, 3 y 4 en el juego.
 
@@ -308,6 +326,7 @@ Decidido por Marc el 12 dic: **primero se acaba la fase 1 en el juego**; la alde
 - Probar Hex's Businesses una hora para ver qué hace y qué no repetir.
 
 ## Registro
+- **2026-12-17**: paso 3 en el juego: encargos hablando agachado con los tenderos, paquete, carta de vecindad del gestor, terreno solo para vecinos, fama en la lupa, la tienda y las compras mueven la fama. Shell (Claude Code, portátil).
 - **2026-12-17**: paso 3 en el núcleo: opinión de cada aldeano del jugador, fama, carta de vecindad, encargos de los tenderos y rumores, con tabla en el simulador. 11 pruebas nuevas (211). Shell (Claude Code, portátil).
 - **2026-12-17**: paso 3 (el jugador como vecino) concretado con Marc en `DESIGN.md` 6. Shell (Claude Code, portátil).
 - **2026-12-17**: canas en los ancianos y mesa del mercado propia en las paradas (adiós a las escaleras). Shell (Claude Code, portátil).

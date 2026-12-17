@@ -1191,6 +1191,42 @@ public final class ShopGameTests {
             helper.assertTrue(store.shop().stockOf(lot.good()) == stock - lot.units(), "the store no longer does");
             helper.assertTrue(store.shop().till() == till + lot.emeralds() * 100L, "and the emeralds are in the till");
             player.closeContainer();
+            var standing = v.life.standing();
+            helper.assertTrue(standing.opinion(player.getUUID(), store.keeper()) > 0, "the keeper thinks well of a customer");
+
+            // An errand (DESIGN.md 6): talking to the keeper crouched shows it, and again takes it.
+            store.shop().addToTill(io.github.marcbalastegui.busybusiness.core.econ.Money.emeralds(50));
+            player.setShiftKeyDown(true);
+            for (int i = 0; i < 2; i++) {
+                io.github.marcbalastegui.busybusiness.world.Reputation.onEntityInteract(
+                        new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract(player,
+                                net.minecraft.world.InteractionHand.MAIN_HAND, keeper));
+            }
+            var errand = standing.errandOf(player.getUUID());
+            helper.assertTrue(errand.isPresent(), "the player has taken the keeper's errand");
+            int emeralds = player.getInventory().countItem(Items.EMERALD);
+            Villager to = keeper;
+            if (errand.get().kind() == io.github.marcbalastegui.busybusiness.core.life.Standing.ErrandKind.BRING) {
+                var wanted = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                        net.minecraft.resources.ResourceLocation.parse(errand.get().good()));
+                player.getInventory().add(new ItemStack(wanted, errand.get().units()));
+            } else {
+                helper.assertTrue(player.getInventory().countItem(ModContent.PARCEL.get()) == 1, "with the parcel");
+                for (int i = 0; i < player.getInventory().items.size(); i++) {
+                    if (player.getInventory().items.get(i).is(ModContent.PARCEL.get())) player.getInventory().selected = i;
+                }
+                to = (Villager) level.getEntity(errand.get().recipient());
+                helper.assertTrue(to != null, "whoever the parcel is for is in the village");
+                player.setShiftKeyDown(false);
+            }
+            io.github.marcbalastegui.busybusiness.world.Reputation.onEntityInteract(
+                    new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract(player,
+                            net.minecraft.world.InteractionHand.MAIN_HAND, to));
+            player.setShiftKeyDown(false);
+            helper.assertTrue(standing.errandOf(player.getUUID()).isEmpty(), "the errand is done");
+            helper.assertTrue(player.getInventory().countItem(Items.EMERALD) == emeralds + errand.get().pay() / 100,
+                    "and paid in emeralds");
+            helper.assertTrue(standing.opinion(player.getUUID(), store.keeper()) > 10, "the keeper thinks better of them");
 
             ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
             var again = back.villages().get(bell);

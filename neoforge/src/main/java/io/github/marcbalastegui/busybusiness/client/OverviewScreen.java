@@ -174,9 +174,15 @@ public final class OverviewScreen extends Screen {
         g.vLine(px + 225, py + 132, py + 178, 0xFFD9C48A);
         drawAmounts(g, data.spare(), true);
         drawAmounts(g, data.lacks(), false);
-        if (py + PANEL_H + 12 <= height) {
+        // Under the board: what the village thinks of the player, and the line of help.
+        int below = py + PANEL_H + 3;
+        if (!data.standing().getString().isEmpty() && below + 9 <= height) {
+            g.drawCenteredString(font, data.standing(), width / 2, below, 0xFFFFE8A0);
+            below += 12;
+        }
+        if (below + 9 <= height) {
             g.drawCenteredString(font, Component.translatable("busybusiness.magnifier.overview_help",
-                    MagnifierKey.KEY.getTranslatedKeyMessage()), width / 2, py + PANEL_H + 3, 0xF0F4E0);
+                    MagnifierKey.KEY.getTranslatedKeyMessage()), width / 2, below, 0xF0F4E0);
         }
     }
 

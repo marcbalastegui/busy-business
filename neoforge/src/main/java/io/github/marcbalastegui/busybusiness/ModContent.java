@@ -159,6 +159,15 @@ public final class ModContent {
             BLOCKS.register("stall_table", () -> new io.github.marcbalastegui.busybusiness.block.StallTableBlock(
                     BlockBehaviour.Properties.ofFullCopy(Blocks.SPRUCE_PLANKS)));
 
+    /** A keeper's parcel for a neighbour, an errand (DESIGN.md 6). */
+    public static final DeferredItem<io.github.marcbalastegui.busybusiness.item.ParcelItem> PARCEL =
+            ITEMS.register("parcel", () -> new io.github.marcbalastegui.busybusiness.item.ParcelItem(
+                    new Item.Properties().stacksTo(1)));
+    /** The letter of a neighbour (DESIGN.md 6). */
+    public static final DeferredItem<io.github.marcbalastegui.busybusiness.item.NeighbourLetterItem> NEIGHBOUR_LETTER =
+            ITEMS.register("neighbour_letter", () -> new io.github.marcbalastegui.busybusiness.item.NeighbourLetterItem(
+                    new Item.Properties().stacksTo(1)));
+
     /** The bankbook: given when the account is opened (DESIGN.md 4.5). */
     public static final DeferredItem<BankbookItem> BANKBOOK = ITEMS.register("bankbook",
             () -> new BankbookItem(new Item.Properties().stacksTo(1)));

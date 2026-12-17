@@ -240,6 +240,8 @@ public final class TownHallService {
             boolean marked = candidates(d.world(), d.v(), player.getUUID()).stream()
                     .anyMatch(r -> r[0] == x1 && r[1] == z1 && r[2] == x2 && r[3] == z2);
             if (!marked) return fail("busybusiness.town_hall.error.not_marked");
+            Reputation.settle(d.v());
+            if (!Reputation.mayBuyLand(d.v(), player.getUUID())) return fail("busybusiness.town_hall.error.not_neighbour");
             String why = whyNot(level, d.hall(), new int[]{x1, z1, x2, z2});
             if (why != null) {
                 return fail("busybusiness.town_hall.why." + why, LAND.minSide(), LAND.maxSide());

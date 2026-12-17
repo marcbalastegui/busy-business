@@ -109,7 +109,8 @@ public final class Villager {
         setOpinion(shopId, opinionOf(shopId) + delta);
     }
 
-    void setOpinion(UUID shopId, double value) {
+    /** Also for tests and the Minecraft layer: from -100 to 100. */
+    public void setOpinion(UUID shopId, double value) {
         opinions.put(shopId, Math.max(-100, Math.min(100, value)));
     }
 

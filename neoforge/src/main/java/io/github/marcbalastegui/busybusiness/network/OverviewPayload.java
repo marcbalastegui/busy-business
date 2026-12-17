@@ -24,10 +24,12 @@ import java.util.UUID;
  * @param homes     the beds of the villagers, to follow whoever sleeps there
  * @param diary     the villager the player follows or followed last (empty if nobody)
  * @param following whether that day is still going on
+ * @param standing  what the village thinks of the player (DESIGN.md 6)
  */
 public record OverviewPayload(int bellX, int bellZ, int centreRadius, int quarterRadius, long treasury, long average,
                               int villagers, List<Price> prices, List<Amount> spare, List<Amount> lacks,
-                              List<Land> land, List<Home> homes, Component diary, boolean following)
+                              List<Land> land, List<Home> homes, Component diary, boolean following,
+                              Component standing)
         implements CustomPacketPayload {
     public record Price(String good, long cents, int trend) {}
 
@@ -102,6 +104,7 @@ public record OverviewPayload(int bellX, int bellZ, int centreRadius, int quarte
         });
         text(buf, diary);
         buf.writeBoolean(following);
+        text(buf, standing);
     }
 
     private static OverviewPayload read(RegistryFriendlyByteBuf buf) {
@@ -113,7 +116,7 @@ public record OverviewPayload(int bellX, int bellZ, int centreRadius, int quarte
                 list(buf, () -> new Land(buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(),
                         buf.readBoolean(), text(buf))),
                 list(buf, () -> new Home(buf.readUUID(), buf.readInt(), buf.readInt(), text(buf), buf.readBoolean())),
-                text(buf), buf.readBoolean());
+                text(buf), buf.readBoolean(), text(buf));
     }
 
     @Override

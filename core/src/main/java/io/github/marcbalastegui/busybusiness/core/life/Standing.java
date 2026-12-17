@@ -2,6 +2,7 @@ package io.github.marcbalastegui.busybusiness.core.life;
 
 import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
 import io.github.marcbalastegui.busybusiness.core.econ.Good;
+import io.github.marcbalastegui.busybusiness.core.econ.Money;
 import io.github.marcbalastegui.busybusiness.core.save.StandingState;
 import io.github.marcbalastegui.busybusiness.core.village.Village;
 
@@ -171,6 +172,18 @@ public final class Standing {
         touch(player, person, next - now);
     }
 
+    /**
+     * Each night, for a shop the player keeps in this village: each customer thinks of the player a little more as
+     * they think of the shop (DESIGN.md 6: abusing prices lowers the fame, a fair shop raises it).
+     */
+    public void shopKept(UUID player, UUID shop) {
+        for (var v : village.villagers()) {
+            Double o = v.opinions().get(shop);
+            if (o == null) continue;
+            touch(player, v.id(), o * tuning.shopShare()); // with what is forgotten each night, it settles at o
+        }
+    }
+
     /** The player bought from a keeper of the village. */
     public void bought(UUID player, UUID keeper) { touch(player, keeper, tuning.purchase()); }
 
@@ -264,7 +277,8 @@ public final class Standing {
         if (good.isEmpty()) return Optional.empty();
         long fair = Math.max(1, village.fairPrice(good.get().id()));
         int units = (int) Math.max(1, Math.min(64, tuning.errandWorth() / fair));
-        long pay = Math.round(fair * units * tuning.errandMarkup());
+        // In whole emeralds: that is how the player is paid.
+        long pay = Math.max(1, Math.round(fair * units * tuning.errandMarkup() / Money.SCALE)) * Money.SCALE;
         if (s.shop.till() < 2 * pay) return Optional.empty();
         return Optional.of(new Errand(new UUID(random.nextLong(), random.nextLong()), s.id(), s.keeper,
                 ErrandKind.BRING, good.get().id(), units, null, pay, day));

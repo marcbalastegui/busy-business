@@ -11,7 +11,7 @@ import io.github.marcbalastegui.busybusiness.core.econ.Money;
  * @param honouredAt     ...and that of an honoured neighbour
  * @param keepShare      the letter is taken back below this share of the fame it needed
  * @param errandDays     days to do an errand
- * @param errandMarkup   goods brought are paid at the fair price times this
+ * @param errandMarkup   goods brought are paid at the fair price times this, in whole emeralds
  * @param errandWorth    what the goods of an errand are worth at most, at the fair price
  * @param deliveryTip    what carrying a parcel is paid
  * @param errandDone     opinion of the keeper when an errand is done...
@@ -22,16 +22,18 @@ import io.github.marcbalastegui.busybusiness.core.econ.Money;
  * @param heard          share of the change of who saw it that reaches who hears it
  * @param hearsayCap     what is heard takes an opinion this far at most, either way: beyond, only dealing with the player
  * @param rumourDays     days a rumour goes round
+ * @param shopShare      each night a customer thinks of the player this share of what they think of the player's
+ *                       shop; as much as {@code forget}, so that in the long run both are the same
  */
 public record StandingTuning(double forget, double neighbourAt, double honouredAt, double keepShare,
                              int errandDays, double errandMarkup, long errandWorth, long deliveryTip,
                              double errandDone, double errandFailed, double parcelReceived, double purchase,
-                             int tellEach, double heard, double hearsayCap, int rumourDays) {
+                             int tellEach, double heard, double hearsayCap, int rumourDays, double shopShare) {
 
     public static StandingTuning defaults() {
         return new StandingTuning(0.01, 20, 50, 0.5,
                 2, 1.25, Money.emeralds(4), Money.emeralds(0.5),
                 10, -10, 5, 1,
-                2, 0.25, 25, 7);
+                2, 0.25, 25, 7, 0.01);
     }
 }

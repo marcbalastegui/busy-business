@@ -150,7 +150,7 @@ public final class Analyst {
         world.setDirty();
         return new OverviewPayload(v.bell.getX(), v.bell.getZ(), LAND.centreRadius(), LAND.quarterRadius(),
                 v.village.treasury(), average, v.village.villagers().size(), prices, spare, lacks, land, homes, read,
-                diary.filter(d -> !d.closed()).isPresent());
+                diary.filter(d -> !d.closed()).isPresent(), Reputation.overviewLine(v, player.getUUID()));
     }
 
     // ---------------------------------------------------------------- following a villager

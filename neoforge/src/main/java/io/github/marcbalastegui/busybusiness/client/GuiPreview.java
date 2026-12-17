@@ -496,7 +496,9 @@ public final class GuiPreview {
                     new java.util.UUID(0, homes.size()), b.x(), b.z(), farmer, homes.size() == 2)));
         }
         return new io.github.marcbalastegui.busybusiness.network.OverviewPayload(100, 200, 24, 48, 41200, 980, 16, prices,
-                spare, lacks, land, homes, full ? farmer : Component.empty(), full);
+                spare, lacks, land, homes, full ? farmer : Component.empty(), full,
+                Component.translatable("busybusiness.standing.line", t("busybusiness.standing.level.neighbour"),
+                        t("busybusiness.standing.fame.liked")));
     }
 
     private static io.github.marcbalastegui.busybusiness.network.DiaryPayload diary(int n) {

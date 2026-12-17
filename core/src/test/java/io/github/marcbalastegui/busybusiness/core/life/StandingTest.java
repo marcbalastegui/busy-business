@@ -150,6 +150,29 @@ class StandingTest {
     }
 
     @Test
+    void aFairShopMakesItsOwnerWellThoughtOf() {
+        village(12);
+        UUID shop = new UUID(3, 3);
+        UUID customer = village.villagers().get(0).id();
+        village.villagers().get(0).setOpinion(shop, 40);
+        standing.shopKept(player, shop);
+        assertEquals(40 * tuning.shopShare(), standing.opinion(player, customer), 1e-9);
+        assertEquals(0, standing.opinion(player, village.villagers().get(1).id()), "who never went there");
+        // Kept up night after night, against what is forgotten, it settles at what they think of the shop.
+        double x = 0;
+        for (int i = 0; i < 2000; i++) x = (x + 40 * tuning.shopShare()) * (1 - tuning.forget());
+        assertEquals(40, x, 1);
+    }
+
+    @Test
+    void errandsArePaidInWholeEmeralds() {
+        village(12);
+        Standing.Errand e = standing.offerOf(day, aStore().id()).orElseThrow();
+        assertEquals(0, e.pay() % Money.SCALE);
+        assertTrue(e.pay() > 0);
+    }
+
+    @Test
     void aKeeperOffersOneErrandADayAlwaysTheSame() {
         village(12);
         LocalStore s = aStore();

@@ -132,6 +132,7 @@ public final class StoreTrade implements Merchant {
         long before = store.shop().till();
         store.shop().sell(lot.good(), lot.units());
         store.shop().addToTill(Math.max(0, lot.emeralds() * 100L - (store.shop().till() - before)));
+        if (buyer != null && store.keeper() != null) village.life.standing().bought(buyer.getUUID(), store.keeper());
         level.playSound(null, keeper.blockPosition(), getNotifyTradeSound(), keeper.getSoundSource(), 0.8f, 1f);
         ShopWorld.get(level).setDirty();
     }
