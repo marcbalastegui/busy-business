@@ -1706,7 +1706,12 @@ public final class ShopGameTests {
                 io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, va);
                 io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, vb);
                 io.github.marcbalastegui.busybusiness.world.Regions.enabled = false;
-                helper.assertTrue(world.region.neighbours(Long.toString(a.asLong())).size() == 1, "400 blocks: neighbours");
+                // The villages Minecraft would put around them are heard of (how many depends on the test world).
+                helper.assertTrue(va.lookedAround && vb.lookedAround, "they looked around");
+                world.far.values().forEach(f -> helper.assertTrue(!f.name().isEmpty(), "a far village has a name"));
+                helper.assertTrue(world.region.neighbours(Long.toString(a.asLong())).stream()
+                        .anyMatch(m -> m.id().equals(Long.toString(b.asLong()))), "400 blocks: neighbours");
+                helper.assertTrue(!world.far.isEmpty(), "villages heard of around them");
                 vb.life.setBeds(30);
                 va.life.setPeopleChange(true);
                 step.left = io.github.marcbalastegui.busybusiness.world.Regions.exodus(level, va, "HUNGER");
@@ -1714,8 +1719,9 @@ public final class ShopGameTests {
                 helper.assertTrue(step.left >= 5, "most of them go: " + step.left);
                 step.n = 1;
             }
-            int coming = world.region.coming(Long.toString(b.asLong()));
-            helper.assertTrue(coming > 0, "some are on their way to the neighbour");
+            // To the neighbour with room and the most food: the real one or one heard of.
+            int coming = world.region.members().stream().mapToInt(m -> world.region.coming(m.id())).sum();
+            helper.assertTrue(coming > 0, "some are on their way to a neighbour");
             var walking = people.stream().filter(x -> io.github.marcbalastegui.busybusiness.world.Lives.walking(x.getUUID())).toList();
             helper.assertTrue(walking.size() >= 5, "the column forms: " + walking.size() + " of " + step.left
                     + " (" + va.life.people().size() + " stay)");
@@ -1724,7 +1730,10 @@ public final class ShopGameTests {
             helper.assertTrue(!level.getEntitiesOfClass(net.minecraft.world.entity.animal.horse.Mule.class,
                     new net.minecraft.world.phys.AABB(a).inflate(40), m -> m.isLeashed()).isEmpty(), "a mule on a lead");
             ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
-            helper.assertTrue(back.region.coming(Long.toString(b.asLong())) == coming, "the road is saved");
+            helper.assertTrue(world.region.members().stream().mapToInt(m -> back.region.coming(m.id())).sum() == coming,
+                    "the road is saved");
+            helper.assertTrue(back.far.size() == world.far.size(), "and the far villages");
+            new java.util.ArrayList<>(world.far.keySet()).forEach(id -> { world.region.forget(id); world.far.remove(id); });
             for (BlockPos bell : List.of(a, b)) {
                 level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, around(bell)).forEach(x -> x.discard());
                 world.forgetVillage(bell);

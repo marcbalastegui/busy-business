@@ -814,6 +814,7 @@ public final class ShopService {
         Vendors.tick(level, world);
         Crimes.tick(level, world);
         Elections.tick(level, world);
+        FarVillages.tick(level, world);
         StaffService.tick(level, world);
         boolean daytime = level.getDayTime() % 24000L < DAYTIME_TICKS;
         for (ShopWorld.ShopEntry s : world.shops.values()) {

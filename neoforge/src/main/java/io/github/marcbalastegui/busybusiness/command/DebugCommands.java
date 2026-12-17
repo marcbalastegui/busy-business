@@ -129,7 +129,8 @@ public final class DebugCommands {
                 io.github.marcbalastegui.busybusiness.world.Regions.name(v), near.size(), region.coming(id)), false);
         var me = region.member(id).orElseThrow();
         for (var n : near) {
-            source.sendSuccess(() -> Component.translatable("commands.busybusiness.region.row", n.name(),
+            source.sendSuccess(() -> Component.translatable(n.id().startsWith("far:")
+                    ? "commands.busybusiness.region.row_far" : "commands.busybusiness.region.row", n.name(),
                     (int) Math.hypot(n.x() - me.x(), n.z() - me.z()), region.travelDays(me, n)), false);
         }
         return near.size();

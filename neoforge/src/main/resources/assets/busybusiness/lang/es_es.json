@@ -1169,5 +1169,8 @@
   "busybusiness.exodus.cause.ruin": "ruina",
   "commands.busybusiness.region.head": "%s: %s aldeas vecinas, %s personas de camino hacia aquí.",
   "commands.busybusiness.region.row": "  %s, a %s bloques (%s días de camino)",
-  "commands.busybusiness.exodus.done": "Se van %s vecinos en fila."
+  "commands.busybusiness.exodus.done": "Se van %s vecinos en fila.",
+  "busybusiness.vendor.from": "Vendedor de %s",
+  "busybusiness.errand.deliver_far": "¿Le llevas este paquete a %s, que vive en %s? Es un buen trecho: te doy %s esmeraldas.",
+  "commands.busybusiness.region.row_far": "  %s (de oídas), a %s bloques (%s días de camino)"
 }

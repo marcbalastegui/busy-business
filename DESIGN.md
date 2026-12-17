@@ -661,6 +661,9 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
     - **Comercio**: de lejos llega el 75 % de la comida de antes; lo que a cada aldea le sobra se reparte entre sus vecinas. Lo que pagan va a los que hacen comida en la aldea que vende.
     - **Rumores**: la mitad de lo que cambia tu fama llega a las vecinas en los días de camino; los cambios pequeños esperan a sumar medio punto. Un delito grave llega entero.
     - **Nombres de aldea** por bioma (Fuenteclara, Almazar, Nevheim...), siempre el mismo para la misma campana.
+    - **Aldeas de oídas**: al despertar una aldea se buscan los sitios donde Minecraft pondría aldeas a menos de 1.500 bloques (sin cargar nada). Cada una vive en resumen, solo con el núcleo: comercia, acoge y despide gente. Cuando llegas, la aldea de verdad hereda su nombre y lo que iba de camino hacia ella. Los que vivían en resumen no son los mismos aldeanos que encuentras.
+    - **Vendedores de las vecinas**: los vendedores del mercado vienen de las aldeas vecinas y lo dicen en su nombre ("Vendedor de Fuenteclara").
+    - **Encargos a otras aldeas**: uno de cada tres encargos de paquete, si hay una vecina que ya has visitado, es para alguien de allí. Paga una esmeralda por día de camino y una más, y da los días de ida y vuelta para hacerlo.
     - En la fila del éxodo llevan **bultos y cofres en las manos** (mientras no haya mochilas dibujadas) y **una mula cargada cada tres** (camello en el desierto); suena la campana al salir.
 
 ### Orden de trabajo (aprobado por Marc el 16 dic)

@@ -85,6 +85,8 @@ public final class Stores {
     private double discount;
     /** Sellers from outside on market day: they come in the morning and go with their money at night. */
     private final List<Shop> vendors = new ArrayList<>();
+    /** The neighbour villages the sellers come from (DESIGN.md 6, "Entre aldeas"); none: from somewhere far. */
+    List<String> vendorsFrom = List.of();
 
     /**
      * @param producers the village's companies, or null if it has none
@@ -351,7 +353,8 @@ public final class Stores {
                 .sorted().toList();
         int n = Math.min(count, missing.size());
         for (int i = 0; i < n; i++) {
-            Shop shop = new Shop(new UUID(random.nextLong(), random.nextLong()), "", DefaultCatalog.MATERIALS);
+            String from = vendorsFrom.isEmpty() ? "" : vendorsFrom.get(i % vendorsFrom.size());
+            Shop shop = new Shop(new UUID(random.nextLong(), random.nextLong()), from, DefaultCatalog.MATERIALS);
             shop.setSectors(Set.of(DefaultCatalog.MATERIALS, DefaultCatalog.TOOLS, DefaultCatalog.FOOD));
             shop.setStaffed(true);
             for (int j = i; j < missing.size(); j += n) {

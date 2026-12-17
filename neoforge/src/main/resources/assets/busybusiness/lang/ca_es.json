@@ -1169,5 +1169,8 @@
   "busybusiness.exodus.cause.ruin": "ruïna",
   "commands.busybusiness.region.head": "%s: %s pobles veïns, %s persones de camí cap aquí.",
   "commands.busybusiness.region.row": "  %s, a %s blocs (%s dies de camí)",
-  "commands.busybusiness.exodus.done": "Se'n van %s veïns en filera."
+  "commands.busybusiness.exodus.done": "Se'n van %s veïns en filera.",
+  "busybusiness.vendor.from": "Venedor de %s",
+  "busybusiness.errand.deliver_far": "Li portes aquest paquet a %s, que viu a %s? És un bon tros: et dono %s maragdes.",
+  "commands.busybusiness.region.row_far": "  %s (de sentir-ne parlar), a %s blocs (%s dies de camí)"
 }

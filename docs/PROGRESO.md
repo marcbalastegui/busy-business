@@ -217,6 +217,17 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (tarde, Daemon): paso 7, segunda parte (aldeas de oídas, vendedores y encargos), sin probar por Marc
+- **Aldeas de oídas** (`core/region/FarVillage.java`, `world/FarVillages.java`): cuando una aldea despierta, se calculan los sitios donde Minecraft pondría aldeas a su alrededor (con la semilla del mundo, sin cargar chunks ni generar nada) y se comprueba que el bioma admita aldea. Cada una vive en resumen, unos días cada 5 segundos hasta ponerse al día. Al llegar a una de verdad, se queda su nombre y recibe a quienes iban de camino. Las aldeas de mundos anteriores también miran a su alrededor una vez.
+- **Vendedores del mercado** con el nombre de su aldea: "Vendedor de Fuenteclara".
+- **Encargos a otras aldeas**: paquetes para alguien de una vecina que ya has visitado (las de oídas no, porque sus aldeanos aún no existen en el mundo). Paga una esmeralda por día de camino más una; se entrega en la otra aldea y paga el tendero de la primera.
+- 2 pruebas nuevas en `RegionTest` (251 del núcleo en verde) y 36 de 36 en el juego.
+- **Qué probar (Marc)**:
+  1. En una aldea, `/busybusiness region`: además de las aldeas que conoces, salen otras marcadas "(de oídas)" con su nombre. Ve hacia una: al llegar, `/busybusiness region` allí da el mismo nombre que antes.
+  2. Abre el mercado en una aldea con vecinas: los vendedores se llaman "Vendedor de (vecina)".
+  3. Pide encargos a tenderos varios días: alguna vez te piden llevar un paquete a alguien "que vive en (otra aldea)". Llévalo allí y dáselo: el tendero te paga lo prometido.
+- **Falta del paso 7**: excursionistas, fincas y raids.
+
 ## Hecho el 17 dic (tarde, Daemon): paso 7, primera parte (la comarca), sin probar por Marc
 - Núcleo: `core/region/Region.java` y `RegionTuning`: aldeas vecinas (a menos de 1.500 bloques, 4 como mucho), familias que se mudan a la vecina con sitio y comida, comida que sobra en una y compra otra (y se paga a sus productores), fama que viaja a medias (un delito grave, entera). Todo lo que viaja espera en el "buzón" de la otra aldea con su fecha, así funciona aunque una aldea esté descargada.
 - **Éxodo** (`VillageLife.exodus`, `MoveTuning`): si un tercio de los adultos se va en una semana, se va de golpe todo el que puede; se queda un puñado. También se puede lanzar desde fuera (para las raids).

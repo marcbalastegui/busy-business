@@ -17,6 +17,7 @@ public final class Regions {
 
     /** The village's own name, in the style of its biome; always the same for the same bell. */
     public static String name(ShopWorld.VillageEntry v) {
+        if (v.placeName != null) return v.placeName;
         return Names.place(v.life == null ? Names.PLAINS : v.life.culture(), v.bell.asLong() * 31 + 7);
     }
 

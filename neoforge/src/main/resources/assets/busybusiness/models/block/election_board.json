@@ -2,38 +2,70 @@
   "parent": "minecraft:block/block",
   "ambientocclusion": false,
   "textures": {
-    "post": "minecraft:block/spruce_log",
-    "board": "minecraft:block/spruce_planks",
-    "paper": "minecraft:item/paper",
-    "particle": "minecraft:block/spruce_planks"
+    "front": "busybusiness:block/election_board_front",
+    "side": "busybusiness:block/election_board_side",
+    "post": "busybusiness:block/election_board_post",
+    "urn": "busybusiness:block/election_urn",
+    "particle": "busybusiness:block/election_board_side"
   },
   "elements": [
     {
       "from": [
         7,
         0,
-        7.5
+        8
       ],
       "to": [
         9,
         8,
-        9.5
+        10
       ],
       "faces": {
         "north": {
-          "texture": "#post"
+          "texture": "#post",
+          "uv": [
+            7,
+            8,
+            9,
+            16
+          ]
         },
         "south": {
-          "texture": "#post"
+          "texture": "#post",
+          "uv": [
+            7,
+            8,
+            9,
+            16
+          ]
         },
         "east": {
-          "texture": "#post"
+          "texture": "#post",
+          "uv": [
+            9,
+            8,
+            11,
+            16
+          ]
         },
         "west": {
-          "texture": "#post"
+          "texture": "#post",
+          "uv": [
+            5,
+            8,
+            7,
+            16
+          ]
         },
         "down": {
-          "texture": "#post"
+          "texture": "#post",
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ],
+          "cullface": "down"
         }
       }
     },
@@ -41,77 +73,195 @@
       "from": [
         0,
         7,
-        7.5
+        8
       ],
       "to": [
         16,
-        16,
-        9
+        15,
+        9.5
       ],
       "faces": {
         "north": {
-          "texture": "#board"
+          "texture": "#front",
+          "uv": [
+            0,
+            0,
+            16,
+            8
+          ]
         },
         "south": {
-          "texture": "#board"
+          "texture": "#front",
+          "uv": [
+            0,
+            8,
+            16,
+            16
+          ]
         },
         "east": {
-          "texture": "#board"
+          "texture": "#side",
+          "uv": [
+            0,
+            1,
+            1.5,
+            9
+          ]
         },
         "west": {
-          "texture": "#board"
-        },
-        "up": {
-          "texture": "#board"
+          "texture": "#side",
+          "uv": [
+            14.5,
+            1,
+            16,
+            9
+          ]
         },
         "down": {
-          "texture": "#board"
+          "texture": "#side",
+          "uv": [
+            0,
+            14,
+            16,
+            15.5
+          ]
         }
       }
     },
     {
       "from": [
-        1.5,
-        8.5,
-        7.4
-      ],
-      "to": [
-        7,
+        -0.5,
         15,
-        7.5
+        7
+      ],
+      "to": [
+        16.5,
+        16.5,
+        10.5
       ],
       "faces": {
         "north": {
-          "texture": "#paper",
+          "texture": "#side",
           "uv": [
-            3,
+            0,
+            0,
+            16,
+            1.5
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            0,
+            0,
+            16,
+            1.5
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            0,
+            0,
+            3.5,
+            1.5
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            0,
+            0,
+            3.5,
+            1.5
+          ]
+        },
+        "up": {
+          "texture": "#side",
+          "uv": [
+            0,
             2,
-            13,
-            14
+            16,
+            5.5
+          ]
+        },
+        "down": {
+          "texture": "#side",
+          "uv": [
+            0,
+            10,
+            16,
+            13.5
           ]
         }
       }
     },
     {
       "from": [
-        8.5,
-        9,
-        7.4
+        10,
+        0,
+        2
       ],
       "to": [
-        14.5,
-        15.5,
-        7.5
+        16,
+        6,
+        8
       ],
       "faces": {
         "north": {
-          "texture": "#paper",
+          "texture": "#urn",
           "uv": [
-            3,
-            2,
-            13,
-            14
+            0,
+            0,
+            6,
+            6
           ]
+        },
+        "south": {
+          "texture": "#urn",
+          "uv": [
+            0,
+            6,
+            6,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#urn",
+          "uv": [
+            0,
+            6,
+            6,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#urn",
+          "uv": [
+            0,
+            6,
+            6,
+            12
+          ]
+        },
+        "up": {
+          "texture": "#urn",
+          "uv": [
+            6,
+            0,
+            12,
+            6
+          ]
+        },
+        "down": {
+          "texture": "#urn",
+          "uv": [
+            0,
+            6,
+            6,
+            12
+          ],
+          "cullface": "down"
         }
       }
     }
@@ -123,10 +273,44 @@
         225,
         0
       ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
       "scale": [
         0.625,
         0.625,
         0.625
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.25,
+        0.25,
+        0.25
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
       ]
     }
   }

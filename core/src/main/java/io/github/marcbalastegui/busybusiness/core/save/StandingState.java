@@ -15,5 +15,6 @@ public record StandingState(List<OpinionState> opinions, List<LetterState> lette
 
     /** good, recipient and player are null when there is none; dueDay is -1 while it is on offer. */
     public record ErrandState(UUID id, UUID store, UUID keeper, String kind, String good, int units, UUID recipient,
+                              String place, String recipientName, int days,
                               long pay, int offeredDay, UUID player, int dueDay) {}
 }

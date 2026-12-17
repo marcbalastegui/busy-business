@@ -109,7 +109,10 @@ public final class Neighbours {
         if (v.life != null) return;
         ShopService.countVillagers(level, v);
         v.life = newLife(v, culture(level, v.bell));
-        Regions.join(ShopWorld.get(level), v);
+        ShopWorld world = ShopWorld.get(level);
+        Regions.join(world, v);
+        FarVillages.arrived(world, v); // it was heard of: the same place
+        FarVillages.lookAround(level, world, v);
         dawn(level, v);
     }
 

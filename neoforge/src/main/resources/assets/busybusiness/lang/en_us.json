@@ -1169,5 +1169,8 @@
   "busybusiness.exodus.cause.ruin": "ruin",
   "commands.busybusiness.region.head": "%s: %s neighbour villages, %s people on their way here.",
   "commands.busybusiness.region.row": "  %s, %s blocks away (%s days on the road)",
-  "commands.busybusiness.exodus.done": "%s neighbours leave in a column."
+  "commands.busybusiness.exodus.done": "%s neighbours leave in a column.",
+  "busybusiness.vendor.from": "Seller from %s",
+  "busybusiness.errand.deliver_far": "Could you take this parcel to %s, who lives in %s? It is a fair way: %s emeralds for you.",
+  "commands.busybusiness.region.row_far": "  %s (by hearsay), %s blocks away (%s days on the road)"
 }

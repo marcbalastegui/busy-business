@@ -73,6 +73,11 @@ public final class Reputation {
 
     // ---------------------------------------------------------------- errands
 
+    /** Who gets the parcel: a neighbour here, or "Alba Trigal (Fuenteclara)" in another village. */
+    private static String recipientOf(ShopWorld.VillageEntry v, Standing.Errand e) {
+        return e.place() == null ? nameOf(v, e.recipient()) : e.recipientName() + " (" + e.place() + ")";
+    }
+
     private static boolean talkToKeeper(ServerLevel level, ServerPlayer player, Villager mc) {
         Optional<ShopWorld.VillageEntry> found = villageOf(level, mc.getUUID());
         if (found.isEmpty()) return false;
@@ -86,7 +91,7 @@ public final class Reputation {
         if (mine.isPresent() && mine.get().store().equals(store.get().id())) {
             Standing.Errand e = mine.get();
             if (e.kind() == Standing.ErrandKind.DELIVER) {
-                say(player, keeper, Component.translatable("busybusiness.errand.take_it", nameOf(v, e.recipient())));
+                say(player, keeper, Component.translatable("busybusiness.errand.take_it", recipientOf(v, e)));
             } else if (count(player, ShopService.item(e.good())) < e.units()) {
                 say(player, keeper, Component.translatable("busybusiness.errand.still_waiting", e.units(),
                         ShopService.item(e.good()).getDescription()));
@@ -115,7 +120,7 @@ public final class Reputation {
         SHOWN.remove(player.getUUID());
         if (!standing.take(today, player.getUUID(), e.id())) return true;
         if (e.kind() == Standing.ErrandKind.DELIVER) {
-            give(player, ModContent.PARCEL.get().of(e.id(), e.recipient(), nameOf(v, e.recipient()), keeper));
+            give(player, ModContent.PARCEL.get().of(e.id(), e.recipient(), recipientOf(v, e), keeper));
         }
         say(player, keeper, Component.translatable(e.dueDay() > today ? "busybusiness.errand.deal_tomorrow"
                 : "busybusiness.errand.deal_tonight"));
@@ -128,15 +133,21 @@ public final class Reputation {
         int emeralds = (int) (e.pay() / Money.SCALE);
         return e.kind() == Standing.ErrandKind.BRING
                 ? Component.translatable("busybusiness.errand.bring", e.units(), ShopService.item(e.good()).getDescription(), emeralds)
+                : e.place() != null
+                ? Component.translatable("busybusiness.errand.deliver_far", e.recipientName(), e.place(), emeralds)
                 : Component.translatable("busybusiness.errand.deliver", nameOf(v, e.recipient()), emeralds);
     }
 
     private static boolean deliver(ServerLevel level, ServerPlayer player, Villager mc, ItemStack parcel) {
-        Optional<ShopWorld.VillageEntry> found = villageOf(level, mc.getUUID());
         Optional<UUID> errand = ParcelItem.errand(parcel);
-        if (found.isEmpty() || errand.isEmpty()) return false;
-        ShopWorld.VillageEntry v = found.get();
-        Optional<Standing.Errand> mine = v.life.standing().errandOf(player.getUUID()).filter(e -> e.id().equals(errand.get()));
+        if (villageOf(level, mc.getUUID()).isEmpty() || errand.isEmpty()) return false;
+        // The errand is the keeper's: in their village, which may not be the recipient's (DESIGN.md 6, "Entre aldeas").
+        ShopWorld.VillageEntry v = ShopWorld.get(level).villages.values().stream()
+                .filter(x -> x.life != null && x.life.standing().errandOf(player.getUUID())
+                        .filter(e -> e.id().equals(errand.get())).isPresent())
+                .findFirst().orElse(null);
+        Optional<Standing.Errand> mine = v == null ? Optional.empty()
+                : v.life.standing().errandOf(player.getUUID()).filter(e -> e.id().equals(errand.get()));
         if (mine.isEmpty()) {
             player.displayClientMessage(Component.translatable("busybusiness.errand.parcel_late"), true);
             parcel.shrink(1);
@@ -147,7 +158,8 @@ public final class Reputation {
             return true;
         }
         parcel.shrink(1);
-        say(player, nameOf(v, mc.getUUID()), Component.translatable("busybusiness.errand.thanks"));
+        say(player, villageOf(level, mc.getUUID()).map(r -> nameOf(r, mc.getUUID())).orElse("?"),
+                Component.translatable("busybusiness.errand.thanks"));
         finish(level, v, player, mc, ShopService.today(v));
         return true;
     }

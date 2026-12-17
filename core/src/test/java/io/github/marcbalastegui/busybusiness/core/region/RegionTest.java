@@ -170,6 +170,55 @@ class RegionTest {
     }
 
     @Test
+    void aVillageHeardOfLivesInSummaryTakesPeopleInAndPassesThemOnWhenItTurnsOutReal() {
+        int from = town(12, 0, 2);
+        FarVillage far = FarVillage.heardOf("far:1", "Fuenteclara", 900, 0, Names.PLAINS, 10, 99, 1, catalog,
+                Tuning.defaults(), LifeTuning.defaults());
+        region.join(far.id(), far.name(), far.x(), far.z(), far.life());
+        live(1);
+        far.liveUntil(region, 1, 10);
+        assertEquals(1, far.date());
+        lives.get(from).exodus(day, "HUNGER");
+        assertTrue(region.coming("far:1") > 0, "the far village takes people in too");
+        // Saved and back, it goes on where it was.
+        FarVillage back = FarVillage.restore(far.snapshot(), catalog, Tuning.defaults(), LifeTuning.defaults());
+        assertEquals(far.village().villagers().size(), back.village().villagers().size());
+        assertEquals(far.date(), back.date());
+        int coming = region.coming("far:1");
+        far.liveUntil(region, 3, 10);
+        assertEquals(3, far.date());
+        assertTrue(far.village().villagers().size() > 10, "they arrived after two days on the road");
+        // The player reaches it: the real village there takes what was still on its way.
+        int real = town(10, 905, 12);
+        lives.get(from).exodus(day + 30, "HUNGER");
+        region.adopt("far:1", ids.get(real));
+        assertTrue(region.member("far:1").isEmpty());
+    }
+
+    @Test
+    void aKeeperSendsSomeParcelsToANeighbourVillagePaidByTheDaysOnTheRoad() {
+        int a = town(12, 0, 2), b = town(10, 1000, 2);
+        live(40);
+        var standing = lives.get(a).standing();
+        var store = lives.get(a).stores().all().stream().filter(s -> !s.isForSale()).findFirst()
+                .orElseThrow(() -> new AssertionError("no store after 40 days"));
+        store.shop().addToTill(io.github.marcbalastegui.busybusiness.core.econ.Money.emeralds(100));
+        java.util.Optional<io.github.marcbalastegui.busybusiness.core.life.Standing.Errand> abroad = java.util.Optional.empty();
+        int d = day;
+        for (; d < day + 60; d++) {
+            abroad = standing.offerOf(d, store.id()).filter(e -> e.place() != null);
+            if (abroad.isPresent()) break;
+        }
+        assertTrue(abroad.isPresent(), "a parcel for the neighbour village");
+        var e = abroad.get();
+        assertEquals("Aldea " + b, e.place());
+        assertTrue(lives.get(b).person(e.recipient()).isPresent(), "for somebody who lives there");
+        assertEquals(io.github.marcbalastegui.busybusiness.core.econ.Money.emeralds(3), e.pay(), "2 days on the road, and one");
+        assertTrue(standing.take(d, player, e.id()));
+        assertEquals(d + 1 + 4, standing.errandOf(player).orElseThrow().dueDay(), "there and back");
+    }
+
+    @Test
     void whatIsOnTheRoadIsSaved() {
         int from = town(12, 0, 2);
         town(10, 1400, 12);

@@ -86,6 +86,10 @@ public final class ShopWorld extends SavedData {
         public final Map<UUID, Lives.Move> moves = new java.util.LinkedHashMap<>();
         /** The day the whole village left (DESIGN.md 6, "Entre aldeas"): those leaving that day go in a column. */
         public int columnDay = -1;
+        /** The name it had while it was only heard of (DESIGN.md 6, "Entre aldeas"); null: made from the bell. */
+        public String placeName;
+        /** Whether the villages around it were looked up (once; for worlds from before step 7 too). */
+        public boolean lookedAround;
         /** Those the offices cannot do without: they do not age, leave or die yet ({@link Lives#noteSteady}). */
         public final java.util.Set<UUID> steady = new java.util.HashSet<>();
         /** Whether those who had land here before letters of a neighbour were needed have been noted. */
@@ -174,6 +178,8 @@ public final class ShopWorld extends SavedData {
     public final io.github.marcbalastegui.busybusiness.core.region.Region region =
             new io.github.marcbalastegui.busybusiness.core.region.Region(
                     io.github.marcbalastegui.busybusiness.core.region.RegionTuning.defaults());
+    /** The villages of the region the player has not been to, living in summary. */
+    public final Map<String, io.github.marcbalastegui.busybusiness.core.region.FarVillage> far = new LinkedHashMap<>();
     /** Shared by all the banks of this dimension (DESIGN.md 4.5). */
     final DefaulterRegistry defaulters = new DefaulterRegistry(BankTuning.defaults().registerBlocksPerDay());
     /** Company names and who had a company or a grant where (DESIGN.md 3). */
@@ -270,6 +276,8 @@ public final class ShopWorld extends SavedData {
             if (v.life != null) Nbt.putText(t, "life", Nbt.json(v.life.snapshot()));
             if (!v.moves.isEmpty()) t.put("moves", Lives.save(v.moves));
             if (v.columnDay >= 0) t.putInt("columnDay", v.columnDay);
+            if (v.placeName != null) t.putString("placeName", v.placeName);
+            t.putBoolean("lookedAround", v.lookedAround);
             if (v.standingSettled) t.putBoolean("standingSettled", true);
             if (!v.steady.isEmpty()) {
                 ListTag steady = new ListTag();
@@ -334,6 +342,9 @@ public final class ShopWorld extends SavedData {
         tag.put("keysGiven", keys);
         Nbt.putText(tag, "books", Nbt.json(books.values().stream().map(CashBook::snapshot).toArray(CashBookState[]::new)));
         Nbt.putText(tag, "region", Nbt.json(region.snapshot()));
+        Nbt.putText(tag, "far", Nbt.json(far.values().stream()
+                .map(io.github.marcbalastegui.busybusiness.core.region.FarVillage::snapshot)
+                .toArray(io.github.marcbalastegui.busybusiness.core.region.FarVillage.State[]::new)));
         return tag;
     }
 
@@ -403,6 +414,8 @@ public final class ShopWorld extends SavedData {
             if (t.contains("town")) v.town.load(t.getCompound("town"));
             if (t.contains("moves")) Lives.load(t.getCompound("moves"), v.moves);
             v.columnDay = t.contains("columnDay") ? t.getInt("columnDay") : -1;
+            if (t.contains("placeName")) v.placeName = t.getString("placeName");
+            v.lookedAround = t.getBoolean("lookedAround");
             for (Tag id : t.getList("steady", Tag.TAG_INT_ARRAY)) v.steady.add(net.minecraft.nbt.NbtUtils.loadUUID(id));
             v.standingSettled = t.getBoolean("standingSettled");
             if (t.contains("supply")) savedSupply.put(bell, Nbt.getText(t, "supply"));
@@ -454,6 +467,14 @@ public final class ShopWorld extends SavedData {
                 v.agency.restorePending(List.of(Nbt.json(pending, PendingPaperState[].class)), shopsById::get);
             }
         });
+        if (tag.contains("far")) {
+            for (var s : Nbt.json(Nbt.getText(tag, "far"), io.github.marcbalastegui.busybusiness.core.region.FarVillage.State[].class)) {
+                var f = io.github.marcbalastegui.busybusiness.core.region.FarVillage.restore(s, BusyBusiness.CATALOG,
+                        BusyBusiness.TUNING, io.github.marcbalastegui.busybusiness.core.life.LifeTuning.defaults());
+                w.far.put(f.id(), f);
+                w.region.join(f.id(), f.name(), f.x(), f.z(), f.life());
+            }
+        }
         if (tag.contains("region")) {
             w.region.restore(Nbt.json(Nbt.getText(tag, "region"),
                     io.github.marcbalastegui.busybusiness.core.region.Region.RegionState.class));

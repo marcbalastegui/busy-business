@@ -80,6 +80,20 @@ public final class Region {
         farFood();
     }
 
+    /**
+     * The village heard of as {@code from} turned out to be {@code to}, now that the player got there: what was on
+     * its way, said of the player or owed goes to the real one.
+     */
+    public void adopt(String from, String to) {
+        List<Arrival> a = arrivals.remove(from);
+        if (a != null) arrivals.computeIfAbsent(to, k -> new ArrayList<>()).addAll(a);
+        List<Heard> h = heard.remove(from);
+        if (h != null) heard.computeIfAbsent(to, k -> new ArrayList<>()).addAll(h);
+        Long o = owed.remove(from);
+        if (o != null) owed.merge(to, o, Long::sum);
+        forget(from);
+    }
+
     private void farFood() {
         for (Member m : members.values()) m.life().setFarFood(neighbours(m.id()).isEmpty() ? 1 : tuning.farShare());
     }
@@ -127,6 +141,19 @@ public final class Region {
             last.computeIfPresent(h.player(), (k, v) -> v + moved); // heard here, not done here: it does not go back
         }
         life.setNeighbourFood(offers.getOrDefault(id, Map.of()).values().stream().mapToDouble(x -> x).sum());
+        life.setVendorsFrom(neighbours(id).stream().map(Member::name).toList());
+        // Parcels go only to villages the player has been to: a heard-of one has nobody they could find yet.
+        List<Member> real = neighbours(id).stream().filter(m -> !m.id().startsWith("far:")).toList();
+        Member here = members.get(id);
+        life.setAbroad(r -> {
+            if (real.isEmpty()) return Optional.empty();
+            Member m = real.get(r.nextInt(real.size()));
+            var grown = m.life().people().stream().filter(p -> !p.isChild()).toList();
+            if (grown.isEmpty()) return Optional.empty();
+            var p = grown.get(r.nextInt(grown.size()));
+            return Optional.of(new io.github.marcbalastegui.busybusiness.core.life.Standing.Abroad(m.name(), p.id(),
+                    p.name(), travelDays(here, m)));
+        });
         Long cents = owed.remove(id);
         if (cents != null) life.sellAbroad(cents);
         return out;

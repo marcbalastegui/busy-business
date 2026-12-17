@@ -54,11 +54,24 @@ public final class Standing {
         final UUID recipient;
         final long pay;
         final int offeredDay;
+        /** The neighbour village the recipient lives in, or null if here. */
+        final String place;
+        final String recipientName;
+        /** Days on the road to that village. */
+        final int days;
         UUID player;
         int dueDay = -1;
 
         Errand(UUID id, UUID store, UUID keeper, ErrandKind kind, String good, int units, UUID recipient, long pay,
                int offeredDay) {
+            this(id, store, keeper, kind, good, units, recipient, pay, offeredDay, null, null, 0);
+        }
+
+        Errand(UUID id, UUID store, UUID keeper, ErrandKind kind, String good, int units, UUID recipient, long pay,
+               int offeredDay, String place, String recipientName, int days) {
+            this.place = place;
+            this.recipientName = recipientName;
+            this.days = days;
             this.id = id;
             this.store = store;
             this.keeper = keeper;
@@ -77,6 +90,10 @@ public final class Standing {
         public String good() { return good; }
         public int units() { return units; }
         public UUID recipient() { return recipient; }
+        /** The neighbour village the parcel goes to, or null if it stays here (DESIGN.md 6, "Entre aldeas"). */
+        public String place() { return place; }
+        /** The recipient's name, when they live in another village. */
+        public String recipientName() { return recipientName; }
         public long pay() { return pay; }
         /** Who took it, or null while it is on offer. */
         public UUID player() { return player; }
@@ -116,6 +133,10 @@ public final class Standing {
     java.util.function.IntUnaryOperator date = d -> d;
     /** The last night each player sat by the fire: once a night counts. Not saved (at worst, twice after a restart). */
     private final Map<UUID, Integer> campfire = new HashMap<>();
+    /** Someone who lives in a neighbour village, to send a parcel to. */
+    public record Abroad(String place, UUID person, String name, int days) {}
+    /** Somebody of a neighbour village the player has been to, if any (the region says). */
+    java.util.function.Function<RandomGenerator, Optional<Abroad>> abroad = r -> Optional.empty();
 
     Standing(StandingTuning tuning, Map<UUID, Person> people, Village village, Catalog catalog, Stores stores,
              Chronicle chronicle) {
@@ -342,8 +363,22 @@ public final class Standing {
                 ErrandKind.BRING, good.get().id(), units, null, pay, day));
     }
 
-    /** A parcel for a grown-up neighbour, who is not the keeper's own household. */
+    /**
+     * A parcel for a grown-up neighbour, who is not the keeper's own household; one time in three, for somebody in a
+     * neighbour village, paid an emerald for each day on the road and one more.
+     */
     private Optional<Errand> deliverOffer(int day, LocalStore s, RandomGenerator random) {
+        if (random.nextInt(3) == 0) {
+            Optional<Abroad> far = abroad.apply(random);
+            if (far.isPresent()) {
+                long pay = Money.emeralds(1 + far.get().days());
+                if (s.shop.till() >= 2 * pay) {
+                    return Optional.of(new Errand(new UUID(random.nextLong(), random.nextLong()), s.id(), s.keeper,
+                            ErrandKind.DELIVER, null, 0, far.get().person(), pay, day, far.get().place(),
+                            far.get().name(), far.get().days()));
+                }
+            }
+        }
         if (s.shop.till() < 2 * tuning.deliveryTip()) return Optional.empty();
         Person keeper = people.get(s.keeper);
         List<Person> others = people.values().stream().filter(p -> !p.isChild() && !p.id().equals(s.keeper)
@@ -360,7 +395,7 @@ public final class Standing {
         Optional<Errand> e = errands.stream().filter(x -> x.id.equals(errand) && x.player == null).findFirst();
         if (e.isEmpty()) return false;
         e.get().player = player;
-        e.get().dueDay = day + tuning.errandDays() - 1;
+        e.get().dueDay = day + tuning.errandDays() - 1 + 2 * e.get().days; // there and back
         return true;
     }
 
@@ -384,7 +419,7 @@ public final class Standing {
         }
         // The keeper, and whoever got the parcel, tell it on.
         deed(day, player, List.of(e.keeper), tuning.errandDone());
-        if (e.recipient != null) deed(day, player, List.of(e.recipient), tuning.parcelReceived());
+        if (e.recipient != null && e.place == null) deed(day, player, List.of(e.recipient), tuning.parcelReceived());
         notes.add(new Note(day, Note.Kind.ERRAND_DONE, player, e.keeper, e.id));
         return Optional.of(paid);
     }
@@ -403,7 +438,8 @@ public final class Standing {
     /** Errands out of time, rumours that go round, opinions that fade and letters taken back. */
     void night(int day, RandomGenerator random) {
         for (Errand e : List.copyOf(errands)) {
-            boolean gone = !people.containsKey(e.keeper) || e.recipient != null && !people.containsKey(e.recipient);
+            boolean gone = !people.containsKey(e.keeper)
+                    || e.recipient != null && e.place == null && !people.containsKey(e.recipient);
             if (e.player != null && day >= e.dueDay && !gone) fail(day, e);
             else if (gone) errands.remove(e); // nobody to blame: it is let go of
         }
@@ -455,7 +491,8 @@ public final class Standing {
         return new StandingState(o, l, List.copyOf(landedBefore),
                 rumours.stream().map(r -> new StandingState.RumourState(r.player, r.change, r.day, List.copyOf(r.knowers))).toList(),
                 errands.stream().map(e -> new StandingState.ErrandState(e.id, e.store, e.keeper, e.kind.name(), e.good,
-                        e.units, e.recipient, e.pay, e.offeredDay, e.player, e.dueDay)).toList());
+                        e.units, e.recipient, e.place, e.recipientName, e.days, e.pay, e.offeredDay, e.player,
+                        e.dueDay)).toList());
     }
 
     void restore(StandingState s) {
@@ -475,7 +512,7 @@ public final class Standing {
         if (s.errands() != null) {
             for (var e : s.errands()) {
                 Errand x = new Errand(e.id(), e.store(), e.keeper(), ErrandKind.valueOf(e.kind()), e.good(), e.units(),
-                        e.recipient(), e.pay(), e.offeredDay());
+                        e.recipient(), e.pay(), e.offeredDay(), e.place(), e.recipientName(), e.days());
                 x.player = e.player();
                 x.dueDay = e.dueDay();
                 errands.add(x);

@@ -100,7 +100,8 @@ public final class Vendors {
                 if (w == null) continue;
                 w.setNoAi(true);
                 w.setInvulnerable(true);
-                w.setCustomName(Component.translatable("busybusiness.vendor.name"));
+                w.setCustomName(shop.name().isEmpty() ? Component.translatable("busybusiness.vendor.name")
+                        : Component.translatable("busybusiness.vendor.from", shop.name()));
                 w.setCustomNameVisible(false);
                 w.getPersistentData().putUUID(TAG, shop.id());
                 place(w, v, stalls.get(i));

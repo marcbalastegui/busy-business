@@ -139,6 +139,14 @@ public final class VillageLife {
 
     // ---------------------------------------------------------------- trade with the neighbours
 
+    /** Who in a neighbour village a parcel can go to (the region says). */
+    public void setAbroad(java.util.function.Function<java.util.random.RandomGenerator, Optional<Standing.Abroad>> abroad) {
+        standing.abroad = abroad;
+    }
+
+    /** Where the market's sellers come from: the neighbour villages' names (the region says). */
+    public void setVendorsFrom(List<String> villages) { stores.vendorsFrom = List.copyOf(villages); }
+
     /** Meals the neighbour villages have to spare for this one tomorrow (the region says). */
     public void setNeighbourFood(double meals) { stores.nearFood = Math.max(0, meals); }
     /** How much of the usual food from outside still comes from far away: less, with neighbours to buy from. */
