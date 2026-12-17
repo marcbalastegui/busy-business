@@ -1662,6 +1662,13 @@ public final class ShopGameTests {
         offer.updateDemand();
         helper.assertTrue(!offer.isOutOfStock() && offer.getCostA().is(Items.EMERALD) && offer.getCostA().getCount() == 5,
                 "always for 5 emeralds: " + offer.getCostA());
+        // On market day the exclusive one too, for emeralds and a normal magnifier; the next day it is put away.
+        io.github.marcbalastegui.busybusiness.world.Vendors.sellsExclusive(old, true);
+        io.github.marcbalastegui.busybusiness.world.Vendors.sellsExclusive(old, true);
+        helper.assertTrue(offers.size() == 2 && offers.get(1).getResult().is(ModContent.EXCLUSIVE_MAGNIFIER.get())
+                && offers.get(1).getCostB().is(ModContent.MAGNIFIER.get()), "the exclusive one on market day, once");
+        io.github.marcbalastegui.busybusiness.world.Vendors.sellsExclusive(old, false);
+        helper.assertTrue(offers.size() == 1, "and not the day after");
 
         // Some villages have it, and never two.
         int villages = 0;

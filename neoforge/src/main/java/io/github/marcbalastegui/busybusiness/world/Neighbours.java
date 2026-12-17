@@ -123,6 +123,7 @@ public final class Neighbours {
 
     /** What the core cannot see by itself: the beds, and who may leave their trade for a store. */
     static void prepare(ServerLevel level, ShopWorld.VillageEntry v) {
+        v.life.setFreeStalls(Vendors.freeStalls(v)); // on market day, sellers from outside come to those
         if (ShopService.loaded(level, v.bell)) {
             v.life.setBeds((int) level.getPoiManager().getCountInRange(h -> h.is(PoiTypes.HOME), v.bell,
                     ShopService.VILLAGE_RADIUS, PoiManager.Occupancy.ANY));

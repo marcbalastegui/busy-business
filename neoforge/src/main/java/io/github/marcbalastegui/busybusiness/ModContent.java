@@ -103,6 +103,10 @@ public final class ModContent {
     /** The analyst's magnifier (DESIGN.md 5), from the kiosk. */
     public static final DeferredItem<Item> MAGNIFIER =
             ITEMS.registerSimpleItem("magnifier", new Item.Properties().stacksTo(1));
+    /** The exclusive magnifier (DESIGN.md 5): sold at the kiosk only on market day; it also shows who keeps their word. */
+    public static final DeferredItem<Item> EXCLUSIVE_MAGNIFIER =
+            ITEMS.registerSimpleItem("exclusive_magnifier", new Item.Properties().stacksTo(1)
+                    .rarity(net.minecraft.world.item.Rarity.RARE));
 
     // The producers' work blocks and trades (DESIGN.md 5). Their workers come with the buildings, with the trade for
     // good; a jobless villager takes a free one, as with any work block.
@@ -232,7 +236,10 @@ public final class ModContent {
     }
 
     private static void addToCreativeTab(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) event.accept(MAGNIFIER);
+        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            event.accept(MAGNIFIER);
+            event.accept(EXCLUSIVE_MAGNIFIER);
+        }
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(AGENCY_DESK);
             event.accept(BANK_DESK);

@@ -539,6 +539,8 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 - La **crónica** la dan el atril y el alcalde (hablándole agachado); se reescribe al abrirla.
 - La **fogata**: al anochecer, hasta 12 adultos se sientan alrededor un rato; cuenta estar a 8 bloques del fuego. Las noticias salen por el chat.
 - El **cementerio**, a 20 bloques o más de la campana, enseña las **16 últimas** lápidas.
+- Los **vendedores de fuera** son vendedores ambulantes quietos en las paradas libres, de 7 de la mañana a 5 de la tarde del día de mercado. Se les compra como a un tendero vecino.
+- La **lupa exclusiva** cuesta **45 esmeraldas más la lupa normal** y, por ahora, enseña qué parte de las entregas cumple cada productor.
 
 ### Orden de trabajo (aprobado por Marc el 16 dic)
 1. **La aldea vive sola** (núcleo y simulador; hecho): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.

@@ -60,6 +60,9 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Neighbours::onDeath);
         // The village's chronicle: the town hall's lectern gives it and it writes itself afresh when opened.
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onRightClickItem);
+        // Market day: the sellers from outside at the free stalls (DESIGN.md 6).
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Vendors::onEntityInteract);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Vendors::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Carters::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Carters::onEntityJoin);

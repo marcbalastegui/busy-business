@@ -1,6 +1,8 @@
 package io.github.marcbalastegui.busybusiness.world;
 
 import io.github.marcbalastegui.busybusiness.core.life.LocalStore;
+import io.github.marcbalastegui.busybusiness.core.shop.Shop;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -39,32 +41,44 @@ public final class StoreTrade implements Merchant {
 
     private final ServerLevel level;
     private final ShopWorld.VillageEntry village;
-    private final LocalStore store;
-    private final Villager keeper;
+    /** The goods, the store's id and the neighbour who keeps it (null for a seller from outside). */
+    private final Shop shop;
+    private final UUID storeId;
+    private final UUID keeperPerson;
+    private final Entity keeper;
+    /** Whether the keeper is still serving (open, behind the counter). */
+    private final java.util.function.BooleanSupplier serving;
     private final int day;
     private final List<Lot> lots;
     private MerchantOffers offers = new MerchantOffers();
     private Player buyer;
 
-    private StoreTrade(ServerLevel level, ShopWorld.VillageEntry village, LocalStore store, Villager keeper) {
+    private StoreTrade(ServerLevel level, ShopWorld.VillageEntry village, Shop shop, UUID storeId, UUID keeperPerson,
+                       Entity keeper, java.util.function.BooleanSupplier serving) {
         this.level = level;
         this.village = village;
-        this.store = store;
+        this.shop = shop;
+        this.storeId = storeId;
+        this.keeperPerson = keeperPerson;
         this.keeper = keeper;
+        this.serving = serving;
         this.day = ShopService.today(village);
-        this.lots = lots(store);
+        this.lots = lots(shop);
         for (Lot l : lots) {
             offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, l.emeralds()),
-                    new ItemStack(ShopService.item(l.good()), l.units()), store.shop().stockOf(l.good()) / l.units(), 0, 0));
+                    new ItemStack(ShopService.item(l.good()), l.units()), shop.stockOf(l.good()) / l.units(), 0, 0));
         }
     }
 
     /** What the store sells to a player now. */
-    public static List<Lot> lots(LocalStore store) {
+    public static List<Lot> lots(LocalStore store) { return lots(store.shop()); }
+
+    /** What a shop of the village sells to a player now. */
+    public static List<Lot> lots(Shop shop) {
         List<Lot> out = new ArrayList<>();
-        for (var e : store.shop().prices().entrySet()) {
+        for (var e : shop.prices().entrySet()) {
             long price = e.getValue();
-            int most = Math.min(Math.min(BIGGEST_LOT, store.shop().stockOf(e.getKey())),
+            int most = Math.min(Math.min(BIGGEST_LOT, shop.stockOf(e.getKey())),
                     new ItemStack(ShopService.item(e.getKey())).getMaxStackSize());
             Lot best = null;
             double bestRate = Double.MAX_VALUE;
@@ -83,20 +97,30 @@ public final class StoreTrade implements Merchant {
 
     /** Opens the store for this player. Returns false, and tells them why, if it cannot be. */
     public static boolean open(ServerLevel level, ShopWorld.VillageEntry v, LocalStore store, Villager keeper, ServerPlayer player) {
-        if (isBusy(store.id())) {
+        return open(player, new StoreTrade(level, v, store.shop(), store.id(), store.keeper(), keeper,
+                () -> Neighbours.serves(level, v, store, keeper)), Neighbours.nameOf(v, store));
+    }
+
+    /** Opens the stall of a seller from outside on market day (DESIGN.md 6). */
+    public static boolean openVendor(ServerLevel level, ShopWorld.VillageEntry v, Shop shop, Entity seller,
+                                     java.util.function.BooleanSupplier serving, ServerPlayer player) {
+        return open(player, new StoreTrade(level, v, shop, shop.id(), null, seller, serving),
+                Component.translatable("busybusiness.vendor.name"));
+    }
+
+    private static boolean open(ServerPlayer player, StoreTrade trade, Component name) {
+        if (isBusy(trade.storeId)) {
             player.displayClientMessage(Component.translatable("busybusiness.neighbour.busy"), true);
             return false;
         }
-        StoreTrade trade = new StoreTrade(level, v, store, keeper);
         if (trade.lots.isEmpty()) {
             player.displayClientMessage(Component.translatable("busybusiness.neighbour.sold_out"), true);
             return false;
         }
         trade.buyer = player;
-        var id = player.openMenu(new SimpleMenuProvider((n, inventory, p) -> new Menu(n, inventory, trade),
-                Neighbours.nameOf(v, store)));
+        var id = player.openMenu(new SimpleMenuProvider((n, inventory, p) -> new Menu(n, inventory, trade), name));
         if (id.isEmpty()) return false;
-        OPEN.put(store.id(), trade);
+        OPEN.put(trade.storeId, trade);
         player.sendMerchantOffers(id.getAsInt(), trade.offers, 0, 0, false, false);
         return true;
     }
@@ -113,15 +137,15 @@ public final class StoreTrade implements Merchant {
     /** Null closes the screen: the player walked off, the keeper left or a new day brought other goods and prices. */
     @Override
     public Player getTradingPlayer() {
-        if (buyer == null || buyer.isRemoved() || buyer.distanceToSqr(keeper) > 64 || day != ShopService.today(village)
-                || !Neighbours.serves(level, village, store, keeper)) return null;
+        if (buyer == null || buyer.isRemoved() || keeper.isRemoved() || buyer.distanceToSqr(keeper) > 64
+                || day != ShopService.today(village) || !serving.getAsBoolean()) return null;
         return buyer;
     }
 
     @Override
     public void setTradingPlayer(Player player) {
         buyer = player;
-        if (player == null) OPEN.remove(store.id(), this);
+        if (player == null) OPEN.remove(storeId, this);
     }
 
     /** The player has paid and taken a lot: it leaves the shelves and the emeralds go into the till. */
@@ -129,10 +153,10 @@ public final class StoreTrade implements Merchant {
     public void notifyTrade(MerchantOffer offer) {
         offer.increaseUses();
         Lot lot = lots.get(offers.indexOf(offer));
-        long before = store.shop().till();
-        store.shop().sell(lot.good(), lot.units());
-        store.shop().addToTill(Math.max(0, lot.emeralds() * 100L - (store.shop().till() - before)));
-        if (buyer != null && store.keeper() != null) village.life.standing().bought(buyer.getUUID(), store.keeper());
+        long before = shop.till();
+        shop.sell(lot.good(), lot.units());
+        shop.addToTill(Math.max(0, lot.emeralds() * 100L - (shop.till() - before)));
+        if (buyer != null && keeperPerson != null) village.life.standing().bought(buyer.getUUID(), keeperPerson);
         level.playSound(null, keeper.blockPosition(), getNotifyTradeSound(), keeper.getSoundSource(), 0.8f, 1f);
         ShopWorld.get(level).setDirty();
     }

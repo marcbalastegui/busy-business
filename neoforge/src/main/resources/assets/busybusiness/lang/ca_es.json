@@ -1014,5 +1014,8 @@
   "busybusiness.chronicle.player_opened_shop": "%s obre botiga al poble.",
   "busybusiness.letter.ask_mayor": "La carta de veïnatge la dona l'alcalde, a l'ajuntament.",
   "commands.busybusiness.townhall.yes": "Aixecat: %s.",
-  "commands.busybusiness.townhall.no": "No hi ha res a aixecar, o no hi ha lloc."
+  "commands.busybusiness.townhall.no": "No hi ha res a aixecar, o no hi ha lloc.",
+  "item.busybusiness.exclusive_magnifier": "Lupa exclusiva",
+  "busybusiness.vendor.name": "Venedor de fora",
+  "busybusiness.magnifier.reliability": "Compleix el %s %% de les entregues"
 }

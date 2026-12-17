@@ -77,8 +77,18 @@ public final class Magnifier {
     private static final Map<UUID, MagnifierPayload> SENT = new HashMap<>();
 
     public static boolean holds(Player player) {
-        return player.getMainHandItem().is(ModContent.MAGNIFIER.get())
-                || player.getOffhandItem().is(ModContent.MAGNIFIER.get());
+        return isLens(player.getMainHandItem()) || isLens(player.getOffhandItem());
+    }
+
+    /** Either magnifier: the normal one or the exclusive. */
+    static boolean isLens(net.minecraft.world.item.ItemStack stack) {
+        return stack.is(ModContent.MAGNIFIER.get()) || stack.is(ModContent.EXCLUSIVE_MAGNIFIER.get());
+    }
+
+    /** Whether the player holds the exclusive magnifier, which also shows what is "premium" (DESIGN.md 5). */
+    static boolean holdsExclusive(Player player) {
+        return player.getMainHandItem().is(ModContent.EXCLUSIVE_MAGNIFIER.get())
+                || player.getOffhandItem().is(ModContent.EXCLUSIVE_MAGNIFIER.get());
     }
 
     public static void onPlayerTick(PlayerTickEvent.Post event) {
@@ -172,6 +182,10 @@ public final class Magnifier {
                             && c.producer().equals(producer) && c.goodId().equals(g.id()))
                     .mapToDouble(SupplyContract::dailyUnits).sum();
             if (bought > 0) rows.add(row("cart", text("contract", aDay(bought)).withColor(GOOD)));
+        }
+        // Only the exclusive magnifier sees whether a producer keeps their word.
+        if (holdsExclusive(player)) {
+            rows.add(row("", text("reliability", Math.round(v.suppliers.reliability(producer) * 100))));
         }
     }
 
@@ -373,7 +387,7 @@ public final class Magnifier {
      * its storerooms, instead of opening them.
      */
     public static void onUseBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (!event.getEntity().getOffhandItem().is(ModContent.MAGNIFIER.get())) return;
+        if (!isLens(event.getEntity().getOffhandItem())) return;
         Block block = event.getLevel().getBlockState(event.getPos()).getBlock();
         boolean storeroom = block == ModContent.STOREROOM.get();
         if (!storeroom && block != ModContent.COUNTER.get() && block != ModContent.TILL.get()) return;

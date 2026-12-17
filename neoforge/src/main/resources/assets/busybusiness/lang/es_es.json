@@ -1014,5 +1014,8 @@
   "busybusiness.chronicle.player_opened_shop": "%s abre tienda en la aldea.",
   "busybusiness.letter.ask_mayor": "La carta de vecindad la da el alcalde, en el ayuntamiento.",
   "commands.busybusiness.townhall.yes": "Levantado: %s.",
-  "commands.busybusiness.townhall.no": "No hay nada que levantar, o no hay sitio."
+  "commands.busybusiness.townhall.no": "No hay nada que levantar, o no hay sitio.",
+  "item.busybusiness.exclusive_magnifier": "Lupa exclusiva",
+  "busybusiness.vendor.name": "Vendedor de fuera",
+  "busybusiness.magnifier.reliability": "Cumple el %s %% de las entregas"
 }

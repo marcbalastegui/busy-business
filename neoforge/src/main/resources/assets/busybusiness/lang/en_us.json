@@ -1014,5 +1014,8 @@
   "busybusiness.chronicle.player_opened_shop": "%s opens a shop in the village.",
   "busybusiness.letter.ask_mayor": "The neighbour's letter is given by the mayor, at the town hall.",
   "commands.busybusiness.townhall.yes": "Built: %s.",
-  "commands.busybusiness.townhall.no": "Nothing to build, or no room for it."
+  "commands.busybusiness.townhall.no": "Nothing to build, or no room for it.",
+  "item.busybusiness.exclusive_magnifier": "Exclusive Magnifier",
+  "busybusiness.vendor.name": "Seller from Outside",
+  "busybusiness.magnifier.reliability": "Keeps %s%% of deliveries"
 }
