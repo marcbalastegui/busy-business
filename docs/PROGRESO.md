@@ -217,6 +217,19 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (tarde, Daemon): paso 7, excursionistas, sin probar por Marc
+- Núcleo: `core/region/Camp.java` (el campamento: quiénes son, noticias, comida, quién busca casa y la recomendación) y `Region.send` (alguien de fuera de las aldeas llega a una). Una prueba nueva en `RegionTest` (252 del núcleo).
+- Juego: `world/Hikers.java`. Campamentos que salen solos cuando andas lejos de las aldeas: tienda de lana, fogata encendida y 2 o 3 excursionistas alrededor del fuego. Se guardan con el mundo; al irse quitan la tienda y la fogata. Prueba de juego nueva (37 de 37).
+- Comando `/busybusiness camp`: monta un campamento cerca ya, para verlo sin esperar.
+- Ropa de excursionista: encargo a Daemon Designer (`docs/PROMPT_DISENO_EXCURSIONISTAS.md`). Hasta entonces, se ven como el comerciante errante.
+- **Qué probar (Marc)**:
+  1. Lejos de cualquier aldea (más de 250 bloques), `/busybusiness camp`: aparece una tienda de lana con una fogata y 2 o 3 "excursionistas" alrededor, mirando al fuego.
+  2. Haz clic derecho a uno con la mano vacía: te cuenta cómo van las aldeas cercanas, con los días de camino.
+  3. Si uno busca casa, te pregunta qué aldea le recomiendas y salen los nombres en dorado. Pincha uno: se despide y desaparece. Días después, la crónica de esa aldea dice "X llega de un campamento del monte para quedarse".
+  4. Con pan en la mano, clic derecho: te compran unos cuantos y te pagan en esmeraldas. Si insistes, dicen que ya tienen bastante.
+  5. Sin el comando: anda un buen rato lejos de las aldeas, y alguna vez debería salirte un campamento solo.
+  6. Vuelve a los 6 días de juego: la tienda y la fogata ya no están.
+
 ## Hecho el 17 dic (tarde, Daemon): paso 7, segunda parte (aldeas de oídas, vendedores y encargos), sin probar por Marc
 - **Aldeas de oídas** (`core/region/FarVillage.java`, `world/FarVillages.java`): cuando una aldea despierta, se calculan los sitios donde Minecraft pondría aldeas a su alrededor (con la semilla del mundo, sin cargar chunks ni generar nada) y se comprueba que el bioma admita aldea. Cada una vive en resumen, unos días cada 5 segundos hasta ponerse al día. Al llegar a una de verdad, se queda su nombre y recibe a quienes iban de camino. Las aldeas de mundos anteriores también miran a su alrededor una vez.
 - **Vendedores del mercado** con el nombre de su aldea: "Vendedor de Fuenteclara".

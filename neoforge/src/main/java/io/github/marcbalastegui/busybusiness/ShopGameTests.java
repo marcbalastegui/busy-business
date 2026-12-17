@@ -1663,6 +1663,59 @@ public final class ShopGameTests {
      * Between villages (DESIGN.md 6, "Entre aldeas"): when a village empties, its people leave in a column (bundles
      * in their hands, a loaded mule), and the ones the neighbour village has room for are on their way there.
      */
+    /**
+     * Hikers camp in the wild (DESIGN.md 6, "Entre aldeas"): a tent and a fire with two or three of them around it;
+     * offered bread, they buy some for emeralds; and the one looking for a home goes to the village the player says.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_hikers", timeoutTicks = 200)
+    public static void hikersCampBuyFoodAndOneGoesToLiveInTheVillageThePlayerSays(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos centre = meadow(level, 15600, 8600);
+        level.setBlockAndUpdate(centre, Blocks.AIR.defaultBlockState());
+        ShopWorld world = ShopWorld.get(level);
+        var far = io.github.marcbalastegui.busybusiness.core.region.FarVillage.heardOf("far:test", "Fuenteclara",
+                centre.getX() + 900, centre.getZ(), "plains", 10, 3, 1, BusyBusiness.CATALOG, BusyBusiness.TUNING,
+                io.github.marcbalastegui.busybusiness.core.life.LifeTuning.defaults());
+        world.region.join(far.id(), far.name(), far.x(), far.z(), far.life());
+        // The first spot where one of them looks for a home (whether one does is chance, as in the game).
+        io.github.marcbalastegui.busybusiness.world.Hikers.Entry camp = null;
+        for (int i = 0; i < 12 && camp == null; i++) {
+            var e = io.github.marcbalastegui.busybusiness.world.Hikers.pitch(level, world, centre.offset(-40 + i * 7, 0, -20 + i % 3 * 20));
+            if (e.camp.settler().isPresent()) camp = e;
+        }
+        helper.assertTrue(camp != null, "a camp with someone looking for a home");
+        var c = camp;
+        helper.assertTrue(level.getBlockState(c.fire).is(Blocks.CAMPFIRE), "the fire");
+        helper.assertTrue(level.getBlockState(c.fire.east(4).above()).is(Blocks.WHITE_WOOL), "the tent");
+        List<net.minecraft.world.entity.npc.WanderingTrader> hikers = level.getEntitiesOfClass(
+                net.minecraft.world.entity.npc.WanderingTrader.class, new net.minecraft.world.phys.AABB(c.fire).inflate(4),
+                w -> w.getPersistentData().hasUUID(io.github.marcbalastegui.busybusiness.world.Hikers.TAG));
+        helper.assertTrue(hikers.size() == c.camp.people().size(), "they stand round the fire: " + hikers.size());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(c.fire.getX() + 0.5, c.fire.getY(), c.fire.getZ() + 2.5);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.BREAD, 32));
+        player.interactOn(hikers.get(0), net.minecraft.world.InteractionHand.MAIN_HAND);
+        int bread = player.getMainHandItem().getCount();
+        int emeralds = player.getInventory().countItem(Items.EMERALD);
+        helper.assertTrue(bread < 32 && bread > 0, "they buy some bread, not all: " + bread + " left");
+        helper.assertTrue(emeralds > 0, "and pay in emeralds");
+        // The one looking for a home goes to Fuenteclara.
+        var who = c.camp.settler().orElseThrow();
+        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Hikers.recommend(player, c.camp.id(), "far:test") == 1,
+                "they take the advice");
+        helper.assertTrue(world.region.coming("far:test") == 1, "on their way to Fuenteclara");
+        helper.assertTrue(c.camp.settler().isEmpty() && !c.camp.atCamp().contains(who), "they left the camp");
+        // The camps are saved with the world.
+        ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+        helper.assertTrue(back.camps.size() == world.camps.size(), "the camps are saved");
+        helper.assertTrue(back.camps.get(c.camp.id()).camp.settler().isEmpty(), "with who left");
+        level.getEntitiesOfClass(net.minecraft.world.entity.npc.WanderingTrader.class, new net.minecraft.world.phys.AABB(centre).inflate(80),
+                w -> w.getPersistentData().hasUUID(io.github.marcbalastegui.busybusiness.world.Hikers.TAG)).forEach(net.minecraft.world.entity.Entity::discard);
+        world.camps.clear();
+        world.region.forget("far:test");
+        helper.succeed();
+    }
+
     @GameTest(template = "floor", batch = "busybusiness_region", timeoutTicks = 600)
     public static void aVillageThatEmptiesLeavesInAColumnTowardsItsNeighbour(GameTestHelper helper) {
         var level = helper.getLevel();

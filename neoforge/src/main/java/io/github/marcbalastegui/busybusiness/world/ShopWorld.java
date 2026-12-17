@@ -180,6 +180,8 @@ public final class ShopWorld extends SavedData {
                     io.github.marcbalastegui.busybusiness.core.region.RegionTuning.defaults());
     /** The villages of the region the player has not been to, living in summary. */
     public final Map<String, io.github.marcbalastegui.busybusiness.core.region.FarVillage> far = new LinkedHashMap<>();
+    /** The hikers' camps in the wild (DESIGN.md 6, "Entre aldeas"). */
+    public final Map<String, Hikers.Entry> camps = new LinkedHashMap<>();
     /** Shared by all the banks of this dimension (DESIGN.md 4.5). */
     final DefaulterRegistry defaulters = new DefaulterRegistry(BankTuning.defaults().registerBlocksPerDay());
     /** Company names and who had a company or a grant where (DESIGN.md 3). */
@@ -342,6 +344,7 @@ public final class ShopWorld extends SavedData {
         tag.put("keysGiven", keys);
         Nbt.putText(tag, "books", Nbt.json(books.values().stream().map(CashBook::snapshot).toArray(CashBookState[]::new)));
         Nbt.putText(tag, "region", Nbt.json(region.snapshot()));
+        Nbt.putText(tag, "camps", Nbt.json(camps.values().stream().map(Hikers::save).toArray(Hikers.Saved[]::new)));
         Nbt.putText(tag, "far", Nbt.json(far.values().stream()
                 .map(io.github.marcbalastegui.busybusiness.core.region.FarVillage::snapshot)
                 .toArray(io.github.marcbalastegui.busybusiness.core.region.FarVillage.State[]::new)));
@@ -467,6 +470,12 @@ public final class ShopWorld extends SavedData {
                 v.agency.restorePending(List.of(Nbt.json(pending, PendingPaperState[].class)), shopsById::get);
             }
         });
+        if (tag.contains("camps")) {
+            for (Hikers.Saved s : Nbt.json(Nbt.getText(tag, "camps"), Hikers.Saved[].class)) {
+                Hikers.Entry e = Hikers.load(s);
+                w.camps.put(e.camp.id(), e);
+            }
+        }
         if (tag.contains("far")) {
             for (var s : Nbt.json(Nbt.getText(tag, "far"), io.github.marcbalastegui.busybusiness.core.region.FarVillage.State[].class)) {
                 var f = io.github.marcbalastegui.busybusiness.core.region.FarVillage.restore(s, BusyBusiness.CATALOG,

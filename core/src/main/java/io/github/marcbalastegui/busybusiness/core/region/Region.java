@@ -214,6 +214,25 @@ public final class Region {
                 });
     }
 
+    /**
+     * Someone from outside the region's villages (a hiker the player sent there) comes to live in {@code to}: they
+     * arrive on the calendar date {@code date}.
+     *
+     * @return false if that village is not in the region
+     */
+    public boolean send(String to, int date, String from, List<Emigrant> family) {
+        if (!members.containsKey(to) || family.isEmpty()) return false;
+        post(arrivals, to, new Arrival(date, from, List.copyOf(family)));
+        families++;
+        movers += family.size();
+        return true;
+    }
+
+    /** Days on the road from a point to a village of the region. */
+    public int travelDays(int x, int z, Member to) {
+        return Math.max(1, (int) Math.ceil(Math.hypot(to.x() - x, to.z() - z) / tuning.blocksPerDay()));
+    }
+
     private static <T> void post(Map<String, List<T>> box, String id, T item) {
         box.computeIfAbsent(id, k -> new ArrayList<>()).add(item);
     }

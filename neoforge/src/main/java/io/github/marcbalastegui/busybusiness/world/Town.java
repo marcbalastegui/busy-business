@@ -744,6 +744,9 @@ public final class Town {
                 yield Component.translatable(key, Component.translatable("busybusiness.exodus.cause."
                         + parts[0].toLowerCase(Locale.ROOT)), parts.length > 1 ? parts[1] : "");
             }
+            case MOVED_IN -> Component.translatable(key, e.name(),
+                    io.github.marcbalastegui.busybusiness.core.region.Camp.CAMP.equals(e.other())
+                            ? Component.translatable("busybusiness.hiker.from_camp") : Component.literal(e.other()));
             default -> Component.translatable(key, e.name(), e.other());
         };
     }

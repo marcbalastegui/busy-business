@@ -116,7 +116,7 @@ public final class Neighbours {
         dawn(level, v);
     }
 
-    private static String culture(ServerLevel level, BlockPos bell) {
+    static String culture(ServerLevel level, BlockPos bell) {
         var biome = level.getBiome(bell);
         if (biome.is(BiomeTags.HAS_VILLAGE_DESERT)) return "desert";
         if (biome.is(BiomeTags.HAS_VILLAGE_SAVANNA)) return "savanna";

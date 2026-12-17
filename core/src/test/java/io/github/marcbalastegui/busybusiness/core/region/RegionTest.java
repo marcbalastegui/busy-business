@@ -219,6 +219,43 @@ class RegionTest {
     }
 
     @Test
+    void hikersTellTheNewsBuyFoodAndOneGoesToLiveWhereThePlayerSays() {
+        int a = town(12, 0, 4), b = town(10, 1000, 4);
+        live(3);
+        Camp camp = Camp.pitch(Camp.Tuning.defaults(), "camp:1", 500, 300, Names.PLAINS, 5, new Random(11));
+        assertTrue(camp.people().size() >= 2 && camp.people().size() <= 3);
+        // News: both villages, nearest first, with the days on the road.
+        var news = camp.news(region);
+        assertEquals(2, news.size());
+        assertEquals(2, news.get(0).days(), "about 580 blocks: two days");
+        // They buy what they want, at more than its value, while they can pay.
+        double wants = camp.wants(5);
+        assertTrue(wants > 0, "they want food for their days here");
+        long before = camp.purse();
+        int taken = camp.buy(5, 64, Money.emeralds(0.5), 2.5);
+        assertTrue(taken > 0 && taken < 64, "some, not all: " + taken);
+        assertEquals(before - taken * camp.price(Money.emeralds(0.5)), camp.purse());
+        assertEquals(0, camp.buy(5, 64, Money.emeralds(0.5), 2.5), "no more than they want");
+        // The one looking for a home goes where the player says.
+        Camp settling = null;
+        for (int seed = 0; settling == null; seed++) {
+            Camp c = Camp.pitch(Camp.Tuning.defaults(), "camp:" + seed, 500, 300, Names.PLAINS, 5, new Random(seed));
+            if (c.settler().isPresent()) settling = c;
+        }
+        var who = settling.settler().orElseThrow();
+        assertEquals(java.util.Optional.of(2), settling.recommend(region, ids.get(b), 5, LifeTuning.defaults(), random));
+        assertTrue(settling.settler().isEmpty() && !settling.atCamp().contains(who), "they went");
+        assertEquals(1, region.coming(ids.get(b)));
+        live(10);
+        assertTrue(lives.get(b).person(who.id()).isPresent(), who.name() + " lives in the village now");
+        // Saved and back.
+        Camp back = Camp.restore(Camp.Tuning.defaults(), settling.snapshot());
+        assertEquals(settling.atCamp().size(), back.atCamp().size());
+        assertTrue(back.settler().isEmpty());
+        assertTrue(lives.get(a).people().size() > 0);
+    }
+
+    @Test
     void whatIsOnTheRoadIsSaved() {
         int from = town(12, 0, 2);
         town(10, 1400, 12);

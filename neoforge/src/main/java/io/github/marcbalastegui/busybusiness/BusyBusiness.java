@@ -66,6 +66,8 @@ public final class BusyBusiness {
         // Market day: the sellers from outside at the free stalls (DESIGN.md 6).
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Vendors::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Vendors::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, io.github.marcbalastegui.busybusiness.world.Hikers::onEntityInteract);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Hikers::onEntityJoin);
         // Crime and punishment (DESIGN.md 6, "Delitos"): before the others, so that paying the mayor or catching a
         // thief comes first.
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Elections::onEntityInteract);

@@ -30,13 +30,30 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 public final class DebugCommands {
     private DebugCommands() {}
 
+    /** A hikers' camp near the player now, to see it without waiting. */
+    private static int camp(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var level = player.serverLevel();
+        var e = io.github.marcbalastegui.busybusiness.world.Hikers.pitchNear(level,
+                io.github.marcbalastegui.busybusiness.world.ShopWorld.get(level), player);
+        if (e.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.camp.none"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.camp.done", e.get().camp.people().size(),
+                e.get().fire.getX(), e.get().fire.getZ()), false);
+        return 1;
+    }
+
     public static void register(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
+        io.github.marcbalastegui.busybusiness.world.Hikers.register(dispatcher);
         dispatcher.register(Commands.literal(BusyBusiness.MOD_ID)
                 .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("simulate").executes(ctx -> simulate(ctx.getSource())))
                 .then(Commands.literal("day").executes(ctx -> day(ctx.getSource())))
                 .then(Commands.literal("village").executes(ctx -> village(ctx.getSource())))
+                .then(Commands.literal("camp").executes(ctx -> camp(ctx.getSource())))
                 .then(Commands.literal("kiosk").executes(ctx -> kiosk(ctx.getSource())))
                 .then(Commands.literal("market").executes(ctx -> market(ctx.getSource())))
                 .then(Commands.literal("region").executes(ctx -> region(ctx.getSource())))

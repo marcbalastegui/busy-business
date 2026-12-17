@@ -153,6 +153,9 @@ public final class VillageLife {
     public void setFarFood(double share) { stores.farShare = Math.max(0, share); }
     /** Meals the village's producers made today and nobody here bought: what it can sell to its neighbours. */
     public double foodLeft() { return stores.foodLeft; }
+
+    /** Grown-ups who left in the last {@link MoveTuning#exodusDays} days. */
+    public int leftLately() { return leftLately.stream().mapToInt(x -> x[1]).sum(); }
     /** What the keepers paid today for the neighbours' food, in cents; it is the neighbours' now. */
     public long takeNeighbourBill() {
         long c = stores.nearCents;

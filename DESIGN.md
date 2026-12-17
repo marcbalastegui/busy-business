@@ -665,6 +665,11 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
     - **Aldeas de oídas**: al despertar una aldea se buscan los sitios donde Minecraft pondría aldeas a menos de 1.500 bloques (sin cargar nada). Cada una vive en resumen, solo con el núcleo: comercia, acoge y despide gente. Cuando llegas, la aldea de verdad hereda su nombre y lo que iba de camino hacia ella. Los que vivían en resumen no son los mismos aldeanos que encuentras.
     - **Vendedores de las vecinas**: los vendedores del mercado vienen de las aldeas vecinas y lo dicen en su nombre ("Vendedor de Fuenteclara").
     - **Encargos a otras aldeas**: uno de cada tres encargos de paquete, si hay una vecina que ya has visitado, es para alguien de allí. Paga una esmeralda por día de camino y una más, y da los días de ida y vuelta para hacerlo.
+    - **Excursionistas** (hechos así el 17 dic): cada 30 segundos, a un jugador que anda a más de 250 bloques de cualquier aldea le sale un campamento con una probabilidad de 1 entre 40 (uno cada 20 minutos de caminata, más o menos), a 24 o 40 bloques, en sitio llano. Ningún campamento a menos de 400 bloques de otro. Se quedan de 3 a 6 días.
+      - **Noticias**: de las 4 aldeas más cercanas (a menos de 1.500 bloques), lo que destaca: hambre, que se vacía, que le sobra comida, que hay sitio o que todo está tranquilo, con los días de camino.
+      - **Comida**: la compran a 1,5 veces su valor (lejos de las tiendas vale más), solo la que necesitan para los días que les quedan y mientras les llegue el dinero (llevan de 4 a 12 esmeraldas). Se paga en esmeraldas enteras.
+      - **Mudanza**: la mitad de los campamentos tienen a alguien que busca casa. Le recomiendas una aldea con un clic en el chat; si allí hay sitio y no pasan hambre, va (con su parte del dinero) y llega tras los días de camino. Si no, se niega. La crónica dice "llega de un campamento del monte".
+      - Hasta que Daemon Designer dibuje su ropa, se ven como el comerciante errante (encargo en `docs/PROMPT_DISENO_EXCURSIONISTAS.md`).
     - En la fila del éxodo llevan **bultos y cofres en las manos** (mientras no haya mochilas dibujadas) y **una mula cargada cada tres** (camello en el desierto); suena la campana al salir.
 
 ### Orden de trabajo (aprobado por Marc el 16 dic)
