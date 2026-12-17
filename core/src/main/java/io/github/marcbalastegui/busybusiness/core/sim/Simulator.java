@@ -82,6 +82,37 @@ public final class Simulator {
         printTownHall(catalog, tuning);
     }
 
+    /** Villager thieves (DESIGN.md 6, paso 5): the same villages with and without them. */
+    static void printThieves(Catalog catalog, Tuning tuning) {
+        System.out.println("\n== LOS LADRONES: 365 días sin jugador, media de 20 semillas, sin y con ladrones ==");
+        System.out.printf("%-32s %7s %7s %7s %7s %7s %8s %8s%n", "escenario", "hambre", "servido", "bolsa", "quiebra",
+                "robos", "robado", "pillados");
+        List<java.util.function.Supplier<LifeScenario>> bases = List.of(
+                () -> new LifeScenario("Pequeña, 7 adultos", LifeScenario.villageOf(7)),
+                () -> new LifeScenario("Normal, 12 adultos", LifeScenario.villageOf(12)),
+                () -> new LifeScenario("Grande, 28 adultos", LifeScenario.villageOf(28)),
+                () -> new LifeScenario("Sequía y aislada, con jugador", LifeScenario.villageOf(12)).drought(100, 40)
+                        .roadsCut().playerNear());
+        for (var base : bases) {
+            for (boolean thieves : new boolean[]{false, true}) {
+                List<LifeScenario.Result> runs = new ArrayList<>();
+                for (long seed = 1; seed <= 20; seed++) {
+                    LifeScenario s = base.get().seed(seed);
+                    if (!thieves) s.withoutThieves();
+                    runs.add(s.run(catalog, tuning, LifeTuning.defaults()));
+                }
+                System.out.printf("%-32s %7.2f %6.0f%% %7.2f %7.1f %7.1f %8.1f %7.0f%%%n",
+                        (thieves ? "  con: " : "  sin: ") + runs.get(0).name(), avg(runs, r -> r.hungry()),
+                        avg(runs, r -> r.served() * 100), avg(runs, r -> r.purse() / Money.SCALE),
+                        avg(runs, r -> r.count(LifeEvent.Kind.STORE_BROKE)), avg(runs, r -> r.thefts()),
+                        avg(runs, r -> r.stolen() / (double) Money.SCALE),
+                        100.0 * runs.stream().mapToInt(r -> r.caught()).sum()
+                                / Math.max(1, runs.stream().mapToInt(r -> r.thefts()).sum()));
+            }
+        }
+        System.out.println("(robos al año; robado: esmeraldas de valor; pillados: los que vio alguien en el momento)");
+    }
+
     /** The village's own town hall (DESIGN.md 6, paso 4): the same villages with and without market days and holidays. */
     static void printTownHall(Catalog catalog, Tuning tuning) {
         System.out.println("\n== EL AYUNTAMIENTO PROPIO: 365 días sin jugador, media de 20 semillas, sin y con mercado y festivos ==");
@@ -110,6 +141,7 @@ public final class Simulator {
             }
         }
         System.out.println("(visitas: esmeraldas que gastan al año los de otras aldeas; crónica: líneas escritas; malos: épocas de hambre apuntadas)");
+        printThieves(catalog, tuning);
         System.out.println("\n== LA FOGATA: 120 días, solo ir a la fogata cada noche (sin comprar ni encargos) ==");
         System.out.printf("%-32s %8s %8s %8s %8s%n", "escenario", "vecino", "sin vec.", "fama 60", "fama fin");
         for (double share : new double[]{0.25, 0.5, 1.0}) {

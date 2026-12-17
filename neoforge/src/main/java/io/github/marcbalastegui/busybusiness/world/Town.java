@@ -639,7 +639,7 @@ public final class Town {
                 Calendar.Season s = Calendar.Season.valueOf(parts[0]);
                 yield Component.translatable(key, season(s), parts.length > 1 ? parts[1] : "");
             }
-            case PLAYER_NEIGHBOUR, PLAYER_HONOURED, PLAYER_OPENED_SHOP -> Component.translatable(key, playerName(level, e.who()));
+            case PLAYER_NEIGHBOUR, PLAYER_HONOURED, PLAYER_OPENED_SHOP, PLAYER_JAILED, PLAYER_ESCAPED -> Component.translatable(key, playerName(level, e.who()));
             default -> Component.translatable(key, e.name(), e.other());
         };
     }

@@ -27,7 +27,8 @@ public final class LifeScenario {
      */
     public record Result(String name, int adults, int lowest, long children, double hungry, double hungryEnd,
                          double served, double purse, int stores, Map<LifeEvent.Kind, Integer> events,
-                         long visitors, int graves, int chronicle, int hardTimes) {
+                         long visitors, int graves, int chronicle, int hardTimes,
+                         int thefts, long stolen, int caught) {
         public int count(LifeEvent.Kind kind) { return events.getOrDefault(kind, 0); }
     }
 
@@ -41,6 +42,8 @@ public final class LifeScenario {
     private boolean playerNear;
     private long seed = 42;
     private TownTuning town = TownTuning.defaults();
+    private io.github.marcbalastegui.busybusiness.core.crime.CrimeTuning crime =
+            io.github.marcbalastegui.busybusiness.core.crime.CrimeTuning.defaults();
 
     public LifeScenario(String name, Map<String, Integer> trades) {
         this.name = name;
@@ -61,6 +64,9 @@ public final class LifeScenario {
                 d.chronicleSize());
         return this;
     }
+
+    /** Nobody steals: the village as it was before step 5. */
+    public LifeScenario withoutThieves() { this.crime = crime.withoutThieves(); return this; }
 
     /** A village of this many adults: a farmer for every six, and the other trades in turn. */
     public static Map<String, Integer> villageOf(int adults) {
@@ -87,6 +93,10 @@ public final class LifeScenario {
         VillageLife life = new VillageLife(village, catalog, lifeTuning, Names.PLAINS, null, (id, good) -> 0);
         life.setBeds(village.villagers().size() + spareBeds);
         life.setTownTuning(town);
+        life.justice().setTuning(crime);
+        int thefts = 0, caught = 0;
+        long stolen = 0;
+        java.util.Set<io.github.marcbalastegui.busybusiness.core.crime.Justice.Theft> seen = new java.util.HashSet<>();
         life.setMarketSeed(seed);
         Map<LifeEvent.Kind, Integer> events = new EnumMap<>(LifeEvent.Kind.class);
         double hungry = 0, hungryEnd = 0, wanted = 0, unserved = 0;
@@ -106,11 +116,22 @@ public final class LifeScenario {
             wanted += report.wanted().values().stream().mapToDouble(x -> x).sum();
             unserved += report.unserved().values().stream().mapToDouble(x -> x).sum();
             lowest = Math.min(lowest, village.villagers().size());
+            for (var t : life.justice().thefts()) {
+                var key = new io.github.marcbalastegui.busybusiness.core.crime.Justice.Theft(t.day(), t.thief(), t.shop(),
+                        t.good(), t.units(), t.cents(), false);
+                if (!seen.add(key)) {
+                    continue;
+                }
+                thefts++;
+                stolen += t.cents();
+                if (t.caught()) caught++;
+            }
         }
         return new Result(name, village.villagers().size(), lowest, life.children(), hungry / days,
                 hungryEnd / Math.min(30, days), wanted == 0 ? 1 : 1 - unserved / wanted,
                 village.villagers().stream().mapToLong(v -> v.purse()).average().orElse(0), life.stores().all().size(),
                 events, village.visitorsSpent(), life.graves().size(), life.chronicle().entries().size(),
-                (int) life.chronicle().entries().stream().filter(e -> e.kind() == Chronicle.Kind.HARD_TIMES).count());
+                (int) life.chronicle().entries().stream().filter(e -> e.kind() == Chronicle.Kind.HARD_TIMES).count(),
+                thefts, stolen, caught);
     }
 }

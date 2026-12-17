@@ -41,6 +41,8 @@ public final class VillageLife {
     private final Catalog catalog;
     private final Stores stores;
     private final Standing standing;
+    /** Crime and punishment: the players' and the villager thieves' (DESIGN.md 6, "Delitos"). */
+    private final io.github.marcbalastegui.busybusiness.core.crime.Justice justice;
     private final Map<UUID, Person> people = new LinkedHashMap<>();
     private final List<LifeEvent> events = new ArrayList<>();
     private boolean started;
@@ -81,6 +83,9 @@ public final class VillageLife {
         this.chronicle = new Chronicle(town.chronicleSize());
         this.standing = new Standing(StandingTuning.defaults(), people, village, catalog, stores, chronicle);
         standing.date = this::calendarDay;
+        this.justice = new io.github.marcbalastegui.busybusiness.core.crime.Justice(
+                io.github.marcbalastegui.busybusiness.core.crime.CrimeTuning.defaults(), village, catalog, standing,
+                chronicle, () -> people, id -> stores.of(id).map(LocalStore::id), this::storeName, this::calendarDay);
         village.setWorkFactor(this::workOf);
         if (producers != null) producers.setHoliday(this::isHoliday);
     }
@@ -136,6 +141,15 @@ public final class VillageLife {
     public Stores stores() { return stores; }
     /** What the village thinks of each player, its rumours and its errands. */
     public Standing standing() { return standing; }
+    public io.github.marcbalastegui.busybusiness.core.crime.Justice justice() { return justice; }
+
+    /** "Alba Trigal" for a neighbour's store, or the shop's own name, for the chronicle. */
+    private String storeName(UUID shop) {
+        Optional<LocalStore> s = stores.all().stream().filter(x -> x.id().equals(shop)).findFirst();
+        if (s.isPresent()) return s.get().keeper() == null || !people.containsKey(s.get().keeper()) ? ""
+                : people.get(s.get().keeper()).name();
+        return village.shops().stream().filter(x -> x.id().equals(shop)).findFirst().map(x -> x.name()).orElse("");
+    }
     public Collection<Person> people() { return Collections.unmodifiableCollection(people.values()); }
     public Optional<Person> person(UUID id) { return Optional.ofNullable(people.get(id)); }
     public long children() { return people.values().stream().filter(Person::isChild).count(); }
@@ -183,6 +197,7 @@ public final class VillageLife {
      * simulator saw hunger and stores going broke).
      */
     private double makesToday(Villager v) {
+        if (justice.isJailed(v.id(), today)) return 0; // in the cells
         if (isHoliday(today) && catalog.foods().stream().noneMatch(f -> catalog.makes(v.profession().id(), f.id()))) return 0;
         return workOf(v);
     }
@@ -252,6 +267,7 @@ public final class VillageLife {
                 .ifPresent(s -> note(day, LifeEvent.Kind.STORE_OPENED, people.get(s.keeper), null, s.id()));
         if (peopleChange) families(day, random);
         standing.night(day, random);
+        justice.night(day, random);
         hardTimes(day, report);
         return List.copyOf(events);
     }
@@ -538,7 +554,8 @@ public final class VillageLife {
                 stores.all().stream().map(s -> new LifeState.StoreState(s.shop.snapshot(), s.openedDay, s.keeper,
                         s.markup, s.badDays, s.unpaidWeeks, s.auctionEnds, Map.copyOf(s.costs))).toList(),
                 Map.copyOf(stores.underWay), Map.copyOf(stores.gaps), standing.snapshot(),
-                marketWeekday, hardTimes, List.copyOf(graves), List.copyOf(chronicle.entries()), calendarOffset);
+                marketWeekday, hardTimes, List.copyOf(graves), List.copyOf(chronicle.entries()), calendarOffset,
+                justice.snapshot());
     }
 
     /** Puts back what was saved, on a village just restored (its villagers remember who they work for). */
@@ -570,6 +587,7 @@ public final class VillageLife {
         if (s.marketWeekday() != null && s.marketWeekday() >= 0) marketWeekday = s.marketWeekday();
         hardTimes = s.hardTimes();
         if (s.calendarOffset() != null) setCalendarOffset(s.calendarOffset());
+        justice.restore(s.justice());
         if (s.graves() != null) graves.addAll(s.graves());
         chronicle.restore(s.chronicle());
         // A world from before the chronicle: it starts today, as if founded now.

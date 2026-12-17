@@ -1,0 +1,291 @@
+package io.github.marcbalastegui.busybusiness.core.crime;
+
+import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
+import io.github.marcbalastegui.busybusiness.core.life.Person;
+import io.github.marcbalastegui.busybusiness.core.life.Standing;
+import io.github.marcbalastegui.busybusiness.core.shop.Shop;
+import io.github.marcbalastegui.busybusiness.core.town.Chronicle;
+import io.github.marcbalastegui.busybusiness.core.village.Village;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.IntUnaryOperator;
+import java.util.function.Supplier;
+import java.util.random.RandomGenerator;
+
+/**
+ * Crime and punishment in a village (DESIGN.md 6, "Delitos", decided by Marc on 17 Dec).
+ * <ul>
+ *   <li><b>Players</b>: the Minecraft layer says what they did and who saw it; here it is decided whether it is a
+ *   fine or the cells, and who thinks worse of them. Who escapes is wanted until they pay the fine twice over.</li>
+ *   <li><b>Villager thieves</b>: at night the hungry, and a few by character, steal from the tills and storerooms of
+ *   the shops (the player's and the neighbours'). Some are seen and pay as a player would; the rest keep what they
+ *   took until the exclusive magnifier catches them.</li>
+ * </ul>
+ */
+public final class Justice {
+    public enum Outcome { UNSEEN, FINE, JAIL }
+
+    /**
+     * What follows a crime.
+     *
+     * @param fine       what is owed (for the cells too: it is what escaping doubles)
+     * @param confiscate whether the player's pockets are emptied (a grave crime)
+     */
+    public record Verdict(Outcome outcome, long fine, boolean confiscate) {
+        static final Verdict UNSEEN = new Verdict(Outcome.UNSEEN, 0, false);
+    }
+
+    /**
+     * A theft by a villager.
+     *
+     * @param good   the good taken, or null if it was money from the till
+     * @param cents  the money taken, or the goods' worth at the fair price
+     * @param caught whether it has been dealt with (seen at the time, or caught with the magnifier later)
+     */
+    public record Theft(int day, UUID thief, UUID shop, String good, int units, long cents, boolean caught) {
+        Theft solved() { return new Theft(day, thief, shop, good, units, cents, true); }
+    }
+
+    /** Days a theft dealt with is remembered (for the shop's books), and an unsolved one whose thief is gone. */
+    private static final int KEEP_CAUGHT = 28, KEEP_UNSOLVED = 112;
+
+    private CrimeTuning tuning;
+    private final Village village;
+    private final Catalog catalog;
+    private final Standing standing;
+    private final Chronicle chronicle;
+    private final Supplier<Map<UUID, Person>> people;
+    /** The store a villager keeps, if any: they do not steal from their own. */
+    private final Function<UUID, Optional<UUID>> ownStore;
+    /** "Alba Trigal's store", or the shop's name, for the chronicle. */
+    private final Function<UUID, String> storeName;
+    private final IntUnaryOperator date;
+
+    private final Map<UUID, Integer> offences = new HashMap<>();
+    private final Map<UUID, Long> wanted = new HashMap<>();
+    private final List<Theft> thefts = new ArrayList<>();
+    /** Villagers in the cells, and the last day they spend there. */
+    private final Map<UUID, Integer> jailed = new HashMap<>();
+
+    public Justice(CrimeTuning tuning, Village village, Catalog catalog, Standing standing, Chronicle chronicle,
+                   Supplier<Map<UUID, Person>> people, Function<UUID, Optional<UUID>> ownStore,
+                   Function<UUID, String> storeName, IntUnaryOperator date) {
+        this.tuning = tuning;
+        this.village = village;
+        this.catalog = catalog;
+        this.standing = standing;
+        this.chronicle = chronicle;
+        this.people = people;
+        this.ownStore = ownStore;
+        this.storeName = storeName;
+        this.date = date;
+    }
+
+    public CrimeTuning tuning() { return tuning; }
+
+    public void setTuning(CrimeTuning tuning) { this.tuning = tuning; }
+
+    // ---------------------------------------------------------------- players
+
+    /**
+     * A player did something. Unseen, nothing happens. Seen, those who saw it think worse of them (and tell it), and
+     * it is a fine the first time; the cells if it happens again or is grave.
+     *
+     * @param stolen     the worth of what was taken, in cents (0 for what is not a theft)
+     * @param witnesses  the villagers who saw it (the layer: awake grown-ups within sight)
+     * @param golem      whether an iron golem saw it
+     */
+    public Verdict report(int day, UUID player, Crime crime, long stolen, Collection<UUID> witnesses, boolean golem) {
+        if (witnesses.isEmpty() && !golem) return Verdict.UNSEEN;
+        standing.deed(day, player, witnesses, tuning.witnessOpinion());
+        int times = offences.merge(player, 1, Integer::sum);
+        long fine = tuning.fine(stolen);
+        if (crime.isGrave() || times > 1) {
+            chronicle.player(date.applyAsInt(day), Chronicle.Kind.PLAYER_JAILED, player);
+            return new Verdict(Outcome.JAIL, fine, crime.isGrave());
+        }
+        return new Verdict(Outcome.FINE, fine, false);
+    }
+
+    /** How many times the player has been caught here. */
+    public int offences(UUID player) { return offences.getOrDefault(player, 0); }
+
+    /** The fine paid goes to the village's treasury. */
+    public void finePaid(long cents) { if (cents > 0) village.addToTreasury(cents); }
+
+    /** What it costs to get out of the cells at once. */
+    public long bail() { return tuning.bail(); }
+
+    /** The player broke out of the cells: wanted here until they pay the fine twice over. */
+    public void escaped(int day, UUID player, long fine) {
+        wanted.put(player, Math.round(Math.max(fine, tuning.fineBase()) * tuning.wantedFactor()));
+        chronicle.player(date.applyAsInt(day), Chronicle.Kind.PLAYER_ESCAPED, player);
+    }
+
+    public boolean isWanted(UUID player) { return wanted.containsKey(player); }
+
+    /** What the player owes to stop being wanted. */
+    public Optional<Long> owed(UUID player) { return Optional.ofNullable(wanted.get(player)); }
+
+    /** They paid at the town hall: no longer wanted. */
+    public void settled(UUID player) {
+        Long owed = wanted.remove(player);
+        if (owed != null) village.addToTreasury(owed);
+    }
+
+    // ---------------------------------------------------------------- villager thieves
+
+    /** Whether this villager steals by character, not only from hunger (fixed for each one). */
+    public boolean thiefByCharacter(UUID villager) {
+        long h = villager.getMostSignificantBits() * 0x9E3779B97F4A7C15L ^ villager.getLeastSignificantBits();
+        return Math.floorMod(h, 10_000) < tuning.thiefShare() * 10_000;
+    }
+
+    /** Whether the villager is in the cells today (they do not work). */
+    public boolean isJailed(UUID villager, int day) {
+        Integer until = jailed.get(villager);
+        return until != null && day <= until;
+    }
+
+    /** At night: who steals, from where, and whether somebody saw it. */
+    public void night(int day, RandomGenerator random) {
+        jailed.values().removeIf(until -> until < day);
+        for (Person p : List.copyOf(people.get().values())) {
+            if (p.isChild() || isJailed(p.id(), day) || village.villager(p.id()).isEmpty()) continue;
+            boolean hungry = p.hunger() >= tuning.hungerToSteal();
+            boolean byCharacter = thiefByCharacter(p.id());
+            double chance = hungry ? tuning.hungryChance() : byCharacter ? tuning.thiefChance() : 0;
+            if (chance <= 0 || random.nextDouble() >= chance) continue;
+            steal(day, p, hungry, random).ifPresent(t -> {
+                if (random.nextDouble() < tuning.caughtChance()) seen(day, t);
+            });
+        }
+        int today = day;
+        thefts.removeIf(t -> t.caught() ? today - t.day() > KEEP_CAUGHT
+                : today - t.day() > KEEP_UNSOLVED && village.villager(t.thief()).isEmpty());
+    }
+
+    private Optional<Theft> steal(int day, Person p, boolean hungry, RandomGenerator random) {
+        Optional<UUID> own = ownStore.apply(p.id());
+        List<Shop> shops = village.shops().stream()
+                .filter(s -> own.map(o -> !o.equals(s.id())).orElse(true))
+                .filter(s -> s.till() > 0 || !s.storedGoods().isEmpty())
+                .toList();
+        if (shops.isEmpty()) return Optional.empty();
+        Shop shop = shops.get(random.nextInt(shops.size()));
+        // The hungry take food if there is any; the rest, money.
+        Optional<String> food = catalog.foods().stream().map(f -> f.id()).filter(g -> shop.stockOf(g) > 0).findFirst();
+        Theft t;
+        if (hungry && food.isPresent() || shop.till() <= 0) {
+            String good = food.orElseGet(() -> shop.storedGoods().stream().filter(g -> shop.stockOf(g) > 0)
+                    .findFirst().orElse(null));
+            if (good == null) return Optional.empty();
+            int units = shop.remove(good, Math.min(tuning.goodsCap(), shop.stockOf(good)));
+            if (units <= 0) return Optional.empty();
+            village.carryHome(p.id(), good, units);
+            t = new Theft(day, p.id(), shop.id(), good, units, units * village.fairPrice(good), false);
+        } else {
+            long cents = Math.min(tuning.tillCap(), Math.max(1, Math.round(shop.till() * tuning.tillShare())));
+            cents = Math.min(cents, shop.till());
+            if (cents <= 0 || !shop.takeFromTill(cents)) return Optional.empty();
+            village.pocket(p.id(), cents);
+            t = new Theft(day, p.id(), shop.id(), null, 0, cents, false);
+        }
+        thefts.add(t);
+        return Optional.of(t);
+    }
+
+    /** Somebody saw the thief: what was taken goes back, and the thief pays the fine or goes to the cells. */
+    private void seen(int day, Theft t) {
+        recover(t);
+        long fine = tuning.fine(t.cents());
+        long paid = village.takeFromPurse(t.thief(), fine);
+        village.addToTreasury(paid);
+        if (paid < fine) jailed.put(t.thief(), day + tuning.jailDays());
+        mark(t, day);
+    }
+
+    /** Gives back what was taken. Whatever the thief no longer has, the village makes good (Marc: it is recovered). */
+    private void recover(Theft t) {
+        Optional<Shop> shop = village.shops().stream().filter(s -> s.id().equals(t.shop())).findFirst();
+        if (shop.isEmpty()) return;
+        if (t.good() == null) {
+            long back = village.takeFromPurse(t.thief(), t.cents());
+            if (back < t.cents()) village.takeFromTreasury(Math.min(village.treasury(), t.cents() - back));
+            shop.get().addToTill(t.cents());
+        } else {
+            shop.get().stock(t.good(), t.units());
+        }
+    }
+
+    private void mark(Theft t, int day) {
+        thefts.replaceAll(x -> x == t ? t.solved() : x);
+        Person thief = people.get().get(t.thief());
+        chronicle.write(date.applyAsInt(day), Chronicle.Kind.THIEF_CAUGHT, t.thief(), thief == null ? "" : thief.name(),
+                storeName.apply(t.shop()), "");
+    }
+
+    /** Thefts nobody has dealt with yet, by this villager: the exclusive magnifier marks them. */
+    public List<Theft> unsolved(UUID thief) {
+        return thefts.stream().filter(t -> !t.caught() && t.thief().equals(thief)).toList();
+    }
+
+    /** Whether the exclusive magnifier marks this villager as a thief. */
+    public boolean isThief(UUID villager) { return !unsolved(villager).isEmpty(); }
+
+    /**
+     * The player caught a thief with the exclusive magnifier: everything they took goes back to its shops. No fine
+     * (proposal of Claude: being found out in front of the village is enough). Returns what went back.
+     */
+    public List<Theft> catchThief(int day, UUID thief) {
+        List<Theft> found = unsolved(thief);
+        for (Theft t : found) {
+            recover(t);
+            mark(t, day);
+        }
+        return found;
+    }
+
+    /** The thefts from one shop since this day (for its books). */
+    public List<Theft> theftsFrom(UUID shop, int sinceDay) {
+        return thefts.stream().filter(t -> t.shop().equals(shop) && t.day() >= sinceDay).toList();
+    }
+
+    public List<Theft> thefts() { return Collections.unmodifiableList(thefts); }
+
+    // ---------------------------------------------------------------- saving
+
+    public JusticeState snapshot() {
+        Map<String, Integer> o = new HashMap<>();
+        offences.forEach((k, v) -> o.put(k.toString(), v));
+        Map<String, Long> w = new HashMap<>();
+        wanted.forEach((k, v) -> w.put(k.toString(), v));
+        Map<String, Integer> j = new HashMap<>();
+        jailed.forEach((k, v) -> j.put(k.toString(), v));
+        return new JusticeState(o, w, List.copyOf(thefts), j);
+    }
+
+    public void restore(JusticeState s) {
+        offences.clear();
+        wanted.clear();
+        thefts.clear();
+        jailed.clear();
+        if (s == null) return;
+        if (s.offences() != null) s.offences().forEach((k, v) -> offences.put(UUID.fromString(k), v));
+        if (s.wanted() != null) s.wanted().forEach((k, v) -> wanted.put(UUID.fromString(k), v));
+        if (s.thefts() != null) thefts.addAll(s.thefts());
+        if (s.jailed() != null) s.jailed().forEach((k, v) -> jailed.put(UUID.fromString(k), v));
+    }
+
+    /** What is saved of a village's justice (a world from before has none). */
+    public record JusticeState(Map<String, Integer> offences, Map<String, Long> wanted, List<Theft> thefts,
+                               Map<String, Integer> jailed) {}
+}

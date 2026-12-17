@@ -1017,5 +1017,11 @@
   "commands.busybusiness.townhall.no": "Nothing to build, or no room for it.",
   "item.busybusiness.exclusive_magnifier": "Exclusive Magnifier",
   "busybusiness.vendor.name": "Seller from Outside",
-  "busybusiness.magnifier.reliability": "Keeps %s%% of deliveries"
+  "busybusiness.magnifier.reliability": "Keeps %s%% of deliveries",
+  "busybusiness.chronicle.player_jailed": "%s ends up in the cells.",
+  "busybusiness.chronicle.player_escaped": "%s breaks out of the cells and the village is after them.",
+  "busybusiness.chronicle.thief_caught": "%s, caught stealing from %s.",
+  "busybusiness.supply.note.cheat_caught": "Day %1$s: the %3$s supplier (%4$s) was caught keeping part of the goods; the contract ends without indemnity and %2$s is refunded.",
+  "busybusiness.book.notice.supply.cheat_caught": "Supplier: caught cheating",
+  "busybusiness.counter.note.cheat_caught": "Cheat caught: %s refunded"
 }

@@ -246,6 +246,25 @@ public final class Village {
      * A business pays a villager for what they supplied (DESIGN.md 4.8): the money goes to their purse,
      * minus the village tax, like any income.
      */
+    /** What a thief takes goes straight into their purse, without tax (DESIGN.md 6, "Delitos"). */
+    public void pocket(UUID villagerId, long cents) {
+        if (cents > 0) villager(villagerId).ifPresent(v -> v.earn(cents));
+    }
+
+    /** Takes up to this much from a villager's purse (a fine, what they stole). Returns what was taken. */
+    public long takeFromPurse(UUID villagerId, long cents) {
+        Optional<Villager> v = villager(villagerId);
+        if (v.isEmpty() || cents <= 0) return 0;
+        long taken = Math.min(cents, v.get().purse());
+        v.get().pay(taken);
+        return taken;
+    }
+
+    /** Goods a villager carries home (what they stole). */
+    public void carryHome(UUID villagerId, String good, double units) {
+        if (units > 0) villager(villagerId).ifPresent(v -> v.receive(good, units));
+    }
+
     /** Money the town hall collects (land, rent, taxes): it goes into the treasury (DESIGN.md 4.6). */
     public void addToTreasury(long cents) {
         if (cents < 0) throw new IllegalArgumentException("cents must not be negative");

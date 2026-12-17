@@ -542,12 +542,41 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 - Los **vendedores de fuera** son vendedores ambulantes quietos en las paradas libres, de 7 de la mañana a 5 de la tarde del día de mercado. Se les compra como a un tendero vecino.
 - La **lupa exclusiva** cuesta **45 esmeraldas más la lupa normal** y, por ahora, enseña qué parte de las entregas cumple cada productor.
 
+### Delitos (paso 5, concretado con Marc el 17 dic)
+**Decidido por Marc (17 dic; eran propuestas de Claude y Marc las aprueba, con sus añadidos):**
+- **Testigos**: un vecino adulto despierto o un golem que te vea, a **16 bloques** de día y a **8** de noche o con poca luz. Quien te ve te tiene en peor concepto (**-10**) y el resto de la aldea un poco (**-3**) cuando se corre la voz.
+- **Un aviso a la vista cuando te detectan**, como en GTA pero con el estilo del mod (añadido de Marc).
+- **Qué cuenta como cada delito**:
+  - **robar**: sacar algo de un cofre o barril de una casa de la aldea o del almacén de otra tienda;
+  - **romper una casa**: romper bloques de un edificio generado con la aldea (lo tuyo y el campo libre no cuentan);
+  - **entrar sin permiso**: cruzar la puerta de una casa ajena de noche;
+  - **pegar**: hacer daño a un aldeano.
+- **Multa**: 5 esmeraldas más el doble de lo robado. Se cobra de lo que llevas encima y, si no llega, de tu cuenta del banco. Sin con qué pagar, calabozo.
+- **Calabozo**: una celda pequeña junto al ayuntamiento, con **barrotes reforzados** que cuesta romper (añadido de Marc). El golem te lleva de golpe. Fianza de **20 esmeraldas**, cumplir **3 minutos reales** o escapar rompiendo los barrotes y quedar **en busca** en esa aldea: los golems te atacan hasta que pagues la multa doble en el ayuntamiento. Grave es pegar a un niño o matar a alguien.
+- **Con un delito grave te vacían el inventario** y tienes que recuperarlo, para que escapar cueste más (añadido de Marc). Habrá **un objeto para esconder cosas que nunca te pueden quitar** (añadido de Marc; cómo es, por concretar).
+- **Llaves**: de noche las puertas de las casas no se abren sin llave (los aldeanos sí pasan); de día entras si el dueño te tiene en buen concepto; quien te aprecia mucho te da la llave de su casa.
+- **Aldeanos ladrones**: roba quien pasa hambre y algunos por carácter. De noche, de la caja o del almacén de las tiendas (la del jugador y las de los vecinos), con capucha y saco para que se vea. Si los ve un golem o un vecino, multa o calabozo como al jugador. Con la lupa exclusiva llevan una marca encima; hablarle con ella en la mano devuelve lo robado.
+- **Proveedores tramposos**: un productor con contrato se queda a escondidas una parte (un **20 %**) y cobra como si lo entregara todo. La lupa exclusiva lo marca; cazarlo rompe el contrato sin indemnización y devuelve lo cobrado de más.
+- **Morosos**: fuera del paso 5. Esperan a que la tienda del jugador pueda fiar.
+- **Orden**: primero el núcleo con el simulador (delitos, multas, ladrones y si los robos hunden alguna tienda), luego el juego.
+
+**En el núcleo (17 dic, Daemon; propuestas de Claude marcadas, a equilibrar):**
+- Paquete `core/crime`: `Crime` (los cuatro delitos y el grave), `CrimeTuning` (todas las cifras) y `Justice` (una por aldea, se guarda con ella).
+- Sin testigos no pasa nada. La primera vez es multa; la segunda, o si es grave, calabozo. Escapar deja una deuda del doble de la multa; pagarla en el ayuntamiento quita el "en busca". Multas y fianzas van a la caja del pueblo.
+- *Propuesta*: ladrones por carácter, un **5 %** de los aldeanos (fijo para cada uno). Hambre a partir de **2 días**. Cada noche roba un hambriento con un **25 %** de probabilidad y un ladrón por carácter con un **8 %**. Se llevan un **30 %** de la caja (como mucho **10 esmeraldas**) o hasta **6 unidades** (comida si tienen hambre). Nunca roban de su propia tienda.
+- *Propuesta*: en el núcleo, a un **30 %** de los robos los ve alguien en el momento (en el juego lo decidirán los ojos de verdad): devuelven lo robado y pagan multa o pasan **1 día** en el calabozo sin trabajar. Pillarlo con la lupa devuelve lo robado sin multa (que lo descubran delante del pueblo ya basta).
+- *Propuesta*: un **15 %** de los aldeanos que suministran hacen trampa (las productoras de empresa nunca). Pillados, no vuelven a hacerla.
+- Simulador (365 días, 20 semillas): los robos casi no hunden tiendas (aldea grande, de 4,7 a 5,4 quiebras al año; el resto igual). Una aldea normal sufre unos 26 robos al año (unas 186 esmeraldas de valor) y pilla en el momento a casi un tercio.
+
+**Propuestas de Claude pendientes de Marc:**
+- **Robar una llave**: **de día**, agachado y por la espalda de un aldeano que está fuera de casa. Sale o no por suerte; si falla o te ven, es un robo. (De noche no se puede: la casa está cerrada.)
+
 ### Orden de trabajo (aprobado por Marc el 16 dic)
 1. **La aldea vive sola** (núcleo y simulador; hecho): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.
 2. **Eso mismo en el juego**: nombres, tiendas que se ven e intercambios con dinero de verdad.
 3. **El jugador como vecino**: opinión y fama, encargos para un tendero, rumores, y lo que abre cada nivel. Concretado con Marc el 17 dic (arriba).
 4. **Ayuntamiento propio**: edificio, calendario, día de mercado, fogata, cementerio y crónica. Desbloquea la lupa exclusiva. Concretado con Marc el 17 dic (arriba).
-5. **Delitos**: llaves, golems, multa y calabozo. Aquí entran los ladrones.
+5. **Delitos**: llaves, golems, multa y calabozo. Aquí entran los ladrones. Concretado con Marc el 17 dic (arriba).
 6. **Elecciones y leyes**.
 7. **Entre aldeas**: migraciones, excursionistas, comercio y fincas.
 8. **Cultura completa**: edificios por bioma, fiestas grandes, justa y personajes.

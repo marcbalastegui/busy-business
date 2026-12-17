@@ -1017,5 +1017,11 @@
   "commands.busybusiness.townhall.no": "No hi ha res a aixecar, o no hi ha lloc.",
   "item.busybusiness.exclusive_magnifier": "Lupa exclusiva",
   "busybusiness.vendor.name": "Venedor de fora",
-  "busybusiness.magnifier.reliability": "Compleix el %s %% de les entregues"
+  "busybusiness.magnifier.reliability": "Compleix el %s %% de les entregues",
+  "busybusiness.chronicle.player_jailed": "%s acaba al calabós.",
+  "busybusiness.chronicle.player_escaped": "%s s'escapa del calabós i el poble el busca.",
+  "busybusiness.chronicle.thief_caught": "%s, enxampat robant a %s.",
+  "busybusiness.supply.note.cheat_caught": "Dia %1$s: enxampat el proveïdor de %3$s (%4$s) quedant-se part del gènere; el contracte es trenca sense indemnització i et tornen %2$s.",
+  "busybusiness.book.notice.supply.cheat_caught": "Proveïdor: enxampat fent trampa",
+  "busybusiness.counter.note.cheat_caught": "Trampós enxampat: tornen %s"
 }

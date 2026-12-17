@@ -1017,5 +1017,11 @@
   "commands.busybusiness.townhall.no": "No hay nada que levantar, o no hay sitio.",
   "item.busybusiness.exclusive_magnifier": "Lupa exclusiva",
   "busybusiness.vendor.name": "Vendedor de fuera",
-  "busybusiness.magnifier.reliability": "Cumple el %s %% de las entregas"
+  "busybusiness.magnifier.reliability": "Cumple el %s %% de las entregas",
+  "busybusiness.chronicle.player_jailed": "%s acaba en el calabozo.",
+  "busybusiness.chronicle.player_escaped": "%s se escapa del calabozo y la aldea lo busca.",
+  "busybusiness.chronicle.thief_caught": "%s, pillado robando a %s.",
+  "busybusiness.supply.note.cheat_caught": "Día %1$s: pillado el proveedor de %3$s (%4$s) quedándose parte del género; el contrato se rompe sin indemnización y te devuelven %2$s.",
+  "busybusiness.book.notice.supply.cheat_caught": "Proveedor: pillado haciendo trampa",
+  "busybusiness.counter.note.cheat_caught": "Tramposo pillado: devuelven %s"
 }

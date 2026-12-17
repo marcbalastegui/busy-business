@@ -246,6 +246,7 @@ public final class SupplyService {
             ShopWorld.ShopEntry s = byShop.get(c.get().shop());
             if (s == null) continue;
             Object amount = n.kind() == SupplyNotice.Kind.BILLED || n.kind() == SupplyNotice.Kind.MINIMUM_CHARGED
+                    || n.kind() == SupplyNotice.Kind.CHEAT_CAUGHT
                     ? Money.format(n.amount()) : n.amount();
             String kind = n.kind().name().toLowerCase(Locale.ROOT);
             Component full = Component.translatable("busybusiness.supply.note." + kind,

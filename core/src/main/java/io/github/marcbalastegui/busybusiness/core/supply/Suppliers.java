@@ -49,6 +49,12 @@ public final class Suppliers {
     private final List<Bill> handledFailures = new ArrayList<>();
     private Producers producers;
     private Dock dock = (contract, units) -> units;
+    /** Who keeps part of the goods, and how much (DESIGN.md 6, "Delitos"). */
+    private io.github.marcbalastegui.busybusiness.core.crime.CrimeTuning crime =
+            io.github.marcbalastegui.busybusiness.core.crime.CrimeTuning.defaults();
+    /** By contract, what was charged for goods the producer kept. */
+    private final Map<UUID, Long> overbilled = new HashMap<>();
+    private final java.util.Set<UUID> caughtCheats = new java.util.HashSet<>();
 
     /**
      * Where deliveries go. In the game, the shop's storerooms: what does not fit is not delivered, nor charged,
@@ -62,6 +68,54 @@ public final class Suppliers {
 
     private java.util.function.IntPredicate holiday = d -> false;
     public void setDock(Dock dock) { this.dock = dock; }
+
+    public void setCrime(io.github.marcbalastegui.busybusiness.core.crime.CrimeTuning crime) { this.crime = crime; }
+
+    /**
+     * Whether this producer keeps part of what they should deliver (fixed for each one; never a company, nor one
+     * already caught). Proposal of Claude: 15 % of the villagers who supply.
+     */
+    public boolean cheats(UUID producer) {
+        if (company(producer).isPresent() || caughtCheats.contains(producer)) return false;
+        long h = producer.getLeastSignificantBits() * 0xC2B2AE3D27D4EB4FL ^ producer.getMostSignificantBits();
+        return Math.floorMod(h, 10_000) < crime.cheatShare() * 10_000;
+    }
+
+    /** Whether the exclusive magnifier marks this producer: they cheat and have a contract running. */
+    public boolean isCheating(UUID producer) {
+        return cheats(producer) && contracts.stream().anyMatch(c -> c.isRunning() && c.producer().equals(producer));
+    }
+
+    /** What this contract has charged so far for goods the producer kept. */
+    public long overbilled(UUID contract) { return overbilled.getOrDefault(contract, 0L); }
+
+    /**
+     * The player caught a cheating producer with the exclusive magnifier: their contracts end at once without
+     * indemnity, and what was charged for goods never delivered goes back into the buyers' accounts. Returns the
+     * notices (one per contract), or none if this producer was not cheating.
+     */
+    public List<SupplyNotice> catchCheat(UUID producer, int today) {
+        if (!isCheating(producer)) return List.of();
+        caughtCheats.add(producer);
+        List<SupplyNotice> notices = new ArrayList<>();
+        for (SupplyContract c : contracts) {
+            if (!c.producer().equals(producer) || !c.isRunning()) continue;
+            long back = overbilled.getOrDefault(c.id(), 0L);
+            overbilled.remove(c.id());
+            if (back > 0 && bank.account(c.buyer()).isPresent()) {
+                bank.receive(c.buyer(), today, Concept.of("supply.entry.refund", c.goodId()), back);
+            }
+            long due = c.takeAccrued();
+            if (due > 0) {
+                Bill bill = bank.addBill(c.buyer(), source(c.producer()), Concept.of("supply.entry.bill", c.goodId()),
+                        due, today + 1);
+                c.addBill(bill);
+            }
+            c.setStatus(SupplyContract.Status.ENDED);
+            notices.add(new SupplyNotice(today, SupplyNotice.Kind.CHEAT_CAUGHT, c.id(), back));
+        }
+        return notices;
+    }
 
     public Suppliers(Village village, Catalog catalog, Bank bank, DefaulterRegistry registry, Location location,
                      SupplyTuning tuning) {
@@ -336,7 +390,12 @@ public final class Suppliers {
             if (units > 0) {
                 int fitted = Math.max(0, Math.min(units, dock.take(c, units)));
                 if (fitted > 0) {
-                    c.shop().stock(c.goodId(), fitted);
+                    // A cheat keeps part, and the delivery note still says all of it: only the storeroom shows it.
+                    int kept = cheats(c.producer()) ? (int) Math.floor(fitted * crime.cheatKeep()
+                            + random.nextDouble()) : 0;
+                    kept = Math.min(kept, fitted);
+                    c.shop().stock(c.goodId(), fitted - kept);
+                    if (kept > 0) overbilled.merge(c.id(), kept * price, Long::sum);
                     c.recordDelivery(fitted, fitted * price);
                     company.ifPresent(p -> producers.recordMade(p, fitted));
                     notices.add(new SupplyNotice(today, SupplyNotice.Kind.DELIVERED, c.id(), fitted));
@@ -419,7 +478,14 @@ public final class Suppliers {
         Map<String, Double> rel = new LinkedHashMap<>();
         reliability.forEach((id, r) -> rel.put(id.toString(), r));
         return new SupplyState(contracts.stream().map(SupplyContract::snapshot).toList(), rel,
-                new LinkedHashMap<>(listedSettledSince), handledFailures.stream().map(Bill::id).toList());
+                new LinkedHashMap<>(listedSettledSince), handledFailures.stream().map(Bill::id).toList(),
+                overbilledState(), List.copyOf(caughtCheats));
+    }
+
+    private Map<String, Long> overbilledState() {
+        Map<String, Long> out = new LinkedHashMap<>();
+        overbilled.forEach((k, v) -> out.put(k.toString(), v));
+        return out;
     }
 
     /**
@@ -438,6 +504,10 @@ public final class Suppliers {
         if (s.reliability() != null) s.reliability().forEach((id, r) -> reliability.put(UUID.fromString(id), r));
         if (s.listedSettledSince() != null) listedSettledSince.putAll(s.listedSettledSince());
         if (s.handledFailures() != null) s.handledFailures().forEach(id -> bank.bill(id).ifPresent(handledFailures::add));
+        overbilled.clear();
+        caughtCheats.clear();
+        if (s.overbilled() != null) s.overbilled().forEach((k, v) -> overbilled.put(UUID.fromString(k), v));
+        if (s.caughtCheats() != null) caughtCheats.addAll(s.caughtCheats());
     }
 
     private static String key(UUID buyer, UUID producer) {

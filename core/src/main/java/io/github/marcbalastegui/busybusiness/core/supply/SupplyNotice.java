@@ -43,6 +43,11 @@ public record SupplyNotice(int day, Kind kind, UUID contract, long amount) {
         /** The breakdown starts: no deliveries (amount: days it lasts). */
         BREAKDOWN,
         /** The breakdown is over. */
-        BREAKDOWN_OVER
+        BREAKDOWN_OVER,
+        /**
+         * The producer was caught keeping part of the goods (DESIGN.md 6, "Delitos"): the contract ends without
+         * indemnity and what was charged for goods never delivered is given back (amount: cents).
+         */
+        CHEAT_CAUGHT
     }
 }

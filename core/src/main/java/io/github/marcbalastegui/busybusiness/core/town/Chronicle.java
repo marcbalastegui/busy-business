@@ -19,7 +19,11 @@ public final class Chronicle {
         STORE_OPENED, STORE_BROKE, STORE_INHERITED, STORE_FOR_SALE, STORE_SOLD, STORE_GONE,
         HARD_TIMES, HARD_TIMES_OVER,
         /** A player: {@code who} is them and {@code name} is empty, for the Minecraft layer to fill in. */
-        PLAYER_NEIGHBOUR, PLAYER_HONOURED, PLAYER_OPENED_SHOP
+        PLAYER_NEIGHBOUR, PLAYER_HONOURED, PLAYER_OPENED_SHOP,
+        /** The player went to the cells, or broke out of them. */
+        PLAYER_JAILED, PLAYER_ESCAPED,
+        /** A villager was caught stealing; {@code other} is the store or shop. */
+        THIEF_CAUGHT
     }
 
     /**

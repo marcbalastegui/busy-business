@@ -217,6 +217,14 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (mediodía, Daemon): el paso 5 en el núcleo (delitos), sin el juego
+- Nuevo paquete `core/crime`: `Crime`, `CrimeTuning` y `Justice` (en `VillageLife.justice()`, guardada en `LifeState`). Testigos y opinión, multa (5 + el doble de lo robado), calabozo la segunda vez o si es grave (con el inventario confiscado), fianza y "en busca" al escapar.
+- Aldeanos ladrones de noche (hambre o carácter), de la caja o del almacén de cualquier tienda menos la suya. Unos pocos pillados en el momento (multa o un día de calabozo sin trabajar). El resto, con `isThief`/`catchThief` para la lupa exclusiva.
+- Proveedores tramposos en `Suppliers`: se quedan un 20 % y cobran todo; `isCheating`/`catchCheat` rompe el contrato y devuelve lo cobrado de más (aviso `CHEAT_CAUGHT`, con textos).
+- Crónica: `PLAYER_JAILED`, `PLAYER_ESCAPED`, `THIEF_CAUGHT` (textos en los tres idiomas).
+- Simulador: tabla "LOS LADRONES". 9 pruebas nuevas en `CrimeTest` (237 en total).
+- **Falta**: todo lo del juego (testigos de verdad, el aviso a la vista, el calabozo con barrotes reforzados, confiscar y recuperar, el objeto para esconder, llaves, capucha y saco del ladrón, la lupa con ladrones y tramposos). Arte pedido a Daemon Designer.
+
 ## Hecho el 17 dic (mañana, Daemon, segunda parte): el día de mercado en el juego, sin probar por Marc
 - **Vendedores de fuera** (`world/Vendors.java`): el día de mercado, mientras las tiendas están abiertas (de 7 de la mañana a 5 de la tarde), en cada **parada libre** del mercado aparece un **vendedor ambulante** quieto, con el género que le dio el núcleo (lo que la aldea usa y nadie del pueblo hace ni vende). Clic derecho: su puesto, con la misma pantalla de compra que los tenderos vecinos. Se va al cerrar y no se guarda: si se reinicia el juego, vuelve con el día. Como son vendedores ambulantes y no aldeanos, no cuentan como vecinos.
 - El juego ya le dice al núcleo cuántas paradas libres hay. Hasta ahora le decía 0 y no venía ningún vendedor, ni siquiera en las cuentas.
