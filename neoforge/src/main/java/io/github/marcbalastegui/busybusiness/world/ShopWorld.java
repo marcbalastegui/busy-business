@@ -84,6 +84,8 @@ public final class ShopWorld extends SavedData {
                 new java.util.ArrayList<>();
         /** What the core decided about people that is still to be done to the villagers ({@link Lives}). */
         public final Map<UUID, Lives.Move> moves = new java.util.LinkedHashMap<>();
+        /** The day the whole village left (DESIGN.md 6, "Entre aldeas"): those leaving that day go in a column. */
+        public int columnDay = -1;
         /** Those the offices cannot do without: they do not age, leave or die yet ({@link Lives#noteSteady}). */
         public final java.util.Set<UUID> steady = new java.util.HashSet<>();
         /** Whether those who had land here before letters of a neighbour were needed have been noted. */
@@ -168,6 +170,10 @@ public final class ShopWorld extends SavedData {
 
     final Map<BlockPos, VillageEntry> villages = new LinkedHashMap<>();
     final Map<BlockPos, ShopEntry> shops = new LinkedHashMap<>();
+    /** The villages as a region: who moves, food and news between them (DESIGN.md 6, "Entre aldeas"). */
+    public final io.github.marcbalastegui.busybusiness.core.region.Region region =
+            new io.github.marcbalastegui.busybusiness.core.region.Region(
+                    io.github.marcbalastegui.busybusiness.core.region.RegionTuning.defaults());
     /** Shared by all the banks of this dimension (DESIGN.md 4.5). */
     final DefaulterRegistry defaulters = new DefaulterRegistry(BankTuning.defaults().registerBlocksPerDay());
     /** Company names and who had a company or a grant where (DESIGN.md 3). */
@@ -216,6 +222,7 @@ public final class ShopWorld extends SavedData {
     /** Forgets a village and its shops and stones (the game tests start each run on a clean village). */
     public void forgetVillage(BlockPos bell) {
         villages.remove(bell);
+        region.forget(Long.toString(bell.asLong()));
         shops.values().removeIf(s -> bell.equals(s.bell));
         stones.keySet().removeIf(p -> p.closerThan(bell, 128));
         setDirty();
@@ -262,6 +269,7 @@ public final class ShopWorld extends SavedData {
             if (!v.town.isEmpty() || v.town.mayorMoved) t.put("town", v.town.save());
             if (v.life != null) Nbt.putText(t, "life", Nbt.json(v.life.snapshot()));
             if (!v.moves.isEmpty()) t.put("moves", Lives.save(v.moves));
+            if (v.columnDay >= 0) t.putInt("columnDay", v.columnDay);
             if (v.standingSettled) t.putBoolean("standingSettled", true);
             if (!v.steady.isEmpty()) {
                 ListTag steady = new ListTag();
@@ -325,6 +333,7 @@ public final class ShopWorld extends SavedData {
         keysGiven.forEach(k -> keys.add(net.minecraft.nbt.StringTag.valueOf(k)));
         tag.put("keysGiven", keys);
         Nbt.putText(tag, "books", Nbt.json(books.values().stream().map(CashBook::snapshot).toArray(CashBookState[]::new)));
+        Nbt.putText(tag, "region", Nbt.json(region.snapshot()));
         return tag;
     }
 
@@ -389,9 +398,11 @@ public final class ShopWorld extends SavedData {
                 var life = Nbt.json(Nbt.getText(t, "life"), io.github.marcbalastegui.busybusiness.core.save.LifeState.class);
                 v.life = Neighbours.newLife(v, life.culture());
                 v.life.restore(life);
+                Regions.join(w, v);
             }
             if (t.contains("town")) v.town.load(t.getCompound("town"));
             if (t.contains("moves")) Lives.load(t.getCompound("moves"), v.moves);
+            v.columnDay = t.contains("columnDay") ? t.getInt("columnDay") : -1;
             for (Tag id : t.getList("steady", Tag.TAG_INT_ARRAY)) v.steady.add(net.minecraft.nbt.NbtUtils.loadUUID(id));
             v.standingSettled = t.getBoolean("standingSettled");
             if (t.contains("supply")) savedSupply.put(bell, Nbt.getText(t, "supply"));
@@ -443,6 +454,10 @@ public final class ShopWorld extends SavedData {
                 v.agency.restorePending(List.of(Nbt.json(pending, PendingPaperState[].class)), shopsById::get);
             }
         });
+        if (tag.contains("region")) {
+            w.region.restore(Nbt.json(Nbt.getText(tag, "region"),
+                    io.github.marcbalastegui.busybusiness.core.region.Region.RegionState.class));
+        }
         return w;
     }
 }

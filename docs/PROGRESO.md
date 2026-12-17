@@ -217,6 +217,22 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 17 dic (tarde, Daemon): paso 7, primera parte (la comarca), sin probar por Marc
+- Núcleo: `core/region/Region.java` y `RegionTuning`: aldeas vecinas (a menos de 1.500 bloques, 4 como mucho), familias que se mudan a la vecina con sitio y comida, comida que sobra en una y compra otra (y se paga a sus productores), fama que viaja a medias (un delito grave, entera). Todo lo que viaja espera en el "buzón" de la otra aldea con su fecha, así funciona aunque una aldea esté descargada.
+- **Éxodo** (`VillageLife.exodus`, `MoveTuning`): si un tercio de los adultos se va en una semana, se va de golpe todo el que puede; se queda un puñado. También se puede lanzar desde fuera (para las raids).
+- **Nombres de aldea** por bioma (`Names.place`): salen en la crónica ("llega de Fuenteclara") y en el título del libro de crónica.
+- Juego: la comarca se guarda con el mundo; cada mañana y noche de una aldea pasa por ella. La **fila del éxodo**: todos por el mismo camino, uno detrás de otro, despacio, con bultos o cofres en las manos y una mula cargada cada tres (camello en el desierto), y la campana al salir.
+- Comandos: `/busybusiness region` (nombre de la aldea, vecinas, distancia y días de camino, gente que viene) y `/busybusiness exodus` (vacía la aldea ya, para verlo).
+- Simulador, tabla "ENTRE ALDEAS" (5 aldeas en fila a 700 bloques, 2 años, 20 semillas): una sequía de 40 días con caminos abiertos ya no vacía la aldea (sola: se van 14 y hay éxodo; con vecinas: no se va nadie y el hambre de la aldea baja de 0,99 a 0,55). Aislada, el éxodo pasa igual, pero 6 de los 14 se mudan a las vecinas en vez de perderse. Las quiebras, iguales o menos. Las demás tablas no cambian.
+- 6 pruebas nuevas en `RegionTest` (249 del núcleo) y una de juego para la fila (36 de 36).
+- **Falta del paso 7**: las aldeas "de oídas" (hoy la comarca solo incluye las aldeas que ya has visitado), los vendedores de las vecinas en el mercado, los encargos a otras aldeas, excursionistas, fincas y raids. Mochilas de la fila: encargo a Daemon Designer (`docs/PROMPT_DISENO_EXODO.md`).
+- **Qué probar (Marc)**:
+  1. Visita dos aldeas a menos de 1.500 bloques. En cada una, `/busybusiness region`: sale su nombre y la otra como vecina, con los días de camino.
+  2. En una, `/busybusiness exodus`: suena la campana y casi todos salen en fila hacia el mismo lado, con un bulto o un cofre en las manos y mulas atadas. Al alejarse desaparecen.
+  3. Lee la crónica de esa aldea: "La aldea se vacía (hambre)" y "X se va a vivir a (la otra)".
+  4. Ve a la otra aldea y espera los días de camino: aparecen andando desde las afueras; su crónica dice "X llega de (la primera) para quedarse".
+  5. Haz un encargo o un delito en una aldea y mira tu fama en la otra unos días después (debe moverse la mitad).
+
 ## Hecho el 17 dic (tarde, Daemon): el paso 6 en el juego (elecciones y leyes), sin probar por Marc
 - **Tablón de elecciones** (bloque nuevo, delante del ayuntamiento, a la izquierda de la puerta; los ayuntamientos ya hechos lo reciben solos). Clic: quién gobierna, las leyes, la tesorería, cuándo se vota y los candidatos con su programa. En campaña, clic en un candidato para votarle (hace falta ser vecino). Modelo provisional con texturas de Minecraft (poste de abeto y dos papeles) hasta que lo dibuje Daemon Designer (`docs/PROMPT_DISENO_ELECCIONES.md`).
 - **Pestaña "Gobierno de la aldea"** en el ayuntamiento: el vecino de honor elige hasta 2 leyes y se presenta (o cambia su programa, o se retira). Si eres alcalde: pones las leyes y pagas obras (5 o 20 esmeraldas de la tesorería).

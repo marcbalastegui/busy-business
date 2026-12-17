@@ -62,6 +62,9 @@ public final class Lives {
         final BlockPos to;
         final boolean out;
         int seconds = WALK_SECONDS;
+        /** In the column of a village that empties: who walks in front of them, and the pack animal they lead. */
+        Column column;
+        UUID beast;
 
         Walk(ServerLevel level, BlockPos bell, BlockPos to, boolean out) {
             this.level = level;
@@ -72,6 +75,22 @@ public final class Lives {
     }
 
     private static final Map<UUID, Walk> WALKS = new HashMap<>();
+
+    /**
+     * The whole village leaving together (DESIGN.md 6, "Entre aldeas"; Marc: "todos en fila, con mochilas y bolsas"):
+     * one way out for all, each walking behind the one before, bundles in their hands and loaded mules (camels in the
+     * desert). Not saved: a column broken by a restart leaves as usual.
+     */
+    private static final class Column {
+        final BlockPos to;
+        final List<UUID> order = new java.util.ArrayList<>();
+
+        Column(BlockPos to) { this.to = to; }
+    }
+
+    private static final Map<BlockPos, Column> COLUMNS = new HashMap<>();
+    /** A pack animal every so many walkers. */
+    private static final int WALKERS_PER_BEAST = 3;
     /** Those who walked out of the world since the last look at the pending moves. */
     private static final java.util.Set<UUID> WALKED_OUT = new java.util.HashSet<>();
     /** While this class adds a baby, it is let in. */
@@ -90,6 +109,7 @@ public final class Lives {
     /** Notes what the evening decided, to be done to the villagers as soon as they are in the world. */
     public static void record(ShopWorld.VillageEntry v, List<LifeEvent> events, int day) {
         for (LifeEvent e : events) {
+            if (e.kind() == LifeEvent.Kind.EXODUS) v.columnDay = day;
             if (e.who() == null) continue;
             Move.Kind kind = switch (e.kind()) {
                 case BORN -> Move.Kind.BORN;
@@ -156,7 +176,7 @@ public final class Lives {
         Entity e = level.getEntity(id);
         return switch (m.kind()) {
             case DIE -> e instanceof Villager mc && dieInBed(level, v, mc);
-            case LEAVE -> WALKED_OUT.remove(id) || e instanceof Villager mc && walkOut(level, v, mc);
+            case LEAVE -> WALKED_OUT.remove(id) || e instanceof Villager mc && walkOut(level, v, mc, m.day() == v.columnDay);
             case FARM -> !(e instanceof Villager mc) ? v.life.person(id).isEmpty() : takeToTheFields(mc);
             case ARRIVE -> v.village.villager(id).isEmpty() || inView && (e != null || arrive(level, v, id));
             case BORN -> v.life.person(id).isEmpty() || inView && (e != null || beBorn(level, v, id));
@@ -175,8 +195,12 @@ public final class Lives {
     }
 
     /** They set off away from the bell; {@link #walk} takes them out of the world once they are far enough. */
-    private static boolean walkOut(ServerLevel level, ShopWorld.VillageEntry v, Villager mc) {
+    private static boolean walkOut(ServerLevel level, ShopWorld.VillageEntry v, Villager mc, boolean column) {
         Walk w = WALKS.get(mc.getUUID());
+        if (column && (w == null || w.level != level)) {
+            joinColumn(level, v, mc);
+            return false;
+        }
         if (w == null || w.level != level) {
             Vec3 away = mc.position().subtract(Vec3.atCenterOf(v.bell));
             if (away.horizontalDistanceSqr() < 1) away = new Vec3(level.random.nextDouble() - 0.5, 0, level.random.nextDouble() - 0.5);
@@ -186,6 +210,42 @@ public final class Lives {
             CustomerVisits.release(mc);
         }
         return false; // done when they are gone (the entity is no longer there)
+    }
+
+    /** Into the village's column: the first one sets the way out; the bell tolls for them. */
+    private static void joinColumn(ServerLevel level, ShopWorld.VillageEntry v, Villager mc) {
+        Column c = COLUMNS.get(v.bell);
+        if (c == null) {
+            double a = (v.bell.asLong() * 2654435761L % 360) * Math.PI / 180;
+            c = new Column(surface(level, v.bell.offset((int) (Math.cos(a) * (GONE_PAST + 12)), 0,
+                    (int) (Math.sin(a) * (GONE_PAST + 12)))));
+            COLUMNS.put(v.bell, c);
+            level.playSound(null, v.bell, SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 3f, 0.5f);
+        }
+        Walk w = new Walk(level, v.bell, c.to, true);
+        w.column = c;
+        w.seconds = WALK_SECONDS * 2; // the column goes slowly
+        c.order.add(mc.getUUID());
+        CustomerVisits.release(mc);
+        mc.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(
+                c.order.size() % 2 == 0 ? net.minecraft.world.item.Items.CHEST : net.minecraft.world.item.Items.BUNDLE));
+        if (c.order.size() % WALKERS_PER_BEAST == 1) w.beast = beast(level, v, mc);
+        WALKS.put(mc.getUUID(), w);
+    }
+
+    /** A loaded mule (a camel in the desert) on a lead, behind them. */
+    private static UUID beast(ServerLevel level, ShopWorld.VillageEntry v, Villager mc) {
+        boolean desert = v.life != null && "desert".equals(v.life.culture());
+        var type = desert ? EntityType.CAMEL : EntityType.MULE;
+        var animal = type.create(level);
+        if (animal == null) return null;
+        animal.moveTo(mc.getX() + 1, mc.getY(), mc.getZ() + 1, mc.getYRot(), 0);
+        if (animal instanceof net.minecraft.world.entity.animal.horse.AbstractChestedHorse mule) mule.setChest(true);
+        if (animal instanceof net.minecraft.world.entity.animal.horse.AbstractHorse horse) horse.setTamed(true);
+        animal.setPersistenceRequired();
+        level.addFreshEntity(animal);
+        animal.setLeashedTo(mc, true);
+        return animal.getUUID();
     }
 
     private static boolean takeToTheFields(Villager mc) {
@@ -261,9 +321,27 @@ public final class Lives {
             double fromBell = Math.sqrt(mc.blockPosition().distSqr(w.bell));
             if (w.out && (fromBell > GONE_PAST || w.seconds <= 0)) {
                 level.sendParticles(ParticleTypes.POOF, mc.getX(), mc.getY() + 0.6, mc.getZ(), 6, 0.2, 0.3, 0.2, 0.02);
+                if (w.beast != null && level.getEntity(w.beast) instanceof net.minecraft.world.entity.Mob beast) {
+                    level.sendParticles(ParticleTypes.POOF, beast.getX(), beast.getY() + 0.8, beast.getZ(), 8, 0.3, 0.4, 0.3, 0.02);
+                    beast.discard();
+                }
+                if (w.column != null) {
+                    w.column.order.remove(e.getKey());
+                    if (w.column.order.isEmpty()) COLUMNS.values().remove(w.column);
+                }
                 goAway(mc);
                 WALKED_OUT.add(e.getKey());
                 return true;
+            }
+            if (w.column != null) {
+                // Behind the one before, if they are still on their way; the first one to the way out.
+                int i = w.column.order.indexOf(e.getKey());
+                BlockPos target = w.to;
+                if (i > 0 && level.getEntity(w.column.order.get(i - 1)) instanceof Villager ahead && ahead.isAlive()) {
+                    target = ahead.blockPosition();
+                }
+                mc.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(target, 0.5f, i > 0 ? 2 : 1));
+                return false;
             }
             if (!w.out && (fromBell < 8 || w.seconds <= 0)) {
                 if (fromBell >= 8) mc.moveTo(Vec3.atBottomCenterOf(surface(level, w.bell.offset(2, 0, 2))));
@@ -391,6 +469,7 @@ public final class Lives {
     /** Forgets the walkers (a new world, or a test). */
     static void clear() {
         WALKS.clear();
+        COLUMNS.clear();
         WALKED_OUT.clear();
     }
 }

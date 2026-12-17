@@ -1160,5 +1160,14 @@
   "busybusiness.gov.bribed": "Li dones una maragda a %s pel seu vot.",
   "busybusiness.gov.capped": "Preus desats. Amb el preu màxim del poble, el menjar es queda al seu topall.",
   "busybusiness.gov.outsider_paid": "Recàrrec de foraster pagat: %s.",
-  "busybusiness.gov.outsider_no_money": "No t'arriba per al recàrrec de foraster (%s)."
+  "busybusiness.gov.outsider_no_money": "No t'arriba per al recàrrec de foraster (%s).",
+  "busybusiness.chronicle.moved_out": "%s se'n va a viure a %s.",
+  "busybusiness.chronicle.moved_in": "%s arriba de %s per quedar-s'hi.",
+  "busybusiness.chronicle.exodus": "El poble es buida (%s): se'n van %s veïns junts.",
+  "busybusiness.exodus.cause.hunger": "gana",
+  "busybusiness.exodus.cause.raid": "després de la incursió",
+  "busybusiness.exodus.cause.ruin": "ruïna",
+  "commands.busybusiness.region.head": "%s: %s pobles veïns, %s persones de camí cap aquí.",
+  "commands.busybusiness.region.row": "  %s, a %s blocs (%s dies de camí)",
+  "commands.busybusiness.exodus.done": "Se'n van %s veïns en filera."
 }

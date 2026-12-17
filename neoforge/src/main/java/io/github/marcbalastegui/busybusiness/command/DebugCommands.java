@@ -39,6 +39,8 @@ public final class DebugCommands {
                 .then(Commands.literal("village").executes(ctx -> village(ctx.getSource())))
                 .then(Commands.literal("kiosk").executes(ctx -> kiosk(ctx.getSource())))
                 .then(Commands.literal("market").executes(ctx -> market(ctx.getSource())))
+                .then(Commands.literal("region").executes(ctx -> region(ctx.getSource())))
+                .then(Commands.literal("exodus").executes(ctx -> exodus(ctx.getSource())))
                 .then(Commands.literal("neighbours").executes(ctx -> neighbours(ctx.getSource())))
                 .then(Commands.literal("calendar").executes(ctx -> calendar(ctx.getSource())))
                 .then(Commands.literal("townhall").executes(ctx -> townHall(ctx.getSource())))
@@ -110,6 +112,39 @@ public final class DebugCommands {
         source.sendSuccess(() -> Component.translatable("commands.busybusiness.market.yes",
                 site.get().origin.toShortString()), true);
         return 1;
+    }
+
+    /** The nearest village's name and its neighbour villages (DESIGN.md 6, "Entre aldeas"). */
+    private static int region(CommandSourceStack source) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        if (village.isEmpty() || village.get().life == null) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        var v = village.get();
+        var region = io.github.marcbalastegui.busybusiness.world.ShopWorld.get(source.getLevel()).region;
+        String id = Long.toString(v.bell.asLong());
+        var near = region.neighbours(id);
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.region.head",
+                io.github.marcbalastegui.busybusiness.world.Regions.name(v), near.size(), region.coming(id)), false);
+        var me = region.member(id).orElseThrow();
+        for (var n : near) {
+            source.sendSuccess(() -> Component.translatable("commands.busybusiness.region.row", n.name(),
+                    (int) Math.hypot(n.x() - me.x(), n.z() - me.z()), region.travelDays(me, n)), false);
+        }
+        return near.size();
+    }
+
+    /** The nearest village empties now, in a column (to test it: DESIGN.md 6, "Entre aldeas"). */
+    private static int exodus(CommandSourceStack source) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        if (village.isEmpty() || village.get().life == null) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        int left = io.github.marcbalastegui.busybusiness.world.Regions.exodus(source.getLevel(), village.get(), "HUNGER");
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.exodus.done", left), true);
+        return left;
     }
 
     /** Who lives in the nearest village and the stores they keep; it wakes it if nobody had yet. */

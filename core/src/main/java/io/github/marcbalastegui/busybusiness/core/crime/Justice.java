@@ -110,6 +110,7 @@ public final class Justice {
             return new Verdict(Outcome.FINE, tuning.fineBase() / 5, false);
         }
         standing.deed(day, player, witnesses, tuning.witnessOpinion());
+        if (crime.isGrave()) standing.travelsWhole(player, tuning.witnessOpinion());
         caught.accept(day, player);
         int times = offences.merge(player, 1, Integer::sum);
         long fine = tuning.fine(stolen);

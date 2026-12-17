@@ -1,0 +1,184 @@
+package io.github.marcbalastegui.busybusiness.core.region;
+
+import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
+import io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog;
+import io.github.marcbalastegui.busybusiness.core.econ.Money;
+import io.github.marcbalastegui.busybusiness.core.econ.Tuning;
+import io.github.marcbalastegui.busybusiness.core.life.LifeEvent;
+import io.github.marcbalastegui.busybusiness.core.life.LifeTuning;
+import io.github.marcbalastegui.busybusiness.core.life.Names;
+import io.github.marcbalastegui.busybusiness.core.life.Person;
+import io.github.marcbalastegui.busybusiness.core.life.VillageLife;
+import io.github.marcbalastegui.busybusiness.core.sim.LifeScenario;
+import io.github.marcbalastegui.busybusiness.core.town.Chronicle;
+import io.github.marcbalastegui.busybusiness.core.village.Village;
+import io.github.marcbalastegui.busybusiness.core.village.Villager;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Between villages (DESIGN.md 6, "Entre aldeas"). */
+class RegionTest {
+    private final Catalog catalog = DefaultCatalog.create();
+    private final Random random = new Random(5);
+    private final UUID player = new UUID(3, 3);
+    private final Region region = new Region(RegionTuning.defaults());
+    private final List<String> ids = new ArrayList<>();
+    private final List<Village> villages = new ArrayList<>();
+    private final List<VillageLife> lives = new ArrayList<>();
+    private final List<LifeEvent> events = new ArrayList<>();
+    private int day;
+
+    private int town(int adults, int x, int spareBeds) {
+        Village v = new Village("v" + ids.size(), catalog, Tuning.defaults());
+        LifeScenario.villageOf(adults).forEach((trade, n) -> {
+            for (int i = 0; i < n; i++) {
+                v.addVillager(new Villager(new UUID(random.nextLong(), random.nextLong()),
+                        catalog.profession(trade).orElseThrow(), Money.emeralds(5), random));
+            }
+        });
+        VillageLife life = new VillageLife(v, catalog, LifeTuning.defaults(), Names.PLAINS, null, (id, good) -> 0);
+        life.setBeds(adults + spareBeds);
+        life.setMarketSeed(7);
+        String id = "v" + ids.size();
+        region.join(id, "Aldea " + ids.size(), x, 0, life);
+        ids.add(id);
+        villages.add(v);
+        lives.add(life);
+        return ids.size() - 1;
+    }
+
+    private void live(int days) {
+        for (int n = 0; n < days; n++) {
+            day++;
+            for (int i = 0; i < ids.size(); i++) {
+                events.addAll(region.beforeMorning(ids.get(i), day));
+                lives.get(i).morning(day, random);
+                lives.get(i).evening(day, villages.get(i).simulateDay(random), false, random);
+                region.afterEvening(ids.get(i), day);
+            }
+        }
+    }
+
+    private long count(VillageLife life, Chronicle.Kind kind) {
+        return life.chronicle().entries().stream().filter(e -> e.kind() == kind).count();
+    }
+
+    @Test
+    void neighboursAreTheNearestWithinReachAndAtMostFour() {
+        int a = town(8, 0, 4);
+        town(8, 1400, 4);
+        town(8, 1600, 4); // too far
+        for (int i = 0; i < 4; i++) town(8, -100 - i * 100, 4);
+        List<String> near = region.neighbours(ids.get(a)).stream().map(Region.Member::id).toList();
+        assertEquals(4, near.size());
+        assertFalse(near.contains("v1"), "the four nearest, not the one at 1,400");
+        assertFalse(near.contains("v2"));
+        assertTrue(region.neighbours("v2").stream().anyMatch(m -> m.id().equals("v1")), "1,400 and 1,600 are 200 apart");
+    }
+
+    @Test
+    void whenAVillageEmptiesItsPeopleGoToTheNeighbourWithRoomAndArriveDaysLater() {
+        int from = town(12, 0, 2);
+        int to = town(10, 1000, 12);
+        live(1);
+        Person someone = lives.get(from).people().stream().filter(p -> !p.isChild()).findFirst().orElseThrow();
+        List<LifeEvent> out = lives.get(from).exodus(day, "RAID");
+        assertEquals(LifeEvent.Kind.EXODUS, out.get(0).kind(), "the column first");
+        long left = out.stream().filter(e -> e.kind() == LifeEvent.Kind.LEFT).count();
+        assertEquals(12 - LifeTuning.defaults().holdOut(), left, "all but the ones who hold out");
+        assertEquals(LifeTuning.defaults().holdOut(), villages.get(from).villagers().size());
+        assertEquals(1, count(lives.get(from), Chronicle.Kind.EXODUS));
+        long moved = count(lives.get(from), Chronicle.Kind.MOVED_OUT);
+        assertTrue(moved > 0, "some go to the neighbour");
+        assertEquals(moved + count(lives.get(from), Chronicle.Kind.LEFT), left, "the rest are lost on the road");
+        int before = villages.get(to).villagers().size();
+        live(1);
+        assertEquals(before, villages.get(to).villagers().size(), "1,000 blocks: two days on the road");
+        live(1);
+        assertEquals(before + moved, villages.get(to).villagers().size(), "they arrive");
+        assertEquals(moved, count(lives.get(to), Chronicle.Kind.MOVED_IN));
+        assertTrue(lives.get(to).chronicle().entries().stream()
+                .anyMatch(e -> e.kind() == Chronicle.Kind.MOVED_IN && e.other().equals("Aldea 0")), "from where");
+        assertTrue(events.stream().anyMatch(e -> e.kind() == LifeEvent.Kind.CAME_TO_LIVE), "the layer brings them");
+        boolean someoneCame = lives.get(to).person(someone.id()).isPresent();
+        if (someoneCame) {
+            assertEquals(someone.name(), lives.get(to).person(someone.id()).orElseThrow().name(), "the same person, same name");
+        }
+    }
+
+    @Test
+    void whatAVillageHasLeftOverItsNeighbourBuysAndPaysFor() {
+        int rich = town(20, 0, 4);
+        int poor = town(8, 600, 4);
+        live(3);
+        assertTrue(lives.get(rich).foodLeft() > 0, "the farmers make more than the stores here take");
+        lives.get(poor).setHarvest(0);
+        long purses = villages.get(rich).villagers().stream().mapToLong(Villager::purse).sum();
+        live(10);
+        assertTrue(region.traded() > 0, "the poor village bought the rich one's food");
+        // The money reached the rich village's makers (their purses also move with their own trade).
+        assertTrue(villages.get(rich).villagers().stream().mapToLong(Villager::purse).sum() > purses - Money.emeralds(50));
+    }
+
+    @Test
+    void whatThePlayerDoesIsToldHalvedInTheNeighbourVillageAndAGraveCrimeWhole() {
+        int a = town(10, 0, 4);
+        int b = town(10, 500, 4);
+        live(1);
+        for (Person p : lives.get(a).people()) lives.get(a).standing().touch(player, p.id(), 0);
+        live(1);
+        for (Person p : lives.get(a).people()) if (!p.isChild()) lives.get(a).standing().touch(player, p.id(), 20);
+        live(1);
+        assertEquals(0, lives.get(b).standing().fame(player), 1e-9, "not yet: a day on the road");
+        live(1);
+        assertEquals(10, lives.get(b).standing().fame(player), 0.5, "half of it");
+        // Heard there, not done there: it does not come back to the first village.
+        double here = lives.get(a).standing().fame(player);
+        live(3);
+        assertEquals(here, lives.get(a).standing().fame(player), 1.0);
+        lives.get(a).justice().report(day, player, io.github.marcbalastegui.busybusiness.core.crime.Crime.GRAVE, 0,
+                List.of(lives.get(a).people().iterator().next().id()), false);
+        double before = lives.get(b).standing().fame(player);
+        live(2);
+        assertTrue(lives.get(b).standing().fame(player) <= before - 9.9,
+                "the grave crime arrives whole: " + before + " -> " + lives.get(b).standing().fame(player));
+    }
+
+    @Test
+    void aThirdLeavingInAWeekEmptiesTheVillage() {
+        int a = town(12, 0, 2);
+        town(10, 800, 20);
+        live(1);
+        lives.get(a).setHarvest(0);
+        lives.get(a).setRoads(0);
+        boolean exodus = false;
+        for (int i = 0; i < 80 && !exodus; i++) {
+            live(1);
+            exodus = count(lives.get(a), Chronicle.Kind.EXODUS) > 0;
+        }
+        assertTrue(exodus, "hunger without help: the whole village goes; left " + count(lives.get(a), Chronicle.Kind.LEFT)
+                + "+" + count(lives.get(a), Chronicle.Kind.MOVED_OUT) + ", now " + villages.get(a).villagers().size());
+        int stay = villages.get(a).villagers().size();
+        assertTrue(stay >= LifeTuning.defaults().holdOut() && stay <= LifeTuning.defaults().holdOut() + 1,
+                "a handful holds out (a couple stays together): " + stay);
+    }
+
+    @Test
+    void whatIsOnTheRoadIsSaved() {
+        int from = town(12, 0, 2);
+        town(10, 1400, 12);
+        live(1);
+        lives.get(from).exodus(day, "HUNGER");
+        Region.RegionState saved = region.snapshot();
+        Region back = new Region(RegionTuning.defaults());
+        back.restore(saved);
+        assertEquals(region.coming("v1"), back.coming("v1"));
+        assertTrue(back.coming("v1") > 0);
+    }
+}

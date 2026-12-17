@@ -637,6 +637,32 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
   - Elecciones anticipadas: un tercio con hambre 4 días seguidos, el alcalde pillado en un delito, o el alcalde que se va o muere.
   - La ayuda a los pobres solo sirve si hay comida a la venta: en una sequía con los caminos cortados no arregla nada.
 
+### Entre aldeas (paso 7, concretado con Marc el 17 dic)
+**Decidido por Marc (17 dic, "todas bien" a las propuestas de Claude, con sus cambios)**:
+1. **Red de aldeas**: vecinas a menos de 1.500 bloques, como mucho 4 por aldea. Al despertar una aldea, el mod busca las aldeas de Minecraft cercanas y las apunta "de oídas": viven resumidas sin cargarlas.
+2. **Migraciones**: quien emigra (hambre, sin cama, tienda quebrada) va a la vecina con más comida y camas libres; sin ninguna, se pierde. La familia viaja junta, en fila con mulas (camellos en el desierto). La crónica de las dos aldeas lo apunta.
+   - **Marc**: cuando a la aldea le pasa algo gordo (una gran quiebra, una guerra, una raid, algo que la hunde), se ve **a todos en fila, con mochilas y bolsas, marchándose**. Tiene que quedar cinematográfico.
+3. **Comercio**: la comida de fuera sale de lo que sobra a las vecinas (una sequía afecta a la zona; una aldea rica en trigo exporta). El día de mercado, vendedores de las vecinas ocupan las paradas libres. El jugador puede comprar en una y vender en otra.
+4. **Rumores y encargos entre aldeas**: la fama del jugador llega a medias a las vecinas en unos días; un delito grave llega entero. Encargos de llevar pedidos a otra aldea, mejor pagados.
+5. **Excursionistas**: grupos de 2 o 3 con tienda y fogata en el monte, lejos de las aldeas, unos días. Dan noticias, compran comida y alguno se muda a la aldea que le recomiendes.
+   - **Marc**: el **nómada** tiene que tener **otra función, distinta** de la de los excursionistas (por concretar en el paso 8).
+6. **Fincas**: trigo, ganado y huerto, fuera de las aldeas, con dueño y jornaleros; venden por carro a las aldeas cercanas. Se construyen solas al cargar la zona. Contrato de suministro con ellas, o comprarlas si salen a la venta.
+7. **Raids, comandante golem y pillager bondadoso**, al final del paso 7. Raids: roban de los almacenes, queman algún edificio y dejan miedo unos días. "Aldeas protegidas": mientras viva el comandante golem, la aldea repone golems y él defiende; si muere, la comisaría queda vacía unos días. El pillager bondadoso avisa un día antes; si lo matan, "TRAITOR" y hacha clavada en su casa.
+   - **Marc**: en una raid gorda que la aldea no consigue rechazar, si no han muerto todos, los pillagers **se quedan con la aldea** y pasa a ser un **régimen autoritario** suyo. No abren tiendas ni nada: es solo visual.
+8. **Simulador primero**: una comarca de 5 aldeas durante años.
+9. **Orden**: núcleo y simulador (red, migraciones, comercio, rumores), lo mismo en el juego, excursionistas, fincas y raids.
+
+- *Propuestas de Claude, sin confirmar*:
+  - **Éxodo** (la fila cinematográfica): se dispara si en una semana se va un tercio de la aldea, o tras una raid perdida o la quiebra de la última tienda de comida. Se van todos los que pueden, juntos, el mismo día; se queda un puñado (lo ya decidido: una aldea no se vacía lejos del jugador).
+  - **Aldea tomada por los pillagers**: los aldeanos que quedan viven encerrados (no comercian ni votan) y la aldea no cuenta en la red. El jugador la libera derrotando a los pillagers que la ocupan; entonces vuelve a vivir con los que quedaron.
+  - *Hechas así en el núcleo el 17 dic (cifras en `RegionTuning` y `MoveTuning`)*:
+    - **Acogida**: una aldea acoge a quien llega aunque no tenga cama libre, hasta un 15 % más de gente que camas (mínimo 2). Sin esto nadie podría mudarse nunca: los nacimientos llenan todas las camas.
+    - Los que llegan van a la vecina con sitio y más comida en casa, nunca a una en época de hambre. Tardan un día por cada 500 bloques.
+    - **Comercio**: de lejos llega el 75 % de la comida de antes; lo que a cada aldea le sobra se reparte entre sus vecinas. Lo que pagan va a los que hacen comida en la aldea que vende.
+    - **Rumores**: la mitad de lo que cambia tu fama llega a las vecinas en los días de camino; los cambios pequeños esperan a sumar medio punto. Un delito grave llega entero.
+    - **Nombres de aldea** por bioma (Fuenteclara, Almazar, Nevheim...), siempre el mismo para la misma campana.
+    - En la fila del éxodo llevan **bultos y cofres en las manos** (mientras no haya mochilas dibujadas) y **una mula cargada cada tres** (camello en el desierto); suena la campana al salir.
+
 ### Orden de trabajo (aprobado por Marc el 16 dic)
 1. **La aldea vive sola** (núcleo y simulador; hecho): tiendas de aldeanos, hambre por escalones, familias y herencia. Aldeas sin jugador durante cientos de días.
 2. **Eso mismo en el juego**: nombres, tiendas que se ven e intercambios con dinero de verdad.

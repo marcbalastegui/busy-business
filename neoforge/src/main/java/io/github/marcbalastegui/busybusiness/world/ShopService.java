@@ -975,6 +975,7 @@ public final class ShopService {
             Random lifeLuck = new Random(level.getSeed() ^ v.bell.asLong() * 37 ^ today * 5081L);
             if (v.life != null) {
                 Neighbours.prepare(level, v);
+                Regions.morning(level, v, today);
                 v.life.morning(today, lifeLuck); // already lived, unless days were missed
             }
             var report = v.village.simulateDay(new Random(level.getSeed() ^ v.bell.asLong() * 31 ^ v.village.day()));
@@ -985,6 +986,7 @@ public final class ShopService {
                 for (ShopWorld.ShopEntry s : shops) v.life.standing().shopKept(s.owner, s.shop.id());
                 boolean near = d == days - 1 && Lives.playerNear(level, v.bell);
                 Lives.record(v, v.life.evening(today, report, near, lifeLuck), today);
+                Regions.evening(level, v, today);
                 Reputation.tell(level, v);
             }
             Analyst.dayClosed(level, v);

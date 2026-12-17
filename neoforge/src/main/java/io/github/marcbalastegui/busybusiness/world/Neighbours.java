@@ -109,6 +109,7 @@ public final class Neighbours {
         if (v.life != null) return;
         ShopService.countVillagers(level, v);
         v.life = newLife(v, culture(level, v.bell));
+        Regions.join(ShopWorld.get(level), v);
         dawn(level, v);
     }
 
@@ -142,6 +143,7 @@ public final class Neighbours {
         prepare(level, v);
         Town.sync(level, v);
         int today = ShopService.today(v);
+        Regions.morning(level, v, today);
         v.life.morning(today, new Random(level.getSeed() ^ v.bell.asLong() * 29 ^ today * 6151L));
         Town.announce(level, v);
         Lives.dawn(level, v);

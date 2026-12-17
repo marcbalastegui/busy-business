@@ -1160,5 +1160,14 @@
   "busybusiness.gov.bribed": "Le das una esmeralda a %s por su voto.",
   "busybusiness.gov.capped": "Precios guardados. Con el precio máximo de la aldea, la comida se queda en su tope.",
   "busybusiness.gov.outsider_paid": "Recargo de forastero pagado: %s.",
-  "busybusiness.gov.outsider_no_money": "No te llega para el recargo de forastero (%s)."
+  "busybusiness.gov.outsider_no_money": "No te llega para el recargo de forastero (%s).",
+  "busybusiness.chronicle.moved_out": "%s se va a vivir a %s.",
+  "busybusiness.chronicle.moved_in": "%s llega de %s para quedarse.",
+  "busybusiness.chronicle.exodus": "La aldea se vacía (%s): se van %s vecinos juntos.",
+  "busybusiness.exodus.cause.hunger": "hambre",
+  "busybusiness.exodus.cause.raid": "tras la raid",
+  "busybusiness.exodus.cause.ruin": "ruina",
+  "commands.busybusiness.region.head": "%s: %s aldeas vecinas, %s personas de camino hacia aquí.",
+  "commands.busybusiness.region.row": "  %s, a %s bloques (%s días de camino)",
+  "commands.busybusiness.exodus.done": "Se van %s vecinos en fila."
 }

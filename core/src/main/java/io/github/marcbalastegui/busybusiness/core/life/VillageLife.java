@@ -75,6 +75,19 @@ public final class VillageLife {
     private boolean calendarKnown;
     private boolean hardTimes;
 
+    // Between villages (DESIGN.md 6, "Entre aldeas").
+    /** Where a family that leaves goes: the region finds them a neighbour village, or nowhere (they are lost). */
+    public interface Emigration {
+        /** @return the name of the village they go to, if any */
+        Optional<String> place(List<Emigrant> family);
+    }
+
+    private MoveTuning moves = MoveTuning.defaults();
+    private Emigration emigration = family -> Optional.empty();
+    /** Grown-ups who left lately: {day, how many}. */
+    private final java.util.ArrayDeque<int[]> leftLately = new java.util.ArrayDeque<>();
+    private int lastExodus = Integer.MIN_VALUE / 2;
+
     public VillageLife(Village village, Catalog catalog, LifeTuning tuning, String culture, Producers producers,
                        ToDoubleBiFunction<UUID, String> promised) {
         this.village = village;
@@ -102,6 +115,130 @@ public final class VillageLife {
     // ---------------------------------------------------------------- the town hall
 
     public void setTownTuning(TownTuning town) { this.town = town; }
+    public void setMoveTuning(MoveTuning moves) { this.moves = moves; }
+    /** The village's culture: plains, desert, savanna, snowy or taiga. */
+    public String culture() { return culture; }
+    public void setEmigration(Emigration emigration) { this.emigration = emigration; }
+    /** The day being lived, as the village counts it. */
+    public int today() { return today; }
+    /** Whether the village is in hard times (DESIGN.md 6: a third hungry). */
+    public boolean hardTimes() { return hardTimes; }
+    /**
+     * How many it can take in: the beds nobody sleeps in, and a few more lodged with others while they find one
+     * (newborns fill every free bed, so without lodging nobody could ever move in). Unknown beds: a family or two.
+     */
+    public int room() {
+        if (beds == Integer.MAX_VALUE) return 4;
+        int lodging = Math.max(2, (int) Math.round(beds * 0.15));
+        return Math.max(0, beds + lodging - people.size());
+    }
+    /** Meals at home per grown-up, on average. */
+    public double foodPerHead() {
+        return village.villagers().stream().mapToDouble(v -> v.atHome(Village.FOOD)).average().orElse(0);
+    }
+
+    // ---------------------------------------------------------------- trade with the neighbours
+
+    /** Meals the neighbour villages have to spare for this one tomorrow (the region says). */
+    public void setNeighbourFood(double meals) { stores.nearFood = Math.max(0, meals); }
+    /** How much of the usual food from outside still comes from far away: less, with neighbours to buy from. */
+    public void setFarFood(double share) { stores.farShare = Math.max(0, share); }
+    /** Meals the village's producers made today and nobody here bought: what it can sell to its neighbours. */
+    public double foodLeft() { return stores.foodLeft; }
+    /** What the keepers paid today for the neighbours' food, in cents; it is the neighbours' now. */
+    public long takeNeighbourBill() {
+        long c = stores.nearCents;
+        stores.nearCents = 0;
+        return c;
+    }
+
+    /** Money for food sold to a neighbour village: the ones who make food share it. */
+    public void sellAbroad(long cents) {
+        if (cents <= 0) return;
+        List<Villager> makers = village.villagers().stream()
+                .filter(v -> catalog.foods().stream().anyMatch(f -> catalog.production(v.profession().id(), f.id()) > 0))
+                .toList();
+        if (makers.isEmpty()) makers = List.copyOf(village.villagers());
+        if (makers.isEmpty()) return;
+        long each = cents / makers.size();
+        long rest = cents - each * makers.size();
+        for (int i = 0; i < makers.size(); i++) {
+            village.payVillager(makers.get(i).id(), each + (i == 0 ? rest : 0), io.github.marcbalastegui.busybusiness.core.village.Diary.Kind.DELIVERY);
+        }
+    }
+
+    /**
+     * A family from another village comes to live here (DESIGN.md 6, "Entre aldeas"): with their names, their ties and
+     * their savings. The Minecraft layer brings the grown-ups walking (CAME_TO_LIVE).
+     */
+    public List<LifeEvent> welcome(int day, List<Emigrant> family, String from) {
+        List<LifeEvent> out = new ArrayList<>();
+        List<Person> came = new ArrayList<>();
+        for (Emigrant e : family) {
+            if (people.containsKey(e.person().id())) continue;
+            Person x = fromState(e.person());
+            x.hunger = 0;
+            x.ill = false;
+            x.calmDays = 0;
+            people.put(x.id(), x);
+            came.add(x);
+            if (x.isChild()) continue;
+            village.addVillager(new Villager(x.id(), village.jobless(), e.purse()));
+            out.add(new LifeEvent(day, LifeEvent.Kind.CAME_TO_LIVE, x.id(), x.name(), null, null));
+            chronicle.write(calendarDay(day), Chronicle.Kind.MOVED_IN, x.id(), x.name(), from, "");
+        }
+        for (Person x : came) if (x.partner != null && !people.containsKey(x.partner)) x.partner = null;
+        feedChildren();
+        return out;
+    }
+
+    /**
+     * Everybody who can leaves today, together (DESIGN.md 6, "Entre aldeas": the column with packs and bags). The
+     * ones who hold out stay: those who keep the offices first, then the best stocked.
+     *
+     * @param cause why, for the chronicle: HUNGER, RAID...
+     */
+    public List<LifeEvent> exodus(int day, String cause) {
+        events.clear();
+        empty(day, cause);
+        return List.copyOf(events);
+    }
+
+    private void empty(int day, String cause) {
+        if (!peopleChange) return;
+        lastExodus = day;
+        int before = village.villagers().size();
+        Set<UUID> stay = new HashSet<>();
+        List<Person> adults = people.values().stream().filter(p -> !p.isChild() && village.villager(p.id()).isPresent())
+                .sorted(Comparator.comparing((Person p) -> !steady.test(p.id()))
+                        .thenComparing(p -> -village.villager(p.id()).map(v -> v.atHome(Village.FOOD)).orElse(0.0)))
+                .toList();
+        for (Person p : adults) {
+            if (stay.stream().filter(id -> people.containsKey(id) && !people.get(id).isChild()).count() >= tuning.holdOut()
+                    && !steady.test(p.id())) break;
+            stay.add(p.id());
+            if (p.partner != null) stay.add(p.partner);
+            for (Person c : people.values()) if (c.isChild() && c.isChildOf(p.id())) stay.add(c.id());
+        }
+        events.add(new LifeEvent(day, LifeEvent.Kind.EXODUS, null, cause, null, null));
+        for (Person p : adults) {
+            if (stay.contains(p.id()) || !people.containsKey(p.id())) continue;
+            List<Person> family = familyOf(p);
+            family.removeIf(x -> stay.contains(x.id()));
+            goAway(day, family, p);
+        }
+        chronicle.write(calendarDay(day), Chronicle.Kind.EXODUS, null, "", "", cause + ":" + (before - village.villagers().size()));
+    }
+
+    /** A third of the grown-ups gone in a week: the rest give up and go too. */
+    private void checkExodus(int day) {
+        while (!leftLately.isEmpty() && leftLately.peekFirst()[0] <= day - moves.exodusDays()) leftLately.pollFirst();
+        int left = leftLately.stream().mapToInt(x -> x[1]).sum();
+        int adults = village.villagers().size();
+        if (left == 0 || adults + left < moves.exodusAdults() || adults <= tuning.holdOut()) return;
+        if (left < moves.exodusShare() * (adults + left) || day - lastExodus < moves.exodusEvery()) return;
+        empty(day, "HUNGER");
+    }
     public TownTuning townTuning() { return town; }
     public Chronicle chronicle() { return chronicle; }
     /** The cemetery, in the order they were buried. */
@@ -286,6 +423,7 @@ public final class VillageLife {
             stores.close(s);
         }
         hunger(day, playerNear);
+        if (peopleChange) checkExodus(day);
         shareFood();
         if (government.has(Government.Law.POOR_RELIEF)) {
             for (Villager v : List.copyOf(village.villagers())) {
@@ -308,7 +446,7 @@ public final class VillageLife {
     private void note(int day, LifeEvent.Kind kind, Person who, UUID other, UUID store) {
         events.add(new LifeEvent(day, kind, who == null ? null : who.id(), who == null ? "" : who.name(), other, store));
         Chronicle.Kind line = switch (kind) {
-            case FELL_ILL, TOOK_TO_THE_FIELDS -> null; // too everyday for the chronicle
+            case FELL_ILL, TOOK_TO_THE_FIELDS, EXODUS -> null; // too everyday, or written apart
             default -> Chronicle.Kind.valueOf(kind.name());
         };
         String otherName = other == null || !people.containsKey(other) ? "" : people.get(other).name();
@@ -465,19 +603,42 @@ public final class VillageLife {
 
     /** They leave with their partner and children, unless only the ones who hold out are left. */
     private boolean leave(int day, Person p) {
-        List<Person> family = new ArrayList<>(List.of(p));
-        if (p.partner != null) family.add(people.get(p.partner));
-        if (village.villagers().size() - family.size() < tuning.holdOut()) return false;
+        List<Person> family = familyOf(p);
+        long adults = family.stream().filter(x -> !x.isChild()).count();
+        if (village.villagers().size() - adults < tuning.holdOut()) return false;
         if (family.stream().anyMatch(x -> steady.test(x.id()))) return false; // not without the one who must stay
-        for (Person child : List.copyOf(people.values())) {
-            if (child.isChild() && family.stream().anyMatch(x -> child.isChildOf(x.id()))) people.remove(child.id());
+        goAway(day, family, p);
+        return true;
+    }
+
+    /** Somebody, their partner and their children. */
+    private List<Person> familyOf(Person p) {
+        List<Person> family = new ArrayList<>(List.of(p));
+        if (p.partner != null && people.containsKey(p.partner)) family.add(people.get(p.partner));
+        for (Person child : people.values()) {
+            if (child.isChild() && family.stream().anyMatch(x -> !x.isChild() && child.isChildOf(x.id()))) family.add(child);
         }
-        for (Person x : family) x.partner = null;
-        for (Person x : family) {
-            note(day, LifeEvent.Kind.LEFT, x, p.id(), null);
+        return family;
+    }
+
+    /** A family leaves the village: to a neighbour village if the region finds them one, or to nowhere. */
+    private void goAway(int day, List<Person> family, Person head) {
+        List<Emigrant> road = family.stream().map(x -> new Emigrant(stateOf(x),
+                x.isChild() ? 0 : village.villager(x.id()).map(Villager::purse).orElse(0L))).toList();
+        Optional<String> to = emigration.place(road);
+        for (Person x : family) if (x.isChild()) people.remove(x.id());
+        List<Person> adults = family.stream().filter(x -> !x.isChild()).toList();
+        for (Person x : adults) x.partner = null;
+        for (Person x : adults) {
+            if (to.isPresent()) {
+                events.add(new LifeEvent(day, LifeEvent.Kind.LEFT, x.id(), x.name(), head.id(), null));
+                chronicle.write(calendarDay(day), Chronicle.Kind.MOVED_OUT, x.id(), x.name(), to.get(), "");
+            } else {
+                note(day, LifeEvent.Kind.LEFT, x, head.id(), null);
+            }
             depart(day, x, null);
         }
-        return true;
+        if (!adults.isEmpty()) leftLately.addLast(new int[]{day, adults.size()});
     }
 
     private Optional<Person> heirOf(Person p) {
@@ -604,10 +765,25 @@ public final class VillageLife {
 
     // ---------------------------------------------------------------- saving
 
+    static LifeState.PersonState stateOf(Person p) {
+        return new LifeState.PersonState(p.id(), p.given(), p.surname(), p.parentA, p.parentB, p.partner, p.childDays,
+                p.age, p.lifespan, p.hunger, p.calmDays, p.ill);
+    }
+
+    static Person fromState(LifeState.PersonState p) {
+        Person x = new Person(p.id(), p.given(), p.surname(), p.parentA(), p.parentB(), p.childDays());
+        x.partner = p.partner();
+        x.age = p.age();
+        x.lifespan = p.lifespan();
+        x.hunger = p.hunger();
+        x.calmDays = p.calmDays();
+        x.ill = p.ill();
+        return x;
+    }
+
     public LifeState snapshot() {
         return new LifeState(culture, started, lastMorning, emptyFields,
-                people.values().stream().map(p -> new LifeState.PersonState(p.id(), p.given(), p.surname(), p.parentA,
-                        p.parentB, p.partner, p.childDays, p.age, p.lifespan, p.hunger, p.calmDays, p.ill)).toList(),
+                people.values().stream().map(VillageLife::stateOf).toList(),
                 stores.all().stream().map(s -> new LifeState.StoreState(s.shop.snapshot(), s.openedDay, s.keeper,
                         s.markup, s.badDays, s.unpaidWeeks, s.auctionEnds, Map.copyOf(s.costs))).toList(),
                 Map.copyOf(stores.underWay), Map.copyOf(stores.gaps), standing.snapshot(),
@@ -621,13 +797,7 @@ public final class VillageLife {
         lastMorning = s.lastMorning();
         emptyFields = s.emptyFields();
         for (var p : s.people()) {
-            Person x = new Person(p.id(), p.given(), p.surname(), p.parentA(), p.parentB(), p.childDays());
-            x.partner = p.partner();
-            x.age = p.age();
-            x.lifespan = p.lifespan();
-            x.hunger = p.hunger();
-            x.calmDays = p.calmDays();
-            x.ill = p.ill();
+            Person x = fromState(p);
             people.put(x.id(), x);
         }
         for (var t : s.stores()) {

@@ -1,0 +1,224 @@
+package io.github.marcbalastegui.busybusiness.core.region;
+
+import io.github.marcbalastegui.busybusiness.core.life.Emigrant;
+import io.github.marcbalastegui.busybusiness.core.life.LifeEvent;
+import io.github.marcbalastegui.busybusiness.core.life.Standing;
+import io.github.marcbalastegui.busybusiness.core.life.VillageLife;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+/**
+ * The villages of a region and what goes between them (DESIGN.md 6, "Entre aldeas"): families that move to a
+ * neighbour village, the food one has left over and another buys, and what is said of the player.
+ * <p>
+ * Each village lives its own days (one may be far from the player and catch up later), so everything that travels
+ * waits in the other village's mailbox, dated by the calendar, until that village lives that date.
+ */
+public final class Region {
+    public record Member(String id, String name, int x, int z, VillageLife life) {}
+
+    /** A family on the road, due on {@code date} (calendar). */
+    public record Arrival(int date, String from, List<Emigrant> family) {}
+
+    /** Something said of the player that reaches a village on {@code date}. */
+    public record Heard(int date, UUID player, double change, boolean whole) {}
+
+    /** What is saved: the mailboxes; the members come back from the world each time it loads. */
+    public record RegionState(Map<String, List<Arrival>> arrivals, Map<String, List<Heard>> heard,
+                              Map<String, Map<String, Double>> offers, Map<String, Long> owed,
+                              Map<String, Map<UUID, Double>> fame) {}
+
+    private final RegionTuning tuning;
+    private final Map<String, Member> members = new LinkedHashMap<>();
+    private final Map<String, List<Arrival>> arrivals = new HashMap<>();
+    private final Map<String, List<Heard>> heard = new HashMap<>();
+    /** To whom, from whom: meals a neighbour has to spare. */
+    private final Map<String, Map<String, Double>> offers = new HashMap<>();
+    /** What a village is owed for the food it sold. */
+    private final Map<String, Long> owed = new HashMap<>();
+    /** The player's fame in each village last night, to tell how much it moved. */
+    private final Map<String, Map<UUID, Double>> fame = new HashMap<>();
+
+    /** Counted for the simulator: families and people that moved, and what was paid for the neighbours' food. */
+    private int families;
+    private int movers;
+    private long traded;
+
+    public Region(RegionTuning tuning) { this.tuning = tuning; }
+
+    public int families() { return families; }
+    public int movers() { return movers; }
+    public long traded() { return traded; }
+
+    public RegionTuning tuning() { return tuning; }
+
+    /** A village joins the region (or comes back, after the world loads). */
+    public void join(String id, String name, int x, int z, VillageLife life) {
+        members.put(id, new Member(id, name, x, z, life));
+        life.setEmigration(family -> place(id, family));
+        farFood();
+    }
+
+    /** A village the world forgot. What was on the way to it is lost. */
+    public void forget(String id) {
+        Member m = members.remove(id);
+        if (m != null) m.life().setEmigration(family -> Optional.empty());
+        arrivals.remove(id);
+        heard.remove(id);
+        offers.remove(id);
+        offers.values().forEach(o -> o.remove(id));
+        owed.remove(id);
+        fame.remove(id);
+        farFood();
+    }
+
+    private void farFood() {
+        for (Member m : members.values()) m.life().setFarFood(neighbours(m.id()).isEmpty() ? 1 : tuning.farShare());
+    }
+
+    public Optional<Member> member(String id) { return Optional.ofNullable(members.get(id)); }
+
+    public List<Member> members() { return List.copyOf(members.values()); }
+
+    /** The nearest villages within reach, at most {@link RegionTuning#maxNeighbours}. */
+    public List<Member> neighbours(String id) {
+        Member me = members.get(id);
+        if (me == null) return List.of();
+        return members.values().stream().filter(m -> m != me && distance(me, m) <= tuning.neighbourBlocks())
+                .sorted(Comparator.comparingDouble(m -> distance(me, m))).limit(tuning.maxNeighbours()).toList();
+    }
+
+    private static double distance(Member a, Member b) { return Math.hypot(a.x() - b.x(), a.z() - b.z()); }
+
+    /** Days on the road between two villages. */
+    public int travelDays(Member a, Member b) { return Math.max(1, (int) Math.ceil(distance(a, b) / tuning.blocksPerDay())); }
+
+    /** Grown-ups and children on their way to this village. */
+    public int coming(String id) {
+        return arrivals.getOrDefault(id, List.of()).stream().mapToInt(a -> a.family().size()).sum();
+    }
+
+    // ---------------------------------------------------------------- each day
+
+    /**
+     * Before the village's morning: who arrives today, what the neighbours say of the player, the food they have to
+     * spare and the money for what the village sold them.
+     *
+     * @return the arrivals, for the Minecraft layer to bring them walking
+     */
+    public List<LifeEvent> beforeMorning(String id, int day) {
+        Member me = members.get(id);
+        if (me == null) return List.of();
+        VillageLife life = me.life();
+        int date = life.calendarDay(day);
+        List<LifeEvent> out = new ArrayList<>();
+        for (Arrival a : take(arrivals, id, a -> a.date() <= date)) out.addAll(life.welcome(day, a.family(), a.from()));
+        Map<UUID, Double> last = fame.computeIfAbsent(id, k -> new HashMap<>());
+        for (Heard h : take(heard, id, h -> h.date() <= date)) {
+            double moved = life.standing().hearFromAfar(h.player(), h.change(), h.whole());
+            last.computeIfPresent(h.player(), (k, v) -> v + moved); // heard here, not done here: it does not go back
+        }
+        life.setNeighbourFood(offers.getOrDefault(id, Map.of()).values().stream().mapToDouble(x -> x).sum());
+        Long cents = owed.remove(id);
+        if (cents != null) life.sellAbroad(cents);
+        return out;
+    }
+
+    /** After the village's evening: what it has left over, what it owes, and what is said of the player there. */
+    public void afterEvening(String id, int day) {
+        Member me = members.get(id);
+        if (me == null) return;
+        VillageLife life = me.life();
+        int date = life.calendarDay(day);
+        List<Member> near = neighbours(id);
+        for (Member n : near) {
+            offers.computeIfAbsent(n.id(), k -> new HashMap<>()).put(id, life.foodLeft() * tuning.surplusShare() / near.size());
+        }
+        long bill = life.takeNeighbourBill();
+        Map<String, Double> from = offers.getOrDefault(id, Map.of());
+        double total = from.values().stream().mapToDouble(x -> x).sum();
+        traded += bill;
+        if (bill > 0 && total > 0) {
+            from.forEach((who, meals) -> owed.merge(who, Math.round(bill * meals / total), Long::sum));
+        }
+        Standing standing = life.standing();
+        Map<UUID, Double> last = fame.computeIfAbsent(id, k -> new HashMap<>());
+        for (UUID player : standing.players()) {
+            double now = standing.fame(player);
+            Double before = last.get(player);
+            if (before == null) {
+                last.put(player, now);
+                continue;
+            }
+            double change = (now - before) * tuning.rumourShare();
+            if (Math.abs(change) < tuning.rumourMin()) continue; // small changes add up first
+            last.put(player, now);
+            for (Member n : near) post(heard, n.id(), new Heard(date + travelDays(me, n), player, change, false));
+        }
+        for (Standing.News w : standing.takeWholeNews()) {
+            for (Member n : near) post(heard, n.id(), new Heard(date + travelDays(me, n), w.player(), w.change(), true));
+        }
+    }
+
+    /**
+     * Where a family that leaves goes: the neighbour with room for all of them and the most food, if it is not in
+     * hard times itself. None: they are lost, as before.
+     */
+    private Optional<String> place(String fromId, List<Emigrant> family) {
+        Member from = members.get(fromId);
+        if (from == null || family.isEmpty()) return Optional.empty();
+        return neighbours(fromId).stream()
+                .filter(n -> !n.life().hardTimes() && n.life().room() - coming(n.id()) >= family.size())
+                .max(Comparator.comparingDouble(n -> n.life().foodPerHead()))
+                .map(n -> {
+                    int date = from.life().calendarDay(from.life().today()) + travelDays(from, n);
+                    post(arrivals, n.id(), new Arrival(date, from.name(), List.copyOf(family)));
+                    families++;
+                    movers += family.size();
+                    return n.name();
+                });
+    }
+
+    private static <T> void post(Map<String, List<T>> box, String id, T item) {
+        box.computeIfAbsent(id, k -> new ArrayList<>()).add(item);
+    }
+
+    private static <T> List<T> take(Map<String, List<T>> box, String id, Predicate<T> due) {
+        List<T> mine = box.get(id);
+        if (mine == null) return List.of();
+        List<T> out = mine.stream().filter(due).toList();
+        mine.removeAll(out);
+        return out;
+    }
+
+    // ---------------------------------------------------------------- saving
+
+    public RegionState snapshot() {
+        Map<String, List<Arrival>> a = new HashMap<>();
+        arrivals.forEach((k, v) -> a.put(k, List.copyOf(v)));
+        Map<String, List<Heard>> h = new HashMap<>();
+        heard.forEach((k, v) -> h.put(k, List.copyOf(v)));
+        Map<String, Map<String, Double>> o = new HashMap<>();
+        offers.forEach((k, v) -> o.put(k, Map.copyOf(v)));
+        Map<String, Map<UUID, Double>> f = new HashMap<>();
+        fame.forEach((k, v) -> f.put(k, Map.copyOf(v)));
+        return new RegionState(a, h, o, Map.copyOf(owed), f);
+    }
+
+    public void restore(RegionState s) {
+        if (s == null) return;
+        if (s.arrivals() != null) s.arrivals().forEach((k, v) -> arrivals.put(k, new ArrayList<>(v)));
+        if (s.heard() != null) s.heard().forEach((k, v) -> heard.put(k, new ArrayList<>(v)));
+        if (s.offers() != null) s.offers().forEach((k, v) -> offers.put(k, new HashMap<>(v)));
+        if (s.owed() != null) owed.putAll(s.owed());
+        if (s.fame() != null) s.fame().forEach((k, v) -> fame.put(k, new HashMap<>(v)));
+    }
+}

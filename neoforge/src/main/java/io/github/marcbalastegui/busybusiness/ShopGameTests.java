@@ -1,5 +1,6 @@
 package io.github.marcbalastegui.busybusiness;
 
+import java.util.List;
 import io.github.marcbalastegui.busybusiness.block.StoreroomBlockEntity;
 import io.github.marcbalastegui.busybusiness.core.econ.Money;
 import io.github.marcbalastegui.busybusiness.core.land.Plot;
@@ -40,6 +41,11 @@ public final class ShopGameTests {
     private ShopGameTests() {}
 
     static {
+        // The test villages are a few hundred blocks apart: as a region they would trade with each other.
+        io.github.marcbalastegui.busybusiness.world.Regions.enabled = false;
+    }
+
+    static {
         // What the test players do must not land them in the cells; the crime test calls the village's justice itself.
         io.github.marcbalastegui.busybusiness.world.Crimes.automatic = false;
     }
@@ -55,6 +61,8 @@ public final class ShopGameTests {
         io.github.marcbalastegui.busybusiness.world.Market.automatic = false; // only where a test asks for one
         io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
         io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false; // only where a test asks for it
+        // The test villages are a few hundred blocks apart: as neighbours they would trade with each other.
+        io.github.marcbalastegui.busybusiness.world.Regions.enabled = false;
     }
 
     private static Villager villager(GameTestHelper helper, int x, int z, VillagerProfession profession) {
@@ -1647,6 +1655,82 @@ public final class ShopGameTests {
             world.forgetVillage(bell);
             for (int x = -5; x <= 5; x++) {
                 for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);
+            }
+        });
+    }
+
+    /**
+     * Between villages (DESIGN.md 6, "Entre aldeas"): when a village empties, its people leave in a column (bundles
+     * in their hands, a loaded mule), and the ones the neighbour village has room for are on their way there.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_region", timeoutTicks = 600)
+    public static void aVillageThatEmptiesLeavesInAColumnTowardsItsNeighbour(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(6000);
+        BlockPos a = meadow(level, 12600, 8600), b = meadow(level, 13000, 8600);
+        for (BlockPos bell : List.of(a, b)) {
+            for (int x = -5; x <= 5; x++) {
+                for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+            }
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        List<Villager> people = new java.util.ArrayList<>(), others = new java.util.ArrayList<>();
+        for (BlockPos bell : List.of(a, b)) {
+            for (int i = 0; i < (bell == a ? 10 : 4); i++) {
+                Villager x = EntityType.VILLAGER.create(level);
+                x.setVillagerData(x.getVillagerData().setProfession(VillagerProfession.NITWIT));
+                x.moveTo(bell.getX() - 4 + i, bell.getY(), bell.getZ() - 3);
+                level.addFreshEntity(x);
+                (bell == a ? people : others).add(x);
+            }
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(a.getX() + 0.5, a.getY(), a.getZ() + 3.5);
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n; int left; };
+        helper.succeedWhen(() -> {
+            var va = world.villages().get(a);
+            var vb = world.villages().get(b);
+            // Following a villager of each, one after the other, wakes both villages.
+            if (step.n == 0) {
+                BlockPos at = va == null ? a : b;
+                player.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 3.5);
+                io.github.marcbalastegui.busybusiness.world.Analyst.follow(player,
+                        (va == null ? people : others).get(0).getUUID());
+            }
+            helper.assertTrue(va != null && vb != null, "both villages are known");
+            if (step.n == 0) {
+                // Only for this moment: other tests must not find their villages neighbours, nor people moving.
+                io.github.marcbalastegui.busybusiness.world.Regions.enabled = true;
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, va);
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, vb);
+                io.github.marcbalastegui.busybusiness.world.Regions.enabled = false;
+                helper.assertTrue(world.region.neighbours(Long.toString(a.asLong())).size() == 1, "400 blocks: neighbours");
+                vb.life.setBeds(30);
+                va.life.setPeopleChange(true);
+                step.left = io.github.marcbalastegui.busybusiness.world.Regions.exodus(level, va, "HUNGER");
+                va.life.setPeopleChange(false);
+                helper.assertTrue(step.left >= 5, "most of them go: " + step.left);
+                step.n = 1;
+            }
+            int coming = world.region.coming(Long.toString(b.asLong()));
+            helper.assertTrue(coming > 0, "some are on their way to the neighbour");
+            var walking = people.stream().filter(x -> io.github.marcbalastegui.busybusiness.world.Lives.walking(x.getUUID())).toList();
+            helper.assertTrue(walking.size() >= 5, "the column forms: " + walking.size() + " of " + step.left
+                    + " (" + va.life.people().size() + " stay)");
+            helper.assertTrue(walking.stream().allMatch(x -> x.getMainHandItem().is(Items.BUNDLE) || x.getMainHandItem().is(Items.CHEST)),
+                    "bundles and chests in their hands");
+            helper.assertTrue(!level.getEntitiesOfClass(net.minecraft.world.entity.animal.horse.Mule.class,
+                    new net.minecraft.world.phys.AABB(a).inflate(40), m -> m.isLeashed()).isEmpty(), "a mule on a lead");
+            ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+            helper.assertTrue(back.region.coming(Long.toString(b.asLong())) == coming, "the road is saved");
+            for (BlockPos bell : List.of(a, b)) {
+                level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, around(bell)).forEach(x -> x.discard());
+                world.forgetVillage(bell);
+                for (int x = -5; x <= 5; x++) {
+                    for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);
+                }
             }
         });
     }

@@ -1160,5 +1160,14 @@
   "busybusiness.gov.bribed": "You give %s an emerald for their vote.",
   "busybusiness.gov.capped": "Prices saved. Under the village's price cap, food stays at its cap.",
   "busybusiness.gov.outsider_paid": "Outsider surcharge paid: %s.",
-  "busybusiness.gov.outsider_no_money": "You cannot afford the outsider surcharge (%s)."
+  "busybusiness.gov.outsider_no_money": "You cannot afford the outsider surcharge (%s).",
+  "busybusiness.chronicle.moved_out": "%s moves to %s.",
+  "busybusiness.chronicle.moved_in": "%s comes from %s to stay.",
+  "busybusiness.chronicle.exodus": "The village empties (%s): %s neighbours leave together.",
+  "busybusiness.exodus.cause.hunger": "hunger",
+  "busybusiness.exodus.cause.raid": "after the raid",
+  "busybusiness.exodus.cause.ruin": "ruin",
+  "commands.busybusiness.region.head": "%s: %s neighbour villages, %s people on their way here.",
+  "commands.busybusiness.region.row": "  %s, %s blocks away (%s days on the road)",
+  "commands.busybusiness.exodus.done": "%s neighbours leave in a column."
 }

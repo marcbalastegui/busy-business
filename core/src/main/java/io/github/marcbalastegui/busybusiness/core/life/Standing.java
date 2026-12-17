@@ -173,6 +173,36 @@ public final class Standing {
         if (!r.knowers.isEmpty()) rumours.add(r);
     }
 
+    /** Something that reaches the neighbour villages whole, not halved (DESIGN.md 6: a grave crime). */
+    public record News(UUID player, double change) {}
+
+    private final List<News> wholeNews = new ArrayList<>();
+
+    public void travelsWhole(UUID player, double change) { wholeNews.add(new News(player, change)); }
+
+    /** The news that go whole to the neighbour villages tonight; taken by the region. */
+    public List<News> takeWholeNews() {
+        List<News> out = List.copyOf(wholeNews);
+        wholeNews.clear();
+        return out;
+    }
+
+    /**
+     * What travellers tell of the player, from another village (DESIGN.md 6, "Entre aldeas"): every grown-up here
+     * hears it, up to {@link StandingTuning#hearsayCap} unless it comes whole.
+     *
+     * @return how much the fame here moved
+     */
+    public double hearFromAfar(UUID player, double change, boolean whole) {
+        double before = fame(player);
+        for (Person p : List.copyOf(people.values())) {
+            if (p.isChild()) continue;
+            if (whole) touch(player, p.id(), change);
+            else hear(player, p.id(), change);
+        }
+        return fame(player) - before;
+    }
+
     /** What somebody heard moves their opinion, but only up to {@link StandingTuning#hearsayCap}. */
     private void hear(UUID player, UUID person, double change) { upTo(player, person, change, tuning.hearsayCap()); }
 

@@ -18,6 +18,10 @@ public final class Chronicle {
         BORN, GREW_UP, COUPLE, CAME_TO_LIVE, LEFT, DIED, DIED_OF_OLD_AGE,
         STORE_OPENED, STORE_BROKE, STORE_INHERITED, STORE_FOR_SALE, STORE_SOLD, STORE_GONE,
         HARD_TIMES, HARD_TIMES_OVER,
+        /** Somebody moved to another village ({@code other}), or came from one. */
+        MOVED_OUT, MOVED_IN,
+        /** The village empties; {@code extra} is the cause and how many left, "HUNGER:12". */
+        EXODUS,
         /** A player: {@code who} is them and {@code name} is empty, for the Minecraft layer to fill in. */
         PLAYER_NEIGHBOUR, PLAYER_HONOURED, PLAYER_OPENED_SHOP,
         /** The player went to the cells, or broke out of them. */

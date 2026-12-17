@@ -61,6 +61,10 @@ public final class Simulator {
     public static void main(String[] args) {
         Catalog catalog = DefaultCatalog.create();
         Tuning tuning = Tuning.defaults();
+        if (args.length > 0 && args[0].equals("region")) { // just this table, to balance it
+            printRegion(catalog, tuning);
+            return;
+        }
         System.out.println("BUSY BUSINESS: simulador de economía (cifras provisionales)");
         System.out.println("Aldea de 16 aldeanos (5 granjeros comen su propio pan), una panadería, 30 días.\n");
         for (Scenario scenario : standardScenarios()) {
@@ -167,6 +171,40 @@ public final class Simulator {
         System.out.println("\n(tesoro: esmeraldas al final; votac.: votaciones en 2 años; alcald.: alcaldes distintos)");
     }
 
+    /** Between villages (DESIGN.md 6, paso 7): five villages on their own, and the same five as neighbours. */
+    static void printRegion(Catalog catalog, Tuning tuning) {
+        System.out.println("\n== ENTRE ALDEAS: 5 aldeas (12, 8, 20, 14 y 26 adultos) en fila a 700 bloques, 2 años sin jugador, media de 20 semillas ==");
+        System.out.printf("%-34s %7s %7s %7s %7s %7s %7s %7s %7s %8s %7s%n", "escenario", "hambre", "h.sequía", "adultos",
+                "a.sequía", "menor", "se van", "mudados", "éxodos", "comercio", "quiebra");
+        List<java.util.function.Supplier<RegionScenario>> bases = List.of(
+                () -> new RegionScenario(),
+                () -> new RegionScenario().drought(100, 40),
+                () -> new RegionScenario().drought(100, 40).roadsCut(),
+                () -> new RegionScenario().drought(100, 80).roadsCut());
+        String[] names = {"Sin sequía", "Sequía 40 días en la 1", "Sequía 40 días y aislada", "Sequía 80 días y aislada"};
+        for (int i = 0; i < bases.size(); i++) {
+            for (boolean together : new boolean[]{false, true}) {
+                List<RegionScenario.Result> runs = new ArrayList<>();
+                for (long seed = 1; seed <= 20; seed++) {
+                    RegionScenario sc = bases.get(i).get().seed(seed);
+                    if (!together) sc.alone();
+                    runs.add(sc.run(catalog, tuning, LifeTuning.defaults()));
+                }
+                System.out.printf("%-34s %7.2f %7.2f %7.1f %7.1f %7.1f %7.1f %7.1f %7.2f %8.1f %7.1f%n",
+                        (together ? "  vecinas: " : "  solas:   ") + names[i], avgR(runs, r -> r.hungry()),
+                        avgR(runs, r -> r.hungryHit()), avgR(runs, r -> r.adults()), avgR(runs, r -> r.hitAdults()),
+                        avgR(runs, r -> r.smallest()), avgR(runs, r -> r.left()), avgR(runs, r -> r.moved()),
+                        avgR(runs, r -> r.exodus()), avgR(runs, r -> r.traded() / (double) Money.SCALE),
+                        avgR(runs, r -> r.broke()));
+            }
+        }
+        System.out.println("(adultos: al final, las 5 juntas; a.sequía: los de la 1; menor: la aldea más pequeña al final; comercio: esmeraldas pagadas por comida de las vecinas)");
+    }
+
+    private static double avgR(List<RegionScenario.Result> runs, java.util.function.ToDoubleFunction<RegionScenario.Result> f) {
+        return runs.stream().mapToDouble(f).average().orElse(0);
+    }
+
     private static void electionRow(String name, List<LifeScenario.Result> runs) {
         System.out.printf("%-34s %7.2f %6.0f%% %7.2f %7.1f %7.1f %8.1f %6.1f %7.1f%n", name, avg(runs, r -> r.hungry()),
                 avg(runs, r -> r.served() * 100), avg(runs, r -> r.purse() / Money.SCALE),
@@ -205,6 +243,7 @@ public final class Simulator {
         System.out.println("(visitas: esmeraldas que gastan al año los de otras aldeas; crónica: líneas escritas; malos: épocas de hambre apuntadas)");
         printThieves(catalog, tuning);
         printElections(catalog, tuning);
+        printRegion(catalog, tuning);
         System.out.println("\n== LA FOGATA: 120 días, solo ir a la fogata cada noche (sin comprar ni encargos) ==");
         System.out.printf("%-32s %8s %8s %8s %8s%n", "escenario", "vecino", "sin vec.", "fama 60", "fama fin");
         for (double share : new double[]{0.25, 0.5, 1.0}) {

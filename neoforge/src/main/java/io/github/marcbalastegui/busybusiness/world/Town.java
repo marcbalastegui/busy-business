@@ -739,6 +739,11 @@ public final class Town {
             case LAWS_CHANGED -> Component.translatable(key, playerName(level, e.who()), lawsLine(e.extra()));
             case WORKS_ORDERED -> Component.translatable(key, playerName(level, e.who()),
                     io.github.marcbalastegui.busybusiness.core.econ.Money.format(Long.parseLong(e.extra())));
+            case EXODUS -> {
+                String[] parts = e.extra().split(":");
+                yield Component.translatable(key, Component.translatable("busybusiness.exodus.cause."
+                        + parts[0].toLowerCase(Locale.ROOT)), parts.length > 1 ? parts[1] : "");
+            }
             default -> Component.translatable(key, e.name(), e.other());
         };
     }
@@ -831,7 +836,7 @@ public final class Town {
             pages.add(Filterable.passThrough(page));
         }
         if (pages.isEmpty()) pages.add(Filterable.passThrough(Component.translatable("busybusiness.chronicle.empty")));
-        String name = v.village.name();
+        String name = Regions.name(v);
         book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(
                 Filterable.passThrough(name.length() > 32 ? name.substring(0, 32) : name), name, 0, pages, true));
     }

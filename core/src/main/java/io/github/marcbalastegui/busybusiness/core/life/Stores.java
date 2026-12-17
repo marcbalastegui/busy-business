@@ -71,6 +71,15 @@ public final class Stores {
     final Map<Integer, Integer> gaps = new HashMap<>();
     double roads = 1;
     private double foodFromOutside;
+    // Trade with the neighbour villages (DESIGN.md 6, "Entre aldeas").
+    /** Meals the neighbours have to spare; what of it is still to buy today. */
+    double nearFood;
+    private double nearToday;
+    /** Share of the usual food from far away that still comes. */
+    double farShare = 1;
+    /** Meals made here today that nobody bought, and what the neighbours' food cost today. */
+    double foodLeft;
+    long nearCents;
     /** Market day (DESIGN.md 6): keepers stock more and sell for less. 1 and 0 on other days. */
     private double stockFactor = 1;
     private double discount;
@@ -160,7 +169,8 @@ public final class Stores {
         this.discount = discount;
         List<Source> sources = sources(harvest, works);
         foodFromOutside = (tuning.foodImport() + village.villagers().size() * tuning.foodImportPerHead()) * roads
-                * stockFactor;
+                * stockFactor * farShare;
+        nearToday = nearFood * roads;
         // On market day the cart comes too: more on offer.
         boolean cart = day % tuning.importEvery() == 0 || stockFactor > 1;
         // They take turns to be the first to choose.
@@ -172,6 +182,9 @@ public final class Stores {
             else buyGoods(s, sources, cart);
             setPrices(s);
         }
+        java.util.Map<String, Double> meals = new HashMap<>();
+        for (Good f : catalog.foods()) meals.put(f.id(), f.meals());
+        foodLeft = sources.stream().filter(x -> meals.containsKey(x.good)).mapToDouble(x -> x.left * meals.get(x.good)).sum();
     }
 
     private List<Source> sources(double harvest, ToDoubleFunction<Villager> works) {
@@ -234,6 +247,14 @@ public final class Stores {
             int available = sources.stream().filter(x -> x.good.equals(f.id())).mapToInt(x -> x.made).sum();
             int units = Math.min((int) Math.ceil(missing / f.meals()), (int) Math.ceil(available * share(s)));
             missing -= buyHere(s, sources, f.id(), units) * f.meals();
+        }
+        // The neighbours' carts first: nearer, and that money stays in the region.
+        int near = (int) Math.floor(Math.min(missing, nearToday));
+        if (near > 0) {
+            int got = buyOutside(s, Village.FOOD, near, tuning.foodImportFactor());
+            nearToday -= got;
+            missing -= got;
+            nearCents += got * Math.max(1, Math.round(catalog.good(Village.FOOD).baseValue() * tuning.foodImportFactor()));
         }
         int outside = (int) Math.floor(Math.min(missing, foodFromOutside));
         foodFromOutside -= buyOutside(s, Village.FOOD, outside, tuning.foodImportFactor());

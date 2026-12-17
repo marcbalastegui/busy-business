@@ -41,6 +41,28 @@ public final class Names {
                     "Abetal Pinoch Musgar Setal Resinar Osmar Bayal Helechar Cornamus Humedal Tocones Lenar Zarpar "
                             + "Neblinar Alcesio Raigosa Turbal Grosell Hongal Serbal"));
 
+    /** Village names (DESIGN.md 6: "nombres propios para aldeas"), two halves in the biome's style. */
+    private static final Map<String, List<List<String>>> PLACES = Map.of(
+            PLAINS, List.of(List.of("Val", "Fuente", "Campo", "Vega", "Monte", "Prado", "Robledo", "Villa", "Olmeda", "Trigue"),
+                    List.of("hondo", "clara", "llano", "verde", "rubio", "alto", " del Río", "serena", " de Arriba", "ral")),
+            "desert", List.of(List.of("Al", "Bena", "Cala", "Medi", "Zar", "Qasa", "Dura", "Sali", "Tama", "Oas"),
+                    List.of("mazar", "duna", "rif", "nar", "hara", "bir", "zul", "mira", "dir", "ira")),
+            "savanna", List.of(List.of("Baoba", "Acacia", "Mara", "Tembo", "Simba", "Zawa", "Koro", "Lomba", "Ngo", "Seca"),
+                    List.of("lta", "nde", "roja", "wi", "ra", "ndo", "zi", "mbe", "ta", "lona")),
+            "snowy", List.of(List.of("Nev", "Hiel", "Frost", "Glac", "Blanc", "Isk", "Vind", "Skar", "Norr", "Kald"),
+                    List.of("heim", "vik", "dal", "fjord", "holm", "ness", "berg", "stad", "lund", "mark")),
+            "taiga", List.of(List.of("Pin", "Abet", "Bor", "Kedr", "Sosn", "Mus", "Lis", "Ryab", "Yel", "Tuman"),
+                    List.of("ovka", "ar", "ograd", "ino", "ovo", "osk", "ets", "ava", "evo", "yar")));
+
+    /** A village's name, the same for the same seed. */
+    public static String place(String culture, long seed) {
+        List<List<String>> parts = PLACES.getOrDefault(culture, PLACES.get(PLAINS));
+        java.util.Random random = new java.util.Random(seed);
+        String first = parts.get(0).get(random.nextInt(parts.get(0).size()));
+        String second = parts.get(1).get(random.nextInt(parts.get(1).size()));
+        return first + second;
+    }
+
     public static String given(String culture, RandomGenerator random) {
         List<String> all = of(culture).given;
         return all.get(random.nextInt(all.size()));
