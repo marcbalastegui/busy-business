@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
  * Server to player: how the village sees them now (DESIGN.md 6, "Delitos"), for the mark on the screen.
  *
  * @param state   what to show (see {@link State})
- * @param seconds in the cells, how long is left; otherwise 0
+ * @param seconds in the cells, how long is left; wanted, the seals of wax to show (1 to 3); otherwise 0
  * @param owed    what they owe, ready to show ("12.00"), or ""
  */
 public record CrimePayload(int state, int seconds, String owed) implements CustomPacketPayload {

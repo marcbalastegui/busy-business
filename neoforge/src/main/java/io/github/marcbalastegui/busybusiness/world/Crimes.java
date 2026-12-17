@@ -563,13 +563,16 @@ public final class Crimes {
         ShopWorld world = ShopWorld.get(level);
         CrimePayload now;
         Record r = world.crimes.get(player.getUUID());
-        Optional<Long> owed = world.villages.values().stream().filter(v -> v.life != null)
-                .map(v -> v.life.justice().owed(player.getUUID())).flatMap(Optional::stream).findFirst();
+        Optional<ShopWorld.VillageEntry> after = world.villages.values().stream()
+                .filter(v -> v.life != null && v.life.justice().isWanted(player.getUUID())).findFirst();
+        Optional<Long> owed = after.flatMap(v -> v.life.justice().owed(player.getUUID()));
         if (r != null && r.jailed) {
             now = new CrimePayload(CrimePayload.State.JAILED, Math.max(0, r.ticksLeft / 20),
                     Money.format(BusyBusiness.CRIME.bail()));
         } else if (owed.isPresent()) {
-            now = new CrimePayload(CrimePayload.State.WANTED, 0, Money.format(owed.get()));
+            // One seal of wax for each time they were caught there, up to three (Daemon Designer, 17 Dec).
+            int seals = Math.max(1, Math.min(3, after.get().life.justice().offences(player.getUUID())));
+            now = new CrimePayload(CrimePayload.State.WANTED, seals, Money.format(owed.get()));
         } else if (SEEN_UNTIL.getOrDefault(player.getUUID(), 0L) > level.getGameTime()) {
             now = new CrimePayload(CrimePayload.State.SEEN, 0, "");
         } else {

@@ -222,6 +222,7 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - `item/LinedSashItem.java`: faja con forro de 9 huecos (clic derecho para abrirla). Ni ella ni lo de dentro se confisca. Receta: cuero, lana, cuero.
 - Pagar la deuda a un golem con un clic (añadido de Marc): se la lleva al alcalde y los golems se calman. Al pagar al alcalde también se calman.
 - La prueba de juego de delitos comprueba también la faja y el pago al golem: 34 de 34 en verde.
+- **Arte de Daemon Designer conectado** (entrega en `docs/ENTREGA_DISENO_DELITOS.md`): barrotes reforzados con su textura, llave, faja y el aviso en pantalla (ojo que parpadea dos veces al verte; hoja de multa con el tiempo en el calabozo; ojo, tres sellos de lacre y lo que debes cuando te buscan). Sin usar todavía: el arcón de decomisos y la pantalla propia de la faja (`pocket_slot`, `sash_lining`), que esperan a Marc.
 - **Qué probar (Marc, en supervivencia)**:
   1. De noche, intenta abrir la puerta de una casa: "Cerrada con llave". De día, en una casa cuyo dueño no te conoce: "Aquí no te conocen lo bastante".
   2. Haz encargos a un tendero hasta que te aprecie mucho y háblale: te da la llave de su casa; con ella entras de noche.

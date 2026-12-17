@@ -588,6 +588,7 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 - De día te dejan pasar con **10** de opinión o más (un encargo hecho). Con **30** o más, la primera vez que le hablas te da la llave.
 - Robar la llave sale un **30 %** de las veces, un intento por aldeano y día. "Fuera de casa" es a más de 8 bloques de su cama.
 - Entrar de noche con una llave robada cuenta como entrar sin permiso (si alguien te ve), una vez por puerta y noche.
+- Propuestas de Daemon Designer pendientes de Marc (`docs/ENTREGA_DISENO_DELITOS.md`): faja de **3** huecos de 16 como mucho, una sola a la vez, y que se caiga al morir (ahora son 9 huecos, como aprobó Marc); arcón de decomisos en el ayuntamiento que se abre pagando la multa (romperlo sería grave); un "¡eh!" del aldeano al verte.
 - La faja se hace con cuero, lana y cuero en fila. Hasta que lleguen sus dibujos, la llave se ve como un gancho de cuerda trampa y la faja como cuero.
 
 ### Orden de trabajo (aprobado por Marc el 16 dic)
