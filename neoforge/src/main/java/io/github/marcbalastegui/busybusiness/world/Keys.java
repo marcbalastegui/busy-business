@@ -116,7 +116,8 @@ public final class Keys {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.FAIL);
             level.playSound(null, pos, SoundEvents.CHEST_LOCKED, SoundSource.BLOCKS, 1f, 1f);
-            player.displayClientMessage(Component.translatable(isNight(level) ? "busybusiness.key.locked"
+            player.displayClientMessage(Component.translatable(v.get().town.isCreepy(pos) ? "busybusiness.creepy.locked"
+                    : isNight(level) ? "busybusiness.key.locked"
                     : "busybusiness.key.not_welcome"), true);
         }
     }
@@ -142,6 +143,7 @@ public final class Keys {
 
     /** Whether this door is locked to the player now, for the lockpick (asking has no consequences). */
     static boolean isLocked(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, BlockPos door) {
+        if (v.town.isCreepy(door)) return !CreepyMan.isGone(level, v);
         Optional<Villager> owner = ownerOf(level, door);
         if (owner.flatMap(o -> carries(player, o.getUUID())).isPresent()) return false;
         return isNight(level) || owner.isPresent()
@@ -150,6 +152,8 @@ public final class Keys {
 
     /** Whether the door opens for the player; going in at night with a stolen key is reported. Public for the tests. */
     public static boolean mayOpen(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, BlockPos door) {
+        // The creepy man's is locked night and day (DESIGN.md 6); once he is gone, it is nobody's.
+        if (v.town.isCreepy(door)) return CreepyMan.isGone(level, v);
         Optional<Villager> owner = ownerOf(level, door);
         Optional<Boolean> key = owner.flatMap(o -> carries(player, o.getUUID()));
         if (isNight(level)) {

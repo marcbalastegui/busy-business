@@ -41,6 +41,10 @@ public final class GuardianRenderers {
     /** The villagers with a whole texture of their own, by the key of their name, once the art is there. */
     private static final java.util.Map<String, ResourceLocation> OWN = java.util.Map.of(
             "busybusiness.good_pillager.name", GOOD_PILLAGER,
+            "busybusiness.vagrant.name", ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/vagrant.png"),
+            "busybusiness.nomad.name", ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/nomad.png"),
+            "busybusiness.gibberish.name", ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/gibberish_man.png"),
+            "busybusiness.creepy.name", ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/creepy_man.png"),
             "busybusiness.dealer.name", ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/dealer.png"),
             "busybusiness.beerman.name", ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/beerman.png"));
     private static final java.util.Map<ResourceLocation, Boolean> THERE = new java.util.HashMap<>();

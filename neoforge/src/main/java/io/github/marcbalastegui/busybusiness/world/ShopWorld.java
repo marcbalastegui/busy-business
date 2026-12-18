@@ -192,6 +192,8 @@ public final class ShopWorld extends SavedData {
                     io.github.marcbalastegui.busybusiness.core.region.RegionTuning.defaults());
     /** The villages of the region the player has not been to, living in summary. */
     public final Map<String, io.github.marcbalastegui.busybusiness.core.region.FarVillage> far = new LinkedHashMap<>();
+    /** The odd characters and what they know (DESIGN.md 6, paso 8). */
+    public Oddfolk.State odd = new Oddfolk.State();
     /** The hikers' camps in the wild (DESIGN.md 6, "Entre aldeas"). */
     public final Map<String, Hikers.Entry> camps = new LinkedHashMap<>();
     /** The estates in the country, one for each village woken (DESIGN.md 6, "Entre aldeas"). */
@@ -362,6 +364,7 @@ public final class ShopWorld extends SavedData {
         Nbt.putText(tag, "books", Nbt.json(books.values().stream().map(CashBook::snapshot).toArray(CashBookState[]::new)));
         Nbt.putText(tag, "region", Nbt.json(region.snapshot()));
         Nbt.putText(tag, "estates", Nbt.json(estates.values().stream().map(Estates::save).toArray(Estates.Saved[]::new)));
+        Nbt.putText(tag, "odd", Nbt.json(odd));
         Nbt.putText(tag, "camps", Nbt.json(camps.values().stream().map(Hikers::save).toArray(Hikers.Saved[]::new)));
         Nbt.putText(tag, "far", Nbt.json(far.values().stream()
                 .map(io.github.marcbalastegui.busybusiness.core.region.FarVillage::snapshot)
@@ -497,6 +500,7 @@ public final class ShopWorld extends SavedData {
                 w.estates.put(e.estate.id(), e);
             }
         }
+        if (tag.contains("odd")) w.odd = Nbt.json(Nbt.getText(tag, "odd"), Oddfolk.State.class);
         if (tag.contains("camps")) {
             for (Hikers.Saved s : Nbt.json(Nbt.getText(tag, "camps"), Hikers.Saved[].class)) {
                 Hikers.Entry e = Hikers.load(s);

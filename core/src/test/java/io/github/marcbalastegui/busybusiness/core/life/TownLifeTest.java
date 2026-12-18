@@ -273,13 +273,72 @@ class TownLifeTest {
         assertEquals(saved, again.snapshot());
     }
 
+    private Vagrants.Vagrant fallen(boolean surly) {
+        for (Person p : java.util.List.copyOf(life.people())) {
+            if (p.isChild() || life.stores().of(p.id()).isPresent()) continue;
+            Vagrants.Vagrant v = life.fall(life.today(), p.id(), Vagrants.Cause.BROKE);
+            if (v.surly() == surly) return v;
+            life.vagrants().remove(v.id());
+        }
+        return null;
+    }
+
+    @Test
+    void aVagrantFedOnThreeDaysAndGivenABedIsANeighbourAgain() {
+        village(30);
+        live(2, false);
+        Vagrants.Vagrant v = fallen(false);
+        assertTrue(life.person(v.id()).isEmpty() && village.villager(v.id()).isEmpty(), "no neighbour any more");
+        assertTrue(life.chronicle().entries().stream().anyMatch(e -> e.kind() == Chronicle.Kind.HOMELESS));
+        int day = life.today();
+        life.setBeds(100);
+        assertTrue(life.vagrants().feed(day, v.id()));
+        org.junit.jupiter.api.Assertions.assertFalse(life.vagrants().feed(day, v.id()), "one meal a day counts");
+        org.junit.jupiter.api.Assertions.assertFalse(life.house(day, v.id()), "they do not trust the player yet");
+        life.vagrants().feed(day + 1, v.id());
+        life.vagrants().feed(day + 2, v.id());
+        life.setBeds(0);
+        org.junit.jupiter.api.Assertions.assertFalse(life.house(day, v.id()), "no bed for them");
+        assertEquals(life.snapshot().vagrants(), life.vagrants().all());
+        life.setBeds(100);
+        assertTrue(life.house(day + 2, v.id()));
+        assertEquals(v.name(), life.person(v.id()).orElseThrow().name());
+        assertEquals(v.purse(), village.villager(v.id()).orElseThrow().purse(), "with what they had left");
+    }
+
+    @Test
+    void aSurlyVagrantTakesNoHelpAndStealsFood() {
+        village(40);
+        live(2, false);
+        Vagrants.Vagrant v = fallen(true);
+        org.junit.jupiter.api.Assertions.assertNotNull(v, "one in four is surly");
+        org.junit.jupiter.api.Assertions.assertFalse(life.vagrants().feed(life.today(), v.id()));
+        live(18, false);
+        assertTrue(life.justice().isThief(v.id()), "stole food in two weeks");
+        life.justice().catchThief(life.today(), v.id());
+        assertTrue(life.chronicle().entries().stream()
+                .anyMatch(e -> e.kind() == Chronicle.Kind.THIEF_CAUGHT && e.name().equals(v.name())));
+    }
+
+    @Test
+    void whoTheChronicleWroteOffCanComeBack() {
+        village(12);
+        live(2, false);
+        assertTrue(life.writtenOff().isEmpty());
+        life.chronicle().write(3, Chronicle.Kind.LEFT, new java.util.UUID(1, 2), "Alba Trigal", "", "");
+        assertEquals("Alba Trigal", life.writtenOff().orElseThrow());
+        java.util.UUID id = life.comesBack(4, "Alba Trigal", new java.util.Random(1));
+        assertEquals("Alba Trigal", life.person(id).orElseThrow().name());
+        assertTrue(life.writtenOff().isEmpty(), "told once");
+    }
+
     @Test
     void aWorldFromBeforeTheTownHallStartsItsChronicleWhenLoaded() {
         village(12);
         live(3, false);
         LifeState s = life.snapshot();
         LifeState old = new LifeState(s.culture(), s.started(), s.lastMorning(), s.emptyFields(), s.people(), s.stores(),
-                s.underWay(), s.gaps(), s.standing(), null, false, null, null, null, null, null, null, null, null, null, null, null);
+                s.underWay(), s.gaps(), s.standing(), null, false, null, null, null, null, null, null, null, null, null, null, null, null);
         VillageLife again = new VillageLife(village, catalog, tuning, Names.PLAINS, null, (id, good) -> 0);
         again.restore(old);
         assertTrue(again.graves().isEmpty());

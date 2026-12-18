@@ -168,6 +168,12 @@ public final class ModContent {
             ITEMS.registerSimpleItem("loaded_dice", new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> FAKE_PASS =
             ITEMS.registerSimpleItem("fake_pass", new Item.Properties().stacksTo(1));
+    /** Signs a delivery in the name of somebody's store (Marc, 18 Dec). */
+    public static final DeferredItem<Item> FAKE_SEAL =
+            ITEMS.registerSimpleItem("fake_seal", new Item.Properties().stacksTo(16));
+    /** What the creepy man wrote about a neighbour ({@code world/CreepyMan}). */
+    public static final DeferredItem<Item> FOLDER =
+            ITEMS.registerSimpleItem("folder", new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> SLEEPING_POWDER =
             ITEMS.registerSimpleItem("sleeping_powder", new Item.Properties().stacksTo(16));
     public static final DeferredItem<Item> FAKE_EMERALD =
@@ -284,6 +290,29 @@ public final class ModContent {
             BLOCKS.register("reinforced_bars", () -> new net.minecraft.world.level.block.IronBarsBlock(
                     BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(40f, 1200f)));
 
+    /** The wood of the creepy man's house (DESIGN.md 6, paso 8): nobody gets in by breaking it quickly. */
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> REINFORCED_PLANKS =
+            BLOCKS.register("reinforced_planks", () -> new net.minecraft.world.level.block.Block(
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.DARK_OAK_PLANKS).strength(25f, 1200f)));
+    public static final DeferredBlock<net.minecraft.world.level.block.DoorBlock> REINFORCED_DOOR =
+            BLOCKS.register("reinforced_door", () -> new net.minecraft.world.level.block.DoorBlock(
+                    net.minecraft.world.level.block.state.properties.BlockSetType.DARK_OAK,
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.DARK_OAK_DOOR).strength(25f, 1200f)));
+    /** A vagrant's straw bed, and a nomad's roll: beds one lies down on, but no home for anybody. */
+    public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.MatBlock> STRAW_BED =
+            BLOCKS.register("straw_bed", () -> new io.github.marcbalastegui.busybusiness.block.MatBlock(4,
+                    BlockBehaviour.Properties.of().strength(0.2f).sound(net.minecraft.world.level.block.SoundType.GRASS).noOcclusion()));
+    public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.MatBlock> BEDROLL =
+            BLOCKS.register("bedroll", () -> new io.github.marcbalastegui.busybusiness.block.MatBlock(2,
+                    BlockBehaviour.Properties.of().strength(0.2f).sound(net.minecraft.world.level.block.SoundType.WOOL).noOcclusion()));
+    public static final DeferredItem<net.minecraft.world.item.BedItem> STRAW_BED_ITEM = ITEMS.register("straw_bed",
+            () -> new net.minecraft.world.item.BedItem(STRAW_BED.get(), new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<net.minecraft.world.item.BedItem> BEDROLL_ITEM = ITEMS.register("bedroll",
+            () -> new net.minecraft.world.item.BedItem(BEDROLL.get(), new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<net.minecraft.world.item.DoubleHighBlockItem> REINFORCED_DOOR_ITEM =
+            ITEMS.register("reinforced_door", () -> new net.minecraft.world.item.DoubleHighBlockItem(REINFORCED_DOOR.get(),
+                    new Item.Properties()));
+
     /** The election board by the town hall (DESIGN.md 6, "Elecciones y leyes"). */
     public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.ElectionBoardBlock> ELECTION_BOARD =
             BLOCKS.register("election_board", () -> new io.github.marcbalastegui.busybusiness.block.ElectionBoardBlock(
@@ -324,6 +353,7 @@ public final class ModContent {
         ITEMS.registerSimpleBlockItem(PRICE_BOARD);
         ITEMS.registerSimpleBlockItem(STALL_TABLE);
         ITEMS.registerSimpleBlockItem(REINFORCED_BARS);
+        ITEMS.registerSimpleBlockItem(REINFORCED_PLANKS);
         ITEMS.registerSimpleBlockItem(EVIDENCE_CHEST);
         ITEMS.registerSimpleBlockItem(ELECTION_BOARD);
     }
@@ -355,9 +385,13 @@ public final class ModContent {
             event.accept(LINED_SASH);
             event.accept(EXCLUSIVE_MAGNIFIER);
             for (var x : java.util.List.of(HERB_SMOKE, MUSHROOM_POWDER, BITTER_ROOT, LOCKPICK, POISON, LOADED_DICE, FAKE_PASS,
-                    SLEEPING_POWDER, THIEF_CLOAK, FAKE_EMERALD)) event.accept(x);
+                    SLEEPING_POWDER, THIEF_CLOAK, FAKE_EMERALD, FAKE_SEAL)) event.accept(x);
         }
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
+            event.accept(STRAW_BED_ITEM);
+            event.accept(BEDROLL_ITEM);
+            event.accept(REINFORCED_PLANKS);
+            event.accept(REINFORCED_DOOR_ITEM);
             event.accept(AGENCY_DESK);
             event.accept(BANK_DESK);
             event.accept(TOWN_HALL_DESK);

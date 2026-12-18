@@ -139,8 +139,27 @@ En supervivencia: en creativo no hay delitos. Los objetos también están en la 
 8.12 Dados cargados encima, juega a los dados en la taberna: ganas más a menudo, hasta que te pilla.
 8.13 Esmeraldas falsas: en una tienda, ponlas **a mano** en el hueco del pago; en la taberna, llévalas en la mano. A los 2 a 4 días (`/time add 24000`): "han descubierto que pagaste con esmeraldas falsas" y quedas en busca.
 8.14 Borracho, pasea entre aldeanos fuera de la taberna: "Te han visto borracho".
+8.15 Sello falso en la mano, clic en un granjero de una aldea con tiendas de vecinos: lista de pedidos, cada uno con la tienda que lo paga. Elige uno. Pasa un día (`/time add 24000`) y habla con él sin el sello: te da el género (o llega solo a tu almacén si tienes tienda allí). A los 4 a 6 días: "han descubierto tu sello falso" y quedas en busca.
+
+## Tanda 9: los personajes raros (paso 8)
+
+En supervivencia, cerca de la campana de una aldea.
+
+9.1 **Vagabundo**: `/busybusiness vagrant`. Un vecino sin familia ni tienda lo pierde todo. Búscalo en un rincón sobre su cama de paja. De día está de pie y de noche duerme.
+9.2 Háblale: te cuenta qué le pasó. Dale pan tres días seguidos (`/time add 24000`): a veces te da algo que ha encontrado. Con una cama libre en la aldea, al hablarle sale [Hay una cama para ti]. Clic: vuelve a ser vecino.
+9.3 `/busybusiness vagrant surly`: este no acepta nada. Si no hay ningún vecino de ese tipo, el comando lo dice: prueba en otra aldea.
+9.4 **Nómada**: `/busybusiness nomad` en campo llano y lejos de aldeas. Acampa a entre 20 y 36 bloques con petate y hoguera, y con el comando ya es tu amigo. Háblale y elige adónde ir. Síguele: anda, te espera si te alejas y de noche acampa. Dime si se atasca mucho en montañas o agua: es lo que menos seguro tengo.
+9.5 Al llegar te regala un petate. Duerme en él lejos de casa: al morir sigues reapareciendo donde antes.
+9.6 **El de los disparates**: `/busybusiness gibberish` dentro de una casa con la puerta cerrada. Oyes murmullos fuera. Abre: te da una misión absurda. Haz la que te toque (campana de noche, flor o cavar).
+9.7 Con humo de hierbas tomado, vuelve a hablarle: lo dice claro.
+9.8 Sin comando: duerme varias noches en una aldea. Una de cada cuatro mañanas debería estar en la puerta.
+9.9 **El vecino de la ventana**: `/busybusiness creepy forger`. Mírale por la ventana: te sigue con la mirada. La puerta está cerrada de día y de noche.
+9.10 Entra de noche con ganzúa, mientras duerme: huele mal. Quita la alfombra del fondo, abre la trampilla y baja. Comprueba que se puede bajar y subir bien por la escalera.
+9.11 De día, dentro y a su vista: grita y es delito. Rompe una pared: también.
+9.12 En otras aldeas (solo hay una casa por aldea), los otros secretos: `creepy archive` (coge una carpeta y clic en ese vecino), `creepy garden` (clic en el allay) y `creepy lost` (clic en el preso; si en esa aldea nunca se ha muerto ni ido nadie, saldrá otro secreto).
 
 ## Pendiente de arte (no es fallo)
 
 - La capa de ladrón no se ve puesta.
+- La carpeta del archivo usa el dibujo del libro escrito de Minecraft.
 - El canto del templo es provisional (el del allay más grave).

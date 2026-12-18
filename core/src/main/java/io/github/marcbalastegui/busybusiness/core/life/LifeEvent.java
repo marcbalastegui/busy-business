@@ -13,6 +13,8 @@ import java.util.UUID;
 public record LifeEvent(int day, Kind kind, UUID who, String name, UUID other, UUID store) {
     public enum Kind {
         COUPLE, CAME_TO_LIVE, BORN, GREW_UP, TOOK_TO_THE_FIELDS, FELL_ILL, LEFT, DIED, DIED_OF_OLD_AGE,
+        /** Somebody who lived alone lost everything and sleeps rough; and a vagrant who has a home again. */
+        HOMELESS, HOUSED,
         STORE_OPENED, STORE_BROKE, STORE_INHERITED, STORE_FOR_SALE, STORE_SOLD, STORE_GONE,
         /**
          * The whole village is leaving today (DESIGN.md 6, "Entre aldeas"): the LEFT that follow go together, in a

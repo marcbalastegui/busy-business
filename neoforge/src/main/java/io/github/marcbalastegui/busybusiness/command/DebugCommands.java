@@ -112,6 +112,10 @@ public final class DebugCommands {
         io.github.marcbalastegui.busybusiness.world.Temple.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Tavern.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Dealer.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Forgery.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Vagabonds.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Nomads.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.CreepyMan.register(dispatcher);
         dispatcher.register(Commands.literal(BusyBusiness.MOD_ID)
                 .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("simulate").executes(ctx -> simulate(ctx.getSource())))
@@ -127,6 +131,16 @@ public final class DebugCommands {
                         .then(Commands.literal("lost").executes(ctx -> raid(ctx.getSource(), true, false)))
                         .then(Commands.literal("big").executes(ctx -> raid(ctx.getSource(), true, true))))
                 .then(Commands.literal("dealer").executes(ctx -> dealer(ctx.getSource())))
+                .then(Commands.literal("vagrant").executes(ctx -> vagrant(ctx.getSource(), false))
+                        .then(Commands.literal("surly").executes(ctx -> vagrant(ctx.getSource(), true))))
+                .then(Commands.literal("nomad").executes(ctx -> nomad(ctx.getSource())))
+                .then(Commands.literal("gibberish").executes(ctx -> gibberish(ctx.getSource())))
+                .then(Commands.literal("creepy").executes(ctx -> creepy(ctx.getSource(), null))
+                        .then(Commands.argument("secret", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                        java.util.List.of("archive", "lost", "forger", "garden"), b))
+                                .executes(ctx -> creepy(ctx.getSource(),
+                                        com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "secret")))))
                 .then(Commands.literal("kiosk").executes(ctx -> kiosk(ctx.getSource())))
                 .then(Commands.literal("market").executes(ctx -> market(ctx.getSource())))
                 .then(Commands.literal("region").executes(ctx -> region(ctx.getSource())))
@@ -191,6 +205,65 @@ public final class DebugCommands {
             return 0;
         }
         source.sendSuccess(() -> Component.translatable("commands.busybusiness.kiosk.yes", at.get().toShortString()), true);
+        return 1;
+    }
+
+    private static java.util.Optional<io.github.marcbalastegui.busybusiness.world.ShopWorld.VillageEntry> living(CommandSourceStack source) {
+        var v = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition())).filter(x -> x.life != null);
+        if (v.isEmpty()) source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+        return v;
+    }
+
+    /** Somebody of the nearest village who lives alone loses everything now. */
+    private static int vagrant(CommandSourceStack source, boolean surly) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        var who = io.github.marcbalastegui.busybusiness.world.Vagabonds.make(source.getLevel(), v.get(), surly);
+        if (who.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.vagrant.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.vagrant.yes",
+                v.get().life.vagrants().get(who.get()).orElseThrow().name()), true);
+        return 1;
+    }
+
+    /** The nomad camps near the player now, and takes them for a friend. */
+    private static int nomad(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var world = io.github.marcbalastegui.busybusiness.world.ShopWorld.get(source.getLevel());
+        var at = io.github.marcbalastegui.busybusiness.world.Nomads.camp(source.getLevel(), world, player);
+        if (at.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.camp.none"));
+            return 0;
+        }
+        world.odd.friends.put(player.getUUID().toString(), io.github.marcbalastegui.busybusiness.world.Nomads.FRIEND);
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.nomad.yes", at.get().toShortString()), true);
+        return 1;
+    }
+
+    /** The gibberish man calls on the player now, with an errand. */
+    private static int gibberish(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        io.github.marcbalastegui.busybusiness.world.Gibberish.bring(source.getLevel(), v.get(), source.getPlayerOrException());
+        return 1;
+    }
+
+    /** The creepy man's house in the nearest village now, whatever its size, with this secret if it can be. */
+    private static int creepy(CommandSourceStack source, String secret) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        io.github.marcbalastegui.busybusiness.world.CreepyMan.Secret s = null;
+        for (var x : io.github.marcbalastegui.busybusiness.world.CreepyMan.Secret.values()) {
+            if (x.name().equalsIgnoreCase(secret)) s = x;
+        }
+        var at = io.github.marcbalastegui.busybusiness.world.CreepyMan.build(source.getLevel(), v.get(), s);
+        if (at.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.creepy.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.creepy.yes", at.get().toShortString()), true);
         return 1;
     }
 

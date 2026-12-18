@@ -84,7 +84,7 @@ public final class Town {
 
     /** Where the village's own buildings stand: null while it has none. Saved with the village. */
     public static final class Places {
-        Place hall, cemetery, cell, temple, tavern;
+        Place hall, cemetery, cell, temple, tavern, creepy;
         BlockPos fire;
         /** Whether the mayor has been moved to the town hall's desk (or brought, if the village had none). */
         boolean mayorMoved;
@@ -121,6 +121,7 @@ public final class Town {
             if (cell != null) t.put("cell", cell.save());
             if (temple != null) t.put("temple", temple.save());
             if (tavern != null) t.put("tavern", tavern.save());
+            if (creepy != null) t.put("creepy", creepy.save());
             t.putBoolean("mayorMoved", mayorMoved);
             t.putBoolean("bigHall", bigHall);
             t.putBoolean("benches", benches);
@@ -135,13 +136,18 @@ public final class Town {
             if (t.contains("cell")) cell = Place.load(t.getCompound("cell"));
             if (t.contains("temple")) temple = Place.load(t.getCompound("temple"));
             if (t.contains("tavern")) tavern = Place.load(t.getCompound("tavern"));
+            if (t.contains("creepy")) creepy = Place.load(t.getCompound("creepy"));
             mayorMoved = t.getBoolean("mayorMoved");
             bigHall = t.getBoolean("bigHall");
             benches = t.getBoolean("benches");
             doors = t.getBoolean("doors");
         }
 
-        boolean isEmpty() { return hall == null && cemetery == null && fire == null && cell == null && temple == null && tavern == null; }
+        boolean isEmpty() { return hall == null && cemetery == null && fire == null && cell == null && temple == null && tavern == null
+                && creepy == null; }
+
+        /** Whether this block is of the creepy man's house, its cellar included. */
+        public boolean isCreepy(BlockPos pos) { return creepy != null && CreepyMan.box(creepy).isInside(pos); }
 
         public boolean hasTavern() { return tavern != null; }
 
@@ -186,7 +192,8 @@ public final class Town {
             return hall != null && hall.box(hallW(), HALL_H, hallD()).isInside(pos)
                     || cell != null && cell.box(CELL_W, CELL_H, CELL_D).isInside(pos)
                     || temple != null && temple.box(TEMPLE_W, TEMPLE_H, TEMPLE_D).isInside(pos)
-                    || tavern != null && tavern.box(TAVERN_W, TAVERN_H, TAVERN_D).isInside(pos);
+                    || tavern != null && tavern.box(TAVERN_W, TAVERN_H, TAVERN_D).isInside(pos)
+                    || isCreepy(pos);
         }
 
         void taken(List<BoundingBox> out) {
@@ -195,6 +202,7 @@ public final class Town {
             if (cell != null) out.add(cell.box(CELL_W, CELL_H, CELL_D));
             if (temple != null) out.add(temple.box(TEMPLE_W, TEMPLE_H, TEMPLE_D));
             if (tavern != null) out.add(tavern.box(TAVERN_W, TAVERN_H, TAVERN_D));
+            if (creepy != null) out.add(CreepyMan.box(creepy));
             if (fire != null) out.add(new BoundingBox(fire).inflatedBy(BENCH_RING));
         }
     }
@@ -399,6 +407,9 @@ public final class Town {
                 built.add("tavern");
             });
         }
+        if (t.creepy == null && t.tavern != null && v.life != null
+                && (anySize || v.life.size() != io.github.marcbalastegui.busybusiness.core.life.VillageLife.Size.VILLAGE)
+                && CreepyMan.build(level, v, null).isPresent()) built.add("creepy");
         if (t.fire == null) {
             fireSpot(level, v).ifPresent(p -> {
                 t.fire = p;
@@ -420,7 +431,7 @@ public final class Town {
         return built;
     }
 
-    private static Optional<Place> site(ServerLevel level, ShopWorld.VillageEntry v, int w, int d, int h,
+    static Optional<Place> site(ServerLevel level, ShopWorld.VillageEntry v, int w, int d, int h,
                                         List<BoundingBox> alsoTaken) {
         List<BoundingBox> taken = new ArrayList<>(ProducerBuildings.taken(level, v));
         taken.addAll(alsoTaken);
@@ -431,12 +442,12 @@ public final class Town {
                 found.get().rotation(), w, d), found.get().rotation()));
     }
 
-    private static void set(ServerLevel level, Place p, int a, int y, int b, Block block) {
+    static void set(ServerLevel level, Place p, int a, int y, int b, Block block) {
         set(level, p, a, y, b, block.defaultBlockState());
     }
 
     /** A block given as in the building's own frame (front to the north): it is turned with the building. */
-    private static void set(ServerLevel level, Place p, int a, int y, int b, BlockState state) {
+    static void set(ServerLevel level, Place p, int a, int y, int b, BlockState state) {
         BlockPos at = p.at(a, y, b);
         BlockState turned = state.rotate(level, at, p.rotation());
         level.setBlock(at, Block.updateFromNeighbourShapes(turned, level, at), Block.UPDATE_ALL);
@@ -681,13 +692,13 @@ public final class Town {
     private static BlockPos lecternOf(Places t) { return t.hall.at(t.hallW() / 2 - 1, 0, DESK_ROW); }
 
     /** A block put as it is, without fitting it to what is around yet (the two halves of a bed). */
-    private static void raw(ServerLevel level, Place p, int a, int y, int b, BlockState state) {
+    static void raw(ServerLevel level, Place p, int a, int y, int b, BlockState state) {
         BlockPos at = p.at(a, y, b);
         level.setBlock(at, state.rotate(level, at, p.rotation()), Block.UPDATE_ALL);
     }
 
     /** A door, both halves as they are: fitted one by one to what is around, the lone half would vanish. */
-    private static void hang(ServerLevel level, Place p, int a, int b, Block door) {
+    static void hang(ServerLevel level, Place p, int a, int b, Block door) {
         BlockState lower = door.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
         raw(level, p, a, 0, b, lower);
         raw(level, p, a, 1, b, lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));

@@ -112,7 +112,7 @@ public final class Hikers {
         }
     }
 
-    private static boolean nearAnything(ShopWorld world, BlockPos at) {
+    static boolean nearAnything(ShopWorld world, BlockPos at) {
         long v = (long) FAR_FROM_VILLAGES * FAR_FROM_VILLAGES, c = (long) FAR_FROM_CAMPS * FAR_FROM_CAMPS;
         return world.villages.keySet().stream().anyMatch(b -> flat(b, at) < v)
                 || world.far.values().stream().anyMatch(f -> flat(new BlockPos(f.x(), 0, f.z()), at) < v)
@@ -140,7 +140,7 @@ public final class Hikers {
     }
 
     /** Level, dry, open ground for the fire and the tent beside it. */
-    private static boolean fits(ServerLevel level, BlockPos ground) {
+    static boolean fits(ServerLevel level, BlockPos ground) {
         for (int dx = -2; dx <= 5; dx++) {
             for (int dz = -2; dz <= 3; dz++) {
                 BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ground.offset(dx, 0, dz));
@@ -253,7 +253,7 @@ public final class Hikers {
         else talk(world, player, e, hiker.get());
     }
 
-    private static Optional<Good> foodOf(ItemStack stack) {
+    static Optional<Good> foodOf(ItemStack stack) {
         if (stack.isEmpty()) return Optional.empty();
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         return BusyBusiness.CATALOG.foods().stream().filter(g -> g.id().equals(id)).findFirst()

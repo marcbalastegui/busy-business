@@ -39,7 +39,8 @@ public final class Lives {
 
     /** What is still to be done to a villager, and on which day the core decided it. */
     public record Move(Kind kind, int day) {
-        public enum Kind { BORN, ARRIVE, LEAVE, DIE, FARM }
+        /** FALL: they sleep rough now, and another takes their place in the world ({@link Vagabonds}). */
+        public enum Kind { BORN, ARRIVE, LEAVE, DIE, FARM, FALL }
     }
 
     /** Marks the babies this class put in the world: Minecraft's own are not let in. */
@@ -123,11 +124,12 @@ public final class Lives {
                 case LEFT -> Move.Kind.LEAVE;
                 case DIED, DIED_OF_OLD_AGE -> Move.Kind.DIE;
                 case TOOK_TO_THE_FIELDS -> Move.Kind.FARM;
+                case HOMELESS -> Move.Kind.FALL;
                 default -> null;
             };
             if (kind == null) continue;
             Move before = v.moves.get(e.who());
-            boolean gone = kind == Move.Kind.LEAVE || kind == Move.Kind.DIE;
+            boolean gone = kind == Move.Kind.LEAVE || kind == Move.Kind.DIE || kind == Move.Kind.FALL;
             // Who never got into the world goes without a trace.
             if (gone && before != null && (before.kind() == Move.Kind.BORN || before.kind() == Move.Kind.ARRIVE)) {
                 v.moves.remove(e.who());
@@ -140,7 +142,7 @@ public final class Lives {
     /** Whether the core no longer counts this villager, who is still to leave the world: nobody counts them again. */
     static boolean isGoing(ShopWorld.VillageEntry v, UUID villager) {
         Move m = v.moves.get(villager);
-        return m != null && (m.kind() == Move.Kind.LEAVE || m.kind() == Move.Kind.DIE);
+        return m != null && (m.kind() == Move.Kind.LEAVE || m.kind() == Move.Kind.DIE || m.kind() == Move.Kind.FALL);
     }
 
     /** Whether the core counts on this villager, who is still to come into the world: not missed meanwhile. */
@@ -182,6 +184,10 @@ public final class Lives {
         Entity e = level.getEntity(id);
         return switch (m.kind()) {
             case DIE -> e instanceof Villager mc && dieInBed(level, v, mc);
+            case FALL -> {
+                if (e instanceof Villager mc) goAway(mc);
+                yield e != null;
+            }
             case LEAVE -> WALKED_OUT.remove(id) || e instanceof Villager mc && walkOut(level, v, mc, m.day() == v.columnDay);
             case FARM -> !(e instanceof Villager mc) ? v.life.person(id).isEmpty() : takeToTheFields(mc);
             case ARRIVE -> v.village.villager(id).isEmpty() || inView && (e != null || arrive(level, v, id));
@@ -319,7 +325,7 @@ public final class Lives {
         return true;
     }
 
-    private static Villager create(ServerLevel level, UUID id, BlockPos at) {
+    static Villager create(ServerLevel level, UUID id, BlockPos at) {
         if (level.getEntity(id) != null) return null;
         Villager mc = EntityType.VILLAGER.create(level);
         if (mc == null) return null;

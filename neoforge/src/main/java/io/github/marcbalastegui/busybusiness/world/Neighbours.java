@@ -101,6 +101,7 @@ public final class Neighbours {
                 (villager, good) -> v.suppliers.promised(villager, good));
         life.setPeopleChange(peopleChange);
         life.setSteady(v.steady::contains);
+        v.suppliers.setPledged(life.justice()::pledged);
         return life;
     }
 

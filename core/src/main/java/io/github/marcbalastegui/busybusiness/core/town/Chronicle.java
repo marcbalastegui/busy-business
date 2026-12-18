@@ -16,6 +16,8 @@ public final class Chronicle {
         /** A season starts; {@code extra} is the season and the year, "SPRING:2". */
         SEASON,
         BORN, GREW_UP, COUPLE, CAME_TO_LIVE, LEFT, DIED, DIED_OF_OLD_AGE,
+        /** Somebody sleeps rough now, or has a home again; and somebody written off here turns out to be alive. */
+        HOMELESS, HOUSED, RETURNED,
         STORE_OPENED, STORE_BROKE, STORE_INHERITED, STORE_FOR_SALE, STORE_SOLD, STORE_GONE,
         HARD_TIMES, HARD_TIMES_OVER,
         /** Somebody moved to another village ({@code other}), or came from one. */

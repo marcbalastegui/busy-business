@@ -106,6 +106,13 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onDeath);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onRightClickBlock);
+        // The vagrant, the nomad, the gibberish man and the creepy man; their mats; the errands.
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Oddfolk::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Oddfolk::onEntityInteract);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Gibberish::onUseBlock);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Gibberish::onWakeUp);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.block.MatBlock::onSetSpawn);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.block.MatBlock::onPlayerTick);
         // The benches round the fire: their unseen seats.
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Carters::onEntityInteract);

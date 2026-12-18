@@ -67,13 +67,14 @@ public final class Dealer {
     /** Things he has on him each night. */
     private static final int STOCK = 5;
 
-    /** What he sells, and for how much (proposals of Claude). The fake seal waits for Marc to say what it signs. */
+    /** What he sells, and for how much (proposals of Claude). */
     public enum Good {
         HERB_SMOKE(ModContent.HERB_SMOKE::get, 1, 4), MUSHROOM_POWDER(ModContent.MUSHROOM_POWDER::get, 1, 4),
         BITTER_ROOT(ModContent.BITTER_ROOT::get, 1, 5), LOCKPICK(ModContent.LOCKPICK::get, 1, 6),
         POISON(ModContent.POISON::get, 1, 10), LOADED_DICE(ModContent.LOADED_DICE::get, 1, 12),
         FAKE_PASS(ModContent.FAKE_PASS::get, 1, 15), SLEEPING_POWDER(ModContent.SLEEPING_POWDER::get, 1, 8),
-        THIEF_CLOAK(ModContent.THIEF_CLOAK::get, 1, 25), FAKE_EMERALD(ModContent.FAKE_EMERALD::get, 4, 2);
+        THIEF_CLOAK(ModContent.THIEF_CLOAK::get, 1, 25), FAKE_EMERALD(ModContent.FAKE_EMERALD::get, 4, 2),
+        FAKE_SEAL(ModContent.FAKE_SEAL::get, 1, 20);
 
         final Supplier<Item> item;
         final int count;

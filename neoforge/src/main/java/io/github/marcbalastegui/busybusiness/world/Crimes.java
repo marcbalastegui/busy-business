@@ -134,6 +134,12 @@ public final class Crimes {
             return;
         }
         if (!isBuildingBlock(event.getState())) return;
+        Optional<ShopWorld.VillageEntry> creepy = village(level, pos).filter(v -> v.town.isCreepy(pos));
+        if (creepy.isPresent()) {
+            // His house is watched from inside: to break it is always heard, while he lives there.
+            if (!CreepyMan.isGone(level, creepy.get())) caught(level, player, creepy.get(), Crime.BREAK_IN);
+            return;
+        }
         village(level, pos).filter(v -> isHouse(level, v, pos) && !ownLand(v, player, pos))
                 .ifPresent(v -> report(level, player, v, Crime.BREAK_IN, 0));
     }
@@ -628,7 +634,7 @@ public final class Crimes {
         return true;
     }
 
-    private static boolean catchThief(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, Villager mc) {
+    static boolean catchThief(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, Villager mc) {
         if (!v.life.justice().isThief(mc.getUUID())) return false;
         List<Justice.Theft> back = v.life.justice().catchThief(ShopService.today(v), mc.getUUID());
         List<Component> what = new ArrayList<>();
@@ -669,6 +675,7 @@ public final class Crimes {
                             Money.format(v.life.justice().owed(f.player()).orElse(0L))));
                 }
             }
+            Forgery.tick(level, world, v);
             List<ServerPlayer> near = level.players().stream()
                     .filter(p -> p.blockPosition().closerThan(v.bell, ShopService.VILLAGE_RADIUS + 32)).toList();
             if (near.isEmpty()) continue;

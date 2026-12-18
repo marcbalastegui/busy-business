@@ -76,6 +76,11 @@ public final class VillageLife {
     private boolean hardTimes;
 
     // Between villages (DESIGN.md 6, "Entre aldeas").
+    /** Those who lost their home and sleep rough: no neighbours while they do. */
+    private final Vagrants vagrants = new Vagrants();
+
+    public Vagrants vagrants() { return vagrants; }
+
     /** Where a family that leaves goes: the region finds them a neighbour village, or nowhere (they are lost). */
     public interface Emigration {
         /** @return the name of the village they go to, if any */
@@ -101,6 +106,7 @@ public final class VillageLife {
         this.justice = new io.github.marcbalastegui.busybusiness.core.crime.Justice(
                 io.github.marcbalastegui.busybusiness.core.crime.CrimeTuning.defaults(), village, catalog, standing,
                 chronicle, () -> people, id -> stores.of(id).map(LocalStore::id), this::storeName, this::calendarDay);
+        justice.setStrangers(id -> vagrants.get(id).map(Vagrants.Vagrant::name).orElse(""));
         this.government = new Government(GovTuning.defaults(), village, people, standing, stores, justice, chronicle,
                 this::calendarDay, this::isElder);
         government.setCanStand(id -> canKeep.test(id));
@@ -633,7 +639,9 @@ public final class VillageLife {
         events.clear();
         stores.vendorsGo();
         meetEverybody(day, random); // who turned up, or was missed, since the morning
+        List<UUID> broke = new ArrayList<>();
         for (LocalStore s : stores.evening(day, report)) {
+            broke.add(s.keeper);
             note(day, LifeEvent.Kind.STORE_BROKE, people.get(s.keeper), null, s.id());
             stores.close(s);
         }
@@ -650,6 +658,7 @@ public final class VillageLife {
         auctions(day, random);
         stores.fillGap(day, canKeep, random)
                 .ifPresent(s -> note(day, LifeEvent.Kind.STORE_OPENED, people.get(s.keeper), null, s.id()));
+        if (peopleChange) hardLuck(day, broke, random);
         if (peopleChange) families(day, random);
         standing.night(day, random);
         justice.night(day, random);
@@ -695,6 +704,78 @@ public final class VillageLife {
             stores.putUpForSale(store.get(), day);
             note(day, LifeEvent.Kind.STORE_FOR_SALE, p, null, store.get().id());
         }
+    }
+
+    /**
+     * Somebody who lives alone and has gone broke, or has had no bed for days, ends up sleeping rough (DESIGN.md 6,
+     * paso 8): they have a name and a past. They are no neighbours until somebody helps them.
+     */
+    private void hardLuck(int day, List<UUID> broke, RandomGenerator random) {
+        vagrants.night(day, id -> justice.takeFood(day, id, random), random);
+        people.keySet().forEach(id -> vagrants.bed(id, hasBed(id)));
+        if (vagrants.all().size() >= Vagrants.MOST + size().ordinal() || village.villagers().size() <= tuning.holdOut()) return;
+        for (Person p : List.copyOf(people.values())) {
+            double chance = broke.contains(p.id()) ? Vagrants.BROKE_CHANCE
+                    : vagrants.nightsWithoutBed(p.id()) >= Vagrants.BEDLESS_NIGHTS ? Vagrants.BEDLESS_CHANCE : 0;
+            if (chance <= 0 || p.isChild() || p.partner != null || familyOf(p).size() > 1 || steady.test(p.id())
+                    || marriedToAPlayer(p.id()) || government.isMayor(p.id()) || stores.of(p.id()).isPresent()
+                    || village.villager(p.id()).map(v -> v.employer() != null).orElse(true)
+                    || random.nextDouble() >= chance) continue;
+            fall(day, p.id(), broke.contains(p.id()) ? Vagrants.Cause.BROKE : Vagrants.Cause.NO_BED);
+            return;
+        }
+    }
+
+    /** This neighbour is one no more: they sleep rough. Public for the tests and the debug command. */
+    public Vagrants.Vagrant fall(int day, UUID id, Vagrants.Cause cause) {
+        Person p = people.get(id);
+        long purse = village.villager(id).map(Villager::purse).orElse(0L);
+        Vagrants.Vagrant x = vagrants.add(stateOf(p), purse, cause, day);
+        note(day, LifeEvent.Kind.HOMELESS, p, null, null);
+        depart(day, p, null);
+        return x;
+    }
+
+    /** Whether there is a bed for one more. */
+    public boolean freeBed() { return people.size() < beds; }
+
+    /** A vagrant who lets themselves be helped, with a bed for them: a neighbour again, without a trade. */
+    public boolean house(int day, UUID id) {
+        Optional<Vagrants.Vagrant> x = vagrants.get(id);
+        if (x.isEmpty() || !x.get().trusts() || !freeBed()) return false;
+        vagrants.remove(id);
+        Person p = fromState(x.get().person());
+        p.hunger = 0;
+        people.put(id, p);
+        village.addVillager(new Villager(id, village.jobless(), x.get().purse()));
+        note(day, LifeEvent.Kind.HOUSED, p, null, null);
+        return true;
+    }
+
+    /** The last one the chronicle gives for dead of hunger or gone nobody knows where, who is not back. */
+    public Optional<String> writtenOff() {
+        List<Chronicle.Entry> all = chronicle.entries();
+        for (int i = all.size() - 1; i >= 0; i--) {
+            Chronicle.Entry e = all.get(i);
+            if ((e.kind() == Chronicle.Kind.DIED || e.kind() == Chronicle.Kind.LEFT) && e.name().contains(" ")
+                    && all.stream().noneMatch(o -> o.kind() == Chronicle.Kind.RETURNED && o.name().equals(e.name()))) {
+                return Optional.of(e.name());
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Somebody the chronicle had written off turns out to be alive, and lives here again. Returns who they are. */
+    public UUID comesBack(int day, String name, RandomGenerator random) {
+        int space = name.indexOf(' ');
+        Person p = new Person(new UUID(random.nextLong(), random.nextLong()), space < 0 ? name : name.substring(0, space),
+                space < 0 ? "" : name.substring(space + 1), null, null, 0);
+        p.lifespan = lifespan(random);
+        p.age = p.lifespan / 3;
+        people.put(p.id(), p);
+        village.addVillager(new Villager(p.id(), village.jobless(), 0));
+        chronicle.write(calendarDay(day), Chronicle.Kind.RETURNED, p.id(), name, "", "");
+        return p.id();
     }
 
     /** When many go hungry the chronicle notes hard times, and when it is over, that too. */
@@ -1006,7 +1087,7 @@ public final class VillageLife {
                 justice.snapshot(), government.snapshot(), fearUntil, occupied, assaultDay, assaultFrom,
                 size == null ? null : size.name(),
                 spouses.entrySet().stream().collect(java.util.stream.Collectors.toMap(e -> e.getKey().toString(),
-                        e -> e.getValue().toString(), (a, b) -> a, LinkedHashMap::new)));
+                        e -> e.getValue().toString(), (a, b) -> a, LinkedHashMap::new)), vagrants.all());
     }
 
     /** Puts back what was saved, on a village just restored (its villagers remember who they work for). */
@@ -1040,6 +1121,7 @@ public final class VillageLife {
         if (s.assaultFrom() != null) assaultFrom = s.assaultFrom();
         if (s.size() != null) size = Size.valueOf(s.size());
         if (s.spouses() != null) s.spouses().forEach((k, x) -> spouses.put(UUID.fromString(k), UUID.fromString(x)));
+        if (s.vagrants() != null) vagrants.restore(s.vagrants());
         applyLaws();
         if (s.graves() != null) graves.addAll(s.graves());
         chronicle.restore(s.chronicle());

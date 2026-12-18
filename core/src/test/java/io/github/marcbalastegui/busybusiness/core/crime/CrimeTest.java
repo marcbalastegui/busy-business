@@ -96,6 +96,30 @@ class CrimeTest {
     }
 
     @Test
+    void aFakeSealMakesAnotherStorePayUntilItIsFoundOut() {
+        village(12);
+        live(1);
+        var store = life.stores().all().stream().filter(s -> !s.isForSale()).findFirst().orElseThrow();
+        UUID maker = adults(12).stream().filter(id -> !id.equals(store.keeper())).findFirst().orElseThrow();
+        store.shop().addToTill(Money.emeralds(50));
+        Justice j = life.justice();
+        j.forge(day, player, store.keeper(), store.id(), maker, "minecraft:bread", 4, 3);
+        assertEquals(4, j.pledged(maker, "minecraft:bread"), 1e-9);
+        live(2);
+        assertFalse(j.isWanted(player), "not found out yet");
+        Justice.Forged f = j.forged().get(0);
+        assertTrue(f.waiting() > 0 && f.paid() > 0, "the store paid for " + f);
+        assertEquals(f.waiting(), j.takeForged(f, 99));
+        assertEquals(0, j.forged().get(0).waiting(), "taken once");
+        live(3);
+        assertTrue(j.forged().isEmpty(), "found out");
+        Justice.Forged end = j.takeFoundForged().get(0);
+        assertEquals(crime.fine(end.paid()), j.owed(player).orElseThrow().longValue());
+        assertTrue(life.standing().opinion(player, store.keeper()) < 0);
+        assertEquals(0, j.pledged(maker, "minecraft:bread"), 1e-9);
+    }
+
+    @Test
     void beingSeenWithSomethingIllegalIsFinedAsStealing() {
         village(8);
         Justice.Verdict v = life.justice().report(day, player, Crime.CONTRABAND, 0, adults(1), false);

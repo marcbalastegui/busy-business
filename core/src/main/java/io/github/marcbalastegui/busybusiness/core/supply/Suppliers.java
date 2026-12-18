@@ -175,6 +175,11 @@ public final class Suppliers {
     /** Smallest daily quantity a contract can have. */
     public static final double MIN_DAILY_UNITS = 0.1;
 
+    private java.util.function.ToDoubleBiFunction<UUID, String> pledged = (id, good) -> 0;
+
+    /** Units a day a villager gives away elsewhere (an order under a fake seal). */
+    public void setPledged(java.util.function.ToDoubleBiFunction<UUID, String> pledged) { this.pledged = pledged; }
+
     /**
      * Units per day this producer can still promise: what they make, minus what they use themselves
      * (DESIGN.md 4.1, producers feed their own needs first), minus running contracts.
@@ -186,7 +191,8 @@ public final class Suppliers {
         double capacity = catalog.production(v.profession().id(), goodId);
         double ownUse = v.profession().needs().stream()
                 .filter(n -> n.goodId().equals(goodId)).mapToDouble(n -> n.unitsPerDay()).sum();
-        return Math.max(0, capacity - ownUse - promised(producer, goodId));
+        return Math.max(0, capacity - ownUse - promised(producer, goodId)
+                - pledged.applyAsDouble(producer, goodId));
     }
 
     /** Units a day this producer has for businesses in all: what is free plus what it has promised already. */

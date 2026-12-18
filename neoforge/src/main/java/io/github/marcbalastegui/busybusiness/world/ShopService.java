@@ -753,7 +753,8 @@ public final class ShopService {
     /** The beerman, the priest and the dealer: put there by the mod, they are not neighbours nor in the books. */
     static boolean isExtra(net.minecraft.world.entity.Entity e) {
         var data = e.getPersistentData();
-        return data.contains(Tavern.BEERMAN) || data.contains(Temple.PRIEST) || data.contains(Dealer.DEALER);
+        return data.contains(Tavern.BEERMAN) || data.contains(Temple.PRIEST) || data.contains(Dealer.DEALER)
+                || data.contains(Oddfolk.TAG);
     }
 
     /**
@@ -848,6 +849,7 @@ public final class ShopService {
         Temple.tick(level, world);
         Tavern.tick(level, world);
         Dealer.tick(level, world);
+        Oddfolk.tick(level, world);
         Contraband.tick(level);
         Drinks.tick(level);
         StaffService.tick(level, world);

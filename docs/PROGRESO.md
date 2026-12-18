@@ -237,6 +237,18 @@ Los 9 fallos de la prueba del 17 dic (sección 🧪 de la nota del vault). 43 de
 
 **Pendiente**: repetir en el juego lo de la tanda 3, la 5 y el 6.3, que no se pudo probar por el fallo de los interruptores.
 
+## Hecho el 18 dic (mediodía, Daemon): el sello falso y los personajes raros (paso 8), sin probar por Marc
+Detalle y cifras en `DESIGN.md` 6 ("Sello falso" y "Los personajes raros").
+- Núcleo: pedidos falsos en `Justice` (`forge`, `forged`), noches sin robos (`quiet`), `life/Vagrants` (quién cae en la calle y vuelve), `VillageLife.comesBack`. Todo se guarda con el mundo. 4 pruebas nuevas.
+- Juego: `world/Forgery` (sello), `world/Oddfolk` (lo común), `world/Vagabonds`, `world/Nomads`, `world/Gibberish`, `world/CreepyMan`. Bloques: cama de paja, petate (`block/MatBlock`), madera y puerta reforzadas. Objetos: sello falso y carpeta.
+- Comandos para probar: `/busybusiness vagrant [surly]`, `nomad`, `gibberish`, `creepy [archive|lost|forger|garden]`.
+- Pruebas de juego: 2 nuevas, 46 en total. Cubren el sello, el vagabundo, la campana, el cofre, los 4 secretos y al nómada andando. **No cubren**: la misión de la flor, el despertar con él en la puerta, cobrar por callar ni lo que se ve.
+- Arreglada una prueba antigua que fallaba a veces: la del granjero que entrega pan elegía uno al azar, y un 15 % son tramposos.
+- Ojo para quien escriba pruebas: dentro de `succeedWhen`, un `return` sin lanzar nada cuenta como prueba superada. Entre pasos hay que lanzar un fallo.
+- **Sin hacer**: vagabundos en los bosques y la mochila como objeto. La carpeta usa el dibujo del libro de Minecraft.
+- **Qué probar**: 8.15 y tanda 9 de `docs/PRUEBAS.md`.
+- **Siguiente** en el plan: las fiestas grandes, la carrera de caballos y las tradiciones.
+
 ## Hecho el 18 dic (mañana, Daemon): el camello y lo ilegal (paso 8), sin probar por Marc
 - **Aldeanos sentados en la fogata** con la postura de las barcas (`client/GuardianRenderers.SittingModel`, `Town.sit`). Ocupan las puntas de los bancos.
 - **Dos fallos míos arreglados**, los dos en lo que ya estaba subido:
@@ -248,8 +260,7 @@ Los 9 fallos de la prueba del 17 dic (sección 🧪 de la nota del vault). 43 de
 - Conectados los dibujos de Designer: objetos, iconos de efectos, camello y las tres bebidas.
 - Comando para probar: `/busybusiness dealer` trae al camello 5 minutos, a cualquier hora y en cualquier aldea.
 - Prueba de juego nueva: 44 de 44. **Qué probar**: tanda 8 de `docs/PRUEBAS.md`.
-- **Pendiente**: el sello falso (Marc tiene que decir cómo funciona) y un dibujo de la capa puesta.
-- **Siguiente** en el plan: los personajes raros (vagabundo, nómada, gibberish man, creepy man), las fiestas grandes, la carrera de caballos y las tradiciones.
+- **Pendiente**: un dibujo de la capa puesta. (El sello falso y los personajes raros: hechos después, arriba.)
 
 ## Pruebas de Marc: guía única en `docs/PRUEBAS.md` (17 dic, noche)
 Todo lo que falta por probar, del paso 2 al 8, en 8 tandas ordenadas para jugarlas seguidas. Comando nuevo para probar sin esperar: `/busybusiness townhall all` levanta también templo y taberna aunque la aldea sea pequeña.
@@ -517,7 +528,7 @@ Conectadas dos de las texturas de Shell · Chat (`docs/ENTREGA_DISENO_VECINOS.md
 1. **Canas**: `client/ElderLayer` pinta `elder_overlay.png` sobre los aldeanos que el núcleo cuenta como ancianos (los últimos 40 días de unos 300). Encima de la ropa de cualquier oficio; los gorros quedan por encima. El servidor dice al jugador quién es anciano (`network/EldersPayload`, desde `Neighbours.refresh`, a menos de 128 bloques de la campana).
 2. **Mesa del mercado**: bloque nuevo `stall_table` (Mesa del mercado), con el faldón de rayas hacia el pasillo. Sustituye a las tres escaleras de abeto: las paradas ya montadas cambian las escaleras por mesas solas al cargar la aldea. Está en la pestaña de bloques funcionales y se puede poner a mano. No es bloque de trabajo: no da oficio.
 - Pruebas: 200 del núcleo (entonces) y 32 de juego en verde. La de juego del mercado ahora comprueba la mesa y hacia dónde mira. Las canas no las cubre ninguna prueba (son solo dibujo).
-- **Sin conectar todavía**: vagabundo, nómada, mochila, cama de paja y cama portátil (no están programados).
+- **Sin conectar todavía**: la mochila. (Vagabundo, nómada, cama de paja y petate: conectados el 18 dic.)
 
 **Qué probar en el juego** (Marc):
 1. Un mercado con tiendas: las mesas con el faldón hacia el pasillo, el cartel delante de la del centro y el género encima. En un mundo de antes, las escaleras se cambian solas.

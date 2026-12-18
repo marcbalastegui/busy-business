@@ -771,7 +771,27 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 - **Dados cargados**: tiras dos veces más y te quedas la mejor. En cada partida hay un 15 % de que el beerman los vea: pierdes los dados, la apuesta y fama, multa, y ese día no juega más contigo.
 - **Esmeraldas falsas**: las aceptan las tiendas, el quiosco (lupa exclusiva), la taberna y las fincas. El gestor, el banco y el camello no pican. Entre 2 y 4 noches después lo descubren: desaparecen de la caja de la tienda, quien cobró te tiene 10 de opinión menos y quedas **en busca**, con una deuda de 5 esmeraldas más el doble de lo pagado.
 - **Borracho en la calle**: cada vecino que te ve te tiene 1 punto menos de opinión, una vez al día. En la taberna no cuenta.
-- **Pendiente de Marc**: cómo funciona el **sello falso** (a nombre de quién firmas, qué contratos y qué pasa al descubrirse). Hasta entonces el camello no lo vende. Que las visiones dejen entender al gibberish man llegará con él.
+- **Sello falso (Marc, 18 dic: "haz el sello así")**: firmas un contrato de entrega a nombre de otra tienda. Tú recibes el género y ella lo paga, hasta que a los pocos días se descubre y quedas en busca.
+  - Cómo se usa: sello en la mano y clic en un aldeano que produzca algo. Sale una lista: cuánto al día, de qué y qué tienda lo paga. El sello se gasta al firmar.
+  - El género va solo a tu almacén si tienes tienda en esa aldea; si no, se recoge hablando con el productor.
+  - *Cifras propuestas por Claude*: cuesta 20 esmeraldas al camello, hasta 8 unidades al día, se descubre entre 4 y 6 noches después. Multa como las esmeraldas falsas: 5 más el doble de lo que pagó la otra tienda. Su tendero te tiene 10 de opinión menos.
+
+**Los personajes raros, hechos así el 18 dic** (funciones decididas por Marc el 17 dic; todas las cifras y las misiones concretas son *propuestas de Claude*):
+- **Vagabundo**: un tendero que quiebra (la mitad de las veces, en vez de marcharse) o alguien que pasa 5 noches sin cama (10 % cada noche). Uno por aldea, dos en un pueblo, tres en una ciudad. Duerme en una cama de paja en un rincón. Si le das de comer 3 días y hay una cama libre, se lo ofreces en el chat y vuelve a ser vecino (+25 de opinión). La mitad de las veces que come te da algo que ha encontrado. Uno de cada cuatro es **agresivo**: no acepta nada y algunas noches roba comida. La lupa exclusiva lo echa si ha robado.
+  - *Diferencia con lo hablado*: de momento solo vive en aldeas, no en bosques.
+- **Nómada**: uno en todo el mundo, siempre el mismo. Acampa lejos de las aldeas con su petate y una hoguera, 4 días. Una charla y una comida al día cuentan; a los 3 puntos es tu amigo y te ofrece llevarte a una aldea de oídas, a una finca o a algo antiguo (templo, mansión, iglú, cabaña de bruja, puesto de saqueadores). Va andando, te espera si te quedas atrás y de noche acampa. La primera vez que llegáis te regala un **petate**.
+  - El petate y la cama de paja sirven para dormir, pero no cambian dónde reapareces.
+  - *Sin hacer*: la mochila como objeto. Lleva el hatillo en la mano.
+- **El de los disparates** (gibberish man): un día de cada tres anda por la aldea. Una de cada cuatro charlas es verdad, en acertijo: un cofre enterrado (existe) o las iniciales de un ladrón. Con las **visiones** del humo de hierbas habla claro. Al despertar, una de cada cuatro mañanas murmura en tu puerta y te da una misión:
+  1. Tocar 3 veces la campana de noche: nadie roba en 3 noches y, si hay un ladrón sin descubrir, lo pillan.
+  2. Llevar una flor a un vecino: era su cumpleaños. +15 de opinión y te dice dónde está el cofre.
+  3. Cavar donde dice.
+- **El vecino de la ventana** (creepy man): en pueblos y ciudades, después de la taberna. Casa de madera reforzada, cerrada siempre, y él mirando por la ventana. Trampilla bajo la alfombra y sótano con uno de los 4 secretos, al azar. De día, si te ve dentro, es delito; de noche duerme. Romper la casa siempre se oye.
+  1. **Archivo**: un barril con carpetas de vecinos, los ladrones primero. Con la carpeta en la mano, clic en su dueño: denunciar, o cobrar por callar (hasta 10 esmeraldas y 20 de opinión menos).
+  2. **El que dieron por muerto**: solo si la crónica ha dado a alguien por muerto o ido. Si le hablas, vuelve a casa y toda la aldea te aprecia más (+10).
+  3. **Falsificador**: 2 sellos falsos, un salvoconducto y 16 esmeraldas falsas. Se repone cada semana si está vacío.
+  4. **Jardín**: un allay enjaulado que roba cosas de las tiendas. Si lo sueltas, todo vuelve a su dueño.
+  - Con el 2 y el 4, el de la ventana desaparece y la casa se queda abierta.
 
 **Efectos nuevos: propuestas de Claude** (las que entran están arriba):
 1. **Borracho**: la cámara se balancea y de vez en cuando das un paso de lado. Los vecinos te tienen un poco menos de respeto si te ven así.

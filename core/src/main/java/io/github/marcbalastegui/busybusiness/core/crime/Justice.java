@@ -63,6 +63,18 @@ public final class Justice {
      */
     public record Fakes(int due, UUID player, UUID keeper, UUID shop, int units) {}
 
+    /**
+     * A delivery signed with a fake seal in the name of somebody's store (DESIGN.md 6, paso 8; Marc, 18 Dec): the
+     * producer hands the goods to the player and the store pays, until it is found out.
+     *
+     * @param due     the night it is found out
+     * @param daily   units a day
+     * @param paid    what the store has paid so far, in cents
+     * @param waiting units the producer keeps for the player
+     */
+    public record Forged(int due, UUID player, UUID keeper, UUID store, UUID producer, String good, int daily, long paid,
+                         int waiting) {}
+
     /** Days a theft dealt with is remembered (for the shop's books), and an unsolved one whose thief is gone. */
     private static final int KEEP_CAUGHT = 28, KEEP_UNSOLVED = 112;
 
@@ -86,6 +98,12 @@ public final class Justice {
     private final List<Fakes> fakes = new ArrayList<>();
     /** Those found out since the layer last asked (not saved: what is owed is). */
     private final List<Fakes> found = new ArrayList<>();
+    private final List<Forged> forged = new ArrayList<>();
+    private final List<Forged> foundForged = new ArrayList<>();
+    /** No villager steals up to this night (they were woken by the bell). */
+    private int quietUntil = -1;
+    /** The name of somebody who steals here and is no neighbour (a vagrant), for the chronicle. */
+    private Function<UUID, String> strangers = id -> "";
 
     public Justice(CrimeTuning tuning, Village village, Catalog catalog, Standing standing, Chronicle chronicle,
                    Supplier<Map<UUID, Person>> people, Function<UUID, Optional<UUID>> ownStore,
@@ -190,7 +208,80 @@ public final class Justice {
         return out;
     }
 
+    /** The player signs with a fake seal: {@code daily} units every night from now, found out in {@code days}. */
+    public void forge(int day, UUID player, UUID keeper, UUID store, UUID producer, String good, int daily, int days) {
+        if (daily > 0) forged.add(new Forged(day + Math.max(1, days), player, keeper, store, producer, good, daily, 0, 0));
+    }
+
+    /** The orders signed with a fake seal that nobody has found out yet. */
+    public List<Forged> forged() { return List.copyOf(forged); }
+
+    /** Units a day this producer gives away under a fake seal: it cannot promise them to anybody else. */
+    public double pledged(UUID producer, String good) {
+        return forged.stream().filter(f -> f.producer().equals(producer) && f.good().equals(good)).mapToInt(Forged::daily).sum();
+    }
+
+    /** The player takes up to {@code units} of what waits for them in this order. Returns what they took. */
+    public int takeForged(Forged order, int units) {
+        int i = forged.indexOf(order);
+        if (i < 0) return 0;
+        int n = Math.max(0, Math.min(units, order.waiting()));
+        forged.set(i, new Forged(order.due(), order.player(), order.keeper(), order.store(), order.producer(), order.good(),
+                order.daily(), order.paid(), order.waiting() - n));
+        return n;
+    }
+
+    /** Each night: what the store can pay is delivered, or the fraud comes to light. */
+    private void forgedNight(int day) {
+        for (Forged f : List.copyOf(forged)) {
+            Optional<Shop> store = village.shops().stream().filter(s -> s.id().equals(f.store())).findFirst();
+            if (f.due() <= day || store.isEmpty() || village.villager(f.producer()).isEmpty()) {
+                forged.remove(f);
+                if (f.paid() > 0) {
+                    if (f.keeper() != null) standing.deed(day, f.player(), List.of(f.keeper()), tuning.witnessOpinion());
+                    caught.accept(day, f.player());
+                    offences.merge(f.player(), 1, Integer::sum);
+                    wanted.merge(f.player(), tuning.fine(f.paid()), Long::sum);
+                }
+                foundForged.add(f);
+                continue;
+            }
+            long each = Math.max(1, village.fairPrice(f.good()));
+            int units = (int) Math.min(f.daily(), store.get().till() / each);
+            if (units <= 0 || !store.get().takeFromTill(units * each)) continue;
+            village.pocket(f.producer(), units * each);
+            forged.set(forged.indexOf(f), new Forged(f.due(), f.player(), f.keeper(), f.store(), f.producer(), f.good(),
+                    f.daily(), f.paid() + units * each, f.waiting() + units));
+        }
+    }
+
+    /** The false orders that ended since last asked: {@code paid} 0 if the store never paid (nobody found out). */
+    public List<Forged> takeFoundForged() {
+        List<Forged> out = List.copyOf(foundForged);
+        foundForged.clear();
+        return out;
+    }
+
     // ---------------------------------------------------------------- villager thieves
+
+    /** Nobody here steals up to this night. */
+    public void quiet(int untilDay) { quietUntil = Math.max(quietUntil, untilDay); }
+
+    public void setStrangers(Function<UUID, String> strangers) { this.strangers = strangers; }
+
+    /** Somebody who is no neighbour takes food from a store in the night. */
+    public Optional<Theft> takeFood(int day, UUID who, RandomGenerator random) {
+        if (day <= quietUntil) return Optional.empty();
+        List<Shop> shops = village.shops().stream()
+                .filter(s -> catalog.foods().stream().anyMatch(f -> s.stockOf(f.id()) > 0)).toList();
+        if (shops.isEmpty()) return Optional.empty();
+        Shop shop = shops.get(random.nextInt(shops.size()));
+        String good = catalog.foods().stream().map(f -> f.id()).filter(g -> shop.stockOf(g) > 0).findFirst().orElseThrow();
+        int units = shop.remove(good, Math.min(3, shop.stockOf(good)));
+        Theft t = new Theft(day, who, shop.id(), good, units, units * village.fairPrice(good), false);
+        thefts.add(t);
+        return Optional.of(t);
+    }
 
     /** Whether this villager steals by character, not only from hunger (fixed for each one). */
     public boolean thiefByCharacter(UUID villager) {
@@ -216,6 +307,8 @@ public final class Justice {
     public void night(int day, RandomGenerator random) {
         jailed.values().removeIf(until -> until < day);
         findFakes(day);
+        forgedNight(day);
+        if (day <= quietUntil) return;
         for (Person p : List.copyOf(people.get().values())) {
             if (p.isChild() || isJailed(p.id(), day) || village.villager(p.id()).isEmpty()) continue;
             boolean hungry = p.hunger() >= tuning.hungerToSteal();
@@ -287,7 +380,7 @@ public final class Justice {
     private void mark(Theft t, int day) {
         thefts.replaceAll(x -> x == t ? t.solved() : x);
         Person thief = people.get().get(t.thief());
-        chronicle.write(date.applyAsInt(day), Chronicle.Kind.THIEF_CAUGHT, t.thief(), thief == null ? "" : thief.name(),
+        chronicle.write(date.applyAsInt(day), Chronicle.Kind.THIEF_CAUGHT, t.thief(), thief == null ? strangers.apply(t.thief()) : thief.name(),
                 storeName.apply(t.shop()), "");
     }
 
@@ -328,7 +421,7 @@ public final class Justice {
         wanted.forEach((k, v) -> w.put(k.toString(), v));
         Map<String, Integer> j = new HashMap<>();
         jailed.forEach((k, v) -> j.put(k.toString(), v));
-        return new JusticeState(o, w, List.copyOf(thefts), j, List.copyOf(fakes));
+        return new JusticeState(o, w, List.copyOf(thefts), j, List.copyOf(fakes), List.copyOf(forged), quietUntil);
     }
 
     public void restore(JusticeState s) {
@@ -338,15 +431,21 @@ public final class Justice {
         jailed.clear();
         fakes.clear();
         found.clear();
+        forged.clear();
+        foundForged.clear();
+        quietUntil = -1;
         if (s == null) return;
         if (s.offences() != null) s.offences().forEach((k, v) -> offences.put(UUID.fromString(k), v));
         if (s.wanted() != null) s.wanted().forEach((k, v) -> wanted.put(UUID.fromString(k), v));
         if (s.thefts() != null) thefts.addAll(s.thefts());
         if (s.fakes() != null) fakes.addAll(s.fakes());
+        if (s.forged() != null) forged.addAll(s.forged());
+        if (s.quietUntil() != null) quietUntil = s.quietUntil();
         if (s.jailed() != null) s.jailed().forEach((k, v) -> jailed.put(UUID.fromString(k), v));
     }
 
     /** What is saved of a village's justice (a world from before has none). */
     public record JusticeState(Map<String, Integer> offences, Map<String, Long> wanted, List<Theft> thefts,
-                               Map<String, Integer> jailed, List<Fakes> fakes) {}
+                               Map<String, Integer> jailed, List<Fakes> fakes, List<Forged> forged,
+                               Integer quietUntil) {}
 }

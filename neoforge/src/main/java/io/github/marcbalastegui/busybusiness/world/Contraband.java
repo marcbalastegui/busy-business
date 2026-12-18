@@ -67,7 +67,7 @@ public final class Contraband {
         return i == ModContent.HERB_SMOKE.get() || i == ModContent.MUSHROOM_POWDER.get() || i == ModContent.BITTER_ROOT.get()
                 || i == ModContent.LOCKPICK.get() || i == ModContent.POISON.get() || i == ModContent.LOADED_DICE.get()
                 || i == ModContent.FAKE_PASS.get() || i == ModContent.SLEEPING_POWDER.get()
-                || i == ModContent.FAKE_EMERALD.get() || i == ModContent.THIEF_CLOAK.get();
+                || i == ModContent.FAKE_SEAL.get() || i == ModContent.FAKE_EMERALD.get() || i == ModContent.THIEF_CLOAK.get();
     }
 
     /** Takes away everything illegal the player carries (not what is in a lined sash). Returns whether there was any. */
