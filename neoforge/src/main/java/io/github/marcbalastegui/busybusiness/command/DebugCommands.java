@@ -111,6 +111,7 @@ public final class DebugCommands {
         io.github.marcbalastegui.busybusiness.world.Guardians.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Temple.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Tavern.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Dealer.register(dispatcher);
         dispatcher.register(Commands.literal(BusyBusiness.MOD_ID)
                 .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("simulate").executes(ctx -> simulate(ctx.getSource())))
@@ -125,6 +126,7 @@ public final class DebugCommands {
                         .then(Commands.literal("repelled").executes(ctx -> raid(ctx.getSource(), false, false)))
                         .then(Commands.literal("lost").executes(ctx -> raid(ctx.getSource(), true, false)))
                         .then(Commands.literal("big").executes(ctx -> raid(ctx.getSource(), true, true))))
+                .then(Commands.literal("dealer").executes(ctx -> dealer(ctx.getSource())))
                 .then(Commands.literal("kiosk").executes(ctx -> kiosk(ctx.getSource())))
                 .then(Commands.literal("market").executes(ctx -> market(ctx.getSource())))
                 .then(Commands.literal("region").executes(ctx -> region(ctx.getSource())))
@@ -189,6 +191,22 @@ public final class DebugCommands {
             return 0;
         }
         source.sendSuccess(() -> Component.translatable("commands.busybusiness.kiosk.yes", at.get().toShortString()), true);
+        return 1;
+    }
+
+    /** Brings the dealer to the nearest village now, whatever its size and the hour, for five minutes. */
+    private static int dealer(CommandSourceStack source) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        if (village.isEmpty() || village.get().life == null) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        var at = io.github.marcbalastegui.busybusiness.world.Dealer.bring(source.getLevel(), village.get());
+        if (at.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.dealer.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.dealer.yes", at.get().toShortString()), true);
         return 1;
     }
 

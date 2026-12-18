@@ -80,6 +80,11 @@ public final class Tavern {
     }
 
     private static final Map<UUID, Contest> CONTESTS = new HashMap<>();
+    /** Chance that he notices the loaded dice, each throw (proposal of Claude); then no more dice that day. */
+    private static final double CHEAT_CAUGHT = 0.15;
+    private static final Map<UUID, Long> CHEATS = new HashMap<>();
+
+    private static int roll(Random random) { return 2 + random.nextInt(6) + random.nextInt(6); }
 
     static void tick(ServerLevel level, ShopWorld world) {
         arms(level);
@@ -171,12 +176,12 @@ public final class Tavern {
             case "wine", "beer", "cider" -> {
                 int price = what.equals("wine") ? WINE : what.equals("beer") ? BEER : CIDER;
                 Item drink = what.equals("wine") ? ModContent.WINE.get() : what.equals("beer") ? ModContent.BEER.get() : ModContent.CIDER.get();
-                if (!charge(player, price)) return 0;
+                if (!charge(v, player, price)) return 0;
                 give(player, new ItemStack(drink));
                 v.village.addToTreasury(io.github.marcbalastegui.busybusiness.core.econ.Money.emeralds(price) / 10);
             }
             case "arm" -> {
-                if (c != null || !charge(player, ARM_BET)) return 0;
+                if (c != null || !charge(v, player, ARM_BET)) return 0;
                 Contest arm = new Contest("arm", bell, ARM_BET, 16 + random.nextInt(14));
                 arm.ends = level.getGameTime() + ARM_TICKS;
                 arm.crouched = player.isShiftKeyDown();
@@ -185,7 +190,7 @@ public final class Tavern {
                 level.playSound(null, him.get().blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1f, 0.7f);
             }
             case "drink" -> {
-                if (c != null || !charge(player, DRINK_BET)) return 0;
+                if (c != null || !charge(v, player, DRINK_BET)) return 0;
                 Contest drink = new Contest("drink", bell, DRINK_BET, 3 + random.nextInt(5));
                 CONTESTS.put(player.getUUID(), drink);
                 say(player, Component.translatable("busybusiness.beerman.drink_go"));
@@ -215,8 +220,23 @@ public final class Tavern {
                 say(player, Component.translatable("busybusiness.beerman.drink_lost"));
             }
             case "dice" -> {
-                if (c != null || !charge(player, DICE_BET)) return 0;
-                int mine = 2 + random.nextInt(6) + random.nextInt(6), his = 2 + random.nextInt(6) + random.nextInt(6);
+                if (Long.valueOf(level.getDayTime() / 24000L).equals(CHEATS.get(player.getUUID()))) {
+                    say(player, Component.translatable("busybusiness.beerman.dice_no"));
+                    return 0;
+                }
+                if (c != null || !charge(v, player, DICE_BET)) return 0;
+                int mine = roll(random), his = roll(random);
+                if (player.getInventory().countItem(ModContent.LOADED_DICE.get()) > 0) {
+                    if (random.nextDouble() < CHEAT_CAUGHT) {
+                        CHEATS.put(player.getUUID(), level.getDayTime() / 24000L);
+                        say(player, Component.translatable("busybusiness.beerman.dice_cheat"));
+                        v.life.standing().hearFromAfar(player.getUUID(), -3, false);
+                        if (Crimes.counts(player)) Crimes.caught(level, player, v, io.github.marcbalastegui.busybusiness.core.crime.Crime.CONTRABAND);
+                        else Contraband.seize(player);
+                        return 1;
+                    }
+                    mine = Math.max(mine, Math.max(roll(random), roll(random)));
+                }
                 level.playSound(null, him.get().blockPosition(), SoundEvents.BONE_BLOCK_HIT, SoundSource.NEUTRAL, 1f, 1.6f);
                 if (mine > his) win(level, v, player, DICE_BET, Component.translatable("busybusiness.beerman.dice_won", mine, his));
                 else if (mine == his) {
@@ -230,7 +250,7 @@ public final class Tavern {
                     say(player, Component.translatable("busybusiness.beerman.no_contact"));
                     return 0;
                 }
-                if (!charge(player, ROUND)) return 0;
+                if (!charge(v, player, ROUND)) return 0;
                 Estate x = estate.get().estate;
                 x.introduce(player.getUUID());
                 world.setDirty();
@@ -294,21 +314,9 @@ public final class Tavern {
                 .min(Comparator.comparingDouble(e -> Math.hypot(e.estate.x() - v.bell.getX(), e.estate.z() - v.bell.getZ())));
     }
 
-    private static boolean charge(ServerPlayer player, int emeralds) {
-        if (player.getAbilities().instabuild) return true;
-        if (player.getInventory().countItem(Items.EMERALD) < emeralds) {
-            player.displayClientMessage(Component.translatable("busybusiness.estate.no_money", emeralds), true);
-            return false;
-        }
-        int left = emeralds;
-        for (ItemStack s : player.getInventory().items) {
-            if (left <= 0) break;
-            if (!s.is(Items.EMERALD)) continue;
-            int n = Math.min(left, s.getCount());
-            s.shrink(n);
-            left -= n;
-        }
-        return true;
+    /** Pays him: with fake emeralds in hand, with those first (world/Contraband). */
+    private static boolean charge(ShopWorld.VillageEntry v, ServerPlayer player, int emeralds) {
+        return player.getAbilities().instabuild || Contraband.pay(player, emeralds, v);
     }
 
     private static void give(ServerPlayer player, ItemStack stack) {

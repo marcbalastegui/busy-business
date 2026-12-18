@@ -65,8 +65,10 @@ public final class StoreTrade implements Merchant {
         this.day = ShopService.today(village);
         this.lots = lots(shop);
         for (Lot l : lots) {
-            offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, l.emeralds()),
-                    new ItemStack(ShopService.item(l.good()), l.units()), shop.stockOf(l.good()) / l.units(), 0, 0));
+            offers.add(new EmeraldOffer(new ItemCost(Items.EMERALD, l.emeralds()), java.util.Optional.empty(),
+                    new ItemStack(ShopService.item(l.good()), l.units()), shop.stockOf(l.good()) / l.units(), fakes -> {
+                        if (buyer != null) Contraband.paidWithFakes(level, village, buyer.getUUID(), keeperPerson, shop.id(), fakes);
+                    }));
         }
     }
 

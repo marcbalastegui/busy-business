@@ -21,6 +21,8 @@ public final class ClientSetup {
         // Under everything else on the screen: the cards are part of the world.
         event.registerBelowAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "magnifier"),
                 MagnifierView::render);
+        // What visions and euphoria do to the eyes (DESIGN.md 6, paso 8).
+        event.registerBelowAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "trip"), Trip::render);
         // The mark of having been seen, in the cells or wanted (DESIGN.md 6, "Delitos").
         event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "crime"), CrimeMark::render);
     }

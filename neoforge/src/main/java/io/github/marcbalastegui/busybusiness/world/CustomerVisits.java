@@ -333,7 +333,7 @@ public final class CustomerVisits {
         villager.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(to, 0.5f, closeEnough));
     }
 
-    private static void look(Villager villager, BlockPos at) {
+    static void look(Villager villager, BlockPos at) {
         villager.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new BlockPosTracker(at));
     }
 

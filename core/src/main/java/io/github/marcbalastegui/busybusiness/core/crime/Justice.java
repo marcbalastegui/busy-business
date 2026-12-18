@@ -54,6 +54,15 @@ public final class Justice {
         Theft solved() { return new Theft(day, thief, shop, good, units, cents, true); }
     }
 
+    /**
+     * Fake emeralds somebody was paid with, until they look at them closely.
+     *
+     * @param due    the night they are found out
+     * @param keeper who was paid (null if it was nobody of the village)
+     * @param shop   the till they are in (null if none)
+     */
+    public record Fakes(int due, UUID player, UUID keeper, UUID shop, int units) {}
+
     /** Days a theft dealt with is remembered (for the shop's books), and an unsolved one whose thief is gone. */
     private static final int KEEP_CAUGHT = 28, KEEP_UNSOLVED = 112;
 
@@ -74,6 +83,9 @@ public final class Justice {
     private final List<Theft> thefts = new ArrayList<>();
     /** Villagers in the cells, and the last day they spend there. */
     private final Map<UUID, Integer> jailed = new HashMap<>();
+    private final List<Fakes> fakes = new ArrayList<>();
+    /** Those found out since the layer last asked (not saved: what is owed is). */
+    private final List<Fakes> found = new ArrayList<>();
 
     public Justice(CrimeTuning tuning, Village village, Catalog catalog, Standing standing, Chronicle chronicle,
                    Supplier<Map<UUID, Person>> people, Function<UUID, Optional<UUID>> ownStore,
@@ -147,6 +159,37 @@ public final class Justice {
         if (owed != null) village.addToTreasury(owed);
     }
 
+    /** The player paid with fake emeralds; in some days they are found out (DESIGN.md 6, paso 8). */
+    public void passFakes(int day, UUID player, UUID keeper, UUID shop, int units, int days) {
+        if (units > 0) fakes.add(new Fakes(day + Math.max(1, days), player, keeper, shop, units));
+    }
+
+    /**
+     * The fakes found out tonight: they are worth nothing, so they leave the till; who was paid thinks worse of the
+     * player (and tells it), and the player owes the fine for that theft until they pay it.
+     */
+    private void findFakes(int day) {
+        for (Fakes f : List.copyOf(fakes)) {
+            if (f.due() > day) continue;
+            fakes.remove(f);
+            long worth = f.units() * io.github.marcbalastegui.busybusiness.core.econ.Money.SCALE;
+            if (f.shop() != null) village.shops().stream().filter(s -> s.id().equals(f.shop())).findFirst()
+                    .ifPresent(s -> s.takeFromTill(Math.min(worth, s.till())));
+            if (f.keeper() != null) standing.deed(day, f.player(), List.of(f.keeper()), tuning.witnessOpinion());
+            caught.accept(day, f.player());
+            offences.merge(f.player(), 1, Integer::sum);
+            wanted.merge(f.player(), tuning.fine(worth), Long::sum);
+            found.add(f);
+        }
+    }
+
+    /** The fakes found out since last asked, to tell who paid with them. */
+    public List<Fakes> takeFound() {
+        List<Fakes> out = List.copyOf(found);
+        found.clear();
+        return out;
+    }
+
     // ---------------------------------------------------------------- villager thieves
 
     /** Whether this villager steals by character, not only from hunger (fixed for each one). */
@@ -172,6 +215,7 @@ public final class Justice {
     /** At night: who steals, from where, and whether somebody saw it. */
     public void night(int day, RandomGenerator random) {
         jailed.values().removeIf(until -> until < day);
+        findFakes(day);
         for (Person p : List.copyOf(people.get().values())) {
             if (p.isChild() || isJailed(p.id(), day) || village.villager(p.id()).isEmpty()) continue;
             boolean hungry = p.hunger() >= tuning.hungerToSteal();
@@ -284,7 +328,7 @@ public final class Justice {
         wanted.forEach((k, v) -> w.put(k.toString(), v));
         Map<String, Integer> j = new HashMap<>();
         jailed.forEach((k, v) -> j.put(k.toString(), v));
-        return new JusticeState(o, w, List.copyOf(thefts), j);
+        return new JusticeState(o, w, List.copyOf(thefts), j, List.copyOf(fakes));
     }
 
     public void restore(JusticeState s) {
@@ -292,14 +336,17 @@ public final class Justice {
         wanted.clear();
         thefts.clear();
         jailed.clear();
+        fakes.clear();
+        found.clear();
         if (s == null) return;
         if (s.offences() != null) s.offences().forEach((k, v) -> offences.put(UUID.fromString(k), v));
         if (s.wanted() != null) s.wanted().forEach((k, v) -> wanted.put(UUID.fromString(k), v));
         if (s.thefts() != null) thefts.addAll(s.thefts());
+        if (s.fakes() != null) fakes.addAll(s.fakes());
         if (s.jailed() != null) s.jailed().forEach((k, v) -> jailed.put(UUID.fromString(k), v));
     }
 
     /** What is saved of a village's justice (a world from before has none). */
     public record JusticeState(Map<String, Integer> offences, Map<String, Long> wanted, List<Theft> thefts,
-                               Map<String, Integer> jailed) {}
+                               Map<String, Integer> jailed, List<Fakes> fakes) {}
 }

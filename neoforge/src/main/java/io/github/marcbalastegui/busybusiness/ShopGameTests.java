@@ -1464,6 +1464,16 @@ public final class ShopGameTests {
             var home = theMayor.getBrain().getMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.HOME);
             helper.assertTrue(home.isPresent() && home.get().pos().equals(bed), "the mayor sleeps in the town hall");
             helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.benchLogs(level, v) >= 3, "benches by the fire");
+            // A neighbour sits on a bench, and getting up leaves no seat behind (nor hangs the game).
+            if (step.n == 1) {
+                Villager sitter = level.getEntitiesOfClass(Villager.class, around(bell), x -> x != theMayor).get(0);
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.trySit(level, v, sitter)
+                        && sitter.isPassenger() && io.github.marcbalastegui.busybusiness.world.Town.seatsIn(level) == 1, "seated by the fire");
+                sitter.stopRiding();
+                helper.assertTrue(!sitter.isPassenger(), "up again");
+                step.n = 2;
+            }
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.seatsIn(level) == 0, "the seat is gone");
             helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.giveChronicle(level, player, v), "the chronicle");
             helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Town.giveChronicle(level, player, v), "only once");
             var book = player.getInventory().items.stream()
@@ -1556,6 +1566,9 @@ public final class ShopGameTests {
             player.teleportTo(out.getX() + 0.5, out.getY(), out.getZ() - 3.5);
             io.github.marcbalastegui.busybusiness.world.Crimes.checkPrisoner(level, player);
             helper.assertTrue(v.life.justice().isWanted(player.getUUID()), "escaped and wanted");
+            ItemStack pass = new ItemStack(ModContent.FAKE_PASS.get());
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Contraband.usePass(player, pass)
+                    && pass.isEmpty() && io.github.marcbalastegui.busybusiness.world.Contraband.hasPass(player), "a fake pass");
             long owed = v.life.justice().owed(player.getUUID()).orElseThrow();
             player.getInventory().add(new ItemStack(Items.EMERALD,
                     (int) (owed / io.github.marcbalastegui.busybusiness.core.econ.Money.SCALE)));
@@ -1737,6 +1750,109 @@ public final class ShopGameTests {
             world.estates.remove("test-exclusive");
             people.forEach(net.minecraft.world.entity.Entity::discard);
             io.github.marcbalastegui.busybusiness.world.Tavern.beermanOf(level, v).ifPresent(net.minecraft.world.entity.Entity::discard);
+        });
+    }
+
+    /**
+     * The dealer (DESIGN.md 6, paso 8): he is no neighbour, sells for good emeralds only, and runs from a golem. What
+     * he sells is taken from whoever is seen with it; a lockpick opens a door; who is put to sleep sees nothing.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_dealer", timeoutTicks = 600)
+    public static void theDealerSellsAtNightAndRunsFromTheGolems(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(18000);
+        BlockPos bell = meadow(level, 27600, 12600);
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 4; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
+        List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get() : VillagerProfession.NITWIT));
+            x.moveTo(bell.getX() - 2 + i, bell.getY(), bell.getZ() - 1);
+            x.setNoAi(true);
+            level.addFreshEntity(x);
+            people.add(x);
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n; String why; };
+        helper.succeedWhen(() -> {
+            if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            var v = world.villages().get(bell);
+            helper.assertTrue(v != null, "the village is known");
+            long b = bell.asLong();
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
+                step.n = 2; // what follows is tried once: a failure is not to be hidden by the next try
+                try {
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Dealer.bring(level, v).isPresent(), "he finds a corner");
+                var him = io.github.marcbalastegui.busybusiness.world.Dealer.dealerOf(level, v).orElseThrow();
+                helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.ShopService.villagersInView(level, bell).containsKey(him.getUUID()),
+                        "he is not one of the village");
+                player.teleportTo(him.getX() + 1, him.getY(), him.getZ());
+                var good = io.github.marcbalastegui.busybusiness.world.Dealer.stock(b, level.getDayTime() / 24000L).get(0);
+                player.getInventory().clearContent();
+                player.getInventory().add(new ItemStack(ModContent.FAKE_EMERALD.get(), 64));
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Dealer.buy(player, b, good) == 0, "he knows his fakes");
+                player.getInventory().clearContent();
+                player.getInventory().add(new ItemStack(Items.EMERALD, good.price));
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Dealer.buy(player, b, good) == 1
+                        && player.getInventory().countItem(Items.EMERALD) == 0, "sold");
+                helper.assertTrue(player.getInventory().items.stream()
+                        .anyMatch(io.github.marcbalastegui.busybusiness.world.Contraband::isIllegal), "and in the pocket");
+
+                // A locked door of the town hall.
+                BlockPos desk = io.github.marcbalastegui.busybusiness.world.Town.desk(v).orElseThrow();
+                BlockPos door = BlockPos.betweenClosedStream(desk.offset(-12, -1, -12), desk.offset(12, 2, 12))
+                        .filter(p -> level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.DoorBlock)
+                        .map(BlockPos::immutable).findFirst().orElseThrow();
+                ItemStack picks = new ItemStack(ModContent.LOCKPICK.get(), 2);
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Contraband.pick(level, player, picks, door, 0.99, 0)
+                        && picks.getCount() == 1
+                        && !level.getBlockState(door).getValue(net.minecraft.world.level.block.DoorBlock.OPEN), "failed and broke: " + picks);
+                player.addEffect(new net.minecraft.world.effect.MobEffectInstance(ModContent.STEADY_HAND, 200));
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Contraband.pick(level, player, picks, door, 0, 0)
+                        && picks.getCount() == 1
+                        && level.getBlockState(door).getValue(net.minecraft.world.level.block.DoorBlock.OPEN), "open, with a steady hand");
+
+                // A witness asleep sees nothing; awake, everything illegal is taken away.
+                Villager witness = people.get(1);
+                witness.teleportTo(player.getX(), player.getY(), player.getZ());
+                io.github.marcbalastegui.busybusiness.world.Contraband.sleep(level, witness);
+                io.github.marcbalastegui.busybusiness.world.Crimes.report(level, player, v,
+                        io.github.marcbalastegui.busybusiness.core.crime.Crime.CONTRABAND, 0);
+                helper.assertTrue(v.life.justice().offences(player.getUUID()) == 0, "asleep, nobody saw it");
+                people.get(2).teleportTo(player.getX(), player.getY(), player.getZ());
+                io.github.marcbalastegui.busybusiness.world.Crimes.report(level, player, v,
+                        io.github.marcbalastegui.busybusiness.core.crime.Crime.CONTRABAND, 0);
+                helper.assertTrue(v.life.justice().offences(player.getUUID()) == 1, "seen");
+                helper.assertTrue(player.getInventory().items.stream()
+                        .noneMatch(io.github.marcbalastegui.busybusiness.world.Contraband::isIllegal), "taken away");
+
+                var golem = EntityType.IRON_GOLEM.create(level);
+                golem.moveTo(him.getX() + 3, him.getY(), him.getZ());
+                level.addFreshEntity(golem);
+                step.n = 1;
+                } catch (net.minecraft.gametest.framework.GameTestAssertException e) {
+                    step.why = e.getMessage();
+                }
+            }
+            helper.assertTrue(step.n == 1, "before: " + step.why);
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Dealer.dealerOf(level, v).isEmpty(), "he ran, and is gone");
+            level.getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, around(bell)).forEach(x -> x.discard());
+            people.forEach(net.minecraft.world.entity.Entity::discard);
+            world.crimes.remove(player.getUUID());
+            world.forgetVillage(bell);
+            for (int x = -4; x <= 4; x++) {
+                for (int z = -4; z <= 4; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);
+            }
         });
     }
 
@@ -2371,6 +2487,13 @@ public final class ShopGameTests {
         io.github.marcbalastegui.busybusiness.world.Vendors.sellsExclusive(old, true);
         helper.assertTrue(offers.size() == 2 && offers.get(1).getResult().is(ModContent.EXCLUSIVE_MAGNIFIER.get())
                 && offers.get(1).getCostB().is(ModContent.MAGNIFIER.get()), "the exclusive one on market day, once");
+        // Fake emeralds pass, if there are enough.
+        var exclusive = offers.get(1);
+        ItemStack normal = new ItemStack(ModContent.MAGNIFIER.get());
+        int cost = exclusive.getCostA().getCount();
+        helper.assertTrue(!exclusive.satisfiedBy(new ItemStack(ModContent.FAKE_EMERALD.get(), cost - 1), normal), "too few");
+        ItemStack fakes = new ItemStack(ModContent.FAKE_EMERALD.get(), cost + 1);
+        helper.assertTrue(exclusive.take(fakes, normal) && fakes.getCount() == 1 && normal.isEmpty(), "paid with fakes");
         io.github.marcbalastegui.busybusiness.world.Vendors.sellsExclusive(old, false);
         helper.assertTrue(offers.size() == 1, "and not the day after");
 

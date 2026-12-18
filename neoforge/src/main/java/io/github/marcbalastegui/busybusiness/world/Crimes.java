@@ -224,6 +224,16 @@ public final class Crimes {
         if (unaware != null) witnesses.remove(unaware);
         List<IronGolem> golems = golemsThatSaw(level, player);
         boolean golem = !golems.isEmpty();
+        return follow(level, player, v, crime, stolen, witnesses, golems, golem);
+    }
+
+    /** Somebody caught the player at it, whoever else saw it (the beerman and his dice). */
+    static Justice.Verdict caught(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, Crime crime) {
+        return follow(level, player, v, crime, 0, witnesses(level, player, v), golemsThatSaw(level, player), true);
+    }
+
+    private static Justice.Verdict follow(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, Crime crime,
+                                          long stolen, List<UUID> witnesses, List<IronGolem> golems, boolean golem) {
         Justice justice = v.life.justice();
         Justice.Verdict verdict = justice.report(ShopService.today(v), player.getUUID(), crime, stolen, witnesses, golem);
         if (verdict.outcome() == Justice.Outcome.UNSEEN) return verdict;
@@ -231,6 +241,7 @@ public final class Crimes {
         seen(level, player, witnesses, golems);
         player.sendSystemMessage(Component.translatable("busybusiness.crime.seen",
                 Component.translatable("busybusiness.crime.kind." + crime.name().toLowerCase(java.util.Locale.ROOT))));
+        if (crime == Crime.CONTRABAND) Contraband.seize(player);
         if (verdict.outcome() == Justice.Outcome.FINE && pay(level, player, v, verdict.fine(), "crime.entry.fine")) {
             justice.finePaid(verdict.fine());
             player.sendSystemMessage(Component.translatable("busybusiness.crime.fined", Money.format(verdict.fine())));
@@ -250,7 +261,7 @@ public final class Crimes {
         double sight = sight(level, player);
         List<UUID> out = new ArrayList<>();
         for (Villager mc : level.getEntitiesOfClass(Villager.class, player.getBoundingBox().inflate(sight))) {
-            if (mc.isBaby() || mc.isSleeping() || mc.distanceTo(player) > sight || !mc.hasLineOfSight(player)) continue;
+            if (mc.isBaby() || mc.isSleeping() || Contraband.isAsleep(mc) || mc.distanceTo(player) > sight || !mc.hasLineOfSight(player)) continue;
             if (v.life.person(mc.getUUID()).isPresent()) out.add(mc.getUUID());
         }
         return out;
@@ -259,7 +270,7 @@ public final class Crimes {
     private static List<IronGolem> golemsThatSaw(ServerLevel level, ServerPlayer player) {
         double sight = sight(level, player);
         return level.getEntitiesOfClass(IronGolem.class, player.getBoundingBox().inflate(sight)).stream()
-                .filter(g -> g.distanceTo(player) <= sight && g.hasLineOfSight(player)).toList();
+                .filter(g -> !Contraband.isAsleep(g) && g.distanceTo(player) <= sight && g.hasLineOfSight(player)).toList();
     }
 
     /** Chance that a villager who saw it whistles (proposal of Claude). */
@@ -294,7 +305,8 @@ public final class Crimes {
 
     private static double sight(ServerLevel level, ServerPlayer player) {
         var t = BusyBusiness.CRIME;
-        return level.getMaxLocalRawBrightness(player.blockPosition()) < 8 ? t.sightDark() : t.sightDay();
+        double sight = level.getMaxLocalRawBrightness(player.blockPosition()) < 8 ? t.sightDark() : t.sightDay();
+        return Keys.isNight(level) && Contraband.wearsCloak(player) ? sight / 2 : sight;
     }
 
     /** Pays from the emeralds carried, then from the company's account in this village. */
@@ -337,6 +349,7 @@ public final class Crimes {
         Record r = world.crimes.computeIfAbsent(player.getUUID(), k -> new Record());
         r.bell = v.bell;
         r.fine = fine;
+        Contraband.seize(player); // they are searched, and nothing illegal is given back
         if (confiscate) {
             var inv = player.getInventory();
             boolean spared = false;
@@ -377,7 +390,7 @@ public final class Crimes {
      * the village that wants them, not killed. Without cells there, the blow lands as usual.
      */
     static boolean arrest(ServerLevel level, ServerPlayer player) {
-        if (player.isCreative() || player.isSpectator() || isJailed(level, player)) return false;
+        if (player.isCreative() || player.isSpectator() || isJailed(level, player) || Contraband.hasPass(player)) return false;
         for (ShopWorld.VillageEntry v : ShopWorld.get(level).villages.values()) {
             if (v.life == null || !v.town.hasCell() || !v.life.justice().isWanted(player.getUUID())
                     || !player.blockPosition().closerThan(v.bell, ShopService.VILLAGE_RADIUS + GOLEMS_REACH)) continue;
@@ -510,7 +523,7 @@ public final class Crimes {
             }
         }
         if (player.tickCount % 20 != 0) return;
-        if (!player.isCreative() && !player.isSpectator()) {
+        if (!player.isCreative() && !player.isSpectator() && !Contraband.hasPass(player)) {
             for (ShopWorld.VillageEntry v : world.villages.values()) {
                 if (v.life == null || !v.life.justice().isWanted(player.getUUID())
                         || !player.blockPosition().closerThan(v.bell, ShopService.VILLAGE_RADIUS)) continue;
@@ -590,7 +603,7 @@ public final class Crimes {
     }
 
     /** The golems of the village stop going for this player. */
-    private static void calm(ServerLevel level, ServerPlayer player) {
+    static void calm(ServerLevel level, ServerPlayer player) {
         for (IronGolem g : level.getEntitiesOfClass(IronGolem.class, player.getBoundingBox().inflate(GOLEMS_REACH * 2))) {
             if (player.getUUID().equals(g.getPersistentAngerTarget()) || g.getTarget() == player) {
                 g.stopBeingAngry();
@@ -650,6 +663,12 @@ public final class Crimes {
         boolean night = time >= 13000 && time < 23000;
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null) continue;
+            for (Justice.Fakes f : v.life.justice().takeFound()) {
+                if (level.getServer().getPlayerList().getPlayer(f.player()) instanceof ServerPlayer p) {
+                    p.sendSystemMessage(Component.translatable("busybusiness.fakes.found", Regions.name(v), f.units(),
+                            Money.format(v.life.justice().owed(f.player()).orElse(0L))));
+                }
+            }
             List<ServerPlayer> near = level.players().stream()
                     .filter(p -> p.blockPosition().closerThan(v.bell, ShopService.VILLAGE_RADIUS + 32)).toList();
             if (near.isEmpty()) continue;

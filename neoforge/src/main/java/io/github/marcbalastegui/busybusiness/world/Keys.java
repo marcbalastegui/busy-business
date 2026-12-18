@@ -140,6 +140,14 @@ public final class Keys {
         return true;
     }
 
+    /** Whether this door is locked to the player now, for the lockpick (asking has no consequences). */
+    static boolean isLocked(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, BlockPos door) {
+        Optional<Villager> owner = ownerOf(level, door);
+        if (owner.flatMap(o -> carries(player, o.getUUID())).isPresent()) return false;
+        return isNight(level) || owner.isPresent()
+                && v.life.standing().opinion(player.getUUID(), owner.get().getUUID()) < LET_IN;
+    }
+
     /** Whether the door opens for the player; going in at night with a stolen key is reported. Public for the tests. */
     public static boolean mayOpen(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, BlockPos door) {
         Optional<Villager> owner = ownerOf(level, door);
@@ -172,7 +180,7 @@ public final class Keys {
         if (found.isEmpty() || home(mc).isEmpty() || carries(player, mc.getUUID()).isPresent()) return;
         ShopWorld.VillageEntry v = found.get();
         if (player.isShiftKeyDown() && player.getMainHandItem().isEmpty() && Crimes.counts(player)
-                && !isNight(level) && behind(player, mc) && !home(mc).get().closerThan(mc.blockPosition(), AWAY)) {
+                && !isNight(level) && (behind(player, mc) || Contraband.isAsleep(mc)) && !home(mc).get().closerThan(mc.blockPosition(), AWAY)) {
             steal(level, player, v, mc);
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
@@ -205,7 +213,7 @@ public final class Keys {
             return false;
         }
         String name = Crimes.nameOf(v, mc.getUUID());
-        if (level.getRandom().nextDouble() >= STEAL_CHANCE) {
+        if (!Contraband.isAsleep(mc) && level.getRandom().nextDouble() >= STEAL_CHANCE) {
             player.sendSystemMessage(Component.translatable("busybusiness.key.noticed", name));
             Crimes.report(level, player, v, Crime.THEFT, 0);
             return false;

@@ -136,6 +136,46 @@ public final class ModContent {
     public static final DeferredItem<Item> CIDER = ITEMS.register("cider",
             () -> new io.github.marcbalastegui.busybusiness.item.DrinkItem(new Item.Properties().stacksTo(16), true));
 
+    // ---------------------------------------------------------------- what the dealer sells (DESIGN.md 6, paso 8)
+
+    /** Visions: the screen goes purple (and the gibberish man will make sense); seen by client/Trip. */
+    public static final DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect> VISIONS =
+            MOB_EFFECTS.register("visions", () -> new net.minecraft.world.effect.MobEffect(net.minecraft.world.effect.MobEffectCategory.NEUTRAL, 0x8A4FC0) {});
+    /** Paranoia, what visions leave behind: false marks of having been seen. */
+    public static final DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect> PARANOIA =
+            MOB_EFFECTS.register("paranoia", () -> new net.minecraft.world.effect.MobEffect(net.minecraft.world.effect.MobEffectCategory.HARMFUL, 0x8C2A2A) {});
+    /** Euphoria: faster, higher, in colours, and twice as hungry. */
+    public static final DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect> EUPHORIA =
+            MOB_EFFECTS.register("euphoria", io.github.marcbalastegui.busybusiness.world.EuphoriaEffect::new);
+    /** A steady hand: the lockpick does not break. */
+    public static final DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect> STEADY_HAND =
+            MOB_EFFECTS.register("steady_hand", () -> new net.minecraft.world.effect.MobEffect(net.minecraft.world.effect.MobEffectCategory.BENEFICIAL, 0xD8B070) {});
+
+    public static final DeferredItem<Item> HERB_SMOKE = ITEMS.register("herb_smoke",
+            () -> new io.github.marcbalastegui.busybusiness.item.SubstanceItem(new Item.Properties().stacksTo(16), VISIONS,
+                    20 * 120, net.minecraft.world.item.UseAnim.TOOT_HORN));
+    public static final DeferredItem<Item> MUSHROOM_POWDER = ITEMS.register("mushroom_powder",
+            () -> new io.github.marcbalastegui.busybusiness.item.SubstanceItem(new Item.Properties().stacksTo(16), EUPHORIA,
+                    20 * 90, net.minecraft.world.item.UseAnim.EAT));
+    public static final DeferredItem<Item> BITTER_ROOT = ITEMS.register("bitter_root",
+            () -> new io.github.marcbalastegui.busybusiness.item.SubstanceItem(new Item.Properties().stacksTo(16), STEADY_HAND,
+                    20 * 120, net.minecraft.world.item.UseAnim.EAT));
+    public static final DeferredItem<Item> LOCKPICK =
+            ITEMS.registerSimpleItem("lockpick", new Item.Properties().stacksTo(16));
+    public static final DeferredItem<Item> POISON =
+            ITEMS.registerSimpleItem("poison", new Item.Properties().stacksTo(16));
+    public static final DeferredItem<Item> LOADED_DICE =
+            ITEMS.registerSimpleItem("loaded_dice", new Item.Properties().stacksTo(1));
+    public static final DeferredItem<Item> FAKE_PASS =
+            ITEMS.registerSimpleItem("fake_pass", new Item.Properties().stacksTo(1));
+    public static final DeferredItem<Item> SLEEPING_POWDER =
+            ITEMS.registerSimpleItem("sleeping_powder", new Item.Properties().stacksTo(16));
+    public static final DeferredItem<Item> FAKE_EMERALD =
+            ITEMS.registerSimpleItem("fake_emerald", new Item.Properties().stacksTo(64));
+    /** Worn on the chest: at night they see you at half the distance. */
+    public static final DeferredItem<Item> THIEF_CLOAK = ITEMS.register("thief_cloak",
+            () -> new io.github.marcbalastegui.busybusiness.item.ThiefCloakItem(new Item.Properties().stacksTo(1)));
+
     public static final DeferredItem<Item> TRAVEL_BUNDLE =
             ITEMS.registerSimpleItem("travel_bundle", new Item.Properties().stacksTo(1));
     /** The analyst's magnifier (DESIGN.md 5), from the kiosk. */
@@ -314,6 +354,8 @@ public final class ModContent {
             event.accept(MAGNIFIER);
             event.accept(LINED_SASH);
             event.accept(EXCLUSIVE_MAGNIFIER);
+            for (var x : java.util.List.of(HERB_SMOKE, MUSHROOM_POWDER, BITTER_ROOT, LOCKPICK, POISON, LOADED_DICE, FAKE_PASS,
+                    SLEEPING_POWDER, THIEF_CLOAK, FAKE_EMERALD)) event.accept(x);
         }
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(AGENCY_DESK);

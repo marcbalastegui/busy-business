@@ -19,8 +19,10 @@ R.8 `/busybusiness exodus` con otra aldea cerca: la fila sale hacia ella, nadie 
 R.9 Aldea tomada (6.3): los guardias se mueven por la plaza, pelean contra el golem y contra ti, y no atacan a los aldeanos.
 R.10 Tablón de elecciones: si vuelve a desaparecer, dime qué había pasado cerca (creeper, asalto, obras).
 R.11 Ayuntamiento nuevo (mundo nuevo o aldea sin ayuntamiento): más grande, con una puerta al fondo del despacho que da al cuarto del alcalde. De noche (`/time set 13000`, espera un poco), el alcalde duerme en esa cama.
-R.12 Fogata: hay bancos de troncos alrededor. Clic derecho con la mano vacía en uno: te sientas (dime si quedas a buena altura o flotando). Agáchate para levantarte. Al anochecer (`/time set 12500`), quédate junto al fuego: te cuentan las noticias en el chat.
+R.12 Fogata: hay bancos de troncos alrededor. Clic derecho con la mano vacía en uno: te sientas (dime si quedas a buena altura o flotando). Agáchate para levantarte. Al anochecer (`/time set 12500`), los aldeanos van llegando y **se sientan en las puntas de los bancos** con las piernas dobladas: dime si flotan o se hunden. Quédate junto al fuego: te cuentan las noticias en el chat.
 R.13 Día de mercado (lo dice el calendario junto al ayuntamiento): a partir de las 7 (`/time set 1000`), los vendedores de fuera llegan andando, y en su parada aparecen toldo, mostrador y cartel. A las 5 de la tarde (`/time set 11000`) recogen y se van andando.
+
+R.14 Puertas: el ayuntamiento, el templo y la taberna tienen puerta (antes quedaba el hueco). En un mundo ya empezado, aparecen solas al acercarte.
 
 ## Tanda 0: preparación
 
@@ -112,14 +114,33 @@ R.13 Día de mercado (lo dice el calendario junto al ayuntamiento): a partir de 
 7.2 Si una aldea llega a 16 adultos, la crónica dice que ya es un pueblo, y al rato salen templo y taberna solos. Para no esperar: `/busybusiness townhall all`.
 7.3 **Templo**: bancos mirando al altar, velas encendidas y un canto suave de vez en cuando. El cura en el altar. Háblale sin que nadie te quiera mucho: te dice que vuelvas.
 7.4 Si un vecino soltero te tiene en mucho aprecio (70 o más, con muchos encargos), el cura te lo ofrece en el chat. Clic: 5 esmeraldas, campanas y boda en la crónica. Esto cuesta llegar; si no llegas, sáltalo.
-7.5 **Taberna**: barra, barriles, dos mesas con taburetes y cartel, con los materiales del bioma. El beerman en su mesa junto a la puerta (de momento, con pinta de aldeano sin oficio).
+7.5 **Taberna**: barra, barriles, dos mesas con taburetes y cartel, con los materiales del bioma. El beerman en su mesa junto a la puerta.
 7.6 Clic derecho al beerman: bebidas, retos y contactos en dorado. Compra 3 cervezas y bébelas: la cámara se balancea y a veces das un paso de lado. A la sexta bebida te caes.
 7.7 Espera a que se pase la borrachera fuerte: resaca, vas más lento y picas más despacio.
 7.8 Pulso: agáchate muy rápido durante 4 segundos. Si haces más que él, te paga el doble.
 7.9 A beber: "Otra jarra" hasta ganarle o caerte. Dados: a ver qué sale.
 7.10 Contactos: te dice el nombre de una finca, hacia dónde y a cuántos bloques. Ve allí: el capataz te atiende. En una finca exclusiva a la que nadie te ha presentado: "Aquí no tratamos con desconocidos".
 
+## Tanda 8: el camello y lo ilegal (paso 8)
+
+En supervivencia: en creativo no hay delitos. Los objetos también están en la pestaña del mod del inventario creativo.
+
+8.1 En una aldea, `/busybusiness dealer`: te da unas coordenadas. Allí hay un encapuchado en un rincón. Clic derecho: 5 cosas en morado en el chat; al pasar el ratón dice qué hace cada una. Compra una.
+8.2 Sin comando, en un pueblo o ciudad (o tras `/busybusiness townhall all`), de noche (`/time set 14000`): sale solo. De día se va.
+8.3 Con un golem cerca de él: sale corriendo, desaparece con humo y esa noche no vuelve.
+8.4 Humo de hierbas (mantén clic derecho): pantalla morada 2 minutos. Después, marcas falsas de "te han visto".
+8.5 Polvo de setas: corres y saltas más, colores, todo ampliado y como si te cayeras. Dime si marea demasiado. Después, hambre.
+8.6 Ganzúa, de noche, en la puerta de una casa: a veces abre, a veces no y a veces se rompe. Con raíz amarga tomada no se rompe nunca.
+8.7 Compra o usa algo delante de un aldeano: te quitan todo lo ilegal y te multan. Repite con los objetos dentro de la faja: no los encuentran.
+8.8 Polvos para dormir a un aldeano: se tumba 40 segundos. A un golem: se queda quieto. Róbale la llave al aldeano (agachado, mano vacía, apunta a los pies).
+8.9 Veneno a un aldeano por la espalda, sin nadie más mirando: no pasa nada contigo. De frente: delito.
+8.10 En busca, usa el salvoconducto falso: los golems te dejan en paz 10 minutos.
+8.11 Capa de ladrón puesta, de noche: a 6 bloques de un aldeano no te ve (sin ella, a 8 sí).
+8.12 Dados cargados encima, juega a los dados en la taberna: ganas más a menudo, hasta que te pilla.
+8.13 Esmeraldas falsas: en una tienda, ponlas **a mano** en el hueco del pago; en la taberna, llévalas en la mano. A los 2 a 4 días (`/time add 24000`): "han descubierto que pagaste con esmeraldas falsas" y quedas en busca.
+8.14 Borracho, pasea entre aldeanos fuera de la taberna: "Te han visto borracho".
+
 ## Pendiente de arte (no es fallo)
 
-- Bebidas con el dibujo de la miel y la leche; iconos de borracho y resaca vacíos; el beerman como aldeano sin oficio.
+- La capa de ladrón no se ve puesta.
 - El canto del templo es provisional (el del allay más grave).

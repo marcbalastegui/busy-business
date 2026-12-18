@@ -16,7 +16,6 @@ import net.minecraft.world.entity.npc.WanderingTrader;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.ItemCost;
-import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -254,11 +253,17 @@ public final class Vendors {
     /** Puts the exclusive magnifier in this peddler's offers, or takes it out. */
     public static void sellsExclusive(Villager peddler, boolean market) {
         var offers = peddler.getOffers();
+        // Once loaded from disk it is a plain offer, which knows nothing of fake emeralds: put it out again.
+        if (market) offers.removeIf(o -> o.getResult().is(ModContent.EXCLUSIVE_MAGNIFIER.get()) && !(o instanceof EmeraldOffer));
         boolean has = offers.stream().anyMatch(o -> o.getResult().is(ModContent.EXCLUSIVE_MAGNIFIER.get()));
         if (market && !has) {
-            offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, EXCLUSIVE_PRICE),
+            offers.add(new EmeraldOffer(new ItemCost(Items.EMERALD, EXCLUSIVE_PRICE),
                     Optional.of(new ItemCost(ModContent.MAGNIFIER.get(), 1)),
-                    new ItemStack(ModContent.EXCLUSIVE_MAGNIFIER.get()), Integer.MAX_VALUE, 0, 0f));
+                    new ItemStack(ModContent.EXCLUSIVE_MAGNIFIER.get()), Integer.MAX_VALUE, fakes -> {
+                        if (peddler.getTradingPlayer() == null || !(peddler.level() instanceof ServerLevel level)) return;
+                        Crimes.village(level, peddler.blockPosition()).ifPresent(v -> Contraband.paidWithFakes(level, v,
+                                peddler.getTradingPlayer().getUUID(), peddler.getUUID(), null, fakes));
+                    }));
         } else if (!market && has) {
             offers.removeIf(o -> o.getResult().is(ModContent.EXCLUSIVE_MAGNIFIER.get()));
         }

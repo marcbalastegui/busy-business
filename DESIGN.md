@@ -538,7 +538,7 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 - El **ayuntamiento** es una casa sencilla de 7 x 7 hecha con bloques (sin plantilla): mesa del alcalde, atril con la crónica, estanterías. El alcalde se muda a ella y su mesa de la casa de las oficinas se cambia por una estantería. La plantilla de la casa de las oficinas no cambia.
 - La **crónica** la dan el atril y el alcalde (hablándole agachado); se reescribe al abrirla.
 - La **fogata**: al anochecer, hasta 12 adultos se sientan alrededor un rato; cuenta estar a 8 bloques del fuego. Las noticias salen por el chat.
-  - **Cambiado tras la prueba de Marc (18 dic)**: alrededor del fuego hay **cuatro bancos de troncos** (de la madera del bioma). El jugador se sienta con clic derecho y se levanta agachándose. Los aldeanos se quedan de pie delante de los bancos: en Minecraft no tienen postura de sentado, y dársela pide cambiar su modelo (*propuesta de Claude*: más adelante, con Designer). Las noticias las oye quien esté junto al fuego en cualquier momento de la reunión, no solo en un instante concreto como antes, y una vez por noche.
+  - **Cambiado tras la prueba de Marc (18 dic)**: alrededor del fuego hay **cuatro bancos de troncos** (de la madera del bioma). El jugador se sienta con clic derecho y se levanta agachándose. Los **aldeanos también se sientan**, con la postura que tienen en las barcas (Marc, 18 dic): en las puntas de cada banco, y el hueco del medio queda para el jugador. Los que no caben se quedan de pie. Las noticias las oye quien esté junto al fuego en cualquier momento de la reunión, no solo en un instante concreto como antes, y una vez por noche.
 - El **ayuntamiento**, **más grande tras la prueba de Marc (18 dic)**: 9 × 11 bloques. Delante, el despacho como antes (mesa del alcalde, atril con la crónica, estanterías, cofre de pruebas); detrás de un tabique con puerta, el **cuarto del alcalde** con su cama, un cofre y un farol. El alcalde duerme allí. Si en la aldea no cabe el grande, se levanta el pequeño de antes (7 × 7, sin cama). Los que ya estaban hechos no cambian.
 - El **cementerio**, a 20 bloques o más de la campana, enseña las **16 últimas** lápidas.
 - Los **vendedores de fuera** son vendedores ambulantes quietos en las paradas libres, de 7 de la mañana a 5 de la tarde del día de mercado. Se les compra como a un tendero vecino.
@@ -757,6 +757,21 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 - **Objetos ilegales que entran**: ganzúa, sello falso y veneno (ya aprobados), **dados cargados**, **salvoconducto falso**, **polvos para dormir**, **capa de ladrón** y **esmeraldas falsas** (para pagar; vienen bien para comprar cosas exclusivas). **No entran** la balanza trucada, el libro de cuentas doble ni el contrabando: "demasiado trámite".
 - **Bodas**: se quedan "de momento", con los cuatro efectos pequeños.
 - *Propuesta de Claude*: qué da cada sustancia. El **humo de hierbas** da visiones y deja paranoia al acabar; el **polvo de setas**, euforia, y después hambre; la **raíz amarga** (ya no sirve para la labia), mano firme, y después náusea.
+
+**Hecho así el 18 dic** (todas las cifras son *propuestas de Claude*):
+- **El camello**: en pueblos y ciudades, de noche (13000 a 23000), en el rincón con más paredes y menos luz entre 12 y 44 bloques de la campana. Cada noche lleva 5 cosas: una sustancia seguro y otras cuatro al azar. Solo acepta esmeraldas buenas. Si un golem lo ve a 10 bloques, sale corriendo y esa noche no vuelve.
+- **Precios** (esmeraldas): humo de hierbas 4, polvo de setas 4, raíz amarga 5, ganzúa 6, polvos para dormir 8, veneno 10, dados cargados 12, salvoconducto falso 15, capa de ladrón 25, y 4 esmeraldas falsas por 2.
+- **Sustancias**: humo de hierbas, 2 minutos de visiones y 90 segundos de paranoia; polvo de setas, 90 segundos de euforia y 45 de hambre; raíz amarga, 2 minutos de mano firme y 12 segundos de náusea.
+- **Si te ven** comprando o usando algo ilegal: te quitan todo lo ilegal que lleves y multa como por robar (5 la primera vez). En el calabozo te registran y lo ilegal no se devuelve. Lo que va en la faja no lo encuentran.
+- **Ganzúa**: abre el 60 % de las veces y se rompe el 35 % (nunca con mano firme).
+- **Veneno**: 20 segundos. El veneno de Minecraft no mata, deja al aldeano a medio corazón. Por la espalda, la víctima no sabe quién ha sido.
+- **Polvos para dormir**: 40 segundos, a un vecino o a un golem. Dormido no ve nada y se le puede quitar la llave. Un golpe lo despierta.
+- **Salvoconducto falso**: 10 minutos sin que los golems te persigan. Se gasta al usarlo.
+- **Capa de ladrón**: va en el hueco del peto y de noche te ven a la mitad de distancia. Puesta no se ve (falta dibujo).
+- **Dados cargados**: tiras dos veces más y te quedas la mejor. En cada partida hay un 15 % de que el beerman los vea: pierdes los dados, la apuesta y fama, multa, y ese día no juega más contigo.
+- **Esmeraldas falsas**: las aceptan las tiendas, el quiosco (lupa exclusiva), la taberna y las fincas. El gestor, el banco y el camello no pican. Entre 2 y 4 noches después lo descubren: desaparecen de la caja de la tienda, quien cobró te tiene 10 de opinión menos y quedas **en busca**, con una deuda de 5 esmeraldas más el doble de lo pagado.
+- **Borracho en la calle**: cada vecino que te ve te tiene 1 punto menos de opinión, una vez al día. En la taberna no cuenta.
+- **Pendiente de Marc**: cómo funciona el **sello falso** (a nombre de quién firmas, qué contratos y qué pasa al descubrirse). Hasta entonces el camello no lo vende. Que las visiones dejen entender al gibberish man llegará con él.
 
 **Efectos nuevos: propuestas de Claude** (las que entran están arriba):
 1. **Borracho**: la cámara se balancea y de vez en cuando das un paso de lado. Los vecinos te tienen un poco menos de respeto si te ven así.

@@ -77,6 +77,34 @@ class CrimeTest {
     }
 
     @Test
+    void fakeEmeraldsAreFoundOutDaysLaterAndOwed() {
+        village(8);
+        UUID keeper = adults(1).get(0);
+        life.justice().passFakes(day, player, keeper, null, 4, 2);
+        assertFalse(life.justice().isWanted(player), "not yet");
+        live(1);
+        assertFalse(life.justice().isWanted(player), "nor the next day");
+        live(2);
+        assertTrue(life.justice().isWanted(player), "found out");
+        assertEquals(crime.fine(Money.emeralds(4)), life.justice().owed(player).orElseThrow().longValue());
+        assertTrue(life.standing().opinion(player, keeper) < 0, "who was paid thinks worse of them");
+        assertEquals(1, life.justice().takeFound().size());
+        assertEquals(0, life.justice().takeFound().size(), "told only once");
+        long owed = life.justice().owed(player).orElseThrow();
+        live(3);
+        assertEquals(owed, life.justice().owed(player).orElseThrow().longValue(), "and only charged once");
+    }
+
+    @Test
+    void beingSeenWithSomethingIllegalIsFinedAsStealing() {
+        village(8);
+        Justice.Verdict v = life.justice().report(day, player, Crime.CONTRABAND, 0, adults(1), false);
+        assertEquals(Justice.Outcome.FINE, v.outcome());
+        assertEquals(Money.emeralds(5), v.fine());
+        assertFalse(Crime.CONTRABAND.isMinor());
+    }
+
+    @Test
     void theFirstTimeIsAFineOfFiveEmeraldsAndTwiceWhatWasStolen() {
         village(8);
         UUID witness = adults(1).get(0);

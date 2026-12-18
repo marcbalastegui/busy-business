@@ -231,11 +231,25 @@ Los 9 fallos de la prueba del 17 dic (sección 🧪 de la nota del vault). 43 de
 
 **Peticiones de Marc, hechas también el 18 dic** (detalle en `DESIGN.md` 6, "El ayuntamiento propio"):
 - **Ayuntamiento grande** (9 × 11) con el cuarto del alcalde detrás de un tabique: cama, cofre y farol. El alcalde duerme allí (`Town.homeMayor`). Sin sitio, el pequeño de antes. Los ya construidos no cambian.
-- **Fogata**: cuatro bancos de troncos; el jugador se sienta con clic derecho (un asiento invisible que se quita al levantarse). Los aldeanos no pueden sentarse (su modelo no tiene esa postura). Las **noticias** no te llegaban porque solo se contaban si estabas a 8 bloques justo a las 13000; ahora valen todos los segundos de la reunión.
+- **Fogata**: cuatro bancos de troncos; el jugador se sienta con clic derecho (un asiento invisible que se quita al levantarse). (Los aldeanos se sientan también desde la tarde del 18 dic, ver arriba.) Las **noticias** no te llegaban porque solo se contaban si estabas a 8 bloques justo a las 13000; ahora valen todos los segundos de la reunión.
 - **Vendedores de fuera**: llegan andando, montan el puesto (toldo, mostrador y cartel) y se van andando. Ropa propia en cuanto Designer entregue `entity/vendor.png` (encargo en `docs/PROMPT_DISENO_VENDEDOR_DE_FUERA.md`).
 - La prueba de juego del ayuntamiento comprueba ahora la cama del alcalde y los bancos. 43 de 43.
 
 **Pendiente**: repetir en el juego lo de la tanda 3, la 5 y el 6.3, que no se pudo probar por el fallo de los interruptores.
+
+## Hecho el 18 dic (mañana, Daemon): el camello y lo ilegal (paso 8), sin probar por Marc
+- **Aldeanos sentados en la fogata** con la postura de las barcas (`client/GuardianRenderers.SittingModel`, `Town.sit`). Ocupan las puntas de los bancos.
+- **Dos fallos míos arreglados**, los dos en lo que ya estaba subido:
+  - Levantarse de un banco podía colgar el juego (el asiento se borraba a mitad de levantarse). Ahora los asientos vacíos se recogen en el siguiente instante.
+  - **Las puertas del ayuntamiento, el templo y la taberna no se ponían**: quedaba el hueco. Los edificios ya hechos las reciben solos, una vez, si el hueco sigue libre (`Town.hangMissing`).
+- El beerman y el cura ya no cuentan como vecinos en el censo (`ShopService.isExtra`).
+- Núcleo: `Crime.CONTRABAND` y las esmeraldas falsas en `Justice` (`passFakes`, se guardan con el mundo). 2 pruebas nuevas.
+- Juego: `world/Dealer.java` (el camello), `world/Contraband.java` (objetos, sueño, salvoconducto, pago con falsas), `world/EmeraldOffer.java` (tiendas y quiosco), `item/SubstanceItem`, `item/ThiefCloakItem`, `world/EuphoriaEffect`, `client/Trip.java` (lo que se ve en pantalla). Detalle y cifras en `DESIGN.md` 6, "Hecho así el 18 dic".
+- Conectados los dibujos de Designer: objetos, iconos de efectos, camello y las tres bebidas.
+- Comando para probar: `/busybusiness dealer` trae al camello 5 minutos, a cualquier hora y en cualquier aldea.
+- Prueba de juego nueva: 44 de 44. **Qué probar**: tanda 8 de `docs/PRUEBAS.md`.
+- **Pendiente**: el sello falso (Marc tiene que decir cómo funciona) y un dibujo de la capa puesta.
+- **Siguiente** en el plan: los personajes raros (vagabundo, nómada, gibberish man, creepy man), las fiestas grandes, la carrera de caballos y las tradiciones.
 
 ## Pruebas de Marc: guía única en `docs/PRUEBAS.md` (17 dic, noche)
 Todo lo que falta por probar, del paso 2 al 8, en 8 tandas ordenadas para jugarlas seguidas. Comando nuevo para probar sin esperar: `/busybusiness townhall all` levanta también templo y taberna aunque la aldea sea pequeña.
@@ -255,7 +269,7 @@ Todo lo que falta por probar, del paso 2 al 8, en 8 tandas ordenadas para jugarl
     - a la sexta te caes: ceguera y náusea un rato;
     - si estabas muy borracho, al pasársele viene la **resaca**: vas más lento y picas más despacio.
 - Hasta que llegue el arte de Designer: las bebidas usan dibujos de Minecraft (miel y leche), los iconos de los efectos salen sin dibujo y el beerman se ve como un aldeano sin oficio. No he copiado texturas de Minecraft al mod, porque no se pueden redistribuir.
-- Pendiente: que los vecinos te respeten menos si te ven borracho; el camello, las sustancias y los objetos ilegales.
+- Lo que quedaba pendiente (borracho en la calle, camello, sustancias y objetos ilegales), hecho el 18 dic.
 - Prueba de juego nueva (43 de 43).
 - **Qué probar (Marc)**:
   1. Un pueblo con ayuntamiento: al rato aparece la taberna. Dentro está el beerman en su mesa.

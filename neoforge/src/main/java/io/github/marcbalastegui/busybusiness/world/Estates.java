@@ -407,20 +407,11 @@ public final class Estates {
         return em;
     }
 
+    /** Pays the foreman: with fake emeralds in hand, with those first. The nearest village hears of it later. */
     private static boolean charge(ServerPlayer player, int emeralds) {
-        if (player.getInventory().countItem(Items.EMERALD) < emeralds) {
-            player.displayClientMessage(Component.translatable("busybusiness.estate.no_money", emeralds), true);
-            return false;
-        }
-        int left = emeralds;
-        for (ItemStack s : player.getInventory().items) {
-            if (left <= 0) break;
-            if (!s.is(Items.EMERALD)) continue;
-            int n = Math.min(left, s.getCount());
-            s.shrink(n);
-            left -= n;
-        }
-        return true;
+        ShopWorld.VillageEntry v = ShopWorld.get(player.serverLevel()).villages.values().stream().filter(x -> x.life != null)
+                .min(java.util.Comparator.comparingDouble(x -> x.bell.distSqr(player.blockPosition()))).orElse(null);
+        return Contraband.pay(player, emeralds, v);
     }
 
     // ---------------------------------------------------------------- clicked in the chat

@@ -41,6 +41,8 @@ public final class BusyBusiness {
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::addLayers);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierView::onRenderLevel);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.DrunkCamera::angles);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Trip::angles);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Trip::fov);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::register);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::onTick);
         }
@@ -77,6 +79,14 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Assaults::onDeath);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Temple::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Drinks::onExpired);
+        // The dealer and what he sells. Before the keys and the trades: what is in hand comes first.
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Dealer::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Dealer::onEntityInteract);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Contraband::onEntityInteract);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Contraband::onUseBlock);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Contraband::onUseItem);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Contraband::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Contraband::onExpired);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Tavern::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Tavern::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Temple::onEntityInteract);
@@ -96,8 +106,7 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onDeath);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onRightClickBlock);
-        // The benches round the fire: the unseen seat goes when the player gets up.
-        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onMount);
+        // The benches round the fire: their unseen seats.
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Carters::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Carters::onEntityJoin);

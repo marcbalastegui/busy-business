@@ -41,6 +41,7 @@ public final class GuardianRenderers {
     /** The villagers with a whole texture of their own, by the key of their name, once the art is there. */
     private static final java.util.Map<String, ResourceLocation> OWN = java.util.Map.of(
             "busybusiness.good_pillager.name", GOOD_PILLAGER,
+            "busybusiness.dealer.name", ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/dealer.png"),
             "busybusiness.beerman.name", ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/beerman.png"));
     private static final java.util.Map<ResourceLocation, Boolean> THERE = new java.util.HashMap<>();
 
@@ -52,6 +53,36 @@ public final class GuardianRenderers {
         if (tex == null) return null;
         return THERE.computeIfAbsent(tex, x -> net.minecraft.client.Minecraft.getInstance().getResourceManager()
                 .getResource(x).isPresent()) ? tex : null;
+    }
+
+    /** From a standing villager's feet to their seat, in blocks: the hips (12 pixels) less half a leg, as drawn. */
+    private static final double SIT_LOWER = 0.58;
+
+    /** The benches by the fire (world/Town) are unseen armor stands; boats and carts stay as in Minecraft. */
+    static boolean onBench(Entity e) {
+        return e.getVehicle() instanceof net.minecraft.world.entity.decoration.ArmorStand seat && seat.isInvisible();
+    }
+
+    /** Minecraft's villager, who bends the legs when sitting on a bench (in a boat the hull hides them). */
+    private static final class SittingModel extends VillagerModel<Villager> {
+        private final net.minecraft.client.model.geom.ModelPart right, left;
+
+        SittingModel(net.minecraft.client.model.geom.ModelPart root) {
+            super(root);
+            right = root.getChild("right_leg");
+            left = root.getChild("left_leg");
+        }
+
+        @Override
+        public void setupAnim(Villager villager, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw,
+                              float headPitch) {
+            super.setupAnim(villager, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+            if (!onBench(villager)) return;
+            // As a sitting player.
+            right.xRot = left.xRot = -1.4137167F;
+            right.yRot = (float) Math.PI / 10F;
+            left.yRot = (float) -Math.PI / 10F;
+        }
     }
 
     /** The iron golems: the commander wears his sash and badge. */
@@ -71,6 +102,7 @@ public final class GuardianRenderers {
     public static final class Villagers extends VillagerRenderer {
         public Villagers(EntityRendererProvider.Context context) {
             super(context);
+            this.model = new SittingModel(context.bakeLayer(net.minecraft.client.model.geom.ModelLayers.VILLAGER));
             List<RenderLayer<Villager, VillagerModel<Villager>>> wrapped = new ArrayList<>();
             for (RenderLayer<Villager, VillagerModel<Villager>> layer : layers) {
                 if (!(layer instanceof VillagerProfessionLayer<?, ?>)) {
@@ -88,6 +120,13 @@ public final class GuardianRenderers {
             }
             layers.clear();
             layers.addAll(wrapped);
+        }
+
+        /** On a bench they are drawn lower, so that they sit on the log their feet stand on for the server. */
+        @Override
+        public net.minecraft.world.phys.Vec3 getRenderOffset(Villager villager, float partialTick) {
+            var offset = super.getRenderOffset(villager, partialTick);
+            return onBench(villager) ? offset.add(0, -SIT_LOWER, 0) : offset;
         }
 
         @Override

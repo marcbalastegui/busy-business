@@ -18,7 +18,9 @@ public enum Crime {
     /** Out in the street at night under the curfew (DESIGN.md 6, "Elecciones y leyes"): a small fine, never the cells. */
     CURFEW(false),
     /** Paying a villager for their vote. */
-    BRIBERY(false);
+    BRIBERY(false),
+    /** Buying, using or being caught with something illegal (DESIGN.md 6, paso 8): it is taken away too. */
+    CONTRABAND(false);
 
     private final boolean grave;
 

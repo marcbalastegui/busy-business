@@ -17,6 +17,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.Filterable;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -93,6 +95,8 @@ public final class Town {
         boolean bigHall;
         /** Whether the benches round the fire are put (Marc, 18 Dec). */
         boolean benches;
+        /** Whether its buildings have been given the doors they lacked (those put up before 18 Dec). */
+        boolean doors;
         /** Whether the mayor's bed is theirs already (not saved: looked at again after loading). */
         boolean mayorHomed;
 
@@ -120,6 +124,7 @@ public final class Town {
             t.putBoolean("mayorMoved", mayorMoved);
             t.putBoolean("bigHall", bigHall);
             t.putBoolean("benches", benches);
+            t.putBoolean("doors", doors);
             return t;
         }
 
@@ -133,6 +138,7 @@ public final class Town {
             mayorMoved = t.getBoolean("mayorMoved");
             bigHall = t.getBoolean("bigHall");
             benches = t.getBoolean("benches");
+            doors = t.getBoolean("doors");
         }
 
         boolean isEmpty() { return hall == null && cemetery == null && fire == null && cell == null && temple == null && tavern == null; }
@@ -336,6 +342,7 @@ public final class Town {
                 t.tried = today;
                 build(level, v);
             }
+            if (t.hall != null && !t.doors) hangMissing(level, v);
             if (t.hall != null && !t.mayorMoved && level.isLoaded(t.hall.origin())) moveMayor(level, v);
             if (t.fire != null && !t.benches && level.isLoaded(t.fire) && level.getBlockState(t.fire).is(Blocks.CAMPFIRE)) {
                 putBenches(level, v);
@@ -495,16 +502,13 @@ public final class Town {
             }
         }
         int door = HALL_W / 2;
-        BlockState lower = k.door().defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
-        set(level, p, door, 0, 0, lower);
-        set(level, p, door, 1, 0, lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        hang(level, p, door, 0, k.door());
         // The wall between the office and the mayor's room, with its own door at one side.
         if (big) {
         for (int a = 1; a < HALL_W - 1; a++) {
             for (int y = 0; y < 4; y++) set(level, p, a, y, PARTITION, y == 0 ? k.plinth() : k.wall());
         }
-        set(level, p, 2, 0, PARTITION, lower);
-        set(level, p, 2, 1, PARTITION, lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        hang(level, p, 2, PARTITION, k.door());
         // The mayor's room: the bed, a chest and a light.
         BlockState bed = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.EAST);
         raw(level, p, HALL_W - 2, 0, BEDROOM_ROW, bed.setValue(BedBlock.PART, BedPart.HEAD));
@@ -586,9 +590,7 @@ public final class Town {
         // A round window over the door, and the door.
         set(level, p, TEMPLE_W / 2, 3, 0, pane);
         int door = TEMPLE_W / 2;
-        BlockState lower = k.door().defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
-        set(level, p, door, 0, 0, lower);
-        set(level, p, door, 1, 0, lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        hang(level, p, door, 0, k.door());
         // The pews, facing the altar.
         BlockState pew = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH);
         for (int b = 2; b <= TEMPLE_D - 5; b += 2) {
@@ -637,9 +639,7 @@ public final class Town {
             set(level, p, TAVERN_W - 2, y, 0, pane);
         }
         int door = TAVERN_W / 2;
-        BlockState lower = k.door().defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
-        set(level, p, door, 0, 0, lower);
-        set(level, p, door, 1, 0, lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        hang(level, p, door, 0, k.door());
         // The counter across the back, with a gap at one end, and the barrels behind it.
         int counter = TAVERN_D - 3;
         for (int a = 2; a < TAVERN_W - 1; a++) set(level, p, a, 0, counter, k.corner());
@@ -684,6 +684,34 @@ public final class Town {
     private static void raw(ServerLevel level, Place p, int a, int y, int b, BlockState state) {
         BlockPos at = p.at(a, y, b);
         level.setBlock(at, state.rotate(level, at, p.rotation()), Block.UPDATE_ALL);
+    }
+
+    /** A door, both halves as they are: fitted one by one to what is around, the lone half would vanish. */
+    private static void hang(ServerLevel level, Place p, int a, int b, Block door) {
+        BlockState lower = door.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
+        raw(level, p, a, 0, b, lower);
+        raw(level, p, a, 1, b, lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+    }
+
+    /** The buildings put up before 18 Dec were left without doors: they get them, once, where the gap is free. */
+    private static void hangMissing(ServerLevel level, ShopWorld.VillageEntry v) {
+        Places t = v.town;
+        for (Place p : java.util.Arrays.asList(t.hall, t.temple, t.tavern)) {
+            if (p != null && !level.isLoaded(p.origin())) return;
+        }
+        Block door = Palette.of(v).door();
+        if (t.hall != null) {
+            hangIfFree(level, t.hall, t.hallW() / 2, 0, door);
+            if (t.bigHall) hangIfFree(level, t.hall, 2, PARTITION, door);
+        }
+        if (t.temple != null) hangIfFree(level, t.temple, TEMPLE_W / 2, 0, door);
+        if (t.tavern != null) hangIfFree(level, t.tavern, TAVERN_W / 2, 0, door);
+        t.doors = true;
+        ShopWorld.get(level).setDirty();
+    }
+
+    private static void hangIfFree(ServerLevel level, Place p, int a, int b, Block door) {
+        if (level.getBlockState(p.at(a, 0, b)).isAir() && level.getBlockState(p.at(a, 1, b)).isAir()) hang(level, p, a, b, door);
     }
 
     /**
@@ -940,8 +968,11 @@ public final class Town {
         if (s.getValue(CampfireBlock.LIT) != night) level.setBlock(fire, s.setValue(CampfireBlock.LIT, night), Block.UPDATE_ALL);
     }
 
-    /** Who sits where round a village's fire tonight. */
-    private record Gathering(ServerLevel level, Map<UUID, BlockPos> seats) {}
+    /** A place by the fire: where one stands, and the log behind it to sit on (null: that one stands). */
+    private record Spot(BlockPos stand, BlockPos log) {}
+
+    /** Who is where round a village's fire tonight. */
+    private record Gathering(ServerLevel level, Map<UUID, Spot> seats) {}
 
     private static final Map<BlockPos, Gathering> GATHERINGS = new HashMap<>();
     /** The last night counted at each village's fire (by its bell). */
@@ -950,6 +981,7 @@ public final class Town {
     static void steer(ServerLevel level, ShopWorld world) {
         long time = Math.floorMod(level.getDayTime(), 24000L);
         boolean gathering = time >= GATHER_FROM && time < GATHER_UNTIL;
+        sweepSeats(level);
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             BlockPos fire = v.town.fire;
             if (v.life == null || fire == null || !level.isLoaded(fire)) continue;
@@ -957,7 +989,9 @@ public final class Town {
             if (!gathering || !level.getBlockState(fire).is(Blocks.CAMPFIRE)) {
                 if (g != null && g.level == level) {
                     for (UUID id : g.seats.keySet()) {
-                        if (level.getEntity(id) instanceof Villager mc) CustomerVisits.release(mc);
+                        if (!(level.getEntity(id) instanceof Villager mc)) continue;
+                        getUp(mc);
+                        CustomerVisits.release(mc);
                     }
                     GATHERINGS.remove(v.bell);
                 }
@@ -970,8 +1004,18 @@ public final class Town {
             for (var e : g.seats.entrySet()) {
                 if (!(level.getEntity(e.getKey()) instanceof Villager mc) || !mc.isAlive() || mc.isSleeping()) continue;
                 var brain = mc.getBrain();
-                if (brain.isActive(Activity.PANIC) || brain.isActive(Activity.HIDE) || brain.isActive(Activity.RAID)) continue;
-                CustomerVisits.hold(mc, e.getValue(), fire);
+                if (brain.isActive(Activity.PANIC) || brain.isActive(Activity.HIDE) || brain.isActive(Activity.RAID)) {
+                    getUp(mc);
+                    continue;
+                }
+                Spot spot = e.getValue();
+                if (mc.isPassenger()) {
+                    CustomerVisits.look(mc, fire);
+                    continue;
+                }
+                if (spot.log != null && mc.position().closerThan(Vec3.atBottomCenterOf(spot.stand), 1)
+                        && level.getBlockState(spot.log).is(BlockTags.LOGS) && sit(level, mc, spot.log, fire)) continue;
+                CustomerVisits.hold(mc, spot.stand, fire);
             }
             long night = level.getDayTime() / 24000L;
             // Whoever is by the fire while they are gathered hears the news, once a night (Marc's test: before, only
@@ -981,8 +1025,8 @@ public final class Town {
     }
 
     /** The grown-ups of the village who are about and free, nearest first, one to each place round the fire. */
-    private static Map<UUID, BlockPos> gather(ServerLevel level, ShopWorld.VillageEntry v, BlockPos fire) {
-        List<BlockPos> seats = seats(level, fire);
+    private static Map<UUID, Spot> gather(ServerLevel level, ShopWorld.VillageEntry v, BlockPos fire) {
+        List<Spot> seats = spots(level, fire);
         List<Villager> who = new ArrayList<>();
         for (Person p : v.life.people()) {
             if (p.isChild() || !(level.getEntity(p.id()) instanceof Villager mc) || !mc.isAlive() || mc.isSleeping()
@@ -990,7 +1034,7 @@ public final class Town {
             who.add(mc);
         }
         who.sort(java.util.Comparator.comparingDouble(mc -> mc.distanceToSqr(fire.getX(), fire.getY(), fire.getZ())));
-        Map<UUID, BlockPos> out = new HashMap<>();
+        Map<UUID, Spot> out = new HashMap<>();
         for (int i = 0; i < who.size() && i < seats.size(); i++) out.put(who.get(i).getUUID(), seats.get(i));
         return out;
     }
@@ -1021,7 +1065,8 @@ public final class Town {
 
     /**
      * Four benches of logs round the fire, one on each side, where there is room (Marc, 18 Dec: logs to sit on).
-     * Minecraft's villagers have no way of sitting, so they stand by them; the player sits (right click).
+     * The villagers sit at the ends of each bench (client/GuardianRenderers bends their legs) and leave the middle for
+     * the player, who sits with a right click.
      */
     private static void putBenches(ServerLevel level, ShopWorld.VillageEntry v) {
         BlockPos fire = v.town.fire;
@@ -1047,18 +1092,65 @@ public final class Town {
         ShopWorld.get(level).setDirty();
     }
 
-    /** Whether this log is one of the benches of a village's fire. */
-    private static boolean isBench(ServerLevel level, BlockPos pos) {
-        for (ShopWorld.VillageEntry v : ShopWorld.get(level).villages.values()) {
-            BlockPos f = v.town.fire;
-            if (f != null && f.getY() == pos.getY()
-                    && Math.max(Math.abs(f.getX() - pos.getX()), Math.abs(f.getZ() - pos.getZ())) == BENCH_RING) return true;
+    /** The places round the fire: the ends of the benches, then standing at the corners; without benches, all stand. */
+    private static List<Spot> spots(ServerLevel level, BlockPos fire) {
+        List<Spot> out = new ArrayList<>();
+        for (int along : new int[] {-1, 1}) {
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                BlockPos log = fire.relative(side, BENCH_RING).relative(side.getClockWise(), along);
+                if (!level.getBlockState(log).is(BlockTags.LOGS) || !level.getBlockState(log.above()).isAir()) continue;
+                BlockPos stand = CustomerVisits.standable(level, log.relative(side.getOpposite()));
+                if (stand != null) out.add(new Spot(stand, log));
+            }
         }
-        return false;
+        if (out.isEmpty()) {
+            for (BlockPos s : seats(level, fire)) out.add(new Spot(s, null));
+            return out;
+        }
+        for (int[] o : new int[][] {{2, 2}, {-2, -2}, {2, -2}, {-2, 2}}) {
+            BlockPos s = CustomerVisits.standable(level, fire.offset(o[0], 0, o[1]));
+            if (s != null) out.add(new Spot(s, null));
+        }
+        return out;
     }
 
-    /** The player sits on the bench: on an unseen seat, which goes when they get up (crouch). */
-    private static void sit(ServerLevel level, ServerPlayer player, BlockPos log) {
+    /** Whether this log is one of the benches of a village's fire. */
+    private static boolean isBench(ServerLevel level, BlockPos pos) { return fireOf(level, pos).isPresent(); }
+
+    /** The fire this log is a bench of. */
+    private static Optional<BlockPos> fireOf(ServerLevel level, BlockPos pos) {
+        return ShopWorld.get(level).villages.values().stream().map(v -> v.town.fire).filter(f -> f != null
+                && f.getY() == pos.getY()
+                && Math.max(Math.abs(f.getX() - pos.getX()), Math.abs(f.getZ() - pos.getZ())) == BENCH_RING
+                && Math.min(Math.abs(f.getX() - pos.getX()), Math.abs(f.getZ() - pos.getZ())) <= 1).findFirst();
+    }
+
+    /** The unseen seats in the world, to take them away when nobody sits on them. */
+    private static final Set<Entity> SEATS = new HashSet<>();
+
+    /**
+     * Takes away the seats nobody sits on, and gets up the villagers who are at no gathering (the game was closed with
+     * them sitting). Not while somebody is getting up: Minecraft is still moving them then.
+     */
+    private static void sweepSeats(ServerLevel level) {
+        for (Entity seat : List.copyOf(SEATS)) {
+            if (seat.level() != level) continue;
+            if (seat.getFirstPassenger() instanceof Villager mc
+                    && GATHERINGS.values().stream().noneMatch(g -> g.seats.containsKey(mc.getUUID()))) mc.stopRiding();
+            if (seat.getPassengers().isEmpty() && seat.tickCount > 1) seat.discard();
+            if (seat.isRemoved()) SEATS.remove(seat);
+        }
+    }
+
+    /** A villager gets up from the bench, if they are on one (not from a boat). */
+    private static void getUp(Villager mc) {
+        if (mc.getVehicle() != null && mc.getVehicle().getTags().contains(SEAT)) mc.stopRiding();
+    }
+
+    /** Somebody sits on the bench, looking at the fire: on an unseen seat. False if it is taken. */
+    static boolean sit(ServerLevel level, net.minecraft.world.entity.LivingEntity who, BlockPos log, BlockPos fire) {
+        if (!level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ArmorStand.class, new AABB(log).inflate(0.1),
+                s -> s.getTags().contains(SEAT) && s.isVehicle()).isEmpty()) return false;
         var seat = new net.minecraft.world.entity.decoration.ArmorStand(level, log.getX() + 0.5, log.getY() + SEAT_HEIGHT,
                 log.getZ() + 0.5);
         seat.setInvisible(true);
@@ -1070,23 +1162,36 @@ public final class Town {
         seat.addAdditionalSaveData(marker);
         marker.putBoolean("Marker", true);
         seat.readAdditionalSaveData(marker);
-        if (!level.addFreshEntity(seat)) return;
-        if (!player.startRiding(seat, true)) seat.discard();
+        int dx = fire.getX() - log.getX(), dz = fire.getZ() - log.getZ();
+        float yaw = (Math.abs(dx) > Math.abs(dz) ? dx > 0 ? Direction.EAST : Direction.WEST
+                : dz > 0 ? Direction.SOUTH : Direction.NORTH).toYRot();
+        seat.setYRot(yaw);
+        seat.setYBodyRot(yaw);
+        if (!level.addFreshEntity(seat)) return false;
+        if (!who.startRiding(seat, true)) {
+            seat.discard();
+            return false;
+        }
+        who.setYBodyRot(yaw);
+        return true;
     }
 
     /** Where the seat stands over the log, so that the player sitting on it sits on the log. */
     private static final double SEAT_HEIGHT = 1.0;
 
-    /** The seat goes when the player gets up, and one left from before (the game was closed) goes too. */
-    public static void onMount(net.neoforged.neoforge.event.entity.EntityMountEvent event) {
-        if (event.isDismounting() && event.getEntityBeingMounted() != null
-                && event.getEntityBeingMounted().getTags().contains(SEAT)) {
-            event.getEntityBeingMounted().discard();
-        }
+    /** Notes every seat, also those saved with the world: {@link #sweepSeats} takes them away. */
+    public static void onEntityJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if (!event.getLevel().isClientSide() && event.getEntity().getTags().contains(SEAT)) SEATS.add(event.getEntity());
     }
 
-    public static void onEntityJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
-        if (event.loadedFromDisk() && event.getEntity().getTags().contains(SEAT)) event.setCanceled(true);
+    /** A villager sits on the first bench log with a place, and how many sit by the fire (for the game tests). */
+    public static boolean trySit(ServerLevel level, ShopWorld.VillageEntry v, Villager mc) {
+        return spots(level, v.town.fire).stream().anyMatch(s -> s.log != null && sit(level, mc, s.log, v.town.fire));
+    }
+
+    /** How many unseen seats there are in this level (for the game tests). */
+    public static long seatsIn(ServerLevel level) {
+        return SEATS.stream().filter(s -> s.level() == level && !s.isRemoved()).count();
     }
 
     // ---------------------------------------------------------------- the chronicle
@@ -1257,7 +1362,7 @@ public final class Town {
         BlockState state = level.getBlockState(pos);
         if (state.is(BlockTags.LOGS) && !player.isShiftKeyDown() && player.getMainHandItem().isEmpty()
                 && !player.isPassenger() && isBench(level, pos)) {
-            sit(level, player, pos);
+            fireOf(level, pos).ifPresent(f -> sit(level, player, pos, f));
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
             return;

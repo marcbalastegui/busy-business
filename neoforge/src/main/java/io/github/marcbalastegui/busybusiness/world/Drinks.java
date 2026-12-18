@@ -57,6 +57,34 @@ public final class Drinks {
         return n;
     }
 
+    /** What each neighbour who sees the player drunk thinks of it, once a day (proposal of Claude). */
+    private static final double SEEN_DRUNK = -1;
+    private static final java.util.Map<java.util.UUID, Long> SEEN = new java.util.HashMap<>();
+
+    /** Drunk in the street, the neighbours respect the player a little less (DESIGN.md 6, paso 8). Not in the tavern. */
+    static void tick(net.minecraft.server.level.ServerLevel level) {
+        if (level.getGameTime() % 100 != 0) return;
+        for (ServerPlayer player : level.players()) {
+            if (player.hasEffect(ModContent.DRUNK) && Crimes.counts(player)) seenDrunk(level, player);
+        }
+    }
+
+    /** Public for the game tests. */
+    public static boolean seenDrunk(net.minecraft.server.level.ServerLevel level, ServerPlayer player) {
+        long today = level.getDayTime() / 24000L;
+        if (Long.valueOf(today).equals(SEEN.get(player.getUUID()))) return false;
+        var v = Crimes.village(level, player.blockPosition()).orElse(null);
+        if (v == null || v.life == null
+                || Tavern.beermanOf(level, v).filter(b -> b.distanceTo(player) < 10).isPresent()) return false;
+        var saw = Crimes.witnesses(level, player, v);
+        if (saw.isEmpty()) return false;
+        SEEN.put(player.getUUID(), today);
+        v.life.standing().deed(ShopService.today(v), player.getUUID(), saw, SEEN_DRUNK);
+        ShopWorld.get(level).setDirty();
+        player.displayClientMessage(net.minecraft.network.chat.Component.translatable("busybusiness.drunk.seen"), true);
+        return true;
+    }
+
     /** Too much: the player falls down for a few seconds. */
     public static void fall(ServerPlayer player) {
         player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 20 * 6));

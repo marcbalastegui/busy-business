@@ -750,6 +750,12 @@ public final class ShopService {
 
     // ---- villagers
 
+    /** The beerman, the priest and the dealer: put there by the mod, they are not neighbours nor in the books. */
+    static boolean isExtra(net.minecraft.world.entity.Entity e) {
+        var data = e.getPersistentData();
+        return data.contains(Tavern.BEERMAN) || data.contains(Temple.PRIEST) || data.contains(Dealer.DEALER);
+    }
+
     /**
      * The adult villagers of this village that are loaded now, with their Minecraft trade as it is (a trade from
      * another mod included). Those whose meeting point is another village's bell are left out.
@@ -758,7 +764,7 @@ public final class ShopService {
         AABB area = new AABB(bell).inflate(VILLAGE_RADIUS);
         Map<UUID, String> seen = new LinkedHashMap<>();
         for (var mc : level.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, area,
-                e -> !e.isBaby() && e.isAlive())) {
+                e -> !e.isBaby() && e.isAlive() && !isExtra(e))) {
             Optional<GlobalPos> meeting = mc.getBrain().getMemory(MemoryModuleType.MEETING_POINT);
             if (meeting.isPresent() && !meeting.get().pos().equals(bell)) continue; // another village's
             seen.put(mc.getUUID(),
@@ -772,7 +778,7 @@ public final class ShopService {
      * near a counter before the village's first dawn). Someone who already belongs elsewhere is left out.
      */
     static void meetVillager(ServerLevel level, ShopWorld.VillageEntry v, net.minecraft.world.entity.npc.Villager mc) {
-        if (v.village.villager(mc.getUUID()).isPresent() || mc.isBaby() || Lives.isGoing(v, mc.getUUID())) return;
+        if (v.village.villager(mc.getUUID()).isPresent() || mc.isBaby() || isExtra(mc) || Lives.isGoing(v, mc.getUUID())) return;
         Optional<GlobalPos> meeting = mc.getBrain().getMemory(MemoryModuleType.MEETING_POINT);
         if (meeting.isPresent() && !meeting.get().pos().equals(v.bell)) return;
         String trade = BuiltInRegistries.VILLAGER_PROFESSION.getKey(mc.getVillagerData().getProfession()).toString();
@@ -841,6 +847,9 @@ public final class ShopService {
         Assaults.tick(level, world);
         Temple.tick(level, world);
         Tavern.tick(level, world);
+        Dealer.tick(level, world);
+        Contraband.tick(level);
+        Drinks.tick(level);
         StaffService.tick(level, world);
         boolean daytime = level.getDayTime() % 24000L < DAYTIME_TICKS;
         for (ShopWorld.ShopEntry s : world.shops.values()) {
