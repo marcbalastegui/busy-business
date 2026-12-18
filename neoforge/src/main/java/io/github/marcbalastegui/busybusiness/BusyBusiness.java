@@ -106,6 +106,13 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onDeath);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onRightClickBlock);
+        // The great feasts, the horse race and the traditions.
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Traditions::onReload);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Feasts::onSleep);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Feasts::onSpawn);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Feasts::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.HorseRace::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.HorseRace::onEntityInteract);
         // The vagrant, the nomad, the gibberish man and the creepy man; their mats; the errands.
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Oddfolk::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Oddfolk::onEntityInteract);

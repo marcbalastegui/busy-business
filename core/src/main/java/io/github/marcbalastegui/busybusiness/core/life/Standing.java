@@ -178,9 +178,15 @@ public final class Standing {
                 .sorted(best ? order.reversed() : order).limit(limit).map(Map.Entry::getKey).toList();
     }
 
+    /** How fast they take to a stranger who does them good (the village's traditions). */
+    private double welcome = 1;
+
+    void setWelcome(double welcome) { this.welcome = Math.max(0, welcome); }
+
     /** Something that only this villager feels (a purchase, a job well paid): nobody else hears about it. */
     public void touch(UUID player, UUID person, double change) {
         if (!people.containsKey(person)) return;
+        if (change > 0 && level(player) == Level.STRANGER) change *= welcome;
         opinions.computeIfAbsent(player, k -> new LinkedHashMap<>())
                 .merge(person, change, (a, b) -> clamp(a + b));
     }

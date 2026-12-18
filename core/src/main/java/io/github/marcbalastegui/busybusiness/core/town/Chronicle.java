@@ -15,6 +15,8 @@ public final class Chronicle {
         FOUNDED,
         /** A season starts; {@code extra} is the season and the year, "SPRING:2". */
         SEASON,
+        /** The village's great feast of the season ({@code extra}: "culture.season"), and who won its horse race. */
+        FEAST, RACE_WON, PLAYER_RACE_WON,
         BORN, GREW_UP, COUPLE, CAME_TO_LIVE, LEFT, DIED, DIED_OF_OLD_AGE,
         /** Somebody sleeps rough now, or has a home again; and somebody written off here turns out to be alive. */
         HOMELESS, HOUSED, RETURNED,

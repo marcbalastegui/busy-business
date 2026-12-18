@@ -63,7 +63,7 @@ public final class LifeScenario {
     /** Without market days or holidays: the village as it was before its own town hall. */
     public LifeScenario withoutTownHall() {
         TownTuning d = TownTuning.defaults();
-        this.town = new TownTuning(0, 1, 1, 0, 0, 0, d.campfire(), d.campfireCap(), 0, d.hardTimes(), d.hardTimesOver(),
+        this.town = new TownTuning(0, 1, 1, 0, 0, 0, d.campfire(), d.campfireCap(), 0, 1, 1, d.hardTimes(), d.hardTimesOver(),
                 d.chronicleSize());
         return this;
     }

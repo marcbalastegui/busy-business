@@ -158,6 +158,22 @@ En supervivencia, cerca de la campana de una aldea.
 9.11 De día, dentro y a su vista: grita y es delito. Rompe una pared: también.
 9.12 En otras aldeas (solo hay una casa por aldea), los otros secretos: `creepy archive` (coge una carpeta y clic en ese vecino), `creepy garden` (clic en el allay) y `creepy lost` (clic en el preso; si en esa aldea nunca se ha muerto ni ido nadie, saldrá otro secreto).
 
+## Tanda 10: fiestas, carrera y tradiciones (paso 8)
+
+En una aldea con fogata (si no tiene, `/busybusiness townhall`).
+
+10.1 **Tradiciones**: `/busybusiness calendar` dice cómo es la aldea ("madrugadora y devota"). Lo mismo, en la primera página de la crónica. En una aldea devota, a las 11000, los vecinos van al templo o rodean la campana.
+10.2 **Fiesta**: `/busybusiness feast` y después `/time set 11900`. Al anochecer: hoguera grande, tarima con dos juglares, unos vecinos sentados y otros bailando en corro a saltitos.
+10.3 **Música**: dime si suena bien, si cansa y si se oye desde lejos (48 bloques).
+10.4 Intenta dormir en la aldea: no te deja y dice por qué. Con `/time set 18000` se acaba la música, se quita todo lo montado y ya puedes dormir.
+10.5 Quédate junto al fuego: cuentan las noticias, como cualquier noche.
+10.6 **Carrera**: `/time set 1500` y `/busybusiness race`. Te da las coordenadas de la pista. Si dice que no hay sitio, prueba en otra aldea más llana.
+10.7 Habla con el juez a pie: te pide un caballo. Vuelve montado en uno domado y con silla, y apúntate. Entra por las dos puertas de la valla y ponte detrás de la raya: 20 segundos.
+10.8 Corre 3 vueltas. Arriba de la barra sale la vuelta y el puesto. Dime si los vecinos van demasiado lentos o rápidos y si sus caballos se ven raros en las curvas.
+10.9 Si ganas: esmeraldas y aviso. El juez no te deja correr otra vez en esa fiesta.
+10.10 Las gradas: se llenan desde las 4000. Dime si se quedan atascados al subir.
+10.11 Sin comando: la fiesta es el día 14 de cada estación; la carrera, solo la de verano.
+
 ## Pendiente de arte (no es fallo)
 
 - La capa de ladrón no se ve puesta.

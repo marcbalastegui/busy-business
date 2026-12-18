@@ -20,6 +20,8 @@ import io.github.marcbalastegui.busybusiness.core.econ.Money;
  *
  * <p>The holidays, the chronicle and the hard times:
  * @param holidayDay      the day of each season that is a holiday
+ * @param feastTreats     on it, the great feast, they spend this many times as much on extras...
+ * @param feastFire       ...and a player by the fire counts this many times as much
  * @param hardTimes       share of the villagers without food from which the chronicle notes hard times...
  * @param hardTimesOver   ...and below which it notes they are over
  * @param chronicleSize   entries the chronicle keeps; the oldest go, except the first
@@ -27,11 +29,11 @@ import io.github.marcbalastegui.busybusiness.core.econ.Money;
 public record TownTuning(double marketDiscount, double marketStock, double stockUp, double visitorsPerAdult,
                          long visitorPurse, int vendors,
                          double campfire, double campfireCap,
-                         int holidayDay, double hardTimes, double hardTimesOver, int chronicleSize) {
+                         int holidayDay, double feastTreats, double feastFire, double hardTimes, double hardTimesOver, int chronicleSize) {
 
     public static TownTuning defaults() {
         return new TownTuning(0.15, 1.5, 1.5, 0.25, Money.emeralds(3), 2,
                 1, 30,
-                14, 0.34, 0.1, 400);
+                14, 2, 3, 0.34, 0.1, 400);
     }
 }

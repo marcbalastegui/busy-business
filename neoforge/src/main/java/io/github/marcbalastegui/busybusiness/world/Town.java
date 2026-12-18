@@ -84,7 +84,14 @@ public final class Town {
 
     /** Where the village's own buildings stand: null while it has none. Saved with the village. */
     public static final class Places {
-        Place hall, cemetery, cell, temple, tavern, creepy;
+        Place hall, cemetery, cell, temple, tavern, creepy, track;
+        /** What is put in the square for the night of a feast, to take it away ({@link Feasts}). */
+        final List<BlockPos> feastBlocks = new ArrayList<>();
+        /** The date of the last horse race, and the players who ran it ({@link HorseRace}). */
+        int raceDay = Integer.MIN_VALUE;
+        final Set<UUID> raced = new HashSet<>();
+        /** The date the track was last tried (not saved). */
+        int trackTried = Integer.MIN_VALUE;
         BlockPos fire;
         /** Whether the mayor has been moved to the town hall's desk (or brought, if the village had none). */
         boolean mayorMoved;
@@ -122,6 +129,10 @@ public final class Town {
             if (temple != null) t.put("temple", temple.save());
             if (tavern != null) t.put("tavern", tavern.save());
             if (creepy != null) t.put("creepy", creepy.save());
+            if (track != null) t.put("track", track.save());
+            if (!feastBlocks.isEmpty()) t.putLongArray("feastBlocks", feastBlocks.stream().map(BlockPos::asLong).toList());
+            t.putInt("raceDay", raceDay);
+            if (!raced.isEmpty()) t.putString("raced", String.join(",", raced.stream().map(UUID::toString).toList()));
             t.putBoolean("mayorMoved", mayorMoved);
             t.putBoolean("bigHall", bigHall);
             t.putBoolean("benches", benches);
@@ -137,6 +148,10 @@ public final class Town {
             if (t.contains("temple")) temple = Place.load(t.getCompound("temple"));
             if (t.contains("tavern")) tavern = Place.load(t.getCompound("tavern"));
             if (t.contains("creepy")) creepy = Place.load(t.getCompound("creepy"));
+            if (t.contains("track")) track = Place.load(t.getCompound("track"));
+            for (long at : t.getLongArray("feastBlocks")) feastBlocks.add(BlockPos.of(at));
+            if (t.contains("raceDay")) raceDay = t.getInt("raceDay");
+            for (String id : t.getString("raced").split(",")) if (!id.isEmpty()) raced.add(UUID.fromString(id));
             mayorMoved = t.getBoolean("mayorMoved");
             bigHall = t.getBoolean("bigHall");
             benches = t.getBoolean("benches");
@@ -144,7 +159,7 @@ public final class Town {
         }
 
         boolean isEmpty() { return hall == null && cemetery == null && fire == null && cell == null && temple == null && tavern == null
-                && creepy == null; }
+                && creepy == null && track == null; }
 
         /** Whether this block is of the creepy man's house, its cellar included. */
         public boolean isCreepy(BlockPos pos) { return creepy != null && CreepyMan.box(creepy).isInside(pos); }
@@ -158,6 +173,15 @@ public final class Town {
 
         /** Where the priest stands: before the altar, facing the door. */
         public BlockPos priestSpot() { return temple.at(TEMPLE_W / 2, 0, TEMPLE_D - 3); }
+
+        /** Where they stand to pray: behind each pew, the rows nearest to the altar first. */
+        List<BlockPos> pews() {
+            List<BlockPos> out = new ArrayList<>();
+            for (int b = TEMPLE_D - 4; b >= 3; b -= 2) {
+                for (int a : new int[] {1, 2, TEMPLE_W - 3, TEMPLE_W - 2}) out.add(temple.at(a, 0, b));
+            }
+            return out;
+        }
 
         public BlockPos templeDoor() { return temple.at(TEMPLE_W / 2, 0, 0); }
 
@@ -203,6 +227,7 @@ public final class Town {
             if (temple != null) out.add(temple.box(TEMPLE_W, TEMPLE_H, TEMPLE_D));
             if (tavern != null) out.add(tavern.box(TAVERN_W, TAVERN_H, TAVERN_D));
             if (creepy != null) out.add(CreepyMan.box(creepy));
+            if (track != null) out.add(HorseRace.box(track));
             if (fire != null) out.add(new BoundingBox(fire).inflatedBy(BENCH_RING));
         }
     }
@@ -280,6 +305,7 @@ public final class Town {
         // Once: the village and the world go a day at a time together. (At the dawn after a batch of days the world's
         // day is not written down yet, so it could not be worked out again there.)
         if (!v.life.calendarKnown()) v.life.setCalendarOffset((int) (worldDay(level, v) - ShopService.today(v)));
+        Traditions.give(level, v);
         if (!v.life.marketKnown()) v.life.setMarketSeed(level.getSeed() ^ v.bell.asLong());
         v.suppliers.setHoliday(v.life::isHoliday);
     }
@@ -314,7 +340,8 @@ public final class Town {
             lines.add(Component.translatable("busybusiness.town.season."
                     + Calendar.season(date).name().toLowerCase(Locale.ROOT), Calendar.year(date)));
         }
-        if (v.life.isHoliday(today)) lines.add(Component.translatable("busybusiness.town.holiday"));
+        if (v.life.isFeast(today)) lines.add(Component.translatable("busybusiness.town.feast", Feasts.name(v)));
+        else if (v.life.isHoliday(today)) lines.add(Component.translatable("busybusiness.town.holiday"));
         if (v.life.isMarketDay(today)) lines.add(Component.translatable("busybusiness.town.market_day"));
         if (lines.isEmpty()) return;
         for (ServerPlayer p : level.players()) {
@@ -328,8 +355,10 @@ public final class Town {
         int today = ShopService.today(v);
         int next = today;
         while (!v.life.isHoliday(next)) next++;
-        return Component.translatable("commands.busybusiness.calendar", date(v.life.calendarDay(today)),
+        Component out = Component.translatable("commands.busybusiness.calendar", date(v.life.calendarDay(today)),
                 weekday(v.life.marketWeekday()), date(v.life.calendarDay(next)));
+        Component traditions = Traditions.line(v);
+        return traditions == null ? out : out.copy().append("\n").append(traditions);
     }
 
     // ---------------------------------------------------------------- building
@@ -991,12 +1020,13 @@ public final class Town {
     /** Every tick: at dusk the villagers go to the fire and stay a while; then they go to bed. */
     static void steer(ServerLevel level, ShopWorld world) {
         long time = Math.floorMod(level.getDayTime(), 24000L);
-        boolean gathering = time >= GATHER_FROM && time < GATHER_UNTIL;
+        boolean dusk = time >= GATHER_FROM && time < GATHER_UNTIL;
         sweepSeats(level);
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             BlockPos fire = v.town.fire;
             if (v.life == null || fire == null || !level.isLoaded(fire)) continue;
             Gathering g = GATHERINGS.get(v.bell);
+            boolean gathering = dusk || time >= GATHER_FROM && Feasts.isOn(level, v); // a feast goes on to midnight
             if (!gathering || !level.getBlockState(fire).is(Blocks.CAMPFIRE)) {
                 if (g != null && g.level == level) {
                     for (UUID id : g.seats.keySet()) {
@@ -1046,8 +1076,16 @@ public final class Town {
         }
         who.sort(java.util.Comparator.comparingDouble(mc -> mc.distanceToSqr(fire.getX(), fire.getY(), fire.getZ())));
         Map<UUID, Spot> out = new HashMap<>();
-        for (int i = 0; i < who.size() && i < seats.size(); i++) out.put(who.get(i).getUUID(), seats.get(i));
+        // At a feast only some sit: the rest dance.
+        int sit = Feasts.isOn(level, v) ? Math.min(seats.size(), who.size() / 3) : seats.size();
+        for (int i = 0; i < who.size() && i < sit; i++) out.put(who.get(i).getUUID(), seats.get(i));
         return out;
+    }
+
+    /** Who has a place by this village's fire now. */
+    static Set<UUID> seated(BlockPos bell) {
+        Gathering g = GATHERINGS.get(bell);
+        return g == null ? Set.of() : g.seats.keySet();
     }
 
     /** The players by the fire: who is there thinks a little better of them, and they hear the news. */
@@ -1059,7 +1097,8 @@ public final class Town {
         }
         for (ServerPlayer player : level.players()) {
             if (player.isSpectator() || !near.contains(player.position())) continue;
-            if (!v.life.campfire(night, player.getUUID(), present)) continue;
+            if (!(Feasts.isOn(level, v) ? v.life.feastNight(night, player.getUUID(), present)
+                    : v.life.campfire(night, player.getUUID(), present))) continue;
             player.level().playSound(null, fire, SoundEvents.CAMPFIRE_CRACKLE, SoundSource.BLOCKS, 1f, 1f);
             ShopWorld.get(level).setDirty();
             player.sendSystemMessage(present.isEmpty() ? Component.translatable("busybusiness.campfire.alone")
@@ -1216,7 +1255,8 @@ public final class Town {
                 Calendar.Season s = Calendar.Season.valueOf(parts[0]);
                 yield Component.translatable(key, season(s), parts.length > 1 ? parts[1] : "");
             }
-            case PLAYER_NEIGHBOUR, PLAYER_HONOURED, PLAYER_OPENED_SHOP, PLAYER_JAILED, PLAYER_ESCAPED -> Component.translatable(key, playerName(level, e.who()));
+            case FEAST -> Component.translatable(key, Feasts.name(e.extra()));
+            case PLAYER_NEIGHBOUR, PLAYER_HONOURED, PLAYER_RACE_WON, PLAYER_OPENED_SHOP, PLAYER_JAILED, PLAYER_ESCAPED -> Component.translatable(key, playerName(level, e.who()));
             case PLAYER_WEDDING -> Component.translatable(key, playerName(level, e.who()), e.name());
             case GREW, SHRANK -> Component.translatable(key, Component.translatable(
                     "busybusiness.size." + e.extra().toLowerCase(Locale.ROOT)));
@@ -1328,7 +1368,7 @@ public final class Town {
     /** The pages of the chronicle, as they are now: the first entry, then the latest that fit in a book. */
     private static void writeChronicle(ServerLevel level, ItemStack book, ShopWorld.VillageEntry v) {
         List<Chronicle.Entry> all = v.life.chronicle().entries();
-        int room = PER_PAGE * MAX_PAGES;
+        int room = PER_PAGE * (MAX_PAGES - 1);
         List<Chronicle.Entry> entries = new ArrayList<>();
         if (all.size() > room) {
             entries.add(all.get(0));
@@ -1337,6 +1377,11 @@ public final class Town {
             entries.addAll(all);
         }
         List<Filterable<Component>> pages = new ArrayList<>();
+        Component traditions = Traditions.line(v);
+        if (traditions != null && !entries.isEmpty()) {
+            pages.add(Filterable.passThrough(Component.empty().append(Component.literal(Regions.name(v))
+                    .withStyle(net.minecraft.ChatFormatting.BOLD)).append("\n\n").append(traditions)));
+        }
         for (int i = 0; i < entries.size(); i += PER_PAGE) {
             var page = Component.empty();
             for (int j = i; j < Math.min(entries.size(), i + PER_PAGE); j++) {

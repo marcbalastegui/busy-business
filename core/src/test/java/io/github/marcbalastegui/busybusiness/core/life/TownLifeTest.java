@@ -177,6 +177,63 @@ class TownLifeTest {
         assertEquals(0, life.standing().opinion(player, away), 1e-9, "only who was there");
     }
 
+    // ---------------------------------------------------------------- traditions and feasts
+
+    @Test
+    void eachVillageHasTwoTraditionsThatGoTogether() {
+        Set<String> seen = new HashSet<>();
+        for (long seed = 0; seed < 300; seed++) {
+            var two = io.github.marcbalastegui.busybusiness.core.town.Tradition.draw(
+                    io.github.marcbalastegui.busybusiness.core.town.Tradition.defaults(), seed);
+            assertEquals(2, two.size());
+            assertNotEquals(two.get(0).id(), two.get(1).opposite());
+            assertNotEquals(two.get(1).id(), two.get(0).opposite());
+            two.forEach(t -> seen.add(t.id()));
+        }
+        assertEquals(6, seen.size(), "all of them turn up");
+    }
+
+    @Test
+    void theTraditionsAreKeptWhenSavedEvenIfOthersAppear() {
+        village(12);
+        var known = new ArrayList<>(io.github.marcbalastegui.busybusiness.core.town.Tradition.defaults());
+        life.setTraditions(known, 3);
+        var mine = life.traditions().stream().map(t -> t.id()).sorted().toList();
+        VillageLife back = new VillageLife(village, catalog, tuning, Names.PLAINS, null, (id, good) -> 0);
+        back.restore(life.snapshot());
+        known.add(0, new io.github.marcbalastegui.busybusiness.core.town.Tradition("a_new_one", null, 1, 1, 1, 1, 1, 0, false));
+        back.setTraditions(known, 999);
+        assertEquals(mine, back.traditions().stream().map(t -> t.id()).sorted().toList());
+    }
+
+    @Test
+    void aWaryVillageTakesLongerToLikeAStranger() {
+        village(12);
+        live(1, false);
+        UUID player = new UUID(1, 1), a = village.villagers().get(0).id();
+        life.setTraditions(List.of(new io.github.marcbalastegui.busybusiness.core.town.Tradition(
+                "wary", null, 1, 1, 1, 0.6, 1, 0, false)), 0);
+        life.standing().touch(player, a, 10);
+        assertEquals(6, life.standing().opinion(player, a), 1e-9);
+        life.standing().touch(player, a, -10);
+        assertEquals(-4, life.standing().opinion(player, a), 1e-9, "what is bad counts whole");
+    }
+
+    @Test
+    void theGreatFeastIsOnceASeasonAndCountsMoreByTheFire() {
+        village(12);
+        live(13, false);
+        int feast = IntStream.range(0, 60).filter(life::isFeast).findFirst().orElseThrow();
+        assertEquals(13, feast, "the 14th day of the season");
+        assertEquals(1, chronicled(Chronicle.Kind.FEAST));
+        assertEquals("plains.spring", life.feastName(feast));
+        assertTrue(life.isFeast(feast + Calendar.SEASON));
+        UUID player = new UUID(2, 2), a = village.villagers().get(0).id();
+        assertTrue(life.feastNight(feast, player, List.of(a)));
+        assertEquals(town.campfire() * town.feastFire(), life.standing().opinion(player, a), 1e-9);
+        assertFalse(life.campfire(feast, player, List.of(a)), "once a night");
+    }
+
     // ---------------------------------------------------------------- holidays
 
     @Test
@@ -338,7 +395,7 @@ class TownLifeTest {
         live(3, false);
         LifeState s = life.snapshot();
         LifeState old = new LifeState(s.culture(), s.started(), s.lastMorning(), s.emptyFields(), s.people(), s.stores(),
-                s.underWay(), s.gaps(), s.standing(), null, false, null, null, null, null, null, null, null, null, null, null, null, null);
+                s.underWay(), s.gaps(), s.standing(), null, false, null, null, null, null, null, null, null, null, null, null, null, null, null);
         VillageLife again = new VillageLife(village, catalog, tuning, Names.PLAINS, null, (id, good) -> 0);
         again.restore(old);
         assertTrue(again.graves().isEmpty());

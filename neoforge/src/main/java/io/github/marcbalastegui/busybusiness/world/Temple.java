@@ -84,6 +84,67 @@ public final class Temple {
         return x;
     }
 
+    /** The evening prayer of a devout village, in ticks of the day, and who is where. */
+    private static final int PRAYER_FROM = 11000, PRAYER_UNTIL = 12000;
+
+    private record Prayer(ServerLevel level, java.util.Map<UUID, BlockPos> places, BlockPos towards) {}
+
+    private static final java.util.Map<BlockPos, Prayer> PRAYERS = new java.util.HashMap<>();
+
+    /** Every tick: where they are devout the neighbours fill the temple every evening; without one, round the bell. */
+    static void steer(ServerLevel level, ShopWorld world) {
+        long time = Math.floorMod(level.getDayTime(), 24000L);
+        boolean hour = time >= PRAYER_FROM && time < PRAYER_UNTIL;
+        for (ShopWorld.VillageEntry v : world.villages.values()) {
+            Prayer p = PRAYERS.get(v.bell);
+            if (p != null && p.level != level) continue;
+            if (!hour || v.life == null || !v.life.devout() || !level.isLoaded(v.bell) || Pillagers.occupied(v)) {
+                if (p == null) continue;
+                PRAYERS.remove(v.bell);
+                p.places.keySet().forEach(id -> { if (level.getEntity(id) instanceof Villager mc) CustomerVisits.release(mc); });
+                continue;
+            }
+            if (p == null) PRAYERS.put(v.bell, p = pray(level, v));
+            for (var e : p.places.entrySet()) {
+                if (!(level.getEntity(e.getKey()) instanceof Villager mc) || !mc.isAlive() || mc.isSleeping() || mc.isPassenger()) continue;
+                var brain = mc.getBrain();
+                if (brain.isActive(net.minecraft.world.entity.schedule.Activity.PANIC) || brain.isActive(net.minecraft.world.entity.schedule.Activity.HIDE)
+                        || brain.isActive(net.minecraft.world.entity.schedule.Activity.RAID)) continue;
+                CustomerVisits.hold(mc, e.getValue(), p.towards);
+            }
+        }
+    }
+
+    private static Prayer pray(ServerLevel level, ShopWorld.VillageEntry v) {
+        boolean temple = v.town.hasTemple() && level.isLoaded(v.town.priestSpot());
+        List<BlockPos> spots = new java.util.ArrayList<>();
+        if (temple) {
+            spots.addAll(v.town.pews());
+        } else {
+            for (int r = 2; r <= 3; r++) {
+                for (BlockPos at : BlockPos.betweenClosed(v.bell.offset(-r, 0, -r), v.bell.offset(r, 0, r))) {
+                    if (Math.max(Math.abs(at.getX() - v.bell.getX()), Math.abs(at.getZ() - v.bell.getZ())) != r || (at.getX() + at.getZ()) % 2 != 0) continue;
+                    BlockPos s = CustomerVisits.standable(level, at.immutable());
+                    if (s != null) spots.add(s);
+                }
+            }
+        }
+        java.util.Map<UUID, BlockPos> out = new java.util.HashMap<>();
+        for (var x : v.life.people()) {
+            if (out.size() >= spots.size()) break;
+            if (x.isChild() || !(level.getEntity(x.id()) instanceof Villager mc) || !mc.isAlive() || mc.isSleeping()
+                    || mc.isPassenger() || StaffService.hasTag(mc)) continue;
+            out.put(x.id(), spots.get(out.size()));
+        }
+        return new Prayer(level, out, temple ? v.town.priestSpot().above() : v.bell);
+    }
+
+    /** How many are at the evening prayer now (for the game tests). */
+    public static int praying(ShopWorld.VillageEntry v) {
+        Prayer p = PRAYERS.get(v.bell);
+        return p == null ? 0 : p.places.size();
+    }
+
     /** Whoever is inside hears the chant (a provisional sound: a choir needs its own audio). */
     private static void chant(ServerLevel level, ShopWorld.VillageEntry v) {
         var inside = v.town.templeInside();

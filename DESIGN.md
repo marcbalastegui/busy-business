@@ -793,6 +793,23 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
   4. **Jardín**: un allay enjaulado que roba cosas de las tiendas. Si lo sueltas, todo vuelve a su dueño.
   - Con el 2 y el 4, el de la ventana desaparece y la casa se queda abierta.
 
+**Fiestas, carrera y tradiciones, hechas así el 18 dic** (puntos 6, 7 y 8 de las propuestas aceptadas el 17 dic; todas las cifras y los nombres son *propuestas de Claude*):
+- **Fiesta grande**: el día 14 de cada estación. 20 nombres propios, uno por cultura y estación ("la Noche de las Hogueras", "la Fiesta del Deshielo"...). Sale en el aviso del amanecer y en la crónica. Con la ley "sin festivos" no hay fiesta.
+  - **De noche**, de 12000 a 18000 (medianoche): cuatro fuegos más alrededor de la fogata, una tarima con dos juglares, un tercio de los vecinos sentados y el resto bailando en corro. Los bloques se quitan solos al acabar.
+  - **Música**: una melodía propia hecha con sonidos de bloque de notas. Cambia de escala e instrumento según la cultura. Se oye a 48 bloques y a esa distancia no se puede dormir. A medianoche acaba y ya se puede.
+  - **Dinero**: gastan el doble en caprichos. En el núcleo ese gasto no pasa por las tiendas, así que para que sea buen día para vender vienen además compradores de fuera, como en el mercado, pero sin rebajas. Los tenderos hacen más acopio.
+  - Estar junto a la hoguera cuenta el triple que una noche normal, una vez y con el mismo tope.
+  - Mientras dura, no aparecen monstruos a menos de 48 bloques: los vecinos están fuera de casa.
+- **Carrera de caballos**: el día de la fiesta de verano. La pista (25x15, con valla y dos filas de gradas) se monta sola desde el día 7 del verano si hay un sitio llano y libre a 48 bloques de la campana, y se queda puesta. Sin sitio no hay carrera.
+  - Te apuntas con el juez, montado en tu caballo, entre las 1000 y las 10500. Son 3 vueltas contra 3 vecinos. Una carrera por jugador y fiesta. Salirse de la pista o atajar por el centro no cuenta.
+  - Premio: 10 esmeraldas de la tesorería (menos si no tiene) y +5 de opinión de quienes lo ven, que lo cuentan. Si nadie se apunta, a las 9000 corren los vecinos solos.
+  - Las apuestas son solo una frase. *Versión sencilla*: los caballos de los vecinos los mueve el mod por la pista.
+- **Tradiciones**: 2 por aldea, sorteadas una vez y para siempre; nunca dos opuestas. Están en `data/busybusiness/tradition/*.json` y un datapack puede cambiarlas o añadir otras. Se leen en la primera página de la crónica.
+  - **Madrugadora**: trabaja un 10 % más y las tiendas abren y cierran 1 hora antes.
+  - **Ahorradora**: gasta un 40 % menos en caprichos. Opuesta a **fiestera**: un 20 % más, y en la fiesta otro 50 %.
+  - **Desconfiada**: tardan un 40 % más en apreciar a un forastero y hay un 20 % menos de robos. Opuesta a **hospitalaria**: le aprecian un 40 % más deprisa. Dejan de contar cuando tienes la carta de vecino.
+  - **Devota**: la mitad de robos y, cada tarde de 11000 a 12000, los vecinos llenan el templo (o rodean la campana si no hay templo).
+
 **Efectos nuevos: propuestas de Claude** (las que entran están arriba):
 1. **Borracho**: la cámara se balancea y de vez en cuando das un paso de lado. Los vecinos te tienen un poco menos de respeto si te ven así.
 2. **Resaca**: a la mañana siguiente de beber mucho, lentitud y cansancio al picar.

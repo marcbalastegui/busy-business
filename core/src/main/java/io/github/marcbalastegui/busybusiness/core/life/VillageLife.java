@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.function.ToDoubleBiFunction;
+import java.util.function.ToDoubleFunction;
 import java.util.random.RandomGenerator;
 
 /**
@@ -116,6 +117,70 @@ public final class VillageLife {
         justice.onCaught(government::caught);
         village.setWorkFactor(this::workOf);
         if (producers != null) producers.setHoliday(this::isHoliday);
+    }
+
+    // ---------------------------------------------------------------- traditions and feasts (DESIGN.md 6, paso 8)
+
+    private List<io.github.marcbalastegui.busybusiness.core.town.Tradition> traditions = List.of();
+    /** The ones saved, until the layer says what they are ({@link #setTraditions}). */
+    private List<String> traditionIds;
+
+    public List<io.github.marcbalastegui.busybusiness.core.town.Tradition> traditions() { return traditions; }
+
+    /** Whether its traditions were drawn already (a village from before has none until the next dawn). */
+    public boolean traditionsDrawn() { return traditionIds != null; }
+
+    /**
+     * What traditions there are in this world: the village keeps those it had, and a new one draws its own from
+     * {@code seed}. Any that no longer exists is forgotten.
+     */
+    public void setTraditions(List<io.github.marcbalastegui.busybusiness.core.town.Tradition> known, long seed) {
+        if (traditionIds == null) {
+            traditions = io.github.marcbalastegui.busybusiness.core.town.Tradition.draw(known, seed);
+            traditionIds = traditions.stream().map(io.github.marcbalastegui.busybusiness.core.town.Tradition::id).toList();
+        } else {
+            traditions = known.stream().filter(t -> traditionIds.contains(t.id())).toList();
+        }
+        standing.setWelcome(trait(io.github.marcbalastegui.busybusiness.core.town.Tradition::welcome));
+        applyLaws();
+    }
+
+    private double trait(ToDoubleFunction<io.github.marcbalastegui.busybusiness.core.town.Tradition> of) {
+        double x = 1;
+        for (var t : traditions) x *= of.applyAsDouble(t);
+        return x;
+    }
+
+    /** Hours earlier the stores open and close here. */
+    public int opensEarlier() {
+        return traditions.stream().mapToInt(io.github.marcbalastegui.busybusiness.core.town.Tradition::early).sum();
+    }
+
+    /** Whether they go to the temple every evening. */
+    public boolean devout() {
+        return traditions.stream().anyMatch(io.github.marcbalastegui.busybusiness.core.town.Tradition::temple);
+    }
+
+    /** Whether it is the great feast of the season: its holiday, unless the laws took it away or the village is not its own. */
+    public boolean isFeast(int day) {
+        return !occupied && !government.has(Government.Law.FEWER_HOLIDAYS) && Calendar.isHoliday(calendarDay(day), town);
+    }
+
+    /** "desert.summer": which feast it is, in the translation keys. */
+    public String feastName(int day) { return Calendar.feast(culture, calendarDay(day)); }
+
+    /** What is spent on extras that day: less when afraid, more at a feast, and as the village is. */
+    private double treats(int day) {
+        if (afraid(day)) return raidTuning.fearThrift();
+        double x = trait(io.github.marcbalastegui.busybusiness.core.town.Tradition::treats);
+        return isFeast(day) ? x * town.feastTreats() * trait(io.github.marcbalastegui.busybusiness.core.town.Tradition::feast) : x;
+    }
+
+    /**
+     * The player by the fire on the night of a feast: as {@link #campfire}, and it counts more.
+     */
+    public boolean feastNight(int night, UUID player, Iterable<UUID> present) {
+        return standing.campfire(night, player, present, town.campfire() * town.feastFire(), town.campfireCap());
     }
 
     // ---------------------------------------------------------------- the town hall
@@ -363,10 +428,11 @@ public final class VillageLife {
      */
     public void setPeopleChange(boolean peopleChange) { this.peopleChange = peopleChange; }
 
-    /** How much of their work this villager does today, 0..1. */
+    /** How much of their usual work this villager does today: 1 in good health, more where they rise early. */
     public double workOf(Villager v) {
         int hunger = person(v.id()).map(Person::hunger).orElse(0);
         double work = hunger >= tuning.sickAt() ? tuning.sickWork() : hunger >= tuning.weakAt() ? tuning.weakWork() : 1;
+        work *= trait(io.github.marcbalastegui.busybusiness.core.town.Tradition::work);
         return hasBed(v.id()) ? work : work * tuning.tiredWork();
     }
 
@@ -594,7 +660,7 @@ public final class VillageLife {
 
     public List<LifeEvent> morning(int day, RandomGenerator random) {
         measure(day);
-        village.setThrift(afraid(day) ? raidTuning.fearThrift() : 1);
+        village.setThrift(treats(day));
         events.clear();
         if (day <= lastMorning) return List.of();
         lastMorning = day;
@@ -617,10 +683,18 @@ public final class VillageLife {
         if (Calendar.seasonStarts(date)) {
             chronicle.write(date, Chronicle.Kind.SEASON, null, "", "", Calendar.season(date).name() + ":" + Calendar.year(date));
         }
+        if (isFeast(day)) chronicle.write(date, Chronicle.Kind.FEAST, null, "", "", feastName(day));
         applyLaws();
         boolean market = isMarketDay(day);
-        stores.morning(day, harvest, this::makesToday, market ? town.marketStock() : 1, market ? town.marketDiscount() : 0);
+        // On a feast the keepers stock up as for the market (and leave the till for the next purchases), at their usual prices.
+        stores.morning(day, harvest, this::makesToday, market || isFeast(day) ? town.marketStock() : 1,
+                market ? town.marketDiscount() : 0);
         if (government.has(Government.Law.FOOD_CAP)) village.capFoodPrices(government.tuning().foodCap());
+        if (isFeast(day)) { // people come from nearby for the feast, as on a market day, but nobody lowers prices
+            int adults = village.villagers().size();
+            village.setMarketDay(town.stockUp(), Math.max(1, (int) Math.round(adults * town.visitorsPerAdult())),
+                    town.visitorPurse());
+        }
         if (market) {
             stores.vendorsCome(Math.min(town.vendors(), freeStalls), random);
             int adults = village.villagers().size();
@@ -687,7 +761,8 @@ public final class VillageLife {
         GovTuning g = government.tuning();
         village.setTaxFactor(government.has(Government.Law.TAX_HIGH) ? g.taxHigh()
                 : government.has(Government.Law.TAX_LOW) ? g.taxLow() : 1);
-        justice.setCurfew(government.has(Government.Law.CURFEW) ? g.curfewThieves() : 1);
+        justice.setCurfew((government.has(Government.Law.CURFEW) ? g.curfewThieves() : 1)
+                * trait(io.github.marcbalastegui.busybusiness.core.town.Tradition::thieves));
     }
 
     /** Somebody goes to the town hall's desk: their store goes to their family, or is sold, as when somebody dies. */
@@ -1087,7 +1162,7 @@ public final class VillageLife {
                 justice.snapshot(), government.snapshot(), fearUntil, occupied, assaultDay, assaultFrom,
                 size == null ? null : size.name(),
                 spouses.entrySet().stream().collect(java.util.stream.Collectors.toMap(e -> e.getKey().toString(),
-                        e -> e.getValue().toString(), (a, b) -> a, LinkedHashMap::new)), vagrants.all());
+                        e -> e.getValue().toString(), (a, b) -> a, LinkedHashMap::new)), vagrants.all(), traditionIds);
     }
 
     /** Puts back what was saved, on a village just restored (its villagers remember who they work for). */
@@ -1122,6 +1197,7 @@ public final class VillageLife {
         if (s.size() != null) size = Size.valueOf(s.size());
         if (s.spouses() != null) s.spouses().forEach((k, x) -> spouses.put(UUID.fromString(k), UUID.fromString(x)));
         if (s.vagrants() != null) vagrants.restore(s.vagrants());
+        traditionIds = s.traditions();
         applyLaws();
         if (s.graves() != null) graves.addAll(s.graves());
         chronicle.restore(s.chronicle());

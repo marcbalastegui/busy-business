@@ -433,6 +433,7 @@ public final class ShopWorld extends SavedData {
                 var life = Nbt.json(Nbt.getText(t, "life"), io.github.marcbalastegui.busybusiness.core.save.LifeState.class);
                 v.life = Neighbours.newLife(v, life.culture());
                 v.life.restore(life);
+                if (v.life.traditionsDrawn()) v.life.setTraditions(Traditions.all(), 0);
                 Regions.join(w, v);
             }
             if (t.contains("town")) v.town.load(t.getCompound("town"));

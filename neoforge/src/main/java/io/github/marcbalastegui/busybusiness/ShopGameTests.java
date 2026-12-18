@@ -49,6 +49,7 @@ public final class ShopGameTests {
             io.github.marcbalastegui.busybusiness.world.Assaults.automatic = false;
             // What the test players do must not land them in the cells; the crime test calls the justice itself.
             io.github.marcbalastegui.busybusiness.world.Crimes.automatic = false;
+            io.github.marcbalastegui.busybusiness.world.Traditions.automatic = false; // only in the test of the feast
         }
     }
 
@@ -1864,6 +1865,164 @@ public final class ShopGameTests {
     }
 
     /**
+     * The summer feast (DESIGN.md 6, paso 8): the village has two traditions; the player wins the horse race and is
+     * paid; in the evening the devout pray; at night there is a bonfire, a dance and music, nobody sleeps, and at
+     * midnight all of it is taken away.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_feast", timeoutTicks = 2400)
+    public static void theVillageHoldsItsFeastAndItsRace(GameTestHelper helper) {
+        var level = helper.getLevel();
+        final long day = level.getDayTime() / 24000L * 24000L;
+        level.setDayTime(day + 4000);
+        BlockPos bell = meadow(level, 39600, 12600);
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 4; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
+        List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 16; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get()
+                    : i < 9 ? VillagerProfession.FARMER : VillagerProfession.NITWIT));
+            x.moveTo(bell.getX() - 8 + i, bell.getY(), bell.getZ() - 1);
+            level.addFreshEntity(x);
+            people.add(x);
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n; String why = "not begun"; net.minecraft.world.entity.animal.horse.Horse horse; double lap = 0.9; int watching; };
+        helper.onEachTick(() -> {
+            try {
+                var v = world.villages().get(bell);
+                switch (step.n) {
+                    case 0 -> {
+                        io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+                        v = world.villages().get(bell);
+                        io.github.marcbalastegui.busybusiness.world.Traditions.automatic = true;
+                        io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                        io.github.marcbalastegui.busybusiness.world.Traditions.automatic = false;
+                        helper.assertTrue(v.life.traditions().size() == 2, "two traditions: " + v.life.traditions());
+                        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Traditions.all().size() == 6, "six in the datapack");
+                        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Traditions.all().containsAll(
+                                io.github.marcbalastegui.busybusiness.core.town.Tradition.defaults()), "the same as in the core: "
+                                + io.github.marcbalastegui.busybusiness.world.Traditions.all());
+                        io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
+                        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.fire(v).isPresent(), "a fire");
+                        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.HorseRace.force(level, v), "room for the track");
+                        helper.assertTrue(key(io.github.marcbalastegui.busybusiness.world.HorseRace.signUp(level, v, player)).endsWith("no_horse"), "on foot");
+                        var at = io.github.marcbalastegui.busybusiness.world.HorseRace.spot(v, 1, step.lap);
+                        step.horse = EntityType.HORSE.create(level);
+                        step.horse.setNoAi(true);
+                        step.horse.setTamed(true);
+                        step.horse.moveTo(at.x, at.y, at.z);
+                        level.addFreshEntity(step.horse);
+                        player.setPos(at);
+                        helper.assertTrue(player.startRiding(step.horse, true), "riding");
+                        var said = key(io.github.marcbalastegui.busybusiness.world.HorseRace.signUp(level, v, player));
+                        helper.assertTrue(said.endsWith("signed"), "signed up: " + said);
+                        step.why = "waiting for the start";
+                        step.n = 1;
+                    }
+                    case 1 -> {
+                        step.watching = Math.max(step.watching, io.github.marcbalastegui.busybusiness.world.HorseRace.watching(v));
+                        if (io.github.marcbalastegui.busybusiness.world.HorseRace.clock(level, v) <= 0) return;
+                        helper.assertTrue(step.watching > 0, "somebody in the stands");
+                        helper.assertTrue(!level.getEntitiesOfClass(Villager.class, around(bell), x -> x.getPersistentData()
+                                .contains(io.github.marcbalastegui.busybusiness.world.HorseRace.JUDGE)).isEmpty(), "the judge");
+                        step.why = "running";
+                        step.n = 2;
+                    }
+                    case 2 -> {
+                        if (io.github.marcbalastegui.busybusiness.world.HorseRace.isRunning(v)) {
+                            step.lap += 0.012;
+                            var at = io.github.marcbalastegui.busybusiness.world.HorseRace.spot(v, 2, step.lap);
+                            step.horse.setPos(at);
+                            player.setPos(at);
+                            step.why = "running: " + java.util.Arrays.toString(io.github.marcbalastegui.busybusiness.world.HorseRace.laps(v));
+                            helper.assertTrue(step.lap < 4.5, "never gets there: " + step.why);
+                            return;
+                        }
+                        var won = v.life.chronicle().entries().stream().filter(e -> e.kind() == io.github.marcbalastegui.busybusiness.core.town.Chronicle.Kind.PLAYER_RACE_WON).toList();
+                        helper.assertTrue(won.size() == 1, "the player wins: " + v.life.chronicle().entries());
+                        helper.assertTrue(player.getInventory().countItem(Items.EMERALD) > 0, "paid");
+                        helper.assertTrue(v.life.standing().fame(player.getUUID()) > 0, "and better thought of");
+                        helper.assertTrue(key(io.github.marcbalastegui.busybusiness.world.HorseRace.signUp(level, v, player)).endsWith("once"), "once a feast");
+                        helper.assertTrue(people.stream().noneMatch(x -> x.isPassenger() || !x.isAlive()), "the riders got off");
+                        helper.assertTrue(level.getEntitiesOfClass(net.minecraft.world.entity.animal.horse.Horse.class, around(bell)).size() == 1, "only the player's horse is left");
+                        player.stopRiding();
+                        step.horse.discard();
+                        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+                        // The same traditions, with prayer.
+                        v.life.setTraditions(v.life.traditions().stream().map(t -> new io.github.marcbalastegui.busybusiness.core.town.Tradition(
+                                t.id(), null, 1, 1, 1, 1, 1, 0, true)).toList(), 0);
+                        level.setDayTime(day + 11050);
+                        step.why = "praying";
+                        step.n = 3;
+                    }
+                    case 3 -> {
+                        if (level.getDayTime() < day + 11055) return;
+                        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Temple.praying(v) > 5, "the devout pray");
+                        io.github.marcbalastegui.busybusiness.world.Feasts.force(level, v);
+                        level.setDayTime(day + 12600);
+                        step.why = "the feast";
+                        step.n = 4;
+                    }
+                    case 4 -> {
+                        if (level.getDayTime() < day + 12900) return;
+                        int[] party = io.github.marcbalastegui.busybusiness.world.Feasts.partyOf(v);
+                        helper.assertTrue(party[0] > 3 && party[1] == 2, "dancers and minstrels: " + java.util.Arrays.toString(party));
+                        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Feasts.blocksPut(v) == 10, "four fires and a stage: "
+                                + io.github.marcbalastegui.busybusiness.world.Feasts.blocksPut(v));
+                        double near = io.github.marcbalastegui.busybusiness.world.Feasts.nearestDancer(level, v);
+                        helper.assertTrue(near > 2 && near < 8, "they dance round the fire: " + near);
+                        for (int far : new int[] {20, 60}) {
+                            var sleep = new net.neoforged.neoforge.event.entity.player.CanPlayerSleepEvent(player, bell.offset(far, 0, 0), null);
+                            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(sleep);
+                            helper.assertTrue((sleep.getProblem() != null) == (far == 20), "no sleeping within the music: " + far);
+                        }
+                        ShopWorld back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+                        var b = back.villages().get(bell);
+                        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Feasts.blocksPut(b) == 10, "noted for after loading");
+                        helper.assertTrue(b.life.traditions().stream().map(t -> t.id()).sorted().toList().equals(
+                                v.life.traditions().stream().map(t -> t.id()).sorted().toList()), "the traditions are kept");
+                        level.setDayTime(day + 18000);
+                        step.why = "midnight";
+                        step.n = 5;
+                    }
+                    case 5 -> {
+                        if (level.getDayTime() < day + 18005) return;
+                        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Feasts.partyOf(v)[0] == -1
+                                && io.github.marcbalastegui.busybusiness.world.Feasts.blocksPut(v) == 0, "it is over");
+                        BlockPos fire = io.github.marcbalastegui.busybusiness.world.Town.fire(v).orElseThrow();
+                        helper.assertTrue(level.getBlockState(fire).is(Blocks.CAMPFIRE) && level.getBlockState(fire.north()).isAir(), "the fire is as before");
+                        helper.assertTrue(level.getEntitiesOfClass(Villager.class, around(bell), x -> x.getPersistentData()
+                                .contains(io.github.marcbalastegui.busybusiness.world.Feasts.MINSTREL)).isEmpty(), "the minstrels have gone");
+                        people.forEach(x -> x.discard());
+                        for (int x = -4; x <= 4; x++) {
+                            for (int z = -4; z <= 4; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);
+                        }
+                        world.forgetVillage(bell);
+                        step.n = 6;
+                        helper.succeed();
+                    }
+                    default -> { }
+                }
+            } catch (RuntimeException e) {
+                step.n = 99;
+                helper.fail(step.why + ": " + e);
+            }
+        });
+    }
+
+    private static String key(net.minecraft.network.chat.Component text) {
+        return text.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t ? t.getKey() : text.getString();
+    }
+
+    /**
      * The odd characters (DESIGN.md 6, paso 8): the fake seal makes another store pay; a neighbour who loses
      * everything sleeps on straw, and fed and given a bed is one again; the gibberish man's errands come true; the
      * creepy man sees whoever breaks in, and his cellar can be reached.
@@ -1881,6 +2040,8 @@ public final class ShopGameTests {
         List<Villager> people = new java.util.ArrayList<>();
         for (int i = 0; i < 14; i++) {
             Villager x = EntityType.VILLAGER.create(level);
+            // Nobody surly, which goes by their id: some neighbour without a family has to take help below.
+            while (io.github.marcbalastegui.busybusiness.core.life.Vagrants.surly(x.getUUID())) x.setUUID(java.util.UUID.randomUUID());
             x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get()
                     : i < 9 ? VillagerProfession.FARMER : VillagerProfession.NITWIT));
             x.moveTo(bell.getX() - 6 + i, bell.getY(), bell.getZ() - 1);

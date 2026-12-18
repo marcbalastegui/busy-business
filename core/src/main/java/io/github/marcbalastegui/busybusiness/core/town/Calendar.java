@@ -31,6 +31,11 @@ public final class Calendar {
     /** The holiday of each season, on this day of it (one a season, the same in every village; Marc, 17 Dec). */
     public static boolean isHoliday(int day, TownTuning tuning) { return dayOfSeason(day) == tuning.holidayDay(); }
 
+    /** The name of a village's great feast that season, as in the translation keys: "desert.summer". */
+    public static String feast(String culture, int day) {
+        return culture + "." + season(day).name().toLowerCase(java.util.Locale.ROOT);
+    }
+
     /**
      * The weekday of a village's market, from a number of its own (in the game, the world seed and where its bell
      * is): each village has its own (Marc, 17 Dec), and it never changes.

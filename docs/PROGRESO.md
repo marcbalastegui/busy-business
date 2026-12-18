@@ -237,6 +237,17 @@ Los 9 fallos de la prueba del 17 dic (sección 🧪 de la nota del vault). 43 de
 
 **Pendiente**: repetir en el juego lo de la tanda 3, la 5 y el 6.3, que no se pudo probar por el fallo de los interruptores.
 
+## Hecho el 18 dic (tarde, Daemon): fiestas grandes, carrera de caballos y tradiciones (paso 8), sin probar por Marc
+Detalle y cifras en `DESIGN.md` 6 ("Fiestas, carrera y tradiciones").
+- Núcleo: `town/Tradition` (sorteo y cifras), fiesta en `VillageLife` (`isFeast`, `feastNight`), tres líneas nuevas de crónica. Las tradiciones se guardan con la aldea. 4 pruebas nuevas.
+- Juego: `world/Feasts` (hoguera, baile, música, no dormir), `world/HorseRace` (pista, juez, carrera), `world/Traditions` (datapack) y el rezo de las aldeas devotas en `world/Temple`.
+- Comandos: `/busybusiness feast` y `/busybusiness race`. `/busybusiness calendar` dice también las tradiciones.
+- 47 de 47 pruebas de juego. El simulador no cambia en lo importante: mismas quiebras y misma hambre; los visitantes gastan entre un 17 y un 25 % más al año.
+- Sin comprobar: todo lo que se ve y se oye (baile, música, caballos) y si la velocidad de los vecinos es justa contra un caballo de verdad.
+- **Ojo con las pruebas de juego**: el mundo se guarda entre ejecuciones (`neoforge/run-gametest/world`). Si `aNeighbourKeepsAStoreInTheMarket` falla una vez, deja aldeanos y falla siempre: borra esa carpeta y repite.
+
+**Siguiente del paso 8**: lo que quede de la lista, vagabundos en los bosques y la mochila como objeto.
+
 ## Hecho el 18 dic (mediodía, Daemon): el sello falso y los personajes raros (paso 8), sin probar por Marc
 Detalle y cifras en `DESIGN.md` 6 ("Sello falso" y "Los personajes raros").
 - Núcleo: pedidos falsos en `Justice` (`forge`, `forged`), noches sin robos (`quiet`), `life/Vagrants` (quién cae en la calle y vuelve), `VillageLife.comesBack`. Todo se guarda con el mundo. 4 pruebas nuevas.

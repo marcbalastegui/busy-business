@@ -293,7 +293,7 @@ public final class Neighbours {
 
     /** Sends the keeper to the stall while the store is open. Returns whether they are at work. */
     private static boolean attend(ServerLevel level, ShopWorld.VillageEntry v, LocalStore s) {
-        if (!isOpen(level, s) || !(level.getEntity(s.keeper()) instanceof Villager mc) || !mc.isAlive()
+        if (!isOpen(level, v, s) || !(level.getEntity(s.keeper()) instanceof Villager mc) || !mc.isAlive()
                 || mc.isSleeping() || mc.isPassenger()) return false;
         var stall = Market.stallOf(v, s.id());
         if (stall.isEmpty() || !level.isLoaded(v.market.stall(stall.getAsInt()))) return false;
@@ -313,8 +313,9 @@ public final class Neighbours {
         return true;
     }
 
-    private static boolean isOpen(ServerLevel level, LocalStore s) {
-        long time = Math.floorMod(level.getDayTime(), 24000L);
+    private static boolean isOpen(ServerLevel level, ShopWorld.VillageEntry v, LocalStore s) {
+        // Where they rise early, they open and close earlier.
+        long time = Math.floorMod(level.getDayTime(), 24000L) + 1000L * v.life.opensEarlier();
         return !s.isForSale() && s.shop().isOpenForBusiness() && time >= OPENS && time < CLOSES;
     }
 
@@ -453,7 +454,7 @@ public final class Neighbours {
 
     /** Behind the counter or, in a village without a market, wherever they are. */
     static boolean serves(ServerLevel level, ShopWorld.VillageEntry v, LocalStore s, Villager mc) {
-        if (!isOpen(level, s) || !mc.isAlive() || mc.isSleeping()) return false;
+        if (!isOpen(level, v, s) || !mc.isAlive() || mc.isSleeping()) return false;
         var stall = Market.stallOf(v, s.id());
         return stall.isEmpty() || mc.position().distanceToSqr(Vec3.atBottomCenterOf(v.market.stall(stall.getAsInt()))) < 4;
     }

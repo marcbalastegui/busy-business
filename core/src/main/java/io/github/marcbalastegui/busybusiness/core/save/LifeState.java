@@ -20,7 +20,8 @@ public record LifeState(String culture, boolean started, int lastMorning, int em
                         io.github.marcbalastegui.busybusiness.core.life.Government.GovState government,
                         Integer fearUntil, Boolean occupied, Integer assaultDay, Integer assaultFrom,
                         String size, Map<String, String> spouses,
-                        List<io.github.marcbalastegui.busybusiness.core.life.Vagrants.Vagrant> vagrants) {
+                        List<io.github.marcbalastegui.busybusiness.core.life.Vagrants.Vagrant> vagrants,
+                        List<String> traditions) {
 
     /** Parents and partner are null when there are none. */
     public record PersonState(UUID id, String given, String surname, UUID parentA, UUID parentB, UUID partner,

@@ -141,6 +141,8 @@ public final class DebugCommands {
                                         java.util.List.of("archive", "lost", "forger", "garden"), b))
                                 .executes(ctx -> creepy(ctx.getSource(),
                                         com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "secret")))))
+                .then(Commands.literal("feast").executes(ctx -> feast(ctx.getSource())))
+                .then(Commands.literal("race").executes(ctx -> race(ctx.getSource())))
                 .then(Commands.literal("kiosk").executes(ctx -> kiosk(ctx.getSource())))
                 .then(Commands.literal("market").executes(ctx -> market(ctx.getSource())))
                 .then(Commands.literal("region").executes(ctx -> region(ctx.getSource())))
@@ -247,6 +249,32 @@ public final class DebugCommands {
         var v = living(source);
         if (v.isEmpty()) return 0;
         io.github.marcbalastegui.busybusiness.world.Gibberish.bring(source.getLevel(), v.get(), source.getPlayerOrException());
+        return 1;
+    }
+
+    /** Today is the great feast of the nearest village, whatever the date. */
+    private static int feast(CommandSourceStack source) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        if (io.github.marcbalastegui.busybusiness.world.Town.fire(v.get()).isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.feast.no"));
+            return 0;
+        }
+        io.github.marcbalastegui.busybusiness.world.Feasts.force(source.getLevel(), v.get());
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.feast.yes"), true);
+        return 1;
+    }
+
+    /** Today the nearest village runs its horse race, whatever the date; the track is laid if it has none. */
+    private static int race(CommandSourceStack source) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        if (!io.github.marcbalastegui.busybusiness.world.HorseRace.force(source.getLevel(), v.get())) {
+            source.sendFailure(Component.translatable("commands.busybusiness.race.no"));
+            return 0;
+        }
+        BlockPos gate = BlockPos.containing(io.github.marcbalastegui.busybusiness.world.HorseRace.spot(v.get(), 1, 0.9));
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.race.yes", gate.toShortString()), true);
         return 1;
     }
 

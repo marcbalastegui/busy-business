@@ -754,7 +754,7 @@ public final class ShopService {
     static boolean isExtra(net.minecraft.world.entity.Entity e) {
         var data = e.getPersistentData();
         return data.contains(Tavern.BEERMAN) || data.contains(Temple.PRIEST) || data.contains(Dealer.DEALER)
-                || data.contains(Oddfolk.TAG);
+                || data.contains(Oddfolk.TAG) || data.contains(Feasts.MINSTREL) || data.contains(HorseRace.JUDGE);
     }
 
     /**
@@ -830,6 +830,9 @@ public final class ShopService {
         Neighbours.steer(level); // keepers stay behind their counters
         StaffService.steer(level); // and the assistants behind theirs
         Town.steer(level, ShopWorld.get(level)); // at dusk, the villagers round the fire
+        Feasts.steer(level, ShopWorld.get(level)); // and on a feast, the dance and the music
+        HorseRace.steer(level, ShopWorld.get(level));
+        Temple.steer(level, ShopWorld.get(level)); // where they are devout, the evening prayer
         Labels.tick(level);
         if (level.getGameTime() % CHECK_EVERY_TICKS != 0) return;
         ShopWorld world = ShopWorld.get(level);
@@ -848,6 +851,7 @@ public final class ShopService {
         Assaults.tick(level, world);
         Temple.tick(level, world);
         Tavern.tick(level, world);
+        HorseRace.tick(level, world);
         Dealer.tick(level, world);
         Oddfolk.tick(level, world);
         Contraband.tick(level);
