@@ -34,6 +34,7 @@ public final class TravelPackLayer extends RenderLayer<Villager, VillagerModel<V
     public void render(PoseStack pose, MultiBufferSource buffers, int light, Villager villager, float limbSwing,
                        float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
         if (villager.isInvisible() || villager.isBaby()) return;
+        if (GuardianRenderers.named(villager, "busybusiness.nomad.name")) return; // he has his own (BackpackLayer)
         var hand = villager.getMainHandItem();
         // A villager never holds a chest otherwise.
         if (!hand.is(ModContent.TRAVEL_BUNDLE.get()) && !hand.is(net.minecraft.world.item.Items.CHEST)) return;

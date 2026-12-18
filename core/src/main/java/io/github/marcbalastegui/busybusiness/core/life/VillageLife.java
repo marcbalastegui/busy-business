@@ -811,6 +811,17 @@ public final class VillageLife {
         return x;
     }
 
+    /**
+     * Somebody who slept rough in the woods and comes with a player: one more vagrant here, with the meals the player
+     * has already given them.
+     */
+    public Vagrants.Vagrant takeIn(int day, UUID id, String given, String surname, int meals, boolean fedToday, RandomGenerator random) {
+        Person p = new Person(id, given, surname, null, null, 0);
+        p.lifespan = lifespan(random);
+        p.age = p.lifespan / 3;
+        return vagrants.takeIn(stateOf(p), meals, day, fedToday);
+    }
+
     /** Whether there is a bed for one more. */
     public boolean freeBed() { return people.size() < beds; }
 

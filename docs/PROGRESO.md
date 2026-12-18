@@ -237,6 +237,15 @@ Los 9 fallos de la prueba del 17 dic (sección 🧪 de la nota del vault). 43 de
 
 **Pendiente**: repetir en el juego lo de la tanda 3, la 5 y el 6.3, que no se pudo probar por el fallo de los interruptores.
 
+## Hecho el 18 dic (tarde, Daemon): vagabundos en los bosques y la mochila (fin del paso 8), sin probar por Marc
+Con esto está hecho todo lo aceptado del paso 8, el último del plan. Detalle y cifras (*propuestas de Claude*) en `DESIGN.md` 6 ("Los personajes raros").
+- Núcleo: `VillageLife.takeIn` (un vagabundo que llega de fuera, con sus comidas contadas).
+- Juego: `world/Woods`, `item/BackpackItem`, `client/BackpackLayer` (modelo a la espalda, con el dibujo de Daemon Designer), `client/BackpackKey` (tecla B).
+- Comandos: `/busybusiness vagrant wild` y `/busybusiness vagrant wild surly`.
+- **Arreglado de paso**: el nómada no se iba nunca si te alejabas antes de que acabara su estancia, y como solo hay uno en el mundo, no volvía a salir otro campamento. Y la faja admitía cajas de shulker.
+- 2 pruebas de juego nuevas, 49 de 49. El cliente arranca (vista previa de pantallas completa). Arreglada una prueba del bloque anterior que fallaba según el azar.
+- Sin comprobar: cómo se ve la mochila puesta (en el jugador, agachado y en el nómada) y si el vagabundo se atasca andando por un bosque de verdad.
+
 ## Hecho el 18 dic (tarde, Daemon): fiestas grandes, carrera de caballos y tradiciones (paso 8), sin probar por Marc
 Detalle y cifras en `DESIGN.md` 6 ("Fiestas, carrera y tradiciones").
 - Núcleo: `town/Tradition` (sorteo y cifras), fiesta en `VillageLife` (`isFeast`, `feastNight`), tres líneas nuevas de crónica. Las tradiciones se guardan con la aldea. 4 pruebas nuevas.
@@ -246,7 +255,7 @@ Detalle y cifras en `DESIGN.md` 6 ("Fiestas, carrera y tradiciones").
 - Sin comprobar: todo lo que se ve y se oye (baile, música, caballos) y si la velocidad de los vecinos es justa contra un caballo de verdad.
 - **Ojo con las pruebas de juego**: el mundo se guarda entre ejecuciones (`neoforge/run-gametest/world`). Si `aNeighbourKeepsAStoreInTheMarket` falla una vez, deja aldeanos y falla siempre: borra esa carpeta y repite.
 
-**Siguiente del paso 8**: lo que quede de la lista, vagabundos en los bosques y la mochila como objeto.
+**Siguiente del paso 8**: vagabundos en los bosques y la mochila como objeto (hechos, arriba).
 
 ## Hecho el 18 dic (mediodía, Daemon): el sello falso y los personajes raros (paso 8), sin probar por Marc
 Detalle y cifras en `DESIGN.md` 6 ("Sello falso" y "Los personajes raros").
@@ -256,7 +265,7 @@ Detalle y cifras en `DESIGN.md` 6 ("Sello falso" y "Los personajes raros").
 - Pruebas de juego: 2 nuevas, 46 en total. Cubren el sello, el vagabundo, la campana, el cofre, los 4 secretos y al nómada andando. **No cubren**: la misión de la flor, el despertar con él en la puerta, cobrar por callar ni lo que se ve.
 - Arreglada una prueba antigua que fallaba a veces: la del granjero que entrega pan elegía uno al azar, y un 15 % son tramposos.
 - Ojo para quien escriba pruebas: dentro de `succeedWhen`, un `return` sin lanzar nada cuenta como prueba superada. Entre pasos hay que lanzar un fallo.
-- **Sin hacer**: vagabundos en los bosques y la mochila como objeto. La carpeta usa el dibujo del libro de Minecraft.
+- Vagabundos en los bosques y mochila: hechos después (arriba). La carpeta usa el dibujo del libro de Minecraft.
 - **Qué probar**: 8.15 y tanda 9 de `docs/PRUEBAS.md`.
 - **Siguiente** en el plan: las fiestas grandes, la carrera de caballos y las tradiciones.
 

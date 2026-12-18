@@ -33,13 +33,25 @@ public final class ClientSetup {
         event.registerEntityRenderer(EntityType.VILLAGER, GuardianRenderers.Villagers::new);
     }
 
-    /** Grey hair over the villagers' clothes, for the elders. */
+    public static void models(EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(BackpackLayer.MODEL, BackpackLayer::model);
+    }
+
+    /** Grey hair over the villagers' clothes, for the elders; the backpack, on the nomad and the players. */
     public static void addLayers(EntityRenderersEvent.AddLayers event) {
         var renderer = event.getRenderer(EntityType.VILLAGER);
         if (renderer instanceof net.minecraft.client.renderer.entity.VillagerRenderer villagers) {
             villagers.addLayer(new ElderLayer(villagers));
             villagers.addLayer(new ThiefLayer(villagers));
             villagers.addLayer(new TravelPackLayer(villagers));
+            villagers.addLayer(new BackpackLayer<>(villagers, event.getEntityModels().bakeLayer(BackpackLayer.MODEL).getChild("pack"),
+                    m -> m.root().getChild("body"), 3.5f));
+        }
+        for (var skin : event.getSkins()) {
+            if (event.getSkin(skin) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer players) {
+                players.addLayer(new BackpackLayer<>(players,
+                        event.getEntityModels().bakeLayer(BackpackLayer.MODEL).getChild("pack"), m -> m.body, 2.3f));
+            }
         }
     }
 }

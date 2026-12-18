@@ -40,6 +40,9 @@ public final class Network {
         r.playToServer(StaffActionPayload.TYPE, StaffActionPayload.CODEC, (p, ctx) -> {
             if (ctx.player() instanceof ServerPlayer player) io.github.marcbalastegui.busybusiness.world.StaffService.act(player, p);
         });
+        r.playToServer(OpenBackpackPayload.TYPE, OpenBackpackPayload.CODEC, (p, ctx) -> {
+            if (ctx.player() instanceof ServerPlayer player) io.github.marcbalastegui.busybusiness.item.BackpackItem.openCarried(player);
+        });
         r.playToServer(SupplyActionPayload.TYPE, SupplyActionPayload.CODEC, (p, ctx) -> {
             if (ctx.player() instanceof ServerPlayer player) SupplyService.act(player, p);
         });

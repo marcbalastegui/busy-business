@@ -332,6 +332,11 @@ public final class ModContent {
             ITEMS.register("lined_sash", () -> new io.github.marcbalastegui.busybusiness.item.LinedSashItem(
                     new Item.Properties().stacksTo(1)));
 
+    /** The nomad's backpack (DESIGN.md 6, paso 8). */
+    public static final DeferredItem<io.github.marcbalastegui.busybusiness.item.BackpackItem> BACKPACK =
+            ITEMS.register("backpack", () -> new io.github.marcbalastegui.busybusiness.item.BackpackItem(
+                    new Item.Properties().stacksTo(1)));
+
     public static final DeferredItem<io.github.marcbalastegui.busybusiness.item.ReadablePaperItem> INTRODUCTION_LETTER =
             ITEMS.register("introduction_letter", () -> new io.github.marcbalastegui.busybusiness.item.ReadablePaperItem(
                     io.github.marcbalastegui.busybusiness.item.ReadablePaperItem.Kind.LETTER,
@@ -383,6 +388,7 @@ public final class ModContent {
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(MAGNIFIER);
             event.accept(LINED_SASH);
+            event.accept(BACKPACK);
             event.accept(EXCLUSIVE_MAGNIFIER);
             for (var x : java.util.List.of(HERB_SMOKE, MUSHROOM_POWDER, BITTER_ROOT, LOCKPICK, POISON, LOADED_DICE, FAKE_PASS,
                     SLEEPING_POWDER, THIEF_CLOAK, FAKE_EMERALD, FAKE_SEAL)) event.accept(x);

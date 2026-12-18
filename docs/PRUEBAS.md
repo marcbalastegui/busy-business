@@ -174,6 +174,22 @@ En una aldea con fogata (si no tiene, `/busybusiness townhall`).
 10.10 Las gradas: se llenan desde las 4000. Dime si se quedan atascados al subir.
 10.11 Sin comando: la fiesta es el día 14 de cada estación; la carrera, solo la de verano.
 
+## Tanda 11: el vagabundo del bosque y la mochila (paso 8)
+
+En supervivencia.
+
+11.1 En un bosque, a unos 150 bloques de una aldea que ya hayas visitado: `/busybusiness vagrant wild`. Te da las coordenadas. Allí hay alguien sobre un jergón, junto a una hoguera pequeña.
+11.2 Háblale: cuenta su historia. Dale pan y sale [Ven conmigo a una aldea]. Clic: recoge y te sigue.
+11.3 Ve andando a la aldea. Dime si se atasca entre los árboles y si molesta cuando aparece de golpe a tu lado. Si le hablas por el camino, [Espera aquí] le deja acampado.
+11.4 Al acercarte a la campana (40 bloques) se queda: lo encuentras en un rincón de la aldea, y sigue como en 9.2 con una comida ya contada.
+11.5 `/busybusiness vagrant wild surly`, de noche y con pan encima: acércate. No quiere nada y te quita algo de comer.
+11.6 **Mochila**: fabrícala (hilo, lana, hilo / cuero, cofre, cuero / tres de cuero) o cógela del inventario creativo. Clic derecho: 18 huecos. Mete cosas, ciérrala y ábrela otra vez.
+11.7 Agachado y clic derecho: te la pones. Mírate con F5, de pie, agachado y corriendo: dime si flota, si se mete en el cuerpo y si la solapa queda hacia fuera.
+11.8 Pulsa **B**: se abre puesta. Prueba también con la mochila guardada en el inventario.
+11.9 Intenta meterla en otra mochila o en la faja: no te deja.
+11.10 Con una ganzúa dentro de la mochila, haz que te pillen con algo ilegal: se la llevan también.
+11.11 `/busybusiness nomad`: lleva la mochila a la espalda.
+
 ## Pendiente de arte (no es fallo)
 
 - La capa de ladrón no se ve puesta.

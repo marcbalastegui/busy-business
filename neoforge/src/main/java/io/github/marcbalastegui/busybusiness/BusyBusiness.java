@@ -44,6 +44,9 @@ public final class BusyBusiness {
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Trip::angles);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Trip::fov);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::register);
+            modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.BackpackKey::register);
+            modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::models);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.BackpackKey::onTick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::onTick);
         }
         modEventBus.addListener(io.github.marcbalastegui.busybusiness.network.Network::register);

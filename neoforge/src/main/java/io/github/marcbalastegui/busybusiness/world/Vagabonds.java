@@ -109,6 +109,7 @@ public final class Vagabonds {
     // ---------------------------------------------------------------- with the player
 
     static void talk(ServerLevel level, ServerPlayer player, Entity target) {
+        if (Woods.talk(level, player, target)) return;
         UUID id = target.getUUID();
         ShopWorld.VillageEntry v = villageOf(level, id).orElse(null);
         if (v == null) return;
@@ -176,6 +177,8 @@ public final class Vagabonds {
         } catch (IllegalArgumentException e) {
             return 0;
         }
+        Optional<Integer> wild = Woods.choose(player, id);
+        if (wild.isPresent()) return wild.get();
         ShopWorld.VillageEntry v = villageOf(level, id).orElse(null);
         Entity e = level.getEntity(id);
         if (v == null || e == null || e.distanceTo(player) > 8 || !v.life.house(ShopService.today(v), id)) return 0;

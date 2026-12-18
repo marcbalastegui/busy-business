@@ -95,7 +95,7 @@ public final class Nomads {
         }
         BlockPos at = BlockPos.of(n.at);
         if (n.leads == null && FarVillages.date(level) > n.until) {
-            if (n.roll == 0 || level.isLoaded(at)) leave(level, world);
+            leave(level, world);
             return;
         }
         ServerPlayer led = n.leads == null ? null
@@ -187,7 +187,7 @@ public final class Nomads {
 
     private static void leave(ServerLevel level, ShopWorld world) {
         Nomad n = world.odd.nomad;
-        if (level.isLoaded(BlockPos.of(n.at))) strike(level, n, null);
+        strike(level, n, null); // far from everybody too, or there would never be another camp
         if (entity != null && level.getEntity(entity) != null) Oddfolk.vanish(level, level.getEntity(entity));
         entity = null;
         world.odd.nomad = null;

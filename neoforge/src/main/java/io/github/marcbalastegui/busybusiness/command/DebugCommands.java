@@ -132,7 +132,9 @@ public final class DebugCommands {
                         .then(Commands.literal("big").executes(ctx -> raid(ctx.getSource(), true, true))))
                 .then(Commands.literal("dealer").executes(ctx -> dealer(ctx.getSource())))
                 .then(Commands.literal("vagrant").executes(ctx -> vagrant(ctx.getSource(), false))
-                        .then(Commands.literal("surly").executes(ctx -> vagrant(ctx.getSource(), true))))
+                        .then(Commands.literal("surly").executes(ctx -> vagrant(ctx.getSource(), true)))
+                        .then(Commands.literal("wild").executes(ctx -> wild(ctx.getSource(), false))
+                                .then(Commands.literal("surly").executes(ctx -> wild(ctx.getSource(), true)))))
                 .then(Commands.literal("nomad").executes(ctx -> nomad(ctx.getSource())))
                 .then(Commands.literal("gibberish").executes(ctx -> gibberish(ctx.getSource())))
                 .then(Commands.literal("creepy").executes(ctx -> creepy(ctx.getSource(), null))
@@ -227,6 +229,20 @@ public final class DebugCommands {
         }
         source.sendSuccess(() -> Component.translatable("commands.busybusiness.vagrant.yes",
                 v.get().life.vagrants().get(who.get()).orElseThrow().name()), true);
+        return 1;
+    }
+
+    /** A vagrant of the woods lies down near the player now, whatever the biome. */
+    private static int wild(CommandSourceStack source, boolean surly) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var world = io.github.marcbalastegui.busybusiness.world.ShopWorld.get(source.getLevel());
+        var w = io.github.marcbalastegui.busybusiness.world.Woods.camp(source.getLevel(), world, player, surly, false);
+        if (w.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.camp.none"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.vagrant.wild", w.get().given + " " + w.get().surname,
+                net.minecraft.core.BlockPos.of(w.get().at).toShortString()), true);
         return 1;
     }
 

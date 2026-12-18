@@ -778,10 +778,14 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 
 **Los personajes raros, hechos así el 18 dic** (funciones decididas por Marc el 17 dic; todas las cifras y las misiones concretas son *propuestas de Claude*):
 - **Vagabundo**: un tendero que quiebra (la mitad de las veces, en vez de marcharse) o alguien que pasa 5 noches sin cama (10 % cada noche). Uno por aldea, dos en un pueblo, tres en una ciudad. Duerme en una cama de paja en un rincón. Si le das de comer 3 días y hay una cama libre, se lo ofreces en el chat y vuelve a ser vecino (+25 de opinión). La mitad de las veces que come te da algo que ha encontrado. Uno de cada cuatro es **agresivo**: no acepta nada y algunas noches roba comida. La lupa exclusiva lo echa si ha robado.
-  - *Diferencia con lo hablado*: de momento solo vive en aldeas, no en bosques.
+  - **En los bosques** (bosque o taiga, lejos de toda aldea): uno solo, con su jergón y una hoguera pequeña; dos a la vez en el mundo como mucho. Si come contigo una vez, en el chat puedes pedirle que te siga. Te sigue a pie, te alcanza si te alejas y te pierde a más de 160 bloques. A 40 bloques de la campana de una aldea que conozcas se queda allí como vagabundo de esa aldea, con esa comida ya contada; desde ahí, lo de siempre (3 días de comida y una cama libre). Si nadie le da nada, a los 6 días se va.
+  - El **agresivo del bosque** no acepta nada y no te sigue. De noche, si pasas a menos de 5 bloques, te quita algo de comer (una vez por noche).
 - **Nómada**: uno en todo el mundo, siempre el mismo. Acampa lejos de las aldeas con su petate y una hoguera, 4 días. Una charla y una comida al día cuentan; a los 3 puntos es tu amigo y te ofrece llevarte a una aldea de oídas, a una finca o a algo antiguo (templo, mansión, iglú, cabaña de bruja, puesto de saqueadores). Va andando, te espera si te quedas atrás y de noche acampa. La primera vez que llegáis te regala un **petate**.
   - El petate y la cama de paja sirven para dormir, pero no cambian dónde reapareces.
-  - *Sin hacer*: la mochila como objeto. Lleva el hatillo en la mano.
+  - Lleva la **mochila** a la espalda y el hatillo en la mano.
+- **Mochila** (objeto): 18 huecos, dos filas. Receta: 5 de cuero, 2 de hilo, 1 de lana y 1 cofre. Clic derecho la abre; agachado, te la pones en el hueco de la pechera (o armadura o mochila) y se ve a la espalda. La tecla B abre la que llevas puesta o guardada.
+  - No esconde nada: si te registran, miran dentro, y en el calabozo te la quitan con todo. Para esconder está la faja.
+  - No cabe en otra mochila, en una caja de shulker ni en la faja. De paso, la faja tampoco admite ya cajas de shulker: era un truco para no perder nada en el calabozo.
 - **El de los disparates** (gibberish man): un día de cada tres anda por la aldea. Una de cada cuatro charlas es verdad, en acertijo: un cofre enterrado (existe) o las iniciales de un ladrón. Con las **visiones** del humo de hierbas habla claro. Al despertar, una de cada cuatro mañanas murmura en tu puerta y te da una misión:
   1. Tocar 3 veces la campana de noche: nadie roba en 3 noches y, si hay un ladrón sin descubrir, lo pillan.
   2. Llevar una flor a un vecino: era su cumpleaños. +15 de opinión y te dice dónde está el cofre.

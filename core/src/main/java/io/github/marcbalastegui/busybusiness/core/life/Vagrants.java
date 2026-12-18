@@ -58,6 +58,12 @@ public final class Vagrants {
         return v;
     }
 
+    Vagrant takeIn(LifeState.PersonState person, int meals, int day, boolean fedToday) {
+        Vagrant v = new Vagrant(person, 0, Cause.NO_BED, day, Math.min(MEALS, meals), fedToday ? day : day - 1);
+        all.add(v);
+        return v;
+    }
+
     /** They are no longer here (housed, or they left). */
     public void remove(UUID id) { all.removeIf(v -> v.id().equals(id)); }
 

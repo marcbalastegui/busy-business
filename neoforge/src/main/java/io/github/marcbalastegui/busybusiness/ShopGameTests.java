@@ -2023,6 +2023,189 @@ public final class ShopGameTests {
     }
 
     /**
+     * The vagrant of the woods (DESIGN.md 6, paso 8): on their straw by a fire; after a meal they follow the player on
+     * foot, and in a village they are one of its vagrants, with that meal counted.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_woods", timeoutTicks = 1200)
+    public static void aVagrantOfTheWoodsFollowsToTheVillage(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(1000);
+        BlockPos bell = meadow(level, 47600, 12600);
+        for (int x = -4; x <= 12; x++) {
+            for (int z = -4; z <= 4; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get() : VillagerProfession.FARMER));
+            x.moveTo(bell.getX() - 3 + i, bell.getY(), bell.getZ() - 1);
+            x.setNoAi(true);
+            level.addFreshEntity(x);
+            people.add(x);
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n; int wait; String why = "start"; io.github.marcbalastegui.busybusiness.world.Woods.Wild w; net.minecraft.world.phys.Vec3 from; };
+        helper.onEachTick(() -> {
+            if (step.n == 99) return;
+            try {
+                player.setOnGround(true);
+                if (step.wait++ == 1150) {
+                    var e = step.w == null ? null : level.getEntity(java.util.UUID.fromString(step.w.id));
+                    helper.fail("too long: they are at " + (e == null ? null : e.position()) + ", the player at " + player.position());
+                }
+                switch (step.n) {
+                    case 0 -> {
+                        step.why = "the village";
+                        io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+                        if (world.villages().get(bell) == null) return;
+                        io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, world.villages().get(bell));
+                        // Past the meadow, on the lower ground.
+                        BlockPos out = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bell.offset(100, 0, 0));
+                        player.teleportTo(out.getX() + 0.5, out.getY(), out.getZ() + 0.5);
+                        step.w = io.github.marcbalastegui.busybusiness.world.Woods.camp(level, world, player, false, false).orElseThrow();
+                        step.why = "on the straw";
+                        step.n = 1;
+                    }
+                    case 1 -> {
+                        var e = level.getEntity(java.util.UUID.fromString(step.w.id));
+                        if (e == null) return;
+                        BlockPos at = BlockPos.of(step.w.at);
+                        helper.assertTrue(level.getBlockState(at).is(ModContent.STRAW_BED.get()) && step.w.fire != 0
+                                && level.getBlockState(BlockPos.of(step.w.fire)).is(Blocks.CAMPFIRE), "straw and a fire");
+                        player.teleportTo(e.getX() + 2, at.getY(), e.getZ());
+                        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Vagabonds.house(player, step.w.id) == 0, "not without a meal");
+                        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.BREAD, 2));
+                        for (int i = 0; i < 2; i++) io.github.marcbalastegui.busybusiness.world.Woods.talk(level, player, e);
+                        helper.assertTrue(step.w.meals == 1 && player.getMainHandItem().getCount() == 1, "one meal a day");
+                        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Vagabonds.house(player, step.w.id) == 1, "they come");
+                        helper.assertTrue(level.getBlockState(at).isAir(), "the straw is picked up");
+                        var back = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess()));
+                        helper.assertTrue(player.getUUID().toString().equals(back.odd.woods.get(step.w.id).follows), "kept in the save");
+                        step.from = e.position();
+                        player.teleportTo(e.getX() + 14, e.getY(), e.getZ());
+                        step.why = "walking";
+                        step.n = 2;
+                    }
+                    case 2 -> {
+                        var e = level.getEntity(java.util.UUID.fromString(step.w.id));
+                        if (e == null || e.position().distanceTo(step.from) < 5) return;
+                        player.teleportTo(e.getX() + 35, e.getY(), e.getZ());
+                        step.why = "catching up";
+                        step.n = 3;
+                    }
+                    case 3 -> {
+                        var e = level.getEntity(java.util.UUID.fromString(step.w.id));
+                        if (e == null || e.distanceTo(player) > 12) return;
+                        player.teleportTo(bell.getX() + 10.5, bell.getY(), bell.getZ() + 0.5);
+                        step.why = "one of the village";
+                        step.n = 4;
+                    }
+                    case 4 -> {
+                        var v = world.villages().get(bell);
+                        var id = java.util.UUID.fromString(step.w.id);
+                        var x = v.life.vagrants().get(id);
+                        if (x.isEmpty()) return;
+                        helper.assertTrue(world.odd.woods.isEmpty() && x.get().meals() == 1, "with the meal counted");
+                        helper.assertTrue(!v.life.vagrants().feed(v.life.today(), id), "fed today already");
+                        // Somewhere to lie down may take a moment.
+                        if (!world.odd.mats.containsKey(step.w.id) || level.getEntity(id) == null) return;
+                        helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.ShopService.villagersInView(level, bell).containsKey(id), "no neighbour yet");
+
+                        // Nobody feeds the surly one, who takes it at night.
+                        BlockPos out = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bell.offset(100, 0, 0));
+                        player.teleportTo(out.getX() + 0.5, out.getY(), out.getZ() + 0.5);
+                        level.setDayTime(18000);
+                        step.w = io.github.marcbalastegui.busybusiness.world.Woods.camp(level, world, player, true, false).orElseThrow();
+                        BlockPos at = BlockPos.of(step.w.at);
+                        player.teleportTo(at.getX() + 2.5, at.getY(), at.getZ() + 0.5);
+                        step.why = "the surly one";
+                        step.n = 5;
+                    }
+                    case 5 -> {
+                        if (player.getMainHandItem().is(Items.BREAD)) return;
+                        helper.assertTrue(step.w.lastTook >= 0, "took the bread");
+                        step.w.until = -1; // and one day they are gone
+                        step.why = "gone";
+                        step.n = 6;
+                    }
+                    case 6 -> {
+                        if (!world.odd.woods.isEmpty()) return;
+                        helper.assertTrue(level.getBlockState(BlockPos.of(step.w.at)).isAir(), "with their straw");
+                        step.n = 99;
+                        people.forEach(x -> x.discard());
+                        for (int x = -4; x <= 12; x++) {
+                            for (int z = -4; z <= 4; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);
+                        }
+                        world.forgetVillage(bell);
+                        world.odd.mats.clear(); // the one who came: the world is kept between runs
+                        helper.succeed();
+                    }
+                    default -> { }
+                }
+            } catch (RuntimeException e) {
+                step.n = 99;
+                helper.fail(step.why + ": " + e);
+            }
+        });
+    }
+
+    /** The backpack (DESIGN.md 6, paso 8): holds two rows, hides nothing, and fits in no sash or backpack. */
+    @GameTest(template = "floor")
+    public static void theBackpackHoldsAndHidesNothing(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        var inv = player.getInventory();
+        inv.clearContent();
+        int size = io.github.marcbalastegui.busybusiness.item.BackpackItem.SIZE;
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(ModContent.BACKPACK.get()));
+        inv.setItem(9, new ItemStack(Items.BREAD, 64));
+        inv.setItem(10, new ItemStack(ModContent.LOCKPICK.get(), 3));
+        inv.setItem(11, new ItemStack(ModContent.BACKPACK.get()));
+        inv.setItem(12, new ItemStack(Items.SHULKER_BOX));
+        io.github.marcbalastegui.busybusiness.item.BackpackItem.openCarried(player);
+        var menu = player.containerMenu;
+        helper.assertTrue(menu != player.inventoryMenu && menu.slots.size() == size + 36 && menu.stillValid(player), "open on the back");
+        for (int i = 0; i < 4; i++) menu.clicked(size + i, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, player);
+        helper.assertTrue(inv.getItem(9).isEmpty() && inv.getItem(10).isEmpty(), "in they go");
+        helper.assertTrue(!inv.getItem(11).isEmpty() && !inv.getItem(12).isEmpty(), "but no backpack or shulker box");
+        player.closeContainer();
+
+        // Taken off and held, it has the same inside, and cannot be moved while it is open.
+        ItemStack pack = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY);
+        inv.setItem(11, ItemStack.EMPTY);
+        inv.setItem(0, pack);
+        io.github.marcbalastegui.busybusiness.item.BackpackItem.openCarried(player);
+        menu = player.containerMenu;
+        helper.assertTrue(menu.slots.get(0).getItem().is(Items.BREAD) && menu.slots.get(0).getItem().getCount() == 64, "the bread is there");
+        menu.clicked(size + 27, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
+        menu.clicked(1, 0, net.minecraft.world.inventory.ClickType.SWAP, player);
+        helper.assertTrue(inv.getItem(0) == pack && menu.getCarried().isEmpty(), "it stays where it is");
+        player.closeContainer();
+
+        // Not in the sash, or all it holds would be safe in the cells.
+        inv.setItem(1, new ItemStack(ModContent.LINED_SASH.get()));
+        inv.selected = 1;
+        inv.getItem(1).use(player.level(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        menu = player.containerMenu;
+        menu.clicked(3 + 27, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, player);
+        helper.assertTrue(inv.getItem(0) == pack && menu != player.inventoryMenu, "not in the sash");
+        player.closeContainer();
+
+        // Searched like any pocket.
+        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Contraband.seize(player), "the lockpicks are found");
+        var left = pack.getOrDefault(net.minecraft.core.component.DataComponents.CONTAINER,
+                net.minecraft.world.item.component.ItemContainerContents.EMPTY).nonEmptyStream().toList();
+        helper.assertTrue(left.size() == 1 && left.get(0).is(Items.BREAD), "and only them: " + left);
+        helper.succeed();
+    }
+
+    /**
      * The odd characters (DESIGN.md 6, paso 8): the fake seal makes another store pay; a neighbour who loses
      * everything sleeps on straw, and fed and given a bed is one again; the gibberish man's errands come true; the
      * creepy man sees whoever breaks in, and his cellar can be reached.

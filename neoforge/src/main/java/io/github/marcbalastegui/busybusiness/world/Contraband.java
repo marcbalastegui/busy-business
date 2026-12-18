@@ -71,11 +71,15 @@ public final class Contraband {
     }
 
     /** Takes away everything illegal the player carries (not what is in a lined sash). Returns whether there was any. */
-    static boolean seize(ServerPlayer player) {
+    public static boolean seize(ServerPlayer player) {
         var inv = player.getInventory();
         boolean any = false;
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack s = inv.getItem(i);
+            if (s.getItem() instanceof io.github.marcbalastegui.busybusiness.item.BackpackItem) {
+                any |= io.github.marcbalastegui.busybusiness.item.BackpackItem.remove(s, Contraband::isIllegal);
+                continue;
+            }
             if (s.isEmpty() || !isIllegal(s)) continue;
             s.setCount(0); // the stack itself too: it may be the one in use
             inv.setItem(i, ItemStack.EMPTY);

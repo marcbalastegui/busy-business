@@ -69,7 +69,12 @@ public final class LinedSashItem extends Item {
         }
     }
 
-    /** A pocket: sixteen at most, and no sash in a sash. */
+    /** No sash in a sash, nor a backpack or a shulker box: all they hold would be safe too. */
+    private static boolean fits(ItemStack stack) {
+        return !(stack.getItem() instanceof LinedSashItem) && stack.getItem().canFitInsideContainerItems();
+    }
+
+    /** A pocket: sixteen at most, and only what fits. */
     private static final class Pocket extends Slot {
         Pocket(Container c, int i, int x, int y) { super(c, i, x, y); }
 
@@ -77,7 +82,7 @@ public final class LinedSashItem extends Item {
         public int getMaxStackSize() { return MAX; }
 
         @Override
-        public boolean mayPlace(ItemStack stack) { return !(stack.getItem() instanceof LinedSashItem); }
+        public boolean mayPlace(ItemStack stack) { return fits(stack); }
     }
 
     /** The three pockets over the player's inventory. The sash itself cannot be moved while it is open. */
@@ -120,7 +125,7 @@ public final class LinedSashItem extends Item {
             ItemStack before = stack.copy();
             if (index < SIZE) {
                 if (!moveItemStackTo(stack, SIZE, slots.size(), true)) return ItemStack.EMPTY;
-            } else if (stack.getItem() instanceof LinedSashItem || !moveItemStackTo(stack, 0, SIZE, false)) {
+            } else if (!fits(stack) || !moveItemStackTo(stack, 0, SIZE, false)) {
                 return ItemStack.EMPTY;
             }
             if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY);

@@ -52,6 +52,8 @@ public final class Oddfolk {
         /** Where each vagrant's straw bed lies (its foot), by vagrant. */
         public Map<String, Long> mats = new HashMap<>();
         public Nomads.Nomad nomad;
+        /** The vagrants of the woods, by their id. */
+        public Map<String, Woods.Wild> woods = new HashMap<>();
         /** How well the nomad knows each player, what they did for him and which day, and who has his bed roll. */
         public Map<String, Integer> friends = new HashMap<>();
         public Map<String, Integer> favours = new HashMap<>();
@@ -66,6 +68,7 @@ public final class Oddfolk {
     static void tick(ServerLevel level, ShopWorld world) {
         if (level.getGameTime() % 20 != 0) return;
         Vagabonds.tick(level, world);
+        Woods.tick(level, world);
         Nomads.tick(level, world);
         Gibberish.tick(level, world);
         CreepyMan.tick(level, world);
