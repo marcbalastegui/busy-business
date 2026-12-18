@@ -1497,6 +1497,209 @@ public final class ShopGameTests {
     }
 
     /**
+     * The neighbours answer back (Marc, 18 Dec): who has the log broken from under them gets up and stays up, thinking
+     * worse of who did it; and who tries a locked door at night is called out to twice, and reported the third time.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_answer_back", timeoutTicks = 2400)
+    public static void neighboursMindTheirBenchesAndTheirDoors(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(6000);
+        BlockPos bell = meadow(level, 12600, 8600);
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.getInventory().clearContent();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        Villager mayor = null;
+        for (int i = 0; i < 4; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get() : VillagerProfession.NITWIT));
+            x.moveTo(bell.getX() - 2 + i, bell.getY(), bell.getZ() - 3);
+            level.addFreshEntity(x);
+            if (i == 0) mayor = x;
+        }
+        Villager theMayor = mayor;
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n; long at; double opinion; Villager sitter; };
+        helper.onEachTick(() -> {
+            if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, theMayor.getUUID());
+            var v = world.villages().get(bell);
+            if (v == null) return;
+            long now = level.getGameTime();
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
+                BlockPos fire = io.github.marcbalastegui.busybusiness.world.Town.fire(v).orElseThrow();
+                player.teleportTo(fire.getX() + 4.5, fire.getY(), fire.getZ() + 4.5);
+                level.setDayTime(6000);
+                step.at = now;
+                step.n = 1;
+            } else if (step.n == 1) {
+                if (now < step.at + 60) return; // the benches are put after the fire
+                if (level.getDayTime() < 12000) level.setDayTime(12050);
+                if (level.getDayTime() > 13000) level.setDayTime(12050); // they take their time to get there
+                step.sitter = level.getEntitiesOfClass(Villager.class, around(bell), Villager::isPassenger).stream().findFirst().orElse(null);
+                if (step.sitter == null) return;
+                step.opinion = v.life.standing().opinion(player.getUUID(), step.sitter.getUUID());
+                var seat = step.sitter.getVehicle();
+                BlockPos log = BlockPos.containing(seat.getX(), seat.getY() - 0.5, seat.getZ());
+                helper.assertTrue(level.getBlockState(log).is(net.minecraft.tags.BlockTags.LOGS), "sitting on a log");
+                io.github.marcbalastegui.busybusiness.world.Town.onBreak(new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(level, log, level.getBlockState(log), player));
+                level.removeBlock(log, false);
+                step.at = now;
+                step.n = 2;
+            } else if (step.n == 2 && now > step.at + 60) {
+                helper.assertTrue(!step.sitter.isPassenger(), "up, and not down again");
+                helper.assertTrue(v.life.standing().opinion(player.getUUID(), step.sitter.getUUID()) < step.opinion, "and cross");
+                level.setDayTime(14000);
+                step.at = now;
+                step.n = 3;
+            } else if (step.n >= 3 && step.n < 6 && now > step.at + 30) {
+                helper.assertTrue(!v.life.justice().isWanted(player.getUUID()) && !world.crimes.containsKey(player.getUUID()),
+                        "not reported before the third try: " + (step.n - 3));
+                if (step.sitter.isSleeping()) step.sitter.stopSleeping();
+                player.teleportTo(step.sitter.getX() + 1.5, step.sitter.getY(), step.sitter.getZ());
+                io.github.marcbalastegui.busybusiness.world.Keys.tried(level, player, v);
+                io.github.marcbalastegui.busybusiness.world.Keys.tried(level, player, v); // two clicks at once are one try
+                step.at = now;
+                step.n++;
+            }
+        });
+        helper.succeedWhen(() -> {
+            var v = world.villages().get(bell);
+            helper.assertTrue(step.n == 6, "not there yet: " + step.n + " " + level.getDayTime() + " fire " + io.github.marcbalastegui.busybusiness.world.Town.fire(v)
+                    + " benches " + io.github.marcbalastegui.busybusiness.world.Town.benchLogs(level, v) + " " + level.getEntitiesOfClass(Villager.class, around(bell)).stream().map(x -> x.blockPosition().toShortString() + x.isPassenger() + x.isSleeping()).toList());
+            helper.assertTrue(v.life.justice().isWanted(player.getUUID()), "the third try is reported");
+            io.github.marcbalastegui.busybusiness.world.Crimes.pardon(player);
+            level.getEntitiesOfClass(Villager.class, around(bell)).forEach(x -> x.discard());
+            level.getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, around(bell)).forEach(x -> x.discard());
+            world.crimes.remove(player.getUUID());
+            world.forgetVillage(bell);
+            for (int x = -5; x <= 5; x++) {
+                for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);
+            }
+        });
+    }
+
+    /**
+     * The arrest on foot (Marc, 18 Dec): a golem comes, takes hold of the wanted, carries them to the cells and puts
+     * them in. Crouching does not help; to die or to go to creative ends it, and nothing in the cell breaks fast.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_custody", timeoutTicks = 2400)
+    public static void aGolemCarriesTheWantedToTheCells(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(6000);
+        BlockPos bell = meadow(level, 11800, 8600);
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.getInventory().clearContent();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        Villager mayor = EntityType.VILLAGER.create(level), witness = EntityType.VILLAGER.create(level);
+        mayor.setVillagerData(mayor.getVillagerData().setProfession(ModContent.MAYOR.get()));
+        witness.setVillagerData(witness.getVillagerData().setProfession(VillagerProfession.NITWIT));
+        for (Villager x : List.of(mayor, witness)) {
+            x.moveTo(bell.getX() + (x == mayor ? -2 : 2), bell.getY(), bell.getZ() - 2);
+            x.setNoAi(true);
+            level.addFreshEntity(x);
+        }
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n, carried, crouched; net.minecraft.world.phys.Vec3 from; net.minecraft.world.entity.animal.IronGolem golem; };
+        helper.onEachTick(() -> {
+            if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, mayor.getUUID());
+            var v = world.villages().get(bell);
+            if (v == null || step.n > 1) return;
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
+                BlockPos cell = v.town.cellOutside();
+                // Far from the cells, on the other side of the bell.
+                int dx = cell.getX() > bell.getX() ? -20 : 20, dz = cell.getZ() > bell.getZ() ? -20 : 20;
+                BlockPos at = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                        bell.offset(dx, 0, dz));
+                player.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+                witness.teleportTo(at.getX() + 3, at.getY(), at.getZ());
+                step.golem = EntityType.IRON_GOLEM.create(level);
+                step.golem.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 8.5);
+                level.addFreshEntity(step.golem);
+                io.github.marcbalastegui.busybusiness.world.Crimes.report(level, player, v, io.github.marcbalastegui.busybusiness.core.crime.Crime.THEFT, 0);
+                helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Crimes.isJailed(level, player), "nobody is whisked away");
+                step.n = 1;
+                return;
+            }
+            io.github.marcbalastegui.busybusiness.world.Crimes.tick(level, player);
+            if (io.github.marcbalastegui.busybusiness.world.Custody.carrier(player).isPresent()) {
+                if (step.carried++ == 0) step.from = player.position();
+                if (step.carried == 20) {
+                    var golem = io.github.marcbalastegui.busybusiness.world.Custody.carrier(player).get();
+                    helper.assertTrue(golem.getOfferFlowerTick() > 0, "with the arm out");
+                    helper.assertTrue(player.getY() < golem.getEyeY() - 0.5
+                            && player.position().distanceTo(golem.position()) > 0.8, "held in front, not on its head: "
+                            + player.position().subtract(golem.position()));
+                    player.setShiftKeyDown(true);
+                    player.stopRiding();
+                    player.setShiftKeyDown(false);
+                    helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Custody.carrier(player).isPresent(), "crouching does not help");
+                }
+            }
+            if (io.github.marcbalastegui.busybusiness.world.Crimes.isJailed(level, player)) step.n = 2;
+        });
+        helper.succeedWhen(() -> {
+            var v = world.villages().get(bell);
+            helper.assertTrue(step.n == 2, "not in the cells yet: " + step.n + ", carried " + step.carried + " at " + player.position());
+            helper.assertTrue(step.carried > 60 && step.carried < 1100 && v.town.inCell(player.position())
+                    && !player.isPassenger(), "carried there on foot: " + step.carried + " ticks");
+            // The wall is as hard as the bars, and soft again outside.
+            BlockPos wall = v.town.cellInside().below();
+            var stone = level.getBlockState(wall);
+            var bars = ModContent.REINFORCED_BARS.get().defaultBlockState();
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
+            float in = stone.getDestroyProgress(player, level, wall), barred = bars.getDestroyProgress(player, level, wall);
+            helper.assertTrue(in > 0 && in <= barred * 1.01f, "the stone gives no faster than the bars: " + in + " / " + barred);
+            // Creative: out, and nothing owed.
+            player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            io.github.marcbalastegui.busybusiness.world.Crimes.tick(level, player);
+            helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Crimes.isJailed(level, player) && !v.life.justice().isWanted(player.getUUID()), "creative: no cells");
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            helper.assertTrue(stone.getDestroyProgress(player, level, wall) > barred * 5, "outside the cells, plain stone");
+            // Dying settles it.
+            v.life.justice().charge(player.getUUID(), 500);
+            io.github.marcbalastegui.busybusiness.world.Crimes.died(level, player);
+            helper.assertTrue(!v.life.justice().isWanted(player.getUUID()) && !world.crimes.containsKey(player.getUUID()), "dead: square");
+            // A world with the runaway debt of 18 Dec is put right.
+            var r = new io.github.marcbalastegui.busybusiness.world.Crimes.Record();
+            r.bell = bell;
+            r.jailed = true;
+            r.ticksLeft = 3000;
+            r.fine = 7_372_800;
+            world.crimes.put(player.getUUID(), r);
+            long real = v.village.treasury();
+            v.village.addToTreasury(2 * r.fine);
+            player.tickCount = 20;
+            io.github.marcbalastegui.busybusiness.world.Crimes.tick(level, player);
+            helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Crimes.isJailed(level, player) && !v.life.justice().isWanted(player.getUUID())
+                    && v.village.treasury() == real, "the runaway debt is forgiven: " + v.village.treasury() + " / " + real);
+            level.getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, around(bell)).forEach(x -> x.discard());
+            level.getEntitiesOfClass(Villager.class, around(bell)).forEach(x -> x.discard());
+            world.crimes.remove(player.getUUID());
+            world.forgetVillage(bell);
+            for (int x = -5; x <= 5; x++) {
+                for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);
+            }
+        });
+    }
+
+    /**
      * Crimes (DESIGN.md 6, "Delitos"): seen stealing with no money to pay the fine, the player goes to the cells and
      * pays the bail; a grave crime empties their pockets, breaking out makes them wanted, and paying the mayor twice
      * the fine gives their things back.
@@ -1545,8 +1748,14 @@ public final class ShopGameTests {
                     io.github.marcbalastegui.busybusiness.core.crime.Crime.THEFT, 0);
             helper.assertTrue(first.outcome() == io.github.marcbalastegui.busybusiness.core.crime.Justice.Outcome.FINE,
                     "the first time is a fine: " + first);
-            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Crimes.isJailed(level, player)
-                    && v.town.inCell(player.position()), "unpaid, the cells");
+            helper.assertTrue(v.life.justice().isWanted(player.getUUID()) && !io.github.marcbalastegui.busybusiness.world.Crimes.isJailed(level, player)
+                    && player.blockPosition().closerThan(bell, 12), "unpaid: a golem has to come for them");
+            // Whatever was broken in the cell is mended before anybody is put in.
+            level.setBlockAndUpdate(v.town.cellInside().below(), Blocks.AIR.defaultBlockState());
+            io.github.marcbalastegui.busybusiness.world.Crimes.lockUp(level, player, v);
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Crimes.isJailed(level, player) && v.town.inCell(player.position())
+                    && !v.life.justice().isWanted(player.getUUID())
+                    && !level.getBlockState(v.town.cellInside().below()).isAir(), "the cells, mended");
             // The bail, with emeralds in the pocket.
             player.getInventory().add(new ItemStack(Items.EMERALD, 20));
             helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Crimes.useBailSign(level, player), "bail paid");
@@ -1559,6 +1768,9 @@ public final class ShopGameTests {
             theWitness.teleportTo(player.getX() + 2, player.getY(), player.getZ());
             var grave = io.github.marcbalastegui.busybusiness.world.Crimes.report(level, player, v,
                     io.github.marcbalastegui.busybusiness.core.crime.Crime.GRAVE, 0);
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Crimes.payMayor(level, player, v) && v.life.justice().isWanted(player.getUUID()),
+                    "grave: nobody takes their money");
+            io.github.marcbalastegui.busybusiness.world.Crimes.lockUp(level, player, v);
             helper.assertTrue(grave.confiscate() && player.getInventory().countItem(Items.DIAMOND) == 0
                     && io.github.marcbalastegui.busybusiness.world.Crimes.isJailed(level, player), "grave: cells, pockets emptied");
             helper.assertTrue(player.getInventory().countItem(ModContent.LINED_SASH.get()) == 1, "but one lined sash");
@@ -1570,6 +1782,15 @@ public final class ShopGameTests {
             player.teleportTo(out.getX() + 0.5, out.getY(), out.getZ() - 3.5);
             io.github.marcbalastegui.busybusiness.world.Crimes.checkPrisoner(level, player);
             helper.assertTrue(v.life.justice().isWanted(player.getUUID()), "escaped and wanted");
+            // Caught and out again, over and over: the debt stays, and the treasury gets nothing.
+            long first2 = v.life.justice().owed(player.getUUID()).orElseThrow(), chestful = v.village.treasury();
+            for (int i = 0; i < 5; i++) {
+                io.github.marcbalastegui.busybusiness.world.Crimes.lockUp(level, player, v);
+                player.teleportTo(out.getX() + 0.5, out.getY(), out.getZ() - 3.5);
+                io.github.marcbalastegui.busybusiness.world.Crimes.checkPrisoner(level, player);
+            }
+            helper.assertTrue(v.life.justice().owed(player.getUUID()).orElseThrow() == first2
+                    && v.village.treasury() == chestful, "the debt does not grow: " + first2);
             ItemStack pass = new ItemStack(ModContent.FAKE_PASS.get());
             helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Contraband.usePass(player, pass)
                     && pass.isEmpty() && io.github.marcbalastegui.busybusiness.world.Contraband.hasPass(player), "a fake pass");

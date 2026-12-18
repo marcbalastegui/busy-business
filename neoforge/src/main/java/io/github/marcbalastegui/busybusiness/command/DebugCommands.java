@@ -116,6 +116,7 @@ public final class DebugCommands {
         io.github.marcbalastegui.busybusiness.world.Vagabonds.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Nomads.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.CreepyMan.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Crimes.register(dispatcher);
         dispatcher.register(Commands.literal(BusyBusiness.MOD_ID)
                 .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("simulate").executes(ctx -> simulate(ctx.getSource())))

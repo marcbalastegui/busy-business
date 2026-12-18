@@ -4,10 +4,14 @@
   "package": "io.github.marcbalastegui.busybusiness.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "GolemArmsMixin",
     "JigsawPlacerMixin",
     "NoiseHeightMixin",
     "StructureMixin",
     "TemplatePoolAccess"
+  ],
+  "client": [
+    "GolemFlowerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

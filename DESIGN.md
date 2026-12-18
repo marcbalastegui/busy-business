@@ -539,6 +539,7 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 - La **crónica** la dan el atril y el alcalde (hablándole agachado); se reescribe al abrirla.
 - La **fogata**: al anochecer, hasta 12 adultos se sientan alrededor un rato; cuenta estar a 8 bloques del fuego. Las noticias salen por el chat.
   - **Cambiado tras la prueba de Marc (18 dic)**: alrededor del fuego hay **cuatro bancos de troncos** (de la madera del bioma). El jugador se sienta con clic derecho y se levanta agachándose. Los **aldeanos también se sientan**, con la postura que tienen en las barcas (Marc, 18 dic): en las puntas de cada banco, y el hueco del medio queda para el jugador. Los que no caben se quedan de pie. Las noticias las oye quien esté junto al fuego en cualquier momento de la reunión, no solo en un instante concreto como antes, y una vez por noche.
+  - **Conversación (Marc, 18 dic, tras la segunda prueba)**: los vecinos tienen que contarte cosas y no parecer robots mirando el fuego. Hablan de uno en uno, se contestan, miran a quien habla, al fuego, a ti, al cielo o al suelo. Si les rompes el tronco donde están sentados, se quedan **de pie y enfadados**. *Propuestas de Claude*: dos noticias seguidas como mucho y sin repetir ninguna esa noche, las frases sueltas, 15 segundos de enfado y **-2** de opinión.
 - El **ayuntamiento**, **más grande tras la prueba de Marc (18 dic)**: 9 × 11 bloques. Delante, el despacho como antes (mesa del alcalde, atril con la crónica, estanterías, cofre de pruebas); detrás de un tabique con puerta, el **cuarto del alcalde** con su cama, un cofre y un farol. El alcalde duerme allí. Si en la aldea no cabe el grande, se levanta el pequeño de antes (7 × 7, sin cama). Los que ya estaban hechos no cambian.
 - El **cementerio**, a 20 bloques o más de la campana, enseña las **16 últimas** lápidas.
 - Los **vendedores de fuera** son vendedores ambulantes quietos en las paradas libres, de 7 de la mañana a 5 de la tarde del día de mercado. Se les compra como a un tendero vecino.
@@ -555,7 +556,7 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
   - **entrar sin permiso**: cruzar la puerta de una casa ajena de noche;
   - **pegar**: hacer daño a un aldeano.
 - **Multa**: 5 esmeraldas más el doble de lo robado. Se cobra de lo que llevas encima y, si no llega, de tu cuenta del banco. Sin con qué pagar, calabozo.
-- **Calabozo**: una celda pequeña junto al ayuntamiento, con **barrotes reforzados** que cuesta romper (añadido de Marc). El golem te lleva de golpe. Fianza de **20 esmeraldas**, cumplir **3 minutos reales** o escapar rompiendo los barrotes y quedar **en busca** en esa aldea: los golems te atacan hasta que pagues la multa doble en el ayuntamiento. Grave es pegar a un niño o matar a alguien.
+- **Calabozo**: una celda pequeña junto al ayuntamiento, con **barrotes reforzados** que cuesta romper (añadido de Marc). El golem viene a por ti y te lleva andando (cambiado por Marc el 18 dic, ver abajo; antes era de golpe). Fianza de **20 esmeraldas**, cumplir **3 minutos reales** o escapar rompiendo los barrotes y quedar **en busca** en esa aldea: los golems te atacan hasta que pagues la multa doble en el ayuntamiento. Grave es pegar a un niño o matar a alguien.
 - **Con un delito grave te vacían el inventario** y tienes que recuperarlo, para que escapar cueste más (añadido de Marc). Habrá **un objeto para esconder cosas que nunca te pueden quitar** (añadido de Marc; cómo es, por concretar).
 - **Llaves**: de noche las puertas de las casas no se abren sin llave (los aldeanos sí pasan); de día entras si el dueño te tiene en buen concepto; quien te aprecia mucho te da la llave de su casa.
 - **Aldeanos ladrones**: roba quien pasa hambre y algunos por carácter. De noche, de la caja o del almacén de las tiendas (la del jugador y las de los vecinos), con capucha y saco para que se vea. Si los ve un golem o un vecino, multa o calabozo como al jugador. Con la lupa exclusiva llevan una marca encima; hablarle con ella en la mano devuelve lo robado.
@@ -579,6 +580,13 @@ Cifras provisionales, en `LifeTuning`. Solo está en el núcleo: en el juego tod
 - El ladrón lleva la capucha la noche siguiente a robar. Pillarlo con la lupa exclusiva es un clic con ella en la mano principal.
 - El aviso en pantalla es provisional (texto en una etiqueta de papel) hasta que llegue el dibujo.
 - Las llaves y las puertas cerradas de noche esperan a que Marc diga cómo se roba una llave.
+
+**Cambiado tras la segunda prueba de Marc (18 dic)**
+- **La detención no es instantánea** (Marc): un golem viene andando, te coge delante con el brazo extendido (la animación de la rosa) y te lleva a pie hasta la celda. Agacharse no te suelta.
+- **Morir lo resuelve** (Marc): ni deuda, ni busca, ni calabozo. Pasar a creativo también te libra.
+- **La celda entera es tan dura como los barrotes** (Marc: "lo primero que hará es romper la piedra"). Al encerrarte, además, se reparan los agujeros.
+- **Una puerta cerrada no se abre ni un instante** (Marc), y **los vecinos que te ven probarla reaccionan** (Marc).
+- *Propuestas de Claude, sin confirmar*: la deuda tiene un tope de **1000 esmeraldas**; lo confiscado a quien muere se recupera del cofre de pruebas pagando la fianza; un delito grave no se puede pagar al golem para evitar la celda; de noche, un vecino te llama la atención las **dos primeras** veces que pruebas una puerta y a la **tercera** te denuncia por entrar en casa ajena; si un golem no consigue llegar a ti en 30 segundos, aparece otra vez por detrás, a 14 bloques o más; si cargando contigo se queda atascado 8 segundos, te deja en la celda directamente.
 
 **Decidido por Marc (17 dic, segunda tanda):**
 - **Robar una llave**: de día, agachado, con la mano vacía y por la espalda de un aldeano que está fuera de casa. Sale o no por suerte; si falla o te ven, es un robo. De noche no se puede.

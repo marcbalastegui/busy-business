@@ -82,6 +82,12 @@ public final class Crimes {
         public int ticksLeft;
         public long fine;
         public ListTag items = new ListTag();
+        /** Their pockets are to be emptied when they get to the cells (a grave crime). */
+        public boolean confiscate;
+        /** They have broken out once: what they owe is already the fine twice over. */
+        public boolean fled;
+        /** They died owing: their things come back for the price of the bail. */
+        public boolean unpaid;
 
         CompoundTag save() {
             CompoundTag t = new CompoundTag();
@@ -90,6 +96,9 @@ public final class Crimes {
             t.putInt("ticksLeft", ticksLeft);
             t.putLong("fine", fine);
             t.put("items", items);
+            t.putBoolean("confiscate", confiscate);
+            t.putBoolean("fled", fled);
+            t.putBoolean("unpaid", unpaid);
             return t;
         }
 
@@ -100,6 +109,9 @@ public final class Crimes {
             r.ticksLeft = t.getInt("ticksLeft");
             r.fine = t.getLong("fine");
             r.items = t.getList("items", Tag.TAG_COMPOUND);
+            r.confiscate = t.getBoolean("confiscate");
+            r.fled = t.getBoolean("fled");
+            r.unpaid = t.getBoolean("unpaid");
             return r;
         }
     }
@@ -187,8 +199,12 @@ public final class Crimes {
 
     /** Hurting a villager; a child is grave. A blow that kills is left to {@link #onDeath}. */
     public static void onHurt(LivingIncomingDamageEvent event) {
-        if (event.getEntity() instanceof ServerPlayer caught && event.getSource().getEntity() instanceof IronGolem
-                && caught.level() instanceof ServerLevel golemLevel && arrest(golemLevel, caught)) {
+        // A golem takes hold of the wanted, it does not hit them; and in its hands no wall hurts them.
+        if (event.getEntity() instanceof ServerPlayer caught && caught.level() instanceof ServerLevel golemLevel
+                && (event.getSource().getEntity() instanceof IronGolem && wantedBy(golemLevel, caught).isPresent()
+                        && caught.gameMode.isSurvival() && !Contraband.hasPass(caught)
+                    || Custody.carrier(caught).isPresent()
+                        && event.getSource().is(net.minecraft.world.damagesource.DamageTypes.IN_WALL))) {
             event.setCanceled(true);
             return;
         }
@@ -203,8 +219,12 @@ public final class Crimes {
                 .ifPresent(v -> report(level, player, v, mc.isBaby() ? Crime.GRAVE : Crime.ASSAULT, 0));
     }
 
-    /** Killing somebody is grave. */
+    /** Killing somebody is grave. And whoever dies owes nothing more. */
     public static void onDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof ServerPlayer dead) {
+            died(dead.serverLevel(), dead);
+            return;
+        }
         if (!(event.getEntity() instanceof Villager mc) || !(mc.level() instanceof ServerLevel level)
                 || !(event.getSource().getEntity() instanceof ServerPlayer player) || !counts(player)) return;
         Reputation.villageOf(level, mc.getUUID()).or(() -> village(level, mc.blockPosition()))
@@ -255,7 +275,7 @@ public final class Crimes {
             // A small thing: without money for it, a scolding, never the cells.
             player.sendSystemMessage(Component.translatable("busybusiness.crime.let_off"));
         } else {
-            jail(level, player, v, verdict.fine(), verdict.confiscate());
+            wanted(level, player, v, verdict.fine(), verdict.confiscate());
         }
         ShopWorld.get(level).setDirty();
         update(level, player);
@@ -273,7 +293,7 @@ public final class Crimes {
         return out;
     }
 
-    private static List<IronGolem> golemsThatSaw(ServerLevel level, ServerPlayer player) {
+    static List<IronGolem> golemsThatSaw(ServerLevel level, ServerPlayer player) {
         double sight = sight(level, player);
         return level.getEntitiesOfClass(IronGolem.class, player.getBoundingBox().inflate(sight)).stream()
                 .filter(g -> !Contraband.isAsleep(g) && g.distanceTo(player) <= sight && g.hasLineOfSight(player)).toList();
@@ -286,7 +306,7 @@ public final class Crimes {
      * Tells the player where they were seen from (the marks round the crosshair and the thump, on their side), and
      * now and then one who saw it whistles: two notes going up (Marc, 17 Dec).
      */
-    private static void seen(ServerLevel level, ServerPlayer player, List<UUID> witnesses, List<IronGolem> golems) {
+    static void seen(ServerLevel level, ServerPlayer player, List<UUID> witnesses, List<IronGolem> golems) {
         List<net.minecraft.world.phys.Vec3> from = new ArrayList<>();
         Villager whistler = null;
         for (UUID id : witnesses) {
@@ -349,14 +369,47 @@ public final class Crimes {
 
     // ---------------------------------------------------------------- the cells
 
-    private static void jail(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, long fine,
-                             boolean confiscate) {
-        ShopWorld world = ShopWorld.get(level);
-        Record r = world.crimes.computeIfAbsent(player.getUUID(), k -> new Record());
+    /**
+     * The cells await the player: a golem comes for them on foot (Marc, 18 Dec), and until it has them they can run or,
+     * if it is not grave, pay. Without cells there, they stay wanted until they pay.
+     */
+    private static void wanted(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, long fine,
+                               boolean confiscate) {
+        Record r = recordIn(level, player, v);
+        r.unpaid = false;
+        r.confiscate |= confiscate;
+        if (r.jailed) {
+            // At it again in the cells: the time starts over.
+            r.fine = Math.min(Justice.MOST_OWED, r.fine + fine);
+            empty(level, player, r);
+            r.ticksLeft = BusyBusiness.CRIME.jailSeconds() * 20;
+            return;
+        }
+        if (!v.town.hasCell()) {
+            empty(level, player, r);
+            v.life.justice().escaped(ShopService.today(v), player.getUUID(), fine);
+            player.sendSystemMessage(Component.translatable("busybusiness.crime.no_cell",
+                    Money.format(v.life.justice().owed(player.getUUID()).orElse(fine))));
+            return;
+        }
+        v.life.justice().charge(player.getUUID(), fine);
+        player.sendSystemMessage(Component.translatable(r.confiscate ? "busybusiness.crime.golem_grave"
+                : "busybusiness.crime.golem_coming", Money.format(v.life.justice().owed(player.getUUID()).orElse(fine))));
+        Custody.chase(level, player, v);
+    }
+
+    private static Record recordIn(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v) {
+        Record r = ShopWorld.get(level).crimes.computeIfAbsent(player.getUUID(), k -> new Record());
+        if (!v.bell.equals(r.bell)) r.fled = false;
         r.bell = v.bell;
-        r.fine = fine;
-        Contraband.seize(player); // they are searched, and nothing illegal is given back
-        if (confiscate) {
+        return r;
+    }
+
+    /** They are searched: nothing illegal is given back and, if it was grave, the village keeps all they carry. */
+    private static void empty(ServerLevel level, ServerPlayer player, Record r) {
+        Contraband.seize(player);
+        if (r.confiscate) {
+            r.confiscate = false;
             var inv = player.getInventory();
             boolean spared = false;
             for (int i = 0; i < inv.getContainerSize(); i++) {
@@ -372,43 +425,146 @@ public final class Crimes {
             }
             player.sendSystemMessage(Component.translatable("busybusiness.crime.confiscated"));
         }
-        if (!v.town.hasCell()) {
-            // No cells yet: wanted until they pay.
-            r.jailed = false;
-            v.life.justice().escaped(ShopService.today(v), player.getUUID(), fine);
-            player.sendSystemMessage(Component.translatable("busybusiness.crime.no_cell",
-                    Money.format(v.life.justice().owed(player.getUUID()).orElse(fine))));
-            return;
-        }
+    }
+
+    /** The golem puts the player in the cells. Public for the game tests. */
+    public static void lockUp(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v) {
+        Record r = recordIn(level, player, v);
+        // Who broke out owes the fine twice over: it is the same fine as before, or it would double every time.
+        long owed = v.life.justice().dropped(player.getUUID());
+        r.fine = r.fled ? Math.round(owed / BusyBusiness.CRIME.wantedFactor()) : owed;
+        empty(level, player, r);
         r.jailed = true;
         r.ticksLeft = BusyBusiness.CRIME.jailSeconds() * 20;
-        Town.rebar(level, v);
-        BlockPos in = v.town.cellInside();
+        Custody.letGo(player);
         player.stopRiding();
+        Town.mendCell(level, v);
+        BlockPos in = v.town.cellInside();
         player.teleportTo(level, in.getX() + 0.5, in.getY(), in.getZ() + 0.5, player.getYRot(), player.getXRot());
+        level.playSound(null, in, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 1f, 0.7f);
         calm(level, player); // in the cells the debt is being paid: nobody goes for them there
         player.sendSystemMessage(Component.translatable("busybusiness.crime.jailed",
                 BusyBusiness.CRIME.jailSeconds() / 60, Money.format(BusyBusiness.CRIME.bail())));
+        ShopWorld.get(level).setDirty();
+        update(level, player);
+    }
+
+    /** The village with cells that wants this player and is near enough for its golems to take them there. */
+    static Optional<ShopWorld.VillageEntry> wantedBy(ServerLevel level, ServerPlayer player) {
+        return ShopWorld.get(level).villages.values().stream()
+                .filter(v -> v.life != null && v.town.hasCell() && v.life.justice().isWanted(player.getUUID())
+                        && player.blockPosition().closerThan(v.bell, ShopService.VILLAGE_RADIUS + GOLEMS_REACH))
+                .min(java.util.Comparator.comparingDouble(v -> v.bell.distSqr(player.blockPosition())));
     }
 
     /**
-     * The golems are the police (DESIGN.md 6, "Delitos"): a wanted player a golem reaches is taken to the cells of
-     * the village that wants them, not killed. Without cells there, the blow lands as usual.
+     * Dying settles it (Marc, 18 Dec: to die changed nothing): no cells and no debt in any village. What was taken for
+     * a grave crime still waits in the evidence chest, for the price of the bail (proposal of Claude). Public for the
+     * game tests.
      */
-    static boolean arrest(ServerLevel level, ServerPlayer player) {
-        if (player.isCreative() || player.isSpectator() || isJailed(level, player) || Contraband.hasPass(player)) return false;
-        for (ShopWorld.VillageEntry v : ShopWorld.get(level).villages.values()) {
-            if (v.life == null || !v.town.hasCell() || !v.life.justice().isWanted(player.getUUID())
-                    || !player.blockPosition().closerThan(v.bell, ShopService.VILLAGE_RADIUS + GOLEMS_REACH)) continue;
-            long owed = v.life.justice().owed(player.getUUID()).orElse(0L);
-            v.life.justice().settled(player.getUUID());
-            player.sendSystemMessage(Component.translatable("busybusiness.crime.arrested"));
-            jail(level, player, v, owed, false);
-            ShopWorld.get(level).setDirty();
-            update(level, player);
-            return true;
+    public static void died(ServerLevel level, ServerPlayer player) {
+        ShopWorld world = ShopWorld.get(level);
+        boolean owed = false;
+        for (ShopWorld.VillageEntry v : world.villages.values()) {
+            if (v.life != null) owed |= v.life.justice().dropped(player.getUUID()) > 0;
         }
-        return false;
+        Record r = world.crimes.get(player.getUUID());
+        if (!owed && (r == null || !r.jailed)) return;
+        Custody.letGo(player);
+        boolean waiting = r != null && !r.items.isEmpty();
+        if (waiting) {
+            r.jailed = r.confiscate = r.fled = false;
+            r.unpaid = true;
+        } else {
+            world.crimes.remove(player.getUUID());
+        }
+        player.sendSystemMessage(Component.translatable("busybusiness.crime.died"));
+        if (waiting) {
+            player.sendSystemMessage(Component.translatable("busybusiness.crime.died_chest",
+                    Money.format(BusyBusiness.CRIME.bail())));
+        }
+        world.setDirty();
+        update(level, player);
+    }
+
+    /** Out of the cells and with nothing owed anywhere, for testing: "/busybusiness pardon". */
+    public static int pardon(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        ShopWorld world = ShopWorld.get(level);
+        for (ShopWorld.VillageEntry v : world.villages.values()) {
+            if (v.life != null) v.life.justice().pardon(player.getUUID());
+        }
+        Custody.letGo(player);
+        calm(level, player);
+        Record r = world.crimes.remove(player.getUUID());
+        if (r != null) {
+            ShopWorld.VillageEntry v = world.villages.get(r.bell);
+            if (r.jailed && v != null && v.town.hasCell()) {
+                BlockPos out = v.town.cellOutside();
+                player.teleportTo(level, out.getX() + 0.5, out.getY(), out.getZ() + 0.5, player.getYRot(), player.getXRot());
+            }
+            giveBack(level, player, r);
+        }
+        player.sendSystemMessage(Component.translatable("busybusiness.crime.pardoned"));
+        world.setDirty();
+        update(level, player);
+        return 1;
+    }
+
+    public static void register(com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> dispatcher) {
+        dispatcher.register(net.minecraft.commands.Commands.literal(BusyBusiness.MOD_ID)
+                .then(net.minecraft.commands.Commands.literal("pardon")
+                        .requires(s -> s.hasPermission(net.minecraft.commands.Commands.LEVEL_GAMEMASTERS))
+                        .executes(ctx -> pardon(ctx.getSource().getPlayerOrException()))));
+    }
+
+    /**
+     * Worlds played on 18 Dec may carry the fault that doubled the debt at each arrest (and paid it to the treasury,
+     * though nobody had): no real debt gets there, so it is forgiven and the treasury gives back what was never paid.
+     */
+    private static void mend(ServerLevel level, ServerPlayer player, ShopWorld world) {
+        Record r = world.crimes.get(player.getUUID());
+        for (ShopWorld.VillageEntry v : world.villages.values()) {
+            if (v.life == null) continue;
+            long owed = v.life.justice().owed(player.getUUID()).orElse(0L);
+            boolean inside = r != null && v.bell.equals(r.bell) && r.fine > Justice.MOST_OWED;
+            if (owed <= Justice.MOST_OWED && !inside) continue;
+            // Each arrest paid in the whole debt, and each debt was twice the one before.
+            long never = inside ? 2 * r.fine : owed;
+            v.village.takeFromTreasury(Math.min(v.village.treasury(), never));
+            v.life.justice().dropped(player.getUUID());
+            calm(level, player);
+            if (inside && r.jailed) {
+                release(level, player, v, "busybusiness.crime.mended");
+            } else {
+                player.sendSystemMessage(Component.translatable("busybusiness.crime.mended"));
+            }
+            if (inside) r.fine = 0;
+            world.setDirty();
+        }
+    }
+
+    /** In the cells nothing breaks faster than the bars: not the walls, nor the floor, nor the sign (Marc, 18 Dec). */
+    public static void onBreakSpeed(net.neoforged.neoforge.event.entity.player.PlayerEvent.BreakSpeed event) {
+        if (event.getEntity() instanceof ServerPlayer player && isJailed(player.serverLevel(), player)) asHardAsBars(event);
+    }
+
+    /** The same speed as if the block were one of the bars. Also on the client, or the block would seem to break. */
+    public static void asHardAsBars(net.neoforged.neoforge.event.entity.player.PlayerEvent.BreakSpeed event) {
+        BlockState state = event.getState(), bars = ModContent.REINFORCED_BARS.get().defaultBlockState();
+        if (state.is(bars.getBlock()) || event.getPosition().isEmpty()) return;
+        var player = event.getEntity();
+        BlockPos pos = event.getPosition().get();
+        float hard = state.getDestroySpeed(player.level(), pos), barsHard = bars.getDestroySpeed(player.level(), pos);
+        if (hard <= 0) return;
+        float most = player.getDigSpeed(bars, pos) / barsHard / (player.hasCorrectToolForDrops(bars) ? 30 : 100)
+                * hard * (player.hasCorrectToolForDrops(state) ? 30 : 100);
+        if (most < event.getNewSpeed()) event.setNewSpeed(most);
+    }
+
+    /** What the screen shows is sent afresh on joining. */
+    public static void onLogin(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {
+        SENT.remove(event.getEntity().getUUID());
     }
 
     public static boolean isJailed(ServerLevel level, ServerPlayer player) {
@@ -471,7 +627,7 @@ public final class Crimes {
      * by Marc on 17 Dec), or comes straight back where there is none.
      */
     private static void handOver(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, Record r) {
-        r.jailed = false;
+        r.jailed = r.confiscate = r.fled = false;
         if (r.items.isEmpty()) {
             ShopWorld.get(level).crimes.remove(player.getUUID());
         } else if (v.town.hasHall()) {
@@ -495,6 +651,14 @@ public final class Crimes {
             player.displayClientMessage(Component.translatable("busybusiness.crime.chest_pay_first"), true);
             return false;
         }
+        if (r.unpaid) {
+            long bail = BusyBusiness.CRIME.bail();
+            if (!pay(level, player, v.get(), bail, "crime.entry.bail")) {
+                player.sendSystemMessage(Component.translatable("busybusiness.crime.no_money", Money.format(bail)));
+                return false;
+            }
+            v.get().life.justice().finePaid(bail);
+        }
         ShopWorld.get(level).crimes.remove(player.getUUID());
         giveBack(level, player, r);
         ShopWorld.get(level).setDirty();
@@ -514,10 +678,25 @@ public final class Crimes {
 
     /** Every tick: time in the cells goes by, a prisoner out of the cell has escaped, the golems go for the wanted. */
     public static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !(player.level() instanceof ServerLevel level)) return;
+        if (event.getEntity() instanceof ServerPlayer player) tick(player.serverLevel(), player);
+    }
+
+    /** Public for the game tests, whose players do not tick. */
+    public static void tick(ServerLevel level, ServerPlayer player) {
         ShopWorld world = ShopWorld.get(level);
+        if (player.isDeadOrDying()) return;
+        if (player.tickCount % 20 == 0) mend(level, player, world);
         Record r = world.crimes.get(player.getUUID());
-        if (r != null && r.jailed) {
+        boolean plays = player.gameMode.isSurvival();
+        if (!plays) {
+            // In creative or as a spectator there are no cells and no arrest, and leaving them is not to escape.
+            Custody.letGo(player);
+            if (r != null && r.jailed && world.villages.get(r.bell) instanceof ShopWorld.VillageEntry v && v.life != null) {
+                player.sendSystemMessage(Component.translatable("busybusiness.crime.creative"));
+                handOver(level, player, v, r);
+                world.setDirty();
+            }
+        } else if (r != null && r.jailed) {
             r.ticksLeft--;
             ShopWorld.VillageEntry v = world.villages.get(r.bell);
             if (v == null || v.life == null || !v.town.hasCell()) {
@@ -528,16 +707,15 @@ public final class Crimes {
                 escape(level, player, v, r);
             }
         }
+        if (plays && !isJailed(level, player)) {
+            wantedBy(level, player).ifPresentOrElse(v -> Custody.tick(level, player, v), () -> Custody.letGo(player));
+        }
         if (player.tickCount % 20 != 0) return;
-        if (!player.isCreative() && !player.isSpectator() && !Contraband.hasPass(player)) {
+        if (plays && !isJailed(level, player) && !Contraband.hasPass(player)) {
             for (ShopWorld.VillageEntry v : world.villages.values()) {
                 if (v.life == null || !v.life.justice().isWanted(player.getUUID())
                         || !player.blockPosition().closerThan(v.bell, ShopService.VILLAGE_RADIUS)) continue;
-                for (IronGolem g : level.getEntitiesOfClass(IronGolem.class, player.getBoundingBox().inflate(GOLEMS_REACH))) {
-                    g.setPersistentAngerTarget(player.getUUID());
-                    g.startPersistentAngerTimer();
-                    g.setTarget(player);
-                }
+                Custody.chase(level, player, v);
             }
         }
         update(level, player);
@@ -545,8 +723,8 @@ public final class Crimes {
 
     private static void escape(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, Record r) {
         r.jailed = false;
+        r.fled = true;
         v.life.justice().escaped(ShopService.today(v), player.getUUID(), r.fine);
-        if (r.items.isEmpty()) ShopWorld.get(level).crimes.remove(player.getUUID());
         player.sendSystemMessage(Component.translatable("busybusiness.crime.escaped",
                 Money.format(v.life.justice().owed(player.getUUID()).orElse(0L))));
         level.playSound(null, player.blockPosition(), SoundEvents.BELL_BLOCK, SoundSource.NEUTRAL, 2f, 1f);
@@ -620,6 +798,11 @@ public final class Crimes {
 
     private static boolean settle(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v) {
         long owed = v.life.justice().owed(player.getUUID()).orElse(0L);
+        Record grave = ShopWorld.get(level).crimes.get(player.getUUID());
+        if (grave != null && grave.confiscate && v.bell.equals(grave.bell) && v.town.hasCell()) {
+            player.sendSystemMessage(Component.translatable("busybusiness.crime.grave_no_pay"));
+            return true;
+        }
         if (!pay(level, player, v, owed, "crime.entry.fine")) {
             player.sendSystemMessage(Component.translatable("busybusiness.crime.no_money", Money.format(owed)));
             return true;

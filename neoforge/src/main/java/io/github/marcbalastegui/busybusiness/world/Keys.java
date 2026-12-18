@@ -112,13 +112,85 @@ public final class Keys {
         Optional<ShopWorld.VillageEntry> v = Crimes.village(level, pos)
                 .filter(x -> Crimes.isHouse(level, x, pos) && !Crimes.ownLand(x, player, pos));
         if (v.isEmpty() || !mayOpen(level, player, v.get(), pos)) {
-            if (v.isEmpty()) return;
+            if (v.isEmpty()) {
+                heard(level, player, pos);
+                return;
+            }
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.FAIL);
             level.playSound(null, pos, SoundEvents.CHEST_LOCKED, SoundSource.BLOCKS, 1f, 1f);
+            if (isNight(level) && !v.get().town.isCreepy(pos)) tried(level, player, v.get());
             player.displayClientMessage(Component.translatable(v.get().town.isCreepy(pos) ? "busybusiness.creepy.locked"
                     : isNight(level) ? "busybusiness.key.locked"
                     : "busybusiness.key.not_welcome"), true);
+            return;
+        }
+        heard(level, player, pos);
+    }
+
+    /**
+     * The player's own screen does not open a door before the server says so, or a locked one would flash open (Marc,
+     * 18 Dec). Only the click is told; the server opens it, and plays the sound that the screen did not.
+     */
+    public static void onUseDoor(PlayerInteractEvent.RightClickBlock event) {
+        if (!event.getLevel().isClientSide() || !handDoor(event.getEntity(), event.getPos())) return;
+        if (event.getEntity().isCreative() || event.getEntity().isSpectator()) return;
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+    }
+
+    /** A door that this click would open or close. */
+    private static boolean handDoor(net.minecraft.world.entity.player.Player player, BlockPos pos) {
+        boolean places = player.isSecondaryUseActive()
+                && !(player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty());
+        return !places && player.level().getBlockState(pos).getBlock() instanceof DoorBlock door && door.type().canOpenByHand();
+    }
+
+    private static void heard(ServerLevel level, ServerPlayer player, BlockPos pos) {
+        if (!handDoor(player, pos) || player.connection == null) return;
+        var state = level.getBlockState(pos);
+        var type = ((DoorBlock) state.getBlock()).type();
+        var sound = state.getValue(DoorBlock.OPEN) ? type.doorClose() : type.doorOpen();
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), SoundSource.BLOCKS,
+                pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 1f, level.getRandom().nextFloat() * 0.1f + 0.9f,
+                level.getRandom().nextLong()));
+    }
+
+    /** Tries at locked doors that somebody saw tonight, by player: the night, how many, and when the last was. */
+    private static final Map<UUID, long[]> TRIES = new HashMap<>();
+    /** At the third it is taken for what it is, and clicks closer than this (ticks) are one try (proposals of Claude). */
+    private static final int TOO_MANY = 3, SAME_TRY = 20;
+
+    /**
+     * Somebody sees the player try a locked door at night (Marc, 18 Dec: they saw it and nothing happened). First they
+     * call out to them; who insists is reported for going into houses. Public for the game tests.
+     */
+    public static void tried(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v) {
+        long night = level.getDayTime() / 24000L, now = level.getGameTime();
+        long[] t = TRIES.get(player.getUUID());
+        if (t == null || t[0] != night) t = new long[] {night, 0, Long.MIN_VALUE / 2};
+        if (now - t[2] < SAME_TRY) return;
+        var witnesses = Crimes.witnesses(level, player, v);
+        var golems = Crimes.golemsThatSaw(level, player);
+        if (witnesses.isEmpty() && golems.isEmpty()) return;
+        t[1]++;
+        t[2] = now;
+        TRIES.put(player.getUUID(), t);
+        if (t[1] >= TOO_MANY) {
+            t[1] = 0;
+            Crimes.report(level, player, v, Crime.TRESPASS, 0);
+            return;
+        }
+        Crimes.seen(level, player, witnesses, golems);
+        for (UUID id : witnesses) {
+            if (!(level.getEntity(id) instanceof Villager mc)) continue;
+            mc.getLookControl().setLookAt(player, 30, 30);
+            mc.setUnhappyCounter(40);
+            level.playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 1f, 1f);
+            Oddfolk.say(player, Component.literal(Crimes.nameOf(v, id)),
+                    Component.translatable("busybusiness.key.caught_trying." + t[1]));
+            break;
         }
     }
 

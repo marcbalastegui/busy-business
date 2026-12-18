@@ -172,6 +172,27 @@ class CrimeTest {
         assertEquals(before + Money.emeralds(18), village.treasury());
     }
 
+    @Test
+    void theDebtNeverGrowsWithoutEndAndTheCellsPayNobody() {
+        village(8);
+        Justice j = life.justice();
+        long before = village.treasury();
+        long fine = Money.emeralds(9);
+        j.charge(player, fine);
+        assertEquals(fine, j.owed(player).orElseThrow(), "charged once, not doubled");
+        assertEquals(fine, j.dropped(player));
+        for (int i = 0; i < 20; i++) {
+            j.escaped(day, player, fine);
+            assertEquals(2 * fine, j.owed(player).orElseThrow(), "the same however many times they escape");
+            j.dropped(player);
+        }
+        assertEquals(before, village.treasury(), "nobody paid");
+        j.escaped(day, player, Money.emeralds(1_000_000));
+        assertEquals(Justice.MOST_OWED, j.owed(player).orElseThrow());
+        j.pardon(player);
+        assertFalse(j.isWanted(player));
+    }
+
     // ---------------------------------------------------------------- villager thieves
 
     @Test

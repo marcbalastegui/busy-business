@@ -9,17 +9,17 @@ Todo lo que está hecho y aún no has probado, del paso 2 al 8, ordenado para ju
 Tras tu primera prueba arreglé 9 fallos (lista en `docs/PROGRESO.md`, "Hecho el 18 dic"). Lo que hay que mirar otra vez, en un mundo nuevo:
 
 R.1 `/busybusiness region` junto a una aldea: ya no da error, y lista las aldeas vecinas (también las "de oídas", que aún no has visitado). Si sale 0, dime a qué distancia está la otra aldea.
-R.2 En supervivencia, abre un cofre de una casa delante de un aldeano y saca algo: "¡Te han visto robando!" (antes no pasaba nada).
+R.2 **(repetir)** En supervivencia, roba de un cofre delante de un aldeano: "¡Te han visto robando!" y marcas alrededor de la mira hacia quien te ha visto (naranja delante, rojo al lado o detrás). **A los 3,5 segundos desaparecen.**
 R.3 Encargos: cumple uno. Cobras lo que dijo el tendero. Vuelve a hablarle agachado el mismo día: no tiene otro. Al día siguiente, uno distinto.
 R.4 Agachado al gestor sin tener la carta: te dice tu fama y cuánta hace falta.
-R.5 Pega a un niño delante de un golem, en una aldea con calabozo (`/busybusiness townhall`): calabozo, no muerte. Rompe los barrotes y sal: el golem que te alcance te devuelve al calabozo.
-R.6 De noche, una puerta de casa: "Cerrada con llave". Con la llave de un vecino en la mano, agachado y clic en puertas: suena distinto en la suya.
+R.5 **(repetir)** Pega a un niño, o roba dos veces, en una aldea con calabozo (`/busybusiness townhall`) y sin dinero encima. Un golem viene andando, te coge con el brazo extendido y te lleva a la celda: mira con F5. Dentro, intenta romper la **piedra**: cuesta lo mismo que los barrotes. Prueba a morirte estando en busca: ya no debes nada. Si algo te deja atrapado, `/busybusiness pardon`.
+R.6 **(repetir)** De noche, una puerta de casa: "Cerrada con llave" y **no se abre ni un instante**. Con un vecino mirando: las dos primeras veces te llama la atención, a la tercera te denuncia. Con la llave de un vecino en la mano, agachado y clic en puertas: suena distinto en la suya.
 R.7 Dependiente: contrátalo, y de 1000 a 11000 (`/time set 1000`) va detrás del mostrador y se queda. Por la tarde-noche, vida normal.
 R.8 `/busybusiness exodus` con otra aldea cerca: la fila sale hacia ella, nadie pierde la mochila y, si los sigues, siguen andando.
 R.9 Aldea tomada (6.3): los guardias se mueven por la plaza, pelean contra el golem y contra ti, y no atacan a los aldeanos.
 R.10 Tablón de elecciones: si vuelve a desaparecer, dime qué había pasado cerca (creeper, asalto, obras).
 R.11 Ayuntamiento nuevo (mundo nuevo o aldea sin ayuntamiento): más grande, con una puerta al fondo del despacho que da al cuarto del alcalde. De noche (`/time set 13000`, espera un poco), el alcalde duerme en esa cama.
-R.12 Fogata: hay bancos de troncos alrededor. Clic derecho con la mano vacía en uno: te sientas (dime si quedas a buena altura o flotando). Agáchate para levantarte. Al anochecer (`/time set 12500`), los aldeanos van llegando y **se sientan en las puntas de los bancos** con las piernas dobladas: dime si flotan o se hunden. Quédate junto al fuego: te cuentan las noticias en el chat.
+R.12 Fogata: hay bancos de troncos alrededor. Clic derecho con la mano vacía en uno: te sientas (dime si quedas a buena altura o flotando). Agáchate para levantarte. Al anochecer (`/time set 12500`), los aldeanos van llegando y **se sientan en las puntas de los bancos** con las piernas dobladas: dime si flotan o se hunden. **(repetir)** Quédate junto al fuego: hablan de uno en uno en el chat, se contestan y miran a sitios distintos. Rómpele el tronco a uno que esté sentado: se levanta, protesta y te mira enfadado, sin volver a sentarse.
 R.13 Día de mercado (lo dice el calendario junto al ayuntamiento): a partir de las 7 (`/time set 1000`), los vendedores de fuera llegan andando, y en su parada aparecen toldo, mostrador y cartel. A las 5 de la tarde (`/time set 11000`) recogen y se van andando.
 
 R.14 Puertas: el ayuntamiento, el templo y la taberna tienen puerta (antes quedaba el hueco). En un mundo ya empezado, aparecen solas al acercarte.

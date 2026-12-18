@@ -35,11 +35,15 @@ public final class CrimeMark {
         return ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "crime/" + name);
     }
 
-    /** Where the player was seen from, and when (game time). */
+    /**
+     * Where the player was seen from, when (by the screen's own clock) and in which world. Not by the world's clock:
+     * in another world it may be earlier, and the marks stayed for ever (Marc's test, 18 Dec).
+     */
     private static final java.util.List<net.minecraft.world.phys.Vec3> FROM = new java.util.ArrayList<>();
-    private static long fromAt = -1;
+    private static int fromAt = -1;
+    private static net.minecraft.client.multiplayer.ClientLevel fromLevel;
     /** How long the marks stay, and how long they take to fade, in ticks. */
-    private static final int MARKS = 70, FADE = 25, RADIUS = 16;
+    private static final int MARKS = 90, FADE = 25, RADIUS = 20;
     private static final int ORANGE = 0xE8892A, SCARLET = 0xD42A1E;
 
     public static void seen(io.github.marcbalastegui.busybusiness.network.SeenPayload p) {
@@ -47,7 +51,8 @@ public final class CrimeMark {
         if (mc.level == null) return;
         FROM.clear();
         FROM.addAll(p.from());
-        fromAt = mc.level.getGameTime();
+        fromAt = mc.gui.getGuiTicks();
+        fromLevel = mc.level;
         var sounds = mc.getSoundManager();
         sounds.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
                 net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(), 0.45f, 0.35f));
@@ -57,9 +62,13 @@ public final class CrimeMark {
 
     /** The marks round the crosshair, each pointing where one who saw it stands. */
     private static void marks(GuiGraphics g, Minecraft mc) {
-        if (fromAt < 0 || mc.player == null) return;
-        long age = mc.level.getGameTime() - fromAt;
-        if (age > MARKS) return;
+        if (fromLevel == null || mc.player == null) return;
+        int age = mc.gui.getGuiTicks() - fromAt;
+        if (age < 0 || age > MARKS || mc.level != fromLevel) {
+            FROM.clear();
+            fromLevel = null;
+            return;
+        }
         int alpha = age < MARKS - FADE ? 255 : (int) (255 * (MARKS - age) / (double) FADE);
         float cx = g.guiWidth() / 2f, cy = g.guiHeight() / 2f;
         var me = mc.player.getEyePosition();
@@ -73,10 +82,17 @@ public final class CrimeMark {
                 pose.pushPose();
                 pose.translate(cx, cy, 0);
                 pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(rel + i * 5));
-                int thick = i == 0 ? 4 : Math.abs(i) == 3 ? 2 : 3;
+                int thick = i == 0 ? 8 : Math.abs(i) == 3 ? 3 : 8 - 2 * Math.abs(i);
                 g.fill(-1, -RADIUS - thick, 2, -RADIUS, colour);
                 pose.popPose();
             }
+        }
+    }
+
+    /** In the cells the walls break no faster than the bars; the screen has to agree with the server. */
+    public static void onBreakSpeed(net.neoforged.neoforge.event.entity.player.PlayerEvent.BreakSpeed event) {
+        if (event.getEntity().level().isClientSide && now.stateOf() == CrimePayload.State.JAILED) {
+            io.github.marcbalastegui.busybusiness.world.Crimes.asHardAsBars(event);
         }
     }
 

@@ -705,9 +705,9 @@ public final class Town {
         BuildingSite.freeTrapped(level, p.box(TAVERN_W, TAVERN_H, TAVERN_D));
     }
 
-    /** Puts the bars of the cell back (after somebody broke out), and an outside lantern. */
-    public static void rebar(ServerLevel level, ShopWorld.VillageEntry v) {
-        if (v.town.cell != null) rebar(level, v.town.cell);
+    /** Puts the whole cell back, walls, floor and bars: whoever was in it may have broken any of it. */
+    public static void mendCell(ServerLevel level, ShopWorld.VillageEntry v) {
+        if (v.town.cell != null) raiseCell(level, v.town.cell, Palette.of(v));
     }
 
     private static void rebar(ServerLevel level, Place p) {
@@ -1034,6 +1034,7 @@ public final class Town {
                         getUp(mc);
                         CustomerVisits.release(mc);
                     }
+                    Fireside.over(v.bell, g.seats.keySet());
                     GATHERINGS.remove(v.bell);
                 }
                 continue;
@@ -1042,6 +1043,7 @@ public final class Town {
                 g = new Gathering(level, gather(level, v, fire));
                 GATHERINGS.put(v.bell, g);
             }
+            List<Villager> company = new ArrayList<>();
             for (var e : g.seats.entrySet()) {
                 if (!(level.getEntity(e.getKey()) instanceof Villager mc) || !mc.isAlive() || mc.isSleeping()) continue;
                 var brain = mc.getBrain();
@@ -1050,18 +1052,28 @@ public final class Town {
                     continue;
                 }
                 Spot spot = e.getValue();
+                if (spot.log != null && !level.getBlockState(spot.log).is(BlockTags.LOGS)) {
+                    // Somebody broke the bench: whoever sat there stays on their feet, and cross (Marc, 18 Dec).
+                    if (mc.isPassenger()) {
+                        getUp(mc);
+                        Fireside.seatBroken(level, v, mc, breakerOf(level, spot.log));
+                    }
+                    spot = new Spot(spot.stand, null);
+                    e.setValue(spot);
+                }
                 if (mc.isPassenger()) {
-                    CustomerVisits.look(mc, fire);
+                    company.add(mc);
                     continue;
                 }
                 if (spot.log != null && mc.position().closerThan(Vec3.atBottomCenterOf(spot.stand), 1)
                         && level.getBlockState(spot.log).is(BlockTags.LOGS) && sit(level, mc, spot.log, fire)) continue;
                 CustomerVisits.hold(mc, spot.stand, fire);
+                if (mc.position().closerThan(Vec3.atBottomCenterOf(spot.stand), 1.5)) company.add(mc);
             }
+            Fireside.tick(level, v, fire, company);
             long night = level.getDayTime() / 24000L;
-            // Whoever is by the fire while they are gathered hears the news, once a night (Marc's test: before, only
-            // who was there at one moment heard them).
-            if (time >= COUNT_AT && level.getGameTime() % 20 == 0) count(level, v, fire, (int) night);
+            // Whoever is by the fire while they are gathered is thought better of, once a night.
+            if (time >= COUNT_AT && level.getGameTime() % 20 == 0 && !company.isEmpty()) count(level, v, fire, (int) night);
         }
     }
 
@@ -1101,13 +1113,8 @@ public final class Town {
                     : v.life.campfire(night, player.getUUID(), present))) continue;
             player.level().playSound(null, fire, SoundEvents.CAMPFIRE_CRACKLE, SoundSource.BLOCKS, 1f, 1f);
             ShopWorld.get(level).setDirty();
-            player.sendSystemMessage(present.isEmpty() ? Component.translatable("busybusiness.campfire.alone")
-                    : Component.translatable("busybusiness.campfire.sit", present.size()));
-            // The village lived its last day this morning: its news are those of today and yesterday.
-            List<Chronicle.Entry> news = v.life.news(ShopService.today(v) - 1);
-            if (news.isEmpty()) player.sendSystemMessage(Component.translatable("busybusiness.campfire.no_news"));
-            else news.forEach(e -> player.sendSystemMessage(Component.translatable("busybusiness.campfire.news",
-                    line(level, e))));
+            // What there is to tell, they tell one by one (Fireside).
+            player.sendSystemMessage(Component.translatable("busybusiness.campfire.sit", present.size()));
         }
     }
 
@@ -1175,6 +1182,21 @@ public final class Town {
                 && Math.min(Math.abs(f.getX() - pos.getX()), Math.abs(f.getZ() - pos.getZ())) <= 1).findFirst();
     }
 
+    /** Who broke each bench log last, until somebody asks. */
+    private static final Map<BlockPos, UUID> BROKEN = new HashMap<>();
+
+    public static void onBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) {
+        if (event.getLevel() instanceof ServerLevel level && event.getPlayer() instanceof ServerPlayer player
+                && event.getState().is(BlockTags.LOGS) && isBench(level, event.getPos())) {
+            BROKEN.put(event.getPos().immutable(), player.getUUID());
+        }
+    }
+
+    private static ServerPlayer breakerOf(ServerLevel level, BlockPos log) {
+        UUID who = BROKEN.remove(log);
+        return who == null ? null : (ServerPlayer) level.getPlayerByUUID(who);
+    }
+
     /** The unseen seats in the world, to take them away when nobody sits on them. */
     private static final Set<Entity> SEATS = new HashSet<>();
 
@@ -1187,6 +1209,11 @@ public final class Town {
             if (seat.level() != level) continue;
             if (seat.getFirstPassenger() instanceof Villager mc
                     && GATHERINGS.values().stream().noneMatch(g -> g.seats.containsKey(mc.getUUID()))) mc.stopRiding();
+            // A player whose bench is broken is on their feet too.
+            if (seat.getFirstPassenger() instanceof ServerPlayer player && seat.tickCount > 1
+                    && !level.getBlockState(BlockPos.containing(seat.getX(), seat.getY() - 0.5, seat.getZ())).is(BlockTags.LOGS)) {
+                player.stopRiding();
+            }
             if (seat.getPassengers().isEmpty() && seat.tickCount > 1) seat.discard();
             if (seat.isRemoved()) SEATS.remove(seat);
         }

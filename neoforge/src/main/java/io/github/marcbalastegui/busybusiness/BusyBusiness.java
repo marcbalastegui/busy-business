@@ -48,6 +48,7 @@ public final class BusyBusiness {
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::models);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.BackpackKey::onTick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::onTick);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.CrimeMark::onBreakSpeed);
         }
         modEventBus.addListener(io.github.marcbalastegui.busybusiness.network.Network::register);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.ShopService::onLevelTick);
@@ -103,12 +104,17 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Crimes::onUseBlock);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onBreak);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, io.github.marcbalastegui.busybusiness.world.Keys::onUseBlock);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Keys::onUseDoor);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Keys::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onCloseContainer);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onHurt);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onDeath);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onBreakSpeed);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onLogin);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Custody::onMount);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onRightClickBlock);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onBreak);
         // The great feasts, the horse race and the traditions.
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Traditions::onReload);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Feasts::onSleep);

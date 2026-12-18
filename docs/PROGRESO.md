@@ -217,6 +217,16 @@ Sobre las decisiones de `DESIGN.md` 5. **En el juego aún no hay productoras**: 
 - **Arreglos en el carretero**, también en el de una mula: si el primer sitio de salida no tenía camino, los demás fallaban siempre (se quedaba con el camino de su propio paseo) y el género entraba sin verlo. Ahora espera a las mulas y, si una se atasca, la trae.
 - Pruebas: 178 del núcleo y 25 de juego. `customersQueueAtAnOpenCounterAndBuyThere` fallaba 1 de cada 10 veces por la propia prueba, no por la tienda: las despensas empiezan al azar (a veces solo 2 aldeanos necesitaban comprar) y el banquero y el alcalde nacían dentro del muro del borde. Arreglada.
 
+## Hecho el 18 dic (noche, Daemon): arreglos de la segunda prueba de Marc (calabozo, puertas, fogata y mira)
+51 de 51 pruebas de juego, tres pasadas. Además, visto por Claude en el juego de verdad, con una copia del mundo "Mundo nuevo (6)" de Marc y capturas.
+- **Bucle del calabozo y deuda disparatada**: romper la piedra de la celda, pasar a creativo o morir contaban como fuga, y cada detención usaba la deuda ya doblada como multa nueva. Arreglado (`core/crime/Justice`, `world/Crimes`). Los mundos estropeados se reparan solos al entrar, también la tesorería, que se había llenado de esmeraldas falsas (la de Marc pasó de 294.944 a 32). Comando `/busybusiness pardon` por si hiciera falta.
+- **Detención a pie** (`world/Custody`, `mixin/GolemArmsMixin`, `mixin/GolemFlowerMixin`): en la copia del mundo de Marc, el golem tarda unos 20 segundos en llegar y 18 en llevarte.
+- **La celda, dura como los barrotes**, y se repara al encerrarte (`Town.mendCell`).
+- **Mira**: las marcas se medían con el reloj del mundo, y al cambiar a un mundo con menos tiempo no se borraban nunca. Ahora duran 3,5 segundos siempre, y son algo más grandes.
+- **Puertas** (`world/Keys`): la pantalla ya no abre la puerta antes de que el servidor lo diga. Los vecinos avisan dos veces y a la tercera denuncian.
+- **Fogata** (`world/Fireside`): conversación, miradas variadas y enfado si les rompes el banco.
+- **Sin comprobar**: cómo se siente todo jugando, y el golem que reaparece por detrás cuando no puede llegar (no se ha dado el caso en las capturas).
+
 ## Hecho el 18 dic (Daemon Code): arreglos de la primera prueba de Marc
 Los 9 fallos de la prueba del 17 dic (sección 🧪 de la nota del vault). 43 de 43 pruebas de juego y el núcleo en verde.
 1. **La causa de tres fallos a la vez** (comarca, delitos y llaves, y en parte el calabozo): en el juego de desarrollo (`runClient`) NeoForge carga la clase de las pruebas automáticas para listarlas, y su arranque apagaba la comarca, los delitos automáticos y los asaltos **en la partida de Marc**. Ahora solo se apagan en el servidor de pruebas (`GameTestHooks.isGametestServer()`). En el mod publicado no pasaba. Además, `/busybusiness region` ya no da "No value present" si la aldea no está en la comarca.

@@ -160,9 +160,29 @@ public final class Justice {
     /** What it costs to get out of the cells at once. */
     public long bail() { return tuning.bail(); }
 
+    /** No debt goes over this: whatever goes wrong, it never grows without end (proposal of Claude). */
+    public static final long MOST_OWED = io.github.marcbalastegui.busybusiness.core.econ.Money.emeralds(1000);
+
+    /** The player cannot pay, or it is grave: they owe the fine, and the golems come for them. */
+    public void charge(UUID player, long fine) {
+        wanted.merge(player, Math.min(MOST_OWED, Math.max(fine, tuning.fineBase())), (a, b) -> Math.min(MOST_OWED, a + b));
+    }
+
+    /** No longer wanted, without paying: they are in the cells, or died. Returns what they owed (nobody was paid). */
+    public long dropped(UUID player) {
+        Long owed = wanted.remove(player);
+        return owed == null ? 0 : owed;
+    }
+
+    /** As if they had never done anything here. */
+    public void pardon(UUID player) {
+        wanted.remove(player);
+        offences.remove(player);
+    }
+
     /** The player broke out of the cells: wanted here until they pay the fine twice over. */
     public void escaped(int day, UUID player, long fine) {
-        wanted.put(player, Math.round(Math.max(fine, tuning.fineBase()) * tuning.wantedFactor()));
+        wanted.put(player, Math.min(MOST_OWED, Math.round(Math.max(fine, tuning.fineBase()) * tuning.wantedFactor())));
         chronicle.player(date.applyAsInt(day), Chronicle.Kind.PLAYER_ESCAPED, player);
     }
 
