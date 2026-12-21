@@ -1584,5 +1584,15 @@
   "commands.busybusiness.locate.copy": "copy",
   "busybusiness.village.joined": "%1$s and %2$s were one village with two bells. From now on it is just %2$s.",
   "busybusiness.office.new.clerk": "A new clerk has come to the office.",
-  "busybusiness.office.new.banker": "A new banker has come to the office."
+  "busybusiness.office.new.banker": "A new banker has come to the office.",
+  "busybusiness.exodus.peace": "We come from %s, a village nearby. We come in peace, looking for new opportunities.",
+  "busybusiness.creepy.feast.0": "Stop that music! STOP IT!",
+  "busybusiness.creepy.feast.1": "Aaaaaah! The drums! They are inside me!",
+  "busybusiness.creepy.feast.2": "Quiet! QUIET, ALL OF YOU!",
+  "commands.busybusiness.letter.neighbour": "You are now a neighbour of %s (fame %s).",
+  "commands.busybusiness.letter.honoured": "You are now an honoured neighbour of %s (fame %s).",
+  "commands.busybusiness.village.beds": "Beds: %s, for %s neighbours (%s children). There is room for somebody to be born.",
+  "commands.busybusiness.village.no_beds": "Beds: %s, for %s neighbours (%s children). Nobody can be born: %s beds are missing.",
+  "commands.busybusiness.estates.go": "go",
+  "commands.busybusiness.estates.unseen": "go, it is built as you come near"
 }

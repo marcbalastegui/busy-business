@@ -270,8 +270,24 @@ public final class GuiPreview {
                 List.of(t("busybusiness.bank.bill", "Cuota", "7.00", 15)), entries, voided);
     }
 
+    /** The drunken sight over bars that move, and the purple villager's texture. */
+    private static Screen drunk() {
+        return new Screen(Component.empty()) {
+            @Override
+            public void render(net.minecraft.client.gui.GuiGraphics g, int x, int y, float partial) {
+                g.fill(0, 0, width, height, 0xFF6FA8DC);
+                int at = (int) (net.minecraft.Util.getMillis() / 4 % width);
+                for (int i = 0; i < 4; i++) g.fill((at + i * width / 4) % width, 20, (at + i * width / 4) % width + 12, height - 20, 0xFF3A5F0B);
+                g.blit(Visions.purple(), 10, 30, 0, 0, 64, 64, 64, 64);
+                g.flush();
+                if (!Drunkenness.draw(0.3f, 0.008f)) throw new IllegalStateException("no drunken sight");
+            }
+        };
+    }
+
     private static List<Shot> shots() {
         List<Shot> out = new ArrayList<>();
+        out.add(new Shot("drunk", GuiPreview::drunk));
         out.add(new Shot("counter", () -> new CounterScreen(counter(CounterPayload.State.OPEN, 4))));
         out.add(new Shot("counter_notes", () -> new CounterScreen(counter(CounterPayload.State.OPEN, 1))));
         out.add(new Shot("counter_no_premises", () -> new CounterScreen(counter(CounterPayload.State.NO_PREMISES, 0))));

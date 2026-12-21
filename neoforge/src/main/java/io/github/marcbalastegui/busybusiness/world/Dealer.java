@@ -98,8 +98,8 @@ public final class Dealer {
         if (level.getGameTime() % EVERY != 0) return;
         long night = level.getDayTime() / 24000L;
         for (ShopWorld.VillageEntry v : world.villages.values()) {
-            if (v.life == null || !level.isLoaded(v.bell)) continue;
-            Optional<Villager> him = dealerOf(level, v);
+            if (v.life == null || !Presence.ready(level, v.bell, 3)) continue;
+            Optional<Villager> him = Presence.only(dealers(level, v), v.bell);
             boolean brought = BROUGHT.getOrDefault(v.bell, 0L) > level.getGameTime();
             boolean time = brought || Keys.isNight(level) && (Town.anySize || v.life.size() != VillageLife.Size.VILLAGE)
                     && !Long.valueOf(night).equals(CHASED.get(v.bell)) && !Pillagers.occupied(v);
@@ -124,9 +124,13 @@ public final class Dealer {
     }
 
     public static Optional<Villager> dealerOf(ServerLevel level, ShopWorld.VillageEntry v) {
+        return dealers(level, v).stream().findFirst();
+    }
+
+    private static java.util.List<Villager> dealers(ServerLevel level, ShopWorld.VillageEntry v) {
         return level.getEntitiesOfClass(Villager.class, new AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS + 32),
                 x -> x.isAlive() && x.getPersistentData().contains(DEALER)
-                        && x.getPersistentData().getLong(DEALER) == v.bell.asLong()).stream().findFirst();
+                        && x.getPersistentData().getLong(DEALER) == v.bell.asLong());
     }
 
     private static Optional<IronGolem> golemNear(ServerLevel level, Villager mc) {

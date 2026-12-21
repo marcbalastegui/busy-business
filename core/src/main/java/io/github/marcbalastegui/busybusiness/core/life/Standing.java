@@ -320,6 +320,21 @@ public final class Standing {
         return Optional.of(next);
     }
 
+    /**
+     * The letter without earning it, for trying things out: everybody comes to think of the player at least as well
+     * as the letter asks for (and a little more, so that it is not taken back at the first slip).
+     */
+    public void grant(int day, UUID player, Level level) {
+        if (level == Level.STRANGER) throw new IllegalArgumentException("no letter makes a stranger");
+        double needed = Math.min(100, (level == Level.HONOURED ? tuning.honouredAt() : tuning.neighbourAt()) + 5);
+        for (Person p : List.copyOf(people.values())) {
+            if (!p.isChild() && opinion(player, p.id()) < needed) touch(player, p.id(), needed - opinion(player, p.id()));
+        }
+        letters.put(player, level);
+        chronicle.player(date.applyAsInt(day), level == Level.HONOURED ? Chronicle.Kind.PLAYER_HONOURED : Chronicle.Kind.PLAYER_NEIGHBOUR,
+                player);
+    }
+
     /** A player who already had land here when letters came in: a neighbour for good. */
     public void hadLandBefore(UUID player) { landedBefore.add(player); }
 

@@ -2855,6 +2855,13 @@ public final class ShopGameTests {
                 var commander = io.github.marcbalastegui.busybusiness.world.Guardians.commanderOf(level, v);
                 helper.assertTrue(commander.isPresent(), "the commander stands at the cells");
                 helper.assertTrue(commander.get().blockPosition().closerThan(v.town.cellOutside(), 4), "at the door");
+                // Another one, as worlds from before may have: only one stays.
+                var twin = EntityType.IRON_GOLEM.create(level);
+                twin.moveTo(bell.getX() + 0.5, bell.getY() + 1, bell.getZ() + 6.5);
+                twin.getPersistentData().putLong(io.github.marcbalastegui.busybusiness.world.Guardians.COMMANDER, bell.asLong());
+                level.addFreshEntity(twin);
+                io.github.marcbalastegui.busybusiness.world.Guardians.watch(level, world, v);
+                helper.assertTrue(twin.isRemoved() && commander.get().isAlive(), "one commander, not two");
                 // He is killed: the cells stay empty, and no other comes the same day.
                 commander.get().hurt(level.damageSources().playerAttack(player), 1000f);
                 step.n = 2;
@@ -2916,7 +2923,7 @@ public final class ShopGameTests {
                 helper.assertTrue(r.occupied(), "a big raid lost: the pillagers keep it");
             }
             var guards = io.github.marcbalastegui.busybusiness.world.Pillagers.guards(level, v);
-            helper.assertTrue(step.golem != null || guards.size() == 10, "ten guards round the bell: " + guards.size());
+            helper.assertTrue(step.golem != null || guards.size() == io.github.marcbalastegui.busybusiness.world.Pillagers.BIG_GUARD, "the guards round the bell: " + guards.size());
             helper.assertTrue(step.golem != null || guards.stream().anyMatch(g -> g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)
                     .is(Items.WHITE_BANNER)), "the captain with the banner");
             helper.assertTrue(v.life.chronicle().entries().stream().anyMatch(e ->
@@ -2927,7 +2934,7 @@ public final class ShopGameTests {
                 level.addFreshEntity(step.golem);
                 step.from = step.golem.position();
             }
-            helper.assertTrue(guards.size() < 10 || guards.stream().anyMatch(g -> g.getLastHurtByMob() == step.golem), "the golem goes for them: at "
+            helper.assertTrue(guards.size() < io.github.marcbalastegui.busybusiness.world.Pillagers.BIG_GUARD || guards.stream().anyMatch(g -> g.getLastHurtByMob() == step.golem), "the golem goes for them: at "
                     + step.golem.position() + " from " + step.from + ", after " + step.golem.getTarget() + ", health " + step.golem.getHealth());
             step.golem.discard();
             // The player kills them all: the village is free.
@@ -2937,6 +2944,96 @@ public final class ShopGameTests {
                     e.kind() == io.github.marcbalastegui.busybusiness.core.town.Chronicle.Kind.LIBERATED), "and the chronicle says who");
             people.forEach(net.minecraft.world.entity.Entity::discard);
         });
+    }
+
+    /**
+     * A real raid, won by the player (Marc's test, 21 Dec): it is written once in the chronicle, with their name, and
+     * it gives them fame. It was written again each second of Minecraft's celebration, and nobody got the credit.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_real_raid", timeoutTicks = 6000)
+    public static void aRaidWonIsWrittenOnceWithWhoWonIt(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(3000);
+        BlockPos bell = meadow(level, 23600, 8600);
+        for (int x = -6; x <= 6; x++) {
+            for (int z = -6; z <= 6; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        var before = level.getDifficulty();
+        level.getServer().setDifficulty(net.minecraft.world.Difficulty.EASY, true);
+        List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.moveTo(bell.getX() - 4 + i, bell.getY(), bell.getZ() - 3);
+            x.setInvulnerable(true);
+            level.addFreshEntity(x);
+            people.add(x);
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY() + 1, bell.getZ() + 3.5);
+        player.setInvulnerable(true);
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n; net.minecraft.world.entity.raid.Raid raid; long won; };
+        helper.succeedWhen(() -> {
+            var v = world.villages().get(bell);
+            if (v == null) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            helper.assertTrue(v != null, "the village is known");
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                step.n = 1;
+            }
+            if (step.n == 1) {
+                helper.assertTrue(level.isVillage(bell), "Minecraft sees a village");
+                player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RAID_OMEN, 600));
+                step.raid = level.getRaids().createOrExtendRaid(player, bell);
+                helper.assertTrue(step.raid != null, "a raid");
+                step.n = 2;
+            }
+            if (!step.raid.isOver()) {
+                for (var r : List.copyOf(step.raid.getAllRaiders())) r.hurt(level.damageSources().playerAttack(player), 1000f);
+                helper.assertTrue(false, "still fighting, wave " + step.raid.getGroupsSpawned() + ", stopped " + step.raid.isStopped());
+            }
+            if (step.won == 0) step.won = level.getGameTime();
+            helper.assertTrue(level.getGameTime() > step.won + 120, "a while of celebration");
+            var written = v.life.chronicle().entries().stream().filter(e ->
+                    e.kind() == io.github.marcbalastegui.busybusiness.core.town.Chronicle.Kind.RAID_REPELLED).toList();
+            helper.assertTrue(written.size() == 1, "once in the chronicle: " + written.size());
+            helper.assertTrue(written.get(0).toString().contains(player.getUUID().toString()), "with who won it: " + written);
+            helper.assertTrue(v.life.standing().fame(player.getUUID()) >= 15, "and fame: " + v.life.standing().fame(player.getUUID()));
+            people.forEach(net.minecraft.world.entity.Entity::discard);
+            level.getServer().setDifficulty(before, true);
+            for (int x = -6; x <= 6; x++) {
+                for (int z = -6; z <= 6; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);
+            }
+        });
+    }
+
+    /** On broken ground, with no level place anywhere near, the estate is built all the same (Marc's test, 21 Dec). */
+    @GameTest(template = "floor", batch = "busybusiness_estate_hills", timeoutTicks = 200)
+    public static void anEstateIsBuiltOnBrokenGroundToo(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos centre = meadow(level, 27600, 8600);
+        level.setBlockAndUpdate(centre, Blocks.AIR.defaultBlockState());
+        for (int dx = -48; dx <= 64; dx += 8) {
+            for (int dz = -48; dz <= 56; dz++) {
+                BlockPos top = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, centre.offset(dx, 0, dz));
+                for (int up = 0; up < 3; up++) level.setBlock(top.above(up), Blocks.DIRT.defaultBlockState(), 2);
+            }
+        }
+        ShopWorld world = ShopWorld.get(level);
+        var estate = io.github.marcbalastegui.busybusiness.core.region.Estate.found(
+                io.github.marcbalastegui.busybusiness.world.Estates.TUNING, "estate:hills",
+                io.github.marcbalastegui.busybusiness.core.region.Estate.Kind.WHEAT, centre.getX(), centre.getZ(),
+                "plains", 7, (int) (level.getDayTime() / 24000L));
+        var entry = new io.github.marcbalastegui.busybusiness.world.Estates.Entry(estate, null, false);
+        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Estates.build(level, world, entry) && entry.origin != null, "built");
+        BlockPos g = entry.origin;
+        for (int dx = 0; dx <= 8; dx++) {
+            if (dx != 4) helper.assertTrue(level.getBlockState(g.offset(dx, 0, 4)).is(Blocks.WHEAT), "a level field at " + dx);
+        }
+        helper.assertTrue(level.getBlockState(g.offset(13, 0, 0)).isAir() && level.getBlockState(g.offset(13, -1, -1)).isSolid(), "a way in");
+        helper.succeed();
     }
 
     /**

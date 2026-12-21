@@ -1584,5 +1584,15 @@
   "commands.busybusiness.locate.copy": "copiar",
   "busybusiness.village.joined": "%1$s y %2$s eran la misma aldea con dos campanas. Desde ahora es solo %2$s.",
   "busybusiness.office.new.clerk": "Ha llegado un gestor nuevo a la oficina.",
-  "busybusiness.office.new.banker": "Ha llegado un banquero nuevo a la oficina."
+  "busybusiness.office.new.banker": "Ha llegado un banquero nuevo a la oficina.",
+  "busybusiness.exodus.peace": "Venimos de %s, una aldea vecina. Venimos en son de paz, en busca de nuevas oportunidades.",
+  "busybusiness.creepy.feast.0": "¡Que pare esa música! ¡QUE PARE!",
+  "busybusiness.creepy.feast.1": "¡Aaaaaah! ¡Los tambores! ¡Los tengo dentro!",
+  "busybusiness.creepy.feast.2": "¡Callaos! ¡CALLAOS TODOS!",
+  "commands.busybusiness.letter.neighbour": "Ya eres vecino de %s (fama %s).",
+  "commands.busybusiness.letter.honoured": "Ya eres vecino de honor de %s (fama %s).",
+  "commands.busybusiness.village.beds": "Camas: %s, para %s vecinos (%s niños). Hay sitio para que nazca alguien.",
+  "commands.busybusiness.village.no_beds": "Camas: %s, para %s vecinos (%s niños). No puede nacer nadie: faltan %s camas.",
+  "commands.busybusiness.estates.go": "ir",
+  "commands.busybusiness.estates.unseen": "ir, se construye al acercarte"
 }

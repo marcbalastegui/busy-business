@@ -67,7 +67,7 @@ public final class Vagabonds {
     private static void look(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v, Vagrants.Vagrant x) {
         Long at = world.odd.mats.get(x.id().toString());
         BlockPos foot = at == null ? null : BlockPos.of(at);
-        if (foot != null && !level.isLoaded(foot)) return;
+        if (foot != null && !Presence.ready(level, foot)) return;
         Optional<BlockPos> head = foot == null ? Optional.empty()
                 : Oddfolk.head(level, ModContent.STRAW_BED.get(), foot);
         if (head.isEmpty()) {

@@ -52,16 +52,20 @@ public final class Temple {
     static void tick(ServerLevel level, ShopWorld world) {
         if (level.getGameTime() % EVERY != 0) return;
         for (ShopWorld.VillageEntry v : world.villages.values()) {
-            if (v.life == null || !v.town.hasTemple() || !level.isLoaded(v.town.priestSpot())) continue;
+            if (v.life == null || !v.town.hasTemple() || !Presence.ready(level, v.town.priestSpot(), 1)) continue;
             if (level.getNearestPlayer(v.bell.getX(), v.bell.getY(), v.bell.getZ(), NEAR, false) == null) continue;
-            if (priestOf(level, v).isEmpty()) stand(level, v);
+            if (Presence.only(priests(level, v), v.town.priestSpot()).isEmpty()) stand(level, v);
             chant(level, v);
         }
     }
 
     public static Optional<Villager> priestOf(ServerLevel level, ShopWorld.VillageEntry v) {
+        return priests(level, v).stream().findFirst();
+    }
+
+    private static List<Villager> priests(ServerLevel level, ShopWorld.VillageEntry v) {
         return level.getEntitiesOfClass(Villager.class, new AABB(v.town.priestSpot()).inflate(16),
-                x -> x.isAlive() && x.getPersistentData().contains(PRIEST)).stream().findFirst();
+                x -> x.isAlive() && x.getPersistentData().contains(PRIEST));
     }
 
     /** The priest stands before the altar, facing the pews. */

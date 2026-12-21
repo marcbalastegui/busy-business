@@ -98,17 +98,21 @@ public final class Guardians {
 
     /** The commander of this village, if he stands now. */
     public static Optional<IronGolem> commanderOf(ServerLevel level, ShopWorld.VillageEntry v) {
+        return commanders(level, v).stream().findFirst();
+    }
+
+    private static List<IronGolem> commanders(ServerLevel level, ShopWorld.VillageEntry v) {
         return level.getEntitiesOfClass(IronGolem.class, new net.minecraft.world.phys.AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS + 32),
                 g -> g.isAlive() && g.getPersistentData().contains(COMMANDER)
-                        && g.getPersistentData().getLong(COMMANDER) == v.bell.asLong()).stream().findFirst();
+                        && g.getPersistentData().getLong(COMMANDER) == v.bell.asLong());
     }
 
     private static void commander(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {
         if (!v.town.hasCell()) return;
         int today = ShopService.today(v);
         BlockPos door = v.town.cellOutside();
-        if (!level.isLoaded(door)) return;
-        Optional<IronGolem> found = commanderOf(level, v);
+        if (!Presence.ready(level, door, 2)) return; // he may not be there yet to be seen
+        Optional<IronGolem> found = Presence.only(commanders(level, v), door);
         if (found.isEmpty()) {
             if (today < v.commanderBack) return; // the cells are empty for now
             IronGolem g = EntityType.IRON_GOLEM.create(level);
@@ -137,7 +141,7 @@ public final class Guardians {
             g.getNavigation().moveTo(door.getX() + 0.5, door.getY(), door.getZ() + 0.5, 0.6);
         }
         // Once a day, the golems the village is short of.
-        if (v.golemDay == today) return;
+        if (v.golemDay == today || !Presence.ready(level, v.bell, 4)) return;
         v.golemDay = today;
         world.setDirty();
         int want = Math.max(1, v.village.villagers().size() / ADULTS_PER_GOLEM);

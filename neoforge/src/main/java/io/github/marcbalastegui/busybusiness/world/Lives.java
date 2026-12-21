@@ -4,6 +4,7 @@ import io.github.marcbalastegui.busybusiness.ModContent;
 import io.github.marcbalastegui.busybusiness.core.life.LifeEvent;
 import io.github.marcbalastegui.busybusiness.core.life.Person;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -78,6 +79,8 @@ public final class Lives {
         /** The nearest they have got to where they go, to tell walking round in circles from getting on. */
         double best = Double.MAX_VALUE;
         int stuck;
+        /** How many seconds without getting on before they are taken past what is in the way. */
+        int patience = 18;
         int detour;
         long nextPath;
 
@@ -101,6 +104,10 @@ public final class Lives {
         BlockPos far;
         /** Ticks the first one has waited for the rest to line up. */
         int waited;
+
+        /** The village they leave, and the players they have greeted on the way. */
+        String from = "";
+        final java.util.Set<UUID> greeted = new java.util.HashSet<>();
 
         Column(BlockPos to) { this.to = to; }
     }
@@ -247,6 +254,7 @@ public final class Lives {
         Column c = new Column(surface(level, v.bell.offset((int) (Math.cos(a) * (GONE_PAST + 12)), 0,
                 (int) (Math.sin(a) * (GONE_PAST + 12)))));
         c.far = far;
+        c.from = Regions.name(v);
         level.playSound(null, v.bell, SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 3f, 0.5f);
         return c;
     }
@@ -395,12 +403,26 @@ public final class Lives {
                     continue;
                 }
             }
+            if (w.column != null && fromBell > GREET_FROM) greet(level, mc, w.column);
             // They leave the world only where nobody sees it: whoever follows them sees them walk on, to the end.
             if ((fromBell > GONE_PAST || w.seconds <= 0) && !watched(level, mc)) {
                 done(id, w);
                 goAway(mc);
                 WALKED_OUT.add(id);
             }
+        }
+    }
+
+    /** Out of their own village, and this near: whoever of the column meets a player first speaks for all of them. */
+    private static final int GREET_FROM = 40, GREETS = 7;
+
+    /** "We come in peace" (Marc, 21 Dec): once to each player who meets the column on its way. */
+    private static void greet(ServerLevel level, Villager mc, Column c) {
+        for (ServerPlayer p : level.players()) {
+            if (p.isSpectator() || p.distanceTo(mc) > GREETS || !mc.hasLineOfSight(p) || !c.greeted.add(p.getUUID())) continue;
+            mc.getLookControl().setLookAt(p, 30, 30);
+            Oddfolk.say(p, mc.getDisplayName(), Component.translatable("busybusiness.exodus.peace", c.from));
+            level.playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1f, 1f);
         }
     }
 
@@ -457,6 +479,22 @@ public final class Lives {
         if (level.getGameTime() % 10 == 0) shutDoors(level);
     }
 
+    /** Somebody who is no neighbour walks to a place as those on the road do (the nomad). */
+    static final class Guide {
+        private final Walk walk;
+
+        Guide(ServerLevel level, BlockPos to) {
+            walk = new Walk(level, to, to, true);
+            walk.patience = 7;
+        }
+
+        /** Every tick on the way. */
+        void step(ServerLevel level, Villager mc) {
+            steer(level, mc, walk);
+            if (level.getGameTime() % 10 == 0) shutDoors(level);
+        }
+    }
+
     private static void steer(ServerLevel level, Villager mc, Walk w) {
         var brain = mc.getBrain();
         if (mc.isSleeping()) mc.stopSleeping();
@@ -510,9 +548,16 @@ public final class Lives {
         w.stuck++;
         w.nextPath = 0;
         if (w.stuck % 4 == 3) w.detour++;
-        if (w.stuck <= 18) return;
-        // No way through (a ravine, a wall): a few blocks on.
+        if (w.stuck <= w.patience) return;
+        // No way through (a ravine, a wall, water): to the first dry ground on the way.
         BlockPos at = surface(level, BlockPos.containing(mc.position().add(towards(mc, goal, 6))));
+        for (int far = 6; far <= Math.min(48, left); far += 3) {
+            BlockPos dry = surface(level, BlockPos.containing(mc.position().add(towards(mc, goal, far))));
+            if (!level.isLoaded(dry)) break;
+            if (!level.getFluidState(dry.below()).isEmpty()) continue;
+            at = dry;
+            break;
+        }
         mc.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
         w.stuck = w.detour = 0;
         w.best = Double.MAX_VALUE;

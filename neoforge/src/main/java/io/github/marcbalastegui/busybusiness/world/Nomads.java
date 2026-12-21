@@ -20,8 +20,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -54,10 +52,8 @@ public final class Nomads {
     private static final int STAYS = 4, STAYS_THERE = 1;
     /** Favours (a meal and a talk, each once a day) until he is a friend. */
     public static final int FRIEND = 3;
-    /** Further than this from the player he waits; this near the place, they are there; steps ahead he aims at. */
-    private static final int WAITS = 20, ARRIVED = 28, STEP = 14;
-    /** Seconds without getting anywhere after which he is taken a little ahead (a cliff, a river). */
-    private static final int STUCK = 10;
+    /** Further than this from the player he waits; this near the place, they are there. */
+    private static final int WAITS = 20, ARRIVED = 28;
     /** How far the old places are looked for, in the structures' own cells. */
     private static final int RUIN_CELLS = 4;
     private static final List<ResourceKey<Structure>> RUINS = List.of(BuiltinStructures.DESERT_PYRAMID,
@@ -79,8 +75,17 @@ public final class Nomads {
     }
 
     private static UUID entity;
-    private static Vec3 last = Vec3.ZERO;
-    private static int still, asked;
+    private static int asked;
+    /** On the way now, walking as those on the road do (Marc, 21 Dec: he jerked along and got stuck); null while he waits. */
+    private static Lives.Guide guide;
+    private static boolean waiting;
+
+    /** Every tick, while he leads the way. */
+    static void steer(ServerLevel level, ShopWorld world) {
+        if (guide == null || waiting || world.odd.nomad == null || world.odd.nomad.leads == null || entity == null
+                || level.dimension() != Level.OVERWORLD || !(level.getEntity(entity) instanceof Villager mc)) return;
+        guide.step(level, mc);
+    }
 
     static void tick(ServerLevel level, ShopWorld world) {
         if (level.dimension() != Level.OVERWORLD) return;
@@ -100,10 +105,12 @@ public final class Nomads {
         }
         ServerPlayer led = n.leads == null ? null
                 : level.getPlayerByUUID(UUID.fromString(n.leads)) instanceof ServerPlayer p ? p : null;
-        if (!level.isLoaded(at) || !Oddfolk.playerNear(level, at, 96)) return;
+        if (!Presence.ready(level, at) || !Oddfolk.playerNear(level, at, 96)) return;
         Villager mc = there(level, n, at);
         boolean walks = n.leads != null && led != null && !Keys.isNight(level);
         if (!walks) {
+            guide = null;
+            mc.setNoAi(true);
             if (n.roll == 0) settle(level, world, n, mc);
             Optional<BlockPos> head = n.roll == 0 || n.roll == -1 ? Optional.empty()
                     : Oddfolk.head(level, ModContent.BEDROLL.get(), BlockPos.of(n.roll));
@@ -125,6 +132,7 @@ public final class Nomads {
                 at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
         mc.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(ModContent.TRAVEL_BUNDLE.get()));
         entity = mc.getUUID();
+        guide = null;
         return mc;
     }
 
@@ -206,25 +214,16 @@ public final class Nomads {
         }
         if (led.distanceTo(mc) > WAITS) {
             mc.getNavigation().stop();
-            mc.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
-            mc.setNoAi(true);
-            Oddfolk.watch(level, mc, 64);
-            still = 0;
+            mc.getLookControl().setLookAt(led, 30, 30);
+            waiting = true;
             if (asked++ % 20 == 0) Oddfolk.say(led, mc.getDisplayName(), Component.translatable("busybusiness.nomad.waits"));
             return;
         }
         asked = 0;
+        waiting = false;
+        if (guide != null) return;
         mc.setNoAi(false);
-        Vec3 dir = to.normalize();
-        still = mc.position().distanceTo(last) < 0.6 ? still + 1 : 0;
-        last = mc.position();
-        if (still >= STUCK) {
-            BlockPos ahead = Oddfolk.surface(level, BlockPos.containing(mc.position().add(dir.scale(8))));
-            mc.teleportTo(ahead.getX() + 0.5, ahead.getY(), ahead.getZ() + 0.5);
-            still = 0;
-        }
-        BlockPos aim = Oddfolk.surface(level, BlockPos.containing(mc.position().add(dir.scale(STEP))));
-        mc.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(aim, 0.65f, 1));
+        guide = new Lives.Guide(level, new BlockPos(n.toX, mc.getBlockY(), n.toZ));
     }
 
     private static void arrive(ServerLevel level, ShopWorld world, Nomad n, Villager mc, ServerPlayer led) {
@@ -235,6 +234,7 @@ public final class Nomads {
         }
         level.playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_CELEBRATE, SoundSource.NEUTRAL, 1f, 1f);
         n.leads = null;
+        guide = null;
         n.until = FarVillages.date(level) + STAYS_THERE;
         settle(level, world, n, mc);
     }
@@ -316,7 +316,7 @@ public final class Nomads {
         n.toZ = goal.get().at.getZ();
         n.what = what;
         n.place = goal.get().name;
-        still = 0;
+        guide = null;
         asked = 0;
         world.setDirty();
         Oddfolk.say(player, name, Component.translatable("busybusiness.nomad.sets_off",

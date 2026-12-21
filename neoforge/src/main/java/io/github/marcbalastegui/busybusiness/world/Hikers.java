@@ -102,7 +102,7 @@ public final class Hikers {
                 world.setDirty();
             }
             if (level.isLoaded(e.fire) && level.getNearestPlayer(e.fire.getX(), e.fire.getY(), e.fire.getZ(), 96, false) != null) {
-                stand(level, e);
+                if (Presence.ready(level, e.fire)) stand(level, e);
             }
         }
         if (!Regions.enabled) return;
@@ -205,8 +205,13 @@ public final class Hikers {
         List<Camp.Hiker> here = e.camp.atCamp();
         for (int i = 0; i < here.size(); i++) {
             Camp.Hiker h = here.get(i);
-            UUID mc = STANDING.get(h.id());
-            if (mc != null && level.getEntity(mc) instanceof WanderingTrader w && w.isAlive()) continue;
+            Optional<WanderingTrader> there = Presence.only(level.getEntitiesOfClass(WanderingTrader.class,
+                    new net.minecraft.world.phys.AABB(e.fire).inflate(12), x -> x.isAlive() && x.getPersistentData().hasUUID(TAG)
+                            && x.getPersistentData().getUUID(TAG).equals(h.id())), e.fire);
+            if (there.isPresent()) {
+                STANDING.put(h.id(), there.get().getUUID());
+                continue;
+            }
             WanderingTrader w = EntityType.WANDERING_TRADER.create(level);
             if (w == null) return;
             double a = Math.PI * 2 * i / here.size() + Math.PI / 2;

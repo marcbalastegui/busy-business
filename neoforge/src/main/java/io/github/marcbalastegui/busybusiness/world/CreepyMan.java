@@ -231,12 +231,12 @@ public final class CreepyMan {
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             House h = world.odd.houses.get(String.valueOf(v.bell.asLong()));
             Town.Place p = v.town.creepy;
-            if (h == null || p == null || v.life == null || h.solved || !level.isLoaded(p.origin())) continue;
+            if (h == null || p == null || v.life == null || h.solved || !Presence.ready(level, p.origin(), 1)) continue;
             if (!Oddfolk.playerNear(level, p.origin(), SEEN)) continue;
             Villager him = him(level, v, p);
-            boolean night = Keys.isNight(level);
-            Oddfolk.sleep(him, p.at(1, 0, 5), night);
-            if (!him.isSleeping()) {
+            boolean feast = Feasts.isOn(level, v);
+            Oddfolk.sleep(him, p.at(1, 0, 5), Keys.isNight(level) && !feast);
+            if (!him.isSleeping() && !feast) {
                 BlockPos window = p.at(5, 0, 1);
                 him.setPos(window.getX() + 0.5, window.getY(), window.getZ() + 0.5);
                 Oddfolk.watch(level, him, 24);
@@ -252,10 +252,39 @@ public final class CreepyMan {
         }
     }
 
+    /** Ticks for one turn of his round of the room, and for one spin on himself; how often he shouts, more or less. */
+    private static final int ROUND = 60, SPIN = 16, SHOUTS = 70;
+
+    /** Every tick: the music of the feast drives him mad, and he goes round and round his house shouting (Marc, 21 Dec). */
+    static void steer(ServerLevel level, ShopWorld world) {
+        for (var e : HIM.entrySet()) {
+            ShopWorld.VillageEntry v = world.villages.get(e.getKey());
+            if (v == null || v.town.creepy == null || !(level.getEntity(e.getValue()) instanceof Villager him)
+                    || him.isSleeping() || !Feasts.isOn(level, v)) continue;
+            long t = level.getGameTime();
+            double a = Math.PI * 2 * (t % ROUND) / ROUND;
+            BlockPos middle = v.town.creepy.at(3, 0, 3);
+            him.setPos(middle.getX() + 0.5 + Math.cos(a) * 1.1, middle.getY(), middle.getZ() + 0.5 + Math.sin(a) * 1.1);
+            Oddfolk.turn(him, (t % SPIN) * 360f / SPIN);
+            if (level.random.nextInt(SHOUTS) != 0) continue;
+            level.playSound(null, him.blockPosition(), level.random.nextBoolean() ? SoundEvents.VILLAGER_HURT : SoundEvents.VILLAGER_NO,
+                    SoundSource.NEUTRAL, 2.5f, 0.45f + level.random.nextFloat() * 0.3f);
+            level.sendParticles(ParticleTypes.ANGRY_VILLAGER, him.getX(), him.getY() + 2, him.getZ(), 4, 0.4, 0.2, 0.4, 0);
+            for (ServerPlayer near : level.players()) {
+                if (near.distanceTo(him) < 16) Oddfolk.say(near, him.getDisplayName(),
+                        Component.translatable("busybusiness.creepy.feast." + level.random.nextInt(3)));
+            }
+        }
+    }
+
     private static Villager him(ServerLevel level, ShopWorld.VillageEntry v, Town.Place p) {
-        UUID id = HIM.get(v.bell);
-        if (id != null && level.getEntity(id) instanceof Villager mc && mc.isAlive()) return mc;
         BlockPos at = p.at(5, 0, 1);
+        Optional<Villager> there = Presence.only(level.getEntitiesOfClass(Villager.class,
+                new net.minecraft.world.phys.AABB(at).inflate(16), x -> x.isAlive() && Oddfolk.is(x, "creepy")), at);
+        if (there.isPresent()) {
+            HIM.put(v.bell, there.get().getUUID());
+            return there.get();
+        }
         Villager mc = Oddfolk.stand(level, null, "creepy", Component.translatable("busybusiness.creepy.name"),
                 at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
         mc.getPersistentData().putLong(Oddfolk.TAG + "_bell", v.bell.asLong());
@@ -266,9 +295,13 @@ public final class CreepyMan {
     /** Whom he keeps in the cellar: the one given up for lost, or the allay. */
     private static void below(ServerLevel level, ShopWorld.VillageEntry v, House h, Town.Place p) {
         if (h.secret != Secret.LOST && h.secret != Secret.GARDEN) return;
-        UUID id = BELOW.get(v.bell);
-        if (id != null && level.getEntity(id) != null) return;
         BlockPos at = cage(p);
+        Optional<Entity> there = Presence.only(level.getEntitiesOfClass(Entity.class, new net.minecraft.world.phys.AABB(at).inflate(16),
+                x -> x.isAlive() && (Oddfolk.is(x, "prisoner") || Oddfolk.is(x, "allay"))), at);
+        if (there.isPresent()) {
+            BELOW.put(v.bell, there.get().getUUID());
+            return;
+        }
         Entity e;
         if (h.secret == Secret.LOST) {
             e = Oddfolk.stand(level, null, "prisoner", Component.literal(h.lost), at.getX() + 0.5, at.getY(), at.getZ() + 0.5);

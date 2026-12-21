@@ -141,7 +141,7 @@ public final class Woods {
             return;
         }
         BlockPos at = BlockPos.of(w.at);
-        if (!level.isLoaded(at) || !Oddfolk.playerNear(level, at, 96)) return;
+        if (!Presence.ready(level, at) || !Oddfolk.playerNear(level, at, 96)) return;
         Villager mc = there(level, w);
         if (mc == null) return;
         mc.setNoAi(true);

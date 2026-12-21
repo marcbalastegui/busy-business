@@ -135,8 +135,12 @@ public final class Estates {
             if (!level.isLoaded(centre) || level.players().stream().noneMatch(p -> flat(p.blockPosition(), centre) < (long) SEEN * SEEN)) {
                 continue;
             }
-            if (!e.built) build(level, world, e);
-            if (e.origin != null) stand(level, e);
+            // Also those of before for which no ground was found: they were listed, and there was nothing there (Marc, 21 Dec).
+            if (e.origin == null && LOOKED.getOrDefault(e.estate.id(), Long.MIN_VALUE) <= level.getGameTime() - LOOK_AGAIN) {
+                LOOKED.put(e.estate.id(), level.getGameTime());
+                build(level, world, e);
+            }
+            if (e.origin != null && Presence.ready(level, e.origin, 1)) stand(level, e);
         }
     }
 
@@ -151,20 +155,35 @@ public final class Estates {
 
     // ---------------------------------------------------------------- building it
 
-    /** On level ground near where it was heard of: up to 24 blocks off. None: it stays unseen, and lives on. */
+    /** When a place was last looked for, by estate: not each few seconds. Not saved. */
+    private static final Map<String, Long> LOOKED = new HashMap<>();
+    private static final long LOOK_AGAIN = 20 * 60;
+    /** How far from where it was heard of it may stand, and how uneven the ground may be: the most level first. */
+    private static final int REACH = 42;
+    private static final int[] SLOPES = {1, 3, 6};
+
+    /**
+     * On the most level ground near where it was heard of; on a slope it is terraced, trees are felled, and if there
+     * is nothing but water it is filled in. None only if the land is steeper than that everywhere.
+     */
     public static boolean build(ServerLevel level, ShopWorld world, Entry e) {
         e.built = true;
         world.setDirty();
-        for (int r = 0; r <= 24; r += 6) {
-            for (int dx = -r; dx <= r; dx += 6) {
-                for (int dz = -r; dz <= r; dz += 6) {
-                    if (r > 0 && Math.abs(dx) != r && Math.abs(dz) != r) continue;
-                    BlockPos at = new BlockPos(e.estate.x() + dx, 0, e.estate.z() + dz);
-                    if (!level.isLoaded(at)) continue;
-                    BlockPos ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at);
-                    if (fits(level, ground)) {
-                        raise(level, e, ground);
-                        return true;
+        for (boolean wet : new boolean[] {false, true}) {
+            for (int slope : SLOPES) {
+                for (int r = 0; r <= REACH; r += 6) {
+                    for (int dx = -r; dx <= r; dx += 6) {
+                        for (int dz = -r; dz <= r; dz += 6) {
+                            if (r > 0 && Math.abs(dx) != r && Math.abs(dz) != r) continue;
+                            BlockPos at = new BlockPos(e.estate.x() + dx, 0, e.estate.z() + dz);
+                            if (!level.isLoaded(at) || !level.isLoaded(at.offset(16, 0, 9)) || !level.isLoaded(at.offset(-1, 0, -2))
+                                    || !level.isLoaded(at.offset(16, 0, -2)) || !level.isLoaded(at.offset(-1, 0, 9))) continue;
+                            BlockPos ground = ground(level, at);
+                            if (fits(level, ground, slope, wet)) {
+                                raise(level, e, ground);
+                                return true;
+                            }
+                        }
                     }
                 }
             }
@@ -172,14 +191,27 @@ public final class Estates {
         return false;
     }
 
-    /** The field (x 0 to 8, z 0 to 8) with its fence, and the shed beside it (x 11 to 15): level and dry. */
-    private static boolean fits(ServerLevel level, BlockPos ground) {
+    /** The air just above the ground, or the water: under the trees. */
+    private static BlockPos ground(ServerLevel level, BlockPos at) {
+        BlockPos p = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at);
+        while (p.getY() > level.getMinBuildHeight() + 1 && tree(level.getBlockState(p.below()))) p = p.below();
+        return p;
+    }
+
+    /** A trunk, its leaves, or the air between them. */
+    private static boolean tree(BlockState s) {
+        return s.isAir() || s.is(net.minecraft.tags.BlockTags.LOGS) || s.is(net.minecraft.tags.BlockTags.LEAVES);
+    }
+
+    /** The field (x 0 to 8, z 0 to 8) with its fence, and the shed beside it (x 11 to 15): level enough, and dry. */
+    private static boolean fits(ServerLevel level, BlockPos ground, int slope, boolean wet) {
         for (int dx = -1; dx <= 16; dx++) {
             for (int dz = -2; dz <= 9; dz++) {
-                BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ground.offset(dx, 0, dz));
-                if (Math.abs(top.getY() - ground.getY()) > 1) return false;
+                BlockPos top = ground(level, ground.offset(dx, 0, dz));
+                if (Math.abs(top.getY() - ground.getY()) > slope) return false;
                 BlockState below = level.getBlockState(top.below());
-                if (!below.isSolid() || !below.getFluidState().isEmpty()) return false;
+                if (below.is(net.minecraft.world.level.block.Blocks.LAVA)) return false;
+                if (!wet && (!below.isSolid() || !below.getFluidState().isEmpty())) return false;
             }
         }
         return true;
@@ -193,10 +225,17 @@ public final class Estates {
         for (int dx = -1; dx <= 16; dx++) {
             for (int dz = -2; dz <= 9; dz++) {
                 BlockPos col = g.offset(dx, 0, dz);
-                for (int up = 0; up <= 3; up++) level.setBlock(col.above(up), Blocks.AIR.defaultBlockState(), 2);
+                for (int up = 0; up <= 24; up++) {
+                    BlockState s = level.getBlockState(col.above(up));
+                    // The slope over the terrace, and above that only the trees that stood on it.
+                    if (!s.isAir() && (up <= 6 || tree(s))) level.setBlock(col.above(up), Blocks.AIR.defaultBlockState(), 2);
+                }
                 BlockPos floor = col.below();
-                if (!level.getBlockState(floor).isSolid()) level.setBlock(floor, Blocks.DIRT.defaultBlockState(), 2);
-                if (level.getBlockState(floor.below()).isAir()) level.setBlock(floor.below(), Blocks.DIRT.defaultBlockState(), 2);
+                for (int down = 0; down <= 8; down++) {
+                    BlockState s = level.getBlockState(floor.below(down));
+                    if (s.isSolid() && s.getFluidState().isEmpty() && !tree(s)) break;
+                    level.setBlock(floor.below(down), (down == 0 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2);
+                }
             }
         }
         Random random = new Random(g.asLong());
@@ -263,13 +302,23 @@ public final class Estates {
 
     /** The foreman at the shed's door; the hands at the field's edges, with a hoe (or wheat for the cattle). */
     public static void stand(ServerLevel level, Entry e) {
-        List<UUID> now = STANDING.computeIfAbsent(e.estate.id(), k -> new ArrayList<>());
-        now.removeIf(u -> !(level.getEntity(u) instanceof Villager v) || !v.isAlive());
         int want = 1 + Math.min(3, e.estate.hands());
         BlockPos g = e.origin;
+        List<UUID> now = STANDING.computeIfAbsent(e.estate.id(), k -> new ArrayList<>());
+        now.clear();
+        boolean foremanSeen = false;
+        for (Villager v : level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(g).inflate(24),
+                x -> x.isAlive() && x.getPersistentData().getString(TAG).equals(e.estate.id()))) {
+            boolean foreman = v.getPersistentData().getBoolean(TAG + "_foreman");
+            if (foreman && foremanSeen || !foreman && now.size() >= want - (foremanSeen ? 0 : 1)) {
+                v.discard(); // one too many, from before
+                continue;
+            }
+            foremanSeen |= foreman;
+            now.add(v.getUUID());
+        }
         BlockPos[] spots = {g.offset(13, 0, -1), g.offset(0, 0, -2), g.offset(4, 0, -2), g.offset(8, 0, -2)};
-        boolean hasForeman = now.stream().anyMatch(u -> level.getEntity(u) instanceof Villager v
-                && v.getPersistentData().getBoolean(TAG + "_foreman"));
+        boolean hasForeman = foremanSeen;
         for (int i = now.size(); i < want; i++) {
             Villager v = EntityType.VILLAGER.create(level);
             if (v == null) return;

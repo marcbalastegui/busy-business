@@ -40,7 +40,10 @@ public final class BusyBusiness {
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::layers);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::addLayers);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierView::onRenderLevel);
-            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.DrunkCamera::angles);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Drunkenness::angles);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Drunkenness::walk);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Drunkenness::eyes);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Visions::tick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Trip::angles);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Trip::fov);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::register);

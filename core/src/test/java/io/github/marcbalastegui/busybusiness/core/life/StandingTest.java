@@ -264,6 +264,16 @@ class StandingTest {
     }
 
     @Test
+    void aLetterGrantedIsNotTakenBackThatNight() {
+        village(12);
+        standing.grant(day, player, Standing.Level.HONOURED);
+        assertEquals(Standing.Level.HONOURED, standing.level(player));
+        assertTrue(standing.fame(player) >= tuning.honouredAt());
+        live(3);
+        assertEquals(Standing.Level.HONOURED, standing.level(player));
+    }
+
+    @Test
     void savedAndLoadedItIsTheSame() {
         village(12);
         standing.deed(day, player, adults().subList(0, 2), 15);

@@ -80,11 +80,18 @@ public final class DebugCommands {
         if (list.isEmpty()) source.sendFailure(Component.translatable("commands.busybusiness.estates.none"));
         for (var e : list) {
             var x = e.estate;
+            // Where it stands, if it is built; else where it will be when somebody comes near.
+            int ex = e.origin != null ? e.origin.getX() + 13 : x.x(), ez = e.origin != null ? e.origin.getZ() - 3 : x.z();
+            String y = e.origin != null ? Integer.toString(e.origin.getY() + 1) : "~";
+            Component go = button(Component.translatable(e.origin != null ? "commands.busybusiness.estates.go"
+                            : "commands.busybusiness.estates.unseen"), net.minecraft.ChatFormatting.GREEN,
+                    net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND, "/tp @s " + ex + " " + y + " " + ez,
+                    "chat.coordinates.tooltip");
             source.sendSuccess(() -> Component.translatable(x.forSale() ? "commands.busybusiness.estates.row_sale"
                     : "commands.busybusiness.estates.row", x.name(),
                     new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
                             net.minecraft.resources.ResourceLocation.parse(x.kind().good))).getHoverName(),
-                    x.x(), x.z(), (int) Math.hypot(x.x() - player.getX(), x.z() - player.getZ()), x.stock()), false);
+                    ex, ez, (int) Math.hypot(ex - player.getX(), ez - player.getZ()), x.stock()).append(" ").append(go), false);
         }
         return list.size();
     }
@@ -131,6 +138,9 @@ public final class DebugCommands {
                         .then(Commands.literal("repelled").executes(ctx -> raid(ctx.getSource(), false, false)))
                         .then(Commands.literal("lost").executes(ctx -> raid(ctx.getSource(), true, false)))
                         .then(Commands.literal("big").executes(ctx -> raid(ctx.getSource(), true, true))))
+                .then(Commands.literal("letter")
+                        .then(Commands.literal("neighbour").executes(ctx -> letter(ctx.getSource(), false)))
+                        .then(Commands.literal("honoured").executes(ctx -> letter(ctx.getSource(), true))))
                 .then(Commands.literal("dealer").executes(ctx -> dealer(ctx.getSource())))
                 .then(Commands.literal("vagrant").executes(ctx -> vagrant(ctx.getSource(), false))
                         .then(Commands.literal("surly").executes(ctx -> vagrant(ctx.getSource(), true)))
@@ -224,6 +234,25 @@ public final class DebugCommands {
         var v = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition())).filter(x -> x.life != null);
         if (v.isEmpty()) source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
         return v;
+    }
+
+    /** The player becomes a neighbour, or one with honours, of the nearest village now, with the letter. */
+    private static int letter(CommandSourceStack source, boolean honoured) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        int today = ShopService.today(v.get());
+        var standing = v.get().life.standing();
+        standing.grant(today, player.getUUID(), honoured ? io.github.marcbalastegui.busybusiness.core.life.Standing.Level.HONOURED
+                : io.github.marcbalastegui.busybusiness.core.life.Standing.Level.NEIGHBOUR);
+        var paper = io.github.marcbalastegui.busybusiness.ModContent.NEIGHBOUR_LETTER.get().of(player.getGameProfile().getName(),
+                honoured ? "honoured" : "neighbour", v.get().bell.getX(), v.get().bell.getZ(), today);
+        if (!player.getInventory().add(paper)) player.drop(paper, false);
+        io.github.marcbalastegui.busybusiness.world.ShopWorld.get(source.getLevel()).setDirty();
+        source.sendSuccess(() -> Component.translatable(honoured ? "commands.busybusiness.letter.honoured"
+                : "commands.busybusiness.letter.neighbour", io.github.marcbalastegui.busybusiness.world.Regions.name(v.get()),
+                (int) Math.floor(standing.fame(player.getUUID()))), true);
+        return 1;
     }
 
     /** Somebody of the nearest village who lives alone loses everything now. */
@@ -484,6 +513,14 @@ public final class DebugCommands {
         long avg = Math.round(v.villagers().stream().mapToLong(Villager::purse).average().orElse(0));
         source.sendSuccess(() -> Component.translatable("commands.busybusiness.village.people", v.villagers().size(),
                 Money.format(avg), Money.format(v.treasury())), false);
+        var life = found.get().life;
+        if (life != null && life.beds() != Integer.MAX_VALUE) {
+            int people = life.people().size();
+            source.sendSuccess(() -> people < life.beds()
+                    ? Component.translatable("commands.busybusiness.village.beds", life.beds(), people, life.children())
+                    : Component.translatable("commands.busybusiness.village.no_beds", life.beds(), people, life.children(),
+                            people - life.beds() + 1), false);
+        }
         // The trades as Minecraft has them, of the villagers loaded right now.
         Map<String, Long> trades = new TreeMap<>(ShopService.villagersInView(source.getLevel(), found.get().bell)
                 .values().stream().collect(Collectors.groupingBy(t -> t, Collectors.counting())));

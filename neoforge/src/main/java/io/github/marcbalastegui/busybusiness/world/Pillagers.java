@@ -57,12 +57,14 @@ public final class Pillagers {
 
     /** A raid under way at a village: who has fought for it, and how big it is. */
     private static final class Tracked {
+        final ServerLevel level;
         final BlockPos bell;
         final boolean big;
         final Set<UUID> heroes = new HashSet<>();
         int groupsSpawned;
 
-        Tracked(BlockPos bell, boolean big) {
+        Tracked(ServerLevel level, BlockPos bell, boolean big) {
+            this.level = level;
             this.bell = bell;
             this.big = big;
         }
@@ -80,8 +82,10 @@ public final class Pillagers {
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null || !level.isLoaded(v.bell)) continue;
             Raid raid = level.getRaidAt(v.bell);
-            if (raid != null && raid.isStarted() && !RAIDS.containsKey(raid.getId())) {
-                RAIDS.put(raid.getId(), new Tracked(v.bell, raid.getRaidOmenLevel() >= BIG_OMEN));
+            // Not one already over: Minecraft keeps it for half a minute of celebration, and it was counted again each
+            // second (Marc's test, 21 Dec: thirty raids in the chronicle for one).
+            if (raid != null && raid.isStarted() && !raid.isOver() && !RAIDS.containsKey(raid.getId())) {
+                RAIDS.put(raid.getId(), new Tracked(level, v.bell, raid.getRaidOmenLevel() >= BIG_OMEN));
             }
             if (v.life.occupied() && level.getNearestPlayer(v.bell.getX(), v.bell.getY(), v.bell.getZ(), 48, false) != null
                     && guards(level, v).isEmpty()) {
@@ -91,8 +95,9 @@ public final class Pillagers {
         }
         for (var it = RAIDS.entrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
-            Raid raid = level.getRaids().get(e.getKey());
             Tracked t = e.getValue();
+            if (t.level != level) continue; // each world has its own raids
+            Raid raid = level.getRaids().get(e.getKey());
             if (raid != null && !raid.isOver() && !raid.isStopped()) {
                 t.groupsSpawned = raid.getGroupsSpawned();
                 continue;
@@ -111,9 +116,11 @@ public final class Pillagers {
     public static void onDeath(LivingDeathEvent event) {
         if (!(event.getEntity().level() instanceof ServerLevel level)) return;
         ServerPlayer killer = event.getSource().getEntity() instanceof ServerPlayer p ? p : null;
-        if (event.getEntity() instanceof Raider r && r.getCurrentRaid() != null && killer != null) {
-            Tracked t = RAIDS.get(r.getCurrentRaid().getId());
-            if (t != null) t.heroes.add(killer.getUUID());
+        if (event.getEntity() instanceof Raider r && killer != null) {
+            // By now Minecraft has already taken them out of their raid: it is the one going on there.
+            Raid raid = r.getCurrentRaid() != null ? r.getCurrentRaid() : level.getRaidAt(r.blockPosition());
+            Tracked t = raid == null ? null : RAIDS.get(raid.getId());
+            if (t != null && t.level == level) t.heroes.add(killer.getUUID());
         }
         if (event.getEntity().getPersistentData().contains(OCCUPIER)) {
             BlockPos bell = BlockPos.of(event.getEntity().getPersistentData().getLong(OCCUPIER));
@@ -185,13 +192,15 @@ public final class Pillagers {
     /** How far from the bell the guards go. */
     private static final int GUARD_ROUND = 12;
     private static final double GUARD_HEALTH = 36;
+    /** Four more than before (Marc, 21 Dec: three to five more). */
+    public static final int BIG_GUARD = 14, SMALL_GUARD = 10;
 
     /**
      * The pillagers stay: guards around the bell, the captain with the banner. They keep to the square and fight
      * golems and players (Marc's test, 17 Dec: standing still, one golem killed them all), not the villagers left.
      */
     private static void occupy(ServerLevel level, ShopWorld.VillageEntry v, boolean big) {
-        int n = big ? 10 : 6;
+        int n = big ? BIG_GUARD : SMALL_GUARD;
         Random random = new Random(v.bell.asLong());
         for (int i = 0; i < n; i++) {
             AbstractIllager guard = (i % 4 == 3 ? EntityType.VINDICATOR : EntityType.PILLAGER).create(level);

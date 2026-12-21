@@ -51,6 +51,7 @@ public final class GuardianRenderers {
 
     /** The villager's own texture, if they have one and it has been drawn. */
     static ResourceLocation own(Entity e) {
+        if (Visions.is(e)) return Visions.purple();
         Component name = e.getCustomName();
         if (name == null || !(name.getContents() instanceof TranslatableContents t)) return null;
         ResourceLocation tex = OWN.get(t.getKey());

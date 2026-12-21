@@ -838,6 +838,8 @@ public final class ShopService {
         StaffService.steer(level); // and the assistants behind theirs
         Town.steer(level, ShopWorld.get(level)); // at dusk, the villagers round the fire
         Feasts.steer(level, ShopWorld.get(level)); // and on a feast, the dance and the music
+        CreepyMan.steer(level, ShopWorld.get(level)); // which the creepy man cannot stand
+        Nomads.steer(level, ShopWorld.get(level));
         HorseRace.steer(level, ShopWorld.get(level));
         Temple.steer(level, ShopWorld.get(level)); // where they are devout, the evening prayer
         Labels.tick(level);

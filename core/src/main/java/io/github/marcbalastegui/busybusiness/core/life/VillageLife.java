@@ -424,6 +424,8 @@ public final class VillageLife {
 
     /** Beds in the village, counted by the Minecraft layer. Without one, they sleep badly; without a spare one, no child is born. */
     public void setBeds(int beds) { this.beds = beds; }
+    /** The beds counted, or a huge number if nobody has counted them. */
+    public int beds() { return beds; }
     /** How the fields do: 1 as always, 0 nothing (a drought). */
     public void setHarvest(double harvest) {
         this.harvest = Math.max(0, Math.min(1, harvest));

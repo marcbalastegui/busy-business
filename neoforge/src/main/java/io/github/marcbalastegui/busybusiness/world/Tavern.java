@@ -90,15 +90,19 @@ public final class Tavern {
         arms(level);
         if (level.getGameTime() % EVERY != 0) return;
         for (ShopWorld.VillageEntry v : world.villages.values()) {
-            if (v.life == null || !v.town.hasTavern() || !level.isLoaded(v.town.beermanSpot())) continue;
+            if (v.life == null || !v.town.hasTavern() || !Presence.ready(level, v.town.beermanSpot(), 1)) continue;
             if (level.getNearestPlayer(v.bell.getX(), v.bell.getY(), v.bell.getZ(), NEAR, false) == null) continue;
-            if (beermanOf(level, v).isEmpty()) stand(level, v);
+            if (Presence.only(beermen(level, v), v.town.beermanSpot()).isEmpty()) stand(level, v);
         }
     }
 
     public static Optional<Villager> beermanOf(ServerLevel level, ShopWorld.VillageEntry v) {
+        return beermen(level, v).stream().findFirst();
+    }
+
+    private static java.util.List<Villager> beermen(ServerLevel level, ShopWorld.VillageEntry v) {
         return level.getEntitiesOfClass(Villager.class, new AABB(v.town.beermanSpot()).inflate(16),
-                x -> x.isAlive() && x.getPersistentData().contains(BEERMAN)).stream().findFirst();
+                x -> x.isAlive() && x.getPersistentData().contains(BEERMAN));
     }
 
     public static Villager stand(ServerLevel level, ShopWorld.VillageEntry v) {
