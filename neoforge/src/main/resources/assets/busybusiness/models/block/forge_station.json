@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "busybusiness:block/forge_station_top",
+    "side": "busybusiness:block/forge_station_side",
+    "bottom": "busybusiness:block/forge_station_bottom"
+  }
+}

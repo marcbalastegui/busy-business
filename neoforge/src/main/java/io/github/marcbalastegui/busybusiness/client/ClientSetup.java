@@ -1,0 +1,57 @@
+package io.github.marcbalastegui.busybusiness.client;
+
+import io.github.marcbalastegui.busybusiness.BusyBusiness;
+import io.github.marcbalastegui.busybusiness.ModContent;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+
+/** What only the player's side registers: the screens of the mod's menus and the carter's looks. */
+public final class ClientSetup {
+    private ClientSetup() {}
+
+    public static void screens(RegisterMenuScreensEvent event) {
+        event.register(ModContent.STOREROOM_MENU.get(), StoreroomScreen::new);
+        event.register(ModContent.SASH_MENU.get(), SashScreen::new);
+    }
+
+    public static void layers(RegisterGuiLayersEvent event) {
+        // Under everything else on the screen: the cards are part of the world.
+        event.registerBelowAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "magnifier"),
+                MagnifierView::render);
+        // What visions and euphoria do to the eyes (DESIGN.md 6, paso 8).
+        event.registerBelowAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "trip"), Trip::render);
+        // The mark of having been seen, in the cells or wanted (DESIGN.md 6, "Delitos").
+        event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "crime"), CrimeMark::render);
+    }
+
+    public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(EntityType.WANDERING_TRADER, CarterRenderer::new);
+        event.registerEntityRenderer(EntityType.IRON_GOLEM, GuardianRenderers.Golems::new);
+        event.registerEntityRenderer(EntityType.VILLAGER, GuardianRenderers.Villagers::new);
+    }
+
+    public static void models(EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(BackpackLayer.MODEL, BackpackLayer::model);
+    }
+
+    /** Grey hair over the villagers' clothes, for the elders; the backpack, on the nomad and the players. */
+    public static void addLayers(EntityRenderersEvent.AddLayers event) {
+        var renderer = event.getRenderer(EntityType.VILLAGER);
+        if (renderer instanceof net.minecraft.client.renderer.entity.VillagerRenderer villagers) {
+            villagers.addLayer(new ElderLayer(villagers));
+            villagers.addLayer(new ThiefLayer(villagers));
+            villagers.addLayer(new TravelPackLayer(villagers));
+            villagers.addLayer(new BackpackLayer<>(villagers, event.getEntityModels().bakeLayer(BackpackLayer.MODEL).getChild("pack"),
+                    m -> m.root().getChild("body"), 3.5f));
+        }
+        for (var skin : event.getSkins()) {
+            if (event.getSkin(skin) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer players) {
+                players.addLayer(new BackpackLayer<>(players,
+                        event.getEntityModels().bakeLayer(BackpackLayer.MODEL).getChild("pack"), m -> m.body, 2.3f));
+            }
+        }
+    }
+}

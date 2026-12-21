@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "busybusiness:block/bank_desk_top",
+    "side": "busybusiness:block/bank_desk_side",
+    "bottom": "busybusiness:block/bank_desk_bottom"
+  }
+}

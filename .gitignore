@@ -1,0 +1,27 @@
+# Gradle
+.gradle/
+build/
+out/
+!gradle/wrapper/gradle-wrapper.jar
+
+# NeoForge / Minecraft dev
+run/
+runs/
+run-gametest/
+run-preview/
+logs/
+*.log
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+bin/
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store

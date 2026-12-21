@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "busybusiness:block/till_top",
+    "front": "busybusiness:block/till_front",
+    "side": "busybusiness:block/till_side",
+    "bottom": "minecraft:block/spruce_planks"
+  }
+}

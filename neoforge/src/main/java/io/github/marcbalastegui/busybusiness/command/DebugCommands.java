@@ -1,0 +1,520 @@
+package io.github.marcbalastegui.busybusiness.command;
+
+import com.mojang.brigadier.CommandDispatcher;
+import io.github.marcbalastegui.busybusiness.BusyBusiness;
+import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
+import io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog;
+import io.github.marcbalastegui.busybusiness.core.econ.Money;
+import io.github.marcbalastegui.busybusiness.core.econ.Tuning;
+import io.github.marcbalastegui.busybusiness.core.sim.Scenario;
+import io.github.marcbalastegui.busybusiness.core.sim.Simulator;
+import io.github.marcbalastegui.busybusiness.core.econ.Good;
+import io.github.marcbalastegui.busybusiness.core.village.Village;
+import io.github.marcbalastegui.busybusiness.core.village.Villager;
+import io.github.marcbalastegui.busybusiness.world.ShopService;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+
+/**
+ * Debug commands. For now only "/busybusiness simulate", which runs the core
+ * simulator on the server and prints a short summary in chat.
+ */
+public final class DebugCommands {
+    private DebugCommands() {}
+
+    /** An assault on the village the player is in: now, or planned for tomorrow (to hear the warning). */
+    private static int assault(CommandSourceStack source, boolean now) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var level = player.serverLevel();
+        var v = io.github.marcbalastegui.busybusiness.world.Analyst.here(player).orElse(null);
+        if (v == null || v.life == null) {
+            source.sendFailure(Component.translatable("commands.busybusiness.raid.none"));
+            return 0;
+        }
+        int today = io.github.marcbalastegui.busybusiness.world.ShopService.today(v);
+        int from = level.random.nextInt(4);
+        v.life.planAssaultFor(now ? today : today + 1, from);
+        v.assaultWarned = -1;
+        if (now) io.github.marcbalastegui.busybusiness.world.Assaults.start(level, v, from);
+        io.github.marcbalastegui.busybusiness.world.ShopWorld.get(level).setDirty();
+        source.sendSuccess(() -> Component.translatable(now ? "commands.busybusiness.assault.now" : "commands.busybusiness.assault.tomorrow",
+                Component.translatable("busybusiness.direction." + from)), false);
+        return 1;
+    }
+
+    /** What a raid leaves behind, at the village the player is in, without a raid: repelled (by them), lost, or big and lost. */
+    private static int raid(CommandSourceStack source, boolean lost, boolean big) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var level = player.serverLevel();
+        var world = io.github.marcbalastegui.busybusiness.world.ShopWorld.get(level);
+        var v = io.github.marcbalastegui.busybusiness.world.Analyst.here(player).orElse(null);
+        if (v == null || v.life == null) {
+            source.sendFailure(Component.translatable("commands.busybusiness.raid.none"));
+            return 0;
+        }
+        var r = io.github.marcbalastegui.busybusiness.world.Pillagers.after(level, world, v,
+                lost ? io.github.marcbalastegui.busybusiness.core.life.VillageLife.RaidOutcome.LOST
+                        : io.github.marcbalastegui.busybusiness.core.life.VillageLife.RaidOutcome.REPELLED,
+                big, lost ? java.util.Set.of() : java.util.Set.of(player.getUUID()));
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.raid.done", r.stolen(),
+                io.github.marcbalastegui.busybusiness.core.econ.Money.format(r.treasury()),
+                Component.translatable(r.occupied() ? "commands.busybusiness.raid.occupied"
+                        : "commands.busybusiness.raid.free")), false);
+        return 1;
+    }
+
+    /** The estates the mod knows, nearest first: where they are, what they grow, and whether they are for sale. */
+    private static int estates(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var world = io.github.marcbalastegui.busybusiness.world.ShopWorld.get(player.serverLevel());
+        var list = world.estates.values().stream().sorted(java.util.Comparator.comparingDouble(e ->
+                Math.hypot(e.estate.x() - player.getX(), e.estate.z() - player.getZ()))).toList();
+        if (list.isEmpty()) source.sendFailure(Component.translatable("commands.busybusiness.estates.none"));
+        for (var e : list) {
+            var x = e.estate;
+            source.sendSuccess(() -> Component.translatable(x.forSale() ? "commands.busybusiness.estates.row_sale"
+                    : "commands.busybusiness.estates.row", x.name(),
+                    new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                            net.minecraft.resources.ResourceLocation.parse(x.kind().good))).getHoverName(),
+                    x.x(), x.z(), (int) Math.hypot(x.x() - player.getX(), x.z() - player.getZ()), x.stock()), false);
+        }
+        return list.size();
+    }
+
+    /** A hikers' camp near the player now, to see it without waiting. */
+    private static int camp(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var level = player.serverLevel();
+        var e = io.github.marcbalastegui.busybusiness.world.Hikers.pitchNear(level,
+                io.github.marcbalastegui.busybusiness.world.ShopWorld.get(level), player);
+        if (e.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.camp.none"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.camp.done", e.get().camp.people().size(),
+                e.get().fire.getX(), e.get().fire.getZ()), false);
+        return 1;
+    }
+
+    public static void register(RegisterCommandsEvent event) {
+        CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
+        io.github.marcbalastegui.busybusiness.world.Hikers.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Estates.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Guardians.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Temple.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Tavern.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Dealer.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Forgery.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Vagabonds.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Nomads.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.CreepyMan.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Crimes.register(dispatcher);
+        dispatcher.register(Commands.literal(BusyBusiness.MOD_ID)
+                .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .then(Commands.literal("simulate").executes(ctx -> simulate(ctx.getSource())))
+                .then(Commands.literal("day").executes(ctx -> day(ctx.getSource())))
+                .then(Commands.literal("village").executes(ctx -> village(ctx.getSource())))
+                .then(Commands.literal("camp").executes(ctx -> camp(ctx.getSource())))
+                .then(Commands.literal("estates").executes(ctx -> estates(ctx.getSource())))
+                .then(Commands.literal("assault")
+                        .then(Commands.literal("now").executes(ctx -> assault(ctx.getSource(), true)))
+                        .then(Commands.literal("tomorrow").executes(ctx -> assault(ctx.getSource(), false))))
+                .then(Commands.literal("raid")
+                        .then(Commands.literal("repelled").executes(ctx -> raid(ctx.getSource(), false, false)))
+                        .then(Commands.literal("lost").executes(ctx -> raid(ctx.getSource(), true, false)))
+                        .then(Commands.literal("big").executes(ctx -> raid(ctx.getSource(), true, true))))
+                .then(Commands.literal("dealer").executes(ctx -> dealer(ctx.getSource())))
+                .then(Commands.literal("vagrant").executes(ctx -> vagrant(ctx.getSource(), false))
+                        .then(Commands.literal("surly").executes(ctx -> vagrant(ctx.getSource(), true)))
+                        .then(Commands.literal("wild").executes(ctx -> wild(ctx.getSource(), false))
+                                .then(Commands.literal("surly").executes(ctx -> wild(ctx.getSource(), true)))))
+                .then(Commands.literal("nomad").executes(ctx -> nomad(ctx.getSource())))
+                .then(Commands.literal("gibberish").executes(ctx -> gibberish(ctx.getSource())))
+                .then(Commands.literal("creepy").executes(ctx -> creepy(ctx.getSource(), null))
+                        .then(Commands.argument("secret", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                        java.util.List.of("archive", "lost", "forger", "garden"), b))
+                                .executes(ctx -> creepy(ctx.getSource(),
+                                        com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "secret")))))
+                .then(Commands.literal("feast").executes(ctx -> feast(ctx.getSource())))
+                .then(Commands.literal("race").executes(ctx -> race(ctx.getSource())))
+                .then(Commands.literal("kiosk").executes(ctx -> kiosk(ctx.getSource())))
+                .then(Commands.literal("market").executes(ctx -> market(ctx.getSource())))
+                .then(Commands.literal("region").executes(ctx -> region(ctx.getSource())))
+                .then(Commands.literal("locate").executes(ctx -> locate(ctx.getSource(), null))
+                        .then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
+                                .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                        io.github.marcbalastegui.busybusiness.world.Regions.places(ctx.getSource().getLevel())
+                                                .stream().map(p -> p.name()), b))
+                                .executes(ctx -> locate(ctx.getSource(),
+                                        com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "name")))))
+                .then(Commands.literal("exodus").executes(ctx -> exodus(ctx.getSource())))
+                .then(Commands.literal("neighbours").executes(ctx -> neighbours(ctx.getSource())))
+                .then(Commands.literal("calendar").executes(ctx -> calendar(ctx.getSource())))
+                .then(Commands.literal("townhall").executes(ctx -> townHall(ctx.getSource(), false))
+                        .then(Commands.literal("all").executes(ctx -> townHall(ctx.getSource(), true))))
+                .then(Commands.literal("found").then(Commands.argument("type",
+                                com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                BusyBusiness.CATALOG.producerTypes().stream().map(t -> t.id()), b))
+                        .executes(ctx -> found(ctx.getSource(),
+                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "type"))))));
+    }
+
+    /** The date in the nearest living village, its market day and its next holiday (DESIGN.md 6). */
+    private static int calendar(CommandSourceStack source) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()))
+                .filter(v -> v.life != null);
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        source.sendSuccess(() -> io.github.marcbalastegui.busybusiness.world.Town.describe(village.get()), false);
+        return 1;
+    }
+
+    /** Puts up now what the nearest living village lacks of its own town hall: the building, fire and cemetery. */
+    private static int townHall(CommandSourceStack source, boolean anySize) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()))
+                .filter(v -> v.life != null);
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        io.github.marcbalastegui.busybusiness.world.Town.anySize = anySize;
+        java.util.List<String> built;
+        try {
+            built = io.github.marcbalastegui.busybusiness.world.Town.build(source.getLevel(), village.get());
+        } finally {
+            io.github.marcbalastegui.busybusiness.world.Town.anySize = false;
+        }
+        if (built.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.townhall.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.townhall.yes", String.join(", ", built)), true);
+        return 1;
+    }
+
+    /** Puts up a kiosk now in the nearest village with a company: otherwise only new villages have one. */
+    private static int kiosk(CommandSourceStack source) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        var at = io.github.marcbalastegui.busybusiness.world.Kiosk.buildNow(source.getLevel(), village.get());
+        if (at.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.kiosk.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.kiosk.yes", at.get().toShortString()), true);
+        return 1;
+    }
+
+    private static java.util.Optional<io.github.marcbalastegui.busybusiness.world.ShopWorld.VillageEntry> living(CommandSourceStack source) {
+        var v = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition())).filter(x -> x.life != null);
+        if (v.isEmpty()) source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+        return v;
+    }
+
+    /** Somebody of the nearest village who lives alone loses everything now. */
+    private static int vagrant(CommandSourceStack source, boolean surly) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        var who = io.github.marcbalastegui.busybusiness.world.Vagabonds.make(source.getLevel(), v.get(), surly);
+        if (who.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.vagrant.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.vagrant.yes",
+                v.get().life.vagrants().get(who.get()).orElseThrow().name()), true);
+        return 1;
+    }
+
+    /** A vagrant of the woods lies down near the player now, whatever the biome. */
+    private static int wild(CommandSourceStack source, boolean surly) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var world = io.github.marcbalastegui.busybusiness.world.ShopWorld.get(source.getLevel());
+        var w = io.github.marcbalastegui.busybusiness.world.Woods.camp(source.getLevel(), world, player, surly, false);
+        if (w.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.camp.none"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.vagrant.wild", w.get().given + " " + w.get().surname,
+                net.minecraft.core.BlockPos.of(w.get().at).toShortString()), true);
+        return 1;
+    }
+
+    /** The nomad camps near the player now, and takes them for a friend. */
+    private static int nomad(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var world = io.github.marcbalastegui.busybusiness.world.ShopWorld.get(source.getLevel());
+        var at = io.github.marcbalastegui.busybusiness.world.Nomads.camp(source.getLevel(), world, player);
+        if (at.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.camp.none"));
+            return 0;
+        }
+        world.odd.friends.put(player.getUUID().toString(), io.github.marcbalastegui.busybusiness.world.Nomads.FRIEND);
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.nomad.yes", at.get().toShortString()), true);
+        return 1;
+    }
+
+    /** The gibberish man calls on the player now, with an errand. */
+    private static int gibberish(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        io.github.marcbalastegui.busybusiness.world.Gibberish.bring(source.getLevel(), v.get(), source.getPlayerOrException());
+        return 1;
+    }
+
+    /** Today is the great feast of the nearest village, whatever the date. */
+    private static int feast(CommandSourceStack source) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        if (io.github.marcbalastegui.busybusiness.world.Town.fire(v.get()).isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.feast.no"));
+            return 0;
+        }
+        io.github.marcbalastegui.busybusiness.world.Feasts.force(source.getLevel(), v.get());
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.feast.yes"), true);
+        return 1;
+    }
+
+    /** Today the nearest village runs its horse race, whatever the date; the track is laid if it has none. */
+    private static int race(CommandSourceStack source) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        if (!io.github.marcbalastegui.busybusiness.world.HorseRace.force(source.getLevel(), v.get())) {
+            source.sendFailure(Component.translatable("commands.busybusiness.race.no"));
+            return 0;
+        }
+        BlockPos gate = BlockPos.containing(io.github.marcbalastegui.busybusiness.world.HorseRace.spot(v.get(), 1, 0.9));
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.race.yes", gate.toShortString()), true);
+        return 1;
+    }
+
+    /** The creepy man's house in the nearest village now, whatever its size, with this secret if it can be. */
+    private static int creepy(CommandSourceStack source, String secret) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        io.github.marcbalastegui.busybusiness.world.CreepyMan.Secret s = null;
+        for (var x : io.github.marcbalastegui.busybusiness.world.CreepyMan.Secret.values()) {
+            if (x.name().equalsIgnoreCase(secret)) s = x;
+        }
+        var at = io.github.marcbalastegui.busybusiness.world.CreepyMan.build(source.getLevel(), v.get(), s);
+        if (at.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.creepy.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.creepy.yes", at.get().toShortString()), true);
+        return 1;
+    }
+
+    /** Brings the dealer to the nearest village now, whatever its size and the hour, for five minutes. */
+    private static int dealer(CommandSourceStack source) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        if (village.isEmpty() || village.get().life == null) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        var at = io.github.marcbalastegui.busybusiness.world.Dealer.bring(source.getLevel(), village.get());
+        if (at.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.dealer.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.dealer.yes", at.get().toShortString()), true);
+        return 1;
+    }
+
+    /** Puts the market up now in the nearest village, without waiting for it. */
+    private static int market(CommandSourceStack source) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        var site = io.github.marcbalastegui.busybusiness.world.Market.build(source.getLevel(), village.get());
+        if (site.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.market.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.market.yes",
+                site.get().origin.toShortString()), true);
+        return 1;
+    }
+
+    /** The nearest village's name and its neighbour villages (DESIGN.md 6, "Entre aldeas"). */
+    private static int region(CommandSourceStack source) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        if (village.isEmpty() || village.get().life == null) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        var v = village.get();
+        var region = io.github.marcbalastegui.busybusiness.world.ShopWorld.get(source.getLevel()).region;
+        String id = Long.toString(v.bell.asLong());
+        var near = region.neighbours(id);
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.region.head",
+                io.github.marcbalastegui.busybusiness.world.Regions.name(v), near.size(), region.coming(id)), false);
+        var me = region.member(id).orElse(null);
+        if (me == null) return near.size(); // not in the region (only on the test server)
+        for (var n : near) {
+            source.sendSuccess(() -> Component.translatable(n.id().startsWith("far:")
+                    ? "commands.busybusiness.region.row_far" : "commands.busybusiness.region.row", n.name(),
+                    (int) Math.hypot(n.x() - me.x(), n.z() - me.z()), region.travelDays(me, n)), false);
+        }
+        return near.size();
+    }
+
+    /** Where a village is, by its name, with its coordinates to click like Minecraft's /locate; without a name, all. */
+    private static int locate(CommandSourceStack source, String name) {
+        BlockPos from = BlockPos.containing(source.getPosition());
+        var places = io.github.marcbalastegui.busybusiness.world.Regions.places(source.getLevel()).stream()
+                .filter(p -> name == null || plain(p.name()).startsWith(plain(name)))
+                .sorted(java.util.Comparator.comparingDouble(p -> p.at().distSqr(from))).limit(10).toList();
+        if (places.isEmpty()) {
+            source.sendFailure(name == null ? Component.translatable("commands.busybusiness.village.none")
+                    : Component.translatable("commands.busybusiness.locate.none", name));
+            return 0;
+        }
+        for (var p : places) {
+            BlockPos at = p.at();
+            String xyz = at.getX() + " " + at.getY() + " " + at.getZ();
+            Component coords = button(Component.translatable("chat.coordinates", at.getX(), at.getY(), at.getZ()),
+                    net.minecraft.ChatFormatting.GREEN, net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND,
+                    "/tp @s " + xyz, "chat.coordinates.tooltip");
+            Component copy = button(Component.translatable("commands.busybusiness.locate.copy"),
+                    net.minecraft.ChatFormatting.AQUA, net.minecraft.network.chat.ClickEvent.Action.COPY_TO_CLIPBOARD,
+                    xyz, "chat.copy.click");
+            int blocks = (int) Math.hypot(at.getX() - from.getX(), at.getZ() - from.getZ());
+            source.sendSuccess(() -> Component.translatable(p.visited() ? "commands.busybusiness.locate.row"
+                    : "commands.busybusiness.locate.row_far", p.name(), coords, blocks, copy), false);
+        }
+        return places.size();
+    }
+
+    private static Component button(Component text, net.minecraft.ChatFormatting colour,
+                                    net.minecraft.network.chat.ClickEvent.Action action, String value, String tip) {
+        return net.minecraft.network.chat.ComponentUtils.wrapInSquareBrackets(text).withStyle(s -> s.withColor(colour)
+                .withClickEvent(new net.minecraft.network.chat.ClickEvent(action, value))
+                .withHoverEvent(new net.minecraft.network.chat.HoverEvent(
+                        net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, Component.translatable(tip))));
+    }
+
+    /** Small letters and no accents, so that a name is found however it is typed. */
+    private static String plain(String s) {
+        return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+                .toLowerCase(java.util.Locale.ROOT).trim();
+    }
+
+    /** The nearest village empties now, in a column (to test it: DESIGN.md 6, "Entre aldeas"). */
+    private static int exodus(CommandSourceStack source) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        if (village.isEmpty() || village.get().life == null) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        int left = io.github.marcbalastegui.busybusiness.world.Regions.exodus(source.getLevel(), village.get(), "HUNGER");
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.exodus.done", left), true);
+        return left;
+    }
+
+    /** Who lives in the nearest village and the stores they keep; it wakes it if nobody had yet. */
+    private static int neighbours(CommandSourceStack source) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        var v = village.get();
+        io.github.marcbalastegui.busybusiness.world.Neighbours.start(source.getLevel(), v);
+        for (var p : v.life.people()) {
+            source.sendSuccess(() -> io.github.marcbalastegui.busybusiness.world.Neighbours.describe(source.getLevel(), v, p), false);
+        }
+        for (var s : v.life.stores().all()) {
+            source.sendSuccess(() -> io.github.marcbalastegui.busybusiness.world.Neighbours.describe(v, s), false);
+        }
+        return v.life.people().size();
+    }
+
+    /** Founds a producer now in the nearest village with a company, however small it is. */
+    private static int found(CommandSourceStack source, String type) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        var place = BusyBusiness.CATALOG.producerType(type).isEmpty() ? java.util.Optional.<io.github.marcbalastegui.busybusiness.world.ProducerBuildings.Place>empty()
+                : io.github.marcbalastegui.busybusiness.world.ProducerBuildings.foundNow(source.getLevel(), village.get(), type);
+        if (place.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.found.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.found.yes",
+                place.get().origin().toShortString()), true);
+        return 1;
+    }
+
+    /** Lives one day now in every village with a shop, as if the owners had minded their counters all day. */
+    private static int day(CommandSourceStack source) {
+        int n = ShopService.liveOneDayEverywhere(source.getLevel());
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.day", n), true);
+        return n;
+    }
+
+    /** Shows the village nearest to whoever runs the command: its people, their purses, the lonja, the shops. */
+    private static int village(CommandSourceStack source) {
+        var found = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        if (found.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        Village v = found.get().village;
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.village.header",
+                found.get().bell.toShortString(), v.day()), false);
+        long avg = Math.round(v.villagers().stream().mapToLong(Villager::purse).average().orElse(0));
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.village.people", v.villagers().size(),
+                Money.format(avg), Money.format(v.treasury())), false);
+        // The trades as Minecraft has them, of the villagers loaded right now.
+        Map<String, Long> trades = new TreeMap<>(ShopService.villagersInView(source.getLevel(), found.get().bell)
+                .values().stream().collect(Collectors.groupingBy(t -> t, Collectors.counting())));
+        trades.forEach((trade, count) -> source.sendSuccess(() -> BusyBusiness.CATALOG.profession(trade).isPresent()
+                ? Component.translatable("commands.busybusiness.village.trade", trade, count)
+                : Component.translatable("commands.busybusiness.village.trade_unknown", trade, count), false));
+        for (var c : found.get().producers.companies()) {
+            source.sendSuccess(() -> Component.translatable("commands.busybusiness.village.producer",
+                    io.github.marcbalastegui.busybusiness.world.ProducerBuildings.name(c),
+                    found.get().producers.workers(c).size()), false);
+        }
+        for (Good g : BusyBusiness.CATALOG.goods()) {
+            source.sendSuccess(() -> Component.translatable("commands.busybusiness.village.lonja",
+                    BuiltInRegistries.ITEM.get(ResourceLocation.parse(g.id())).getDescription(),
+                    Money.format(v.lonja().price(g.id()))), false);
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.village.shops", v.shops().size()), false);
+        return 1;
+    }
+
+    private static int simulate(CommandSourceStack source) {
+        Catalog catalog = DefaultCatalog.create();
+        Tuning tuning = Tuning.defaults();
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.simulate.header"), false);
+        int count = 0;
+        for (Scenario scenario : Simulator.standardScenarios()) {
+            Scenario.Result r = scenario.run(catalog, tuning);
+            source.sendSuccess(() -> Component.translatable("commands.busybusiness.simulate.line",
+                    r.name(), r.totalSold(), Money.format(r.profit()), Money.format(r.last().averagePurse())), false);
+            count++;
+        }
+        return count;
+    }
+}

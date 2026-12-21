@@ -1,0 +1,93 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.150'
+}
+
+group = mod_group_id
+version = mod_version
+
+base {
+    archivesName = mod_id
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+neoForge {
+    version = neo_version
+
+    parchment {
+        minecraftVersion = parchment_minecraft_version
+        mappingsVersion = parchment_mappings_version
+    }
+
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+        // Development only: opens every office screen with sample data in each language and GUI scale, saves a
+        // screenshot of each into run-preview/screenshots/ and closes (see client/GuiPreview).
+        guiPreview {
+            client()
+            gameDirectory = project.file('run-preview')
+            programArguments.addAll('--width', '1920', '--height', '1080')
+            // Only some screens: "-Ppreview=supply.*,contract"
+            systemProperty 'busybusiness.preview', project.findProperty('preview') ?: 'true'
+        }
+        // Headless server used to check that the mod loads.
+        gameTestServer {
+            type = "gameTestServer"
+            gameDirectory = project.file('run-gametest')
+            // Run this mod's game tests (ShopGameTests).
+            systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+        }
+        configureEach {
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+dependencies {
+    // Compile against the core and embed its jar inside the mod jar (jar-in-jar).
+    implementation project(':core')
+    jarJar project(':core')
+}
+
+// Fill in ${...} placeholders in neoforge.mods.toml with values from gradle.properties.
+def modProps = [
+        minecraft_version_range: minecraft_version_range,
+        neo_version_range      : neo_version_range,
+        loader_version_range   : loader_version_range,
+        mod_id                 : mod_id,
+        mod_name               : mod_name,
+        mod_license            : mod_license,
+        mod_version            : mod_version,
+        mod_authors            : mod_authors,
+]
+tasks.named('processResources', ProcessResources) {
+    inputs.properties(modProps)
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(modProps)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}

@@ -1,0 +1,46 @@
+plugins {
+    id 'java-library'
+}
+
+group = 'io.github.marcbalastegui'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Manifest entries so NeoForge loads this plain jar as a library, both in the
+// dev runs and when it is embedded (jar-in-jar) inside the mod. This is only
+// metadata: the core still has no Minecraft dependency.
+tasks.named('jar') {
+    manifest {
+        attributes(
+                'FMLModType': 'LIBRARY',
+                'Automatic-Module-Name': 'io.github.marcbalastegui.busybusiness.core'
+        )
+    }
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+// Runs the economy simulator: gradlew :core:simulate
+tasks.register('simulate', JavaExec) {
+    group = 'busy business'
+    description = 'Runs the village economy simulator and prints a report.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'io.github.marcbalastegui.busybusiness.core.sim.Simulator'
+}

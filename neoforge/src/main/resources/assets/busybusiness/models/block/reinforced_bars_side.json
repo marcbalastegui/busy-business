@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/iron_bars_side",
+  "textures": {
+    "particle": "busybusiness:block/reinforced_bars",
+    "bars": "busybusiness:block/reinforced_bars",
+    "edge": "busybusiness:block/reinforced_bars_edge"
+  }
+}

@@ -1,0 +1,333 @@
+package io.github.marcbalastegui.busybusiness.world;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.LongArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import io.github.marcbalastegui.busybusiness.BusyBusiness;
+import io.github.marcbalastegui.busybusiness.ModContent;
+import io.github.marcbalastegui.busybusiness.core.region.Estate;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
+import java.util.UUID;
+
+/**
+ * The tavern and its beerman (DESIGN.md 6, paso 8, decided by Marc on 17 Dec). The beerman never works: he sits at
+ * his table by the door and does two things.
+ * <ul>
+ *   <li><b>Challenges</b>, for emeralds: arm wrestling (crouch as many times as you can in four seconds), drinking
+ *   (one mug after another until one of you gives in or falls) and dice.</li>
+ *   <li><b>Contacts</b>: for a round, he vouches for the player at an exclusive estate, one that deals only with people
+ *   it knows (and sells cheaper), and says where it is.</li>
+ * </ul>
+ * He also serves wine, beer and cider. Like the priest, he is not one of the villagers and is not saved.
+ */
+public final class Tavern {
+    private Tavern() {}
+
+    public static final String BEERMAN = BusyBusiness.MOD_ID + ":beerman";
+    public static final String COMMAND = BusyBusiness.MOD_ID + "_tavern";
+    private static final int EVERY = 40;
+    private static final int NEAR = 64;
+    public static final int WINE = 2, BEER = 1, CIDER = 1, ROUND = 1;
+    public static final int ARM_BET = 2, DRINK_BET = 3, DICE_BET = 1;
+    /** How long the arm wrestling lasts, in ticks. */
+    private static final int ARM_TICKS = 20 * 4;
+
+    /** A challenge under way with a player. Not saved: a restart calls it off. */
+    private static final class Contest {
+        final String kind;
+        final long bell;
+        final int bet;
+        final int his;
+        int mine;
+        long ends;
+        boolean crouched;
+
+        Contest(String kind, long bell, int bet, int his) {
+            this.kind = kind;
+            this.bell = bell;
+            this.bet = bet;
+            this.his = his;
+        }
+    }
+
+    private static final Map<UUID, Contest> CONTESTS = new HashMap<>();
+    /** Chance that he notices the loaded dice, each throw; then no more dice that day. */
+    private static final double CHEAT_CAUGHT = 0.15;
+    private static final Map<UUID, Long> CHEATS = new HashMap<>();
+
+    private static int roll(Random random) { return 2 + random.nextInt(6) + random.nextInt(6); }
+
+    static void tick(ServerLevel level, ShopWorld world) {
+        arms(level);
+        if (level.getGameTime() % EVERY != 0) return;
+        for (ShopWorld.VillageEntry v : world.villages.values()) {
+            if (v.life == null || !v.town.hasTavern() || !level.isLoaded(v.town.beermanSpot())) continue;
+            if (level.getNearestPlayer(v.bell.getX(), v.bell.getY(), v.bell.getZ(), NEAR, false) == null) continue;
+            if (beermanOf(level, v).isEmpty()) stand(level, v);
+        }
+    }
+
+    public static Optional<Villager> beermanOf(ServerLevel level, ShopWorld.VillageEntry v) {
+        return level.getEntitiesOfClass(Villager.class, new AABB(v.town.beermanSpot()).inflate(16),
+                x -> x.isAlive() && x.getPersistentData().contains(BEERMAN)).stream().findFirst();
+    }
+
+    public static Villager stand(ServerLevel level, ShopWorld.VillageEntry v) {
+        Villager x = EntityType.VILLAGER.create(level);
+        BlockPos at = v.town.beermanSpot();
+        x.setVillagerData(x.getVillagerData().setProfession(VillagerProfession.NITWIT));
+        x.setCustomName(Component.translatable("busybusiness.beerman.name"));
+        x.setNoAi(true);
+        x.setInvulnerable(true);
+        x.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        x.getPersistentData().putLong(BEERMAN, v.bell.asLong());
+        level.addFreshEntity(x);
+        return x;
+    }
+
+    public static void onEntityJoin(EntityJoinLevelEvent event) {
+        if (event.loadedFromDisk() && event.getEntity().getPersistentData().contains(BEERMAN)) event.setCanceled(true);
+    }
+
+    public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        Entity target = event.getTarget();
+        if (!target.getPersistentData().contains(BEERMAN)) return;
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        if (event.getHand() != InteractionHand.MAIN_HAND || !(event.getEntity() instanceof ServerPlayer player)
+                || player.isSpectator()) return;
+        long bell = target.getPersistentData().getLong(BEERMAN);
+        Contest c = CONTESTS.get(player.getUUID());
+        if (c != null && c.kind.equals("drink")) {
+            drinkMenu(player, bell, c);
+            return;
+        }
+        say(player, Component.translatable("busybusiness.beerman.hello"));
+        player.sendSystemMessage(Component.literal(" ")
+                .append(option(bell, "wine", Component.translatable("busybusiness.beerman.wine", WINE))).append(" ")
+                .append(option(bell, "beer", Component.translatable("busybusiness.beerman.beer", BEER))).append(" ")
+                .append(option(bell, "cider", Component.translatable("busybusiness.beerman.cider", CIDER))));
+        player.sendSystemMessage(Component.literal(" ")
+                .append(option(bell, "arm", Component.translatable("busybusiness.beerman.arm", ARM_BET))).append(" ")
+                .append(option(bell, "drink", Component.translatable("busybusiness.beerman.drink", DRINK_BET))).append(" ")
+                .append(option(bell, "dice", Component.translatable("busybusiness.beerman.dice", DICE_BET))));
+        player.sendSystemMessage(Component.literal(" ")
+                .append(option(bell, "contact", Component.translatable("busybusiness.beerman.contact", ROUND))));
+    }
+
+    private static void say(ServerPlayer player, Component what) {
+        player.sendSystemMessage(Component.translatable("busybusiness.errand.says",
+                Component.translatable("busybusiness.beerman.name"), what));
+    }
+
+    private static Component option(long bell, String what, Component text) {
+        return Component.literal("[").append(text).append("]").withStyle(s -> s.withColor(ChatFormatting.GOLD)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/" + COMMAND + " " + bell + " " + what))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, text)));
+    }
+
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal(COMMAND)
+                .then(Commands.argument("bell", LongArgumentType.longArg())
+                        .then(Commands.argument("what", StringArgumentType.word())
+                                .executes(ctx -> act(ctx.getSource().getPlayerOrException(),
+                                        LongArgumentType.getLong(ctx, "bell"), StringArgumentType.getString(ctx, "what"))))));
+    }
+
+    /** What the player asks the beerman for, standing near him. Public for the tests. */
+    public static int act(ServerPlayer player, long bell, String what) {
+        ServerLevel level = player.serverLevel();
+        ShopWorld world = ShopWorld.get(level);
+        ShopWorld.VillageEntry v = world.villages.get(BlockPos.of(bell));
+        Optional<Villager> him = v == null ? Optional.empty() : beermanOf(level, v);
+        if (him.isEmpty() || him.get().distanceTo(player) > 8) return 0;
+        Random random = new Random(player.getUUID().getLeastSignificantBits() ^ level.getGameTime());
+        Contest c = CONTESTS.get(player.getUUID());
+        switch (what) {
+            case "wine", "beer", "cider" -> {
+                int price = what.equals("wine") ? WINE : what.equals("beer") ? BEER : CIDER;
+                Item drink = what.equals("wine") ? ModContent.WINE.get() : what.equals("beer") ? ModContent.BEER.get() : ModContent.CIDER.get();
+                if (!charge(v, player, price)) return 0;
+                give(player, new ItemStack(drink));
+                v.village.addToTreasury(io.github.marcbalastegui.busybusiness.core.econ.Money.emeralds(price) / 10);
+            }
+            case "arm" -> {
+                if (c != null || !charge(v, player, ARM_BET)) return 0;
+                Contest arm = new Contest("arm", bell, ARM_BET, 16 + random.nextInt(14));
+                arm.ends = level.getGameTime() + ARM_TICKS;
+                arm.crouched = player.isShiftKeyDown();
+                CONTESTS.put(player.getUUID(), arm);
+                say(player, Component.translatable("busybusiness.beerman.arm_go"));
+                level.playSound(null, him.get().blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1f, 0.7f);
+            }
+            case "drink" -> {
+                if (c != null || !charge(v, player, DRINK_BET)) return 0;
+                Contest drink = new Contest("drink", bell, DRINK_BET, 3 + random.nextInt(5));
+                CONTESTS.put(player.getUUID(), drink);
+                say(player, Component.translatable("busybusiness.beerman.drink_go"));
+                drinkMenu(player, bell, drink);
+            }
+            case "another" -> {
+                if (c == null || !c.kind.equals("drink")) return 0;
+                c.mine++;
+                int lately = Drinks.drank(player);
+                level.playSound(null, player.blockPosition(), SoundEvents.GENERIC_DRINK, SoundSource.PLAYERS, 1f, 1f);
+                if (lately >= Drinks.FALL_AT) {
+                    CONTESTS.remove(player.getUUID());
+                    say(player, Component.translatable("busybusiness.beerman.drink_fell"));
+                    return 1;
+                }
+                if (c.mine > c.his) {
+                    CONTESTS.remove(player.getUUID());
+                    win(level, v, player, c.bet, Component.translatable("busybusiness.beerman.drink_won", c.his));
+                    return 1;
+                }
+                say(player, Component.translatable("busybusiness.beerman.drink_more", c.mine));
+                drinkMenu(player, bell, c);
+            }
+            case "giveup" -> {
+                if (c == null || !c.kind.equals("drink")) return 0;
+                CONTESTS.remove(player.getUUID());
+                say(player, Component.translatable("busybusiness.beerman.drink_lost"));
+            }
+            case "dice" -> {
+                if (Long.valueOf(level.getDayTime() / 24000L).equals(CHEATS.get(player.getUUID()))) {
+                    say(player, Component.translatable("busybusiness.beerman.dice_no"));
+                    return 0;
+                }
+                if (c != null || !charge(v, player, DICE_BET)) return 0;
+                int mine = roll(random), his = roll(random);
+                if (player.getInventory().countItem(ModContent.LOADED_DICE.get()) > 0) {
+                    if (random.nextDouble() < CHEAT_CAUGHT) {
+                        CHEATS.put(player.getUUID(), level.getDayTime() / 24000L);
+                        say(player, Component.translatable("busybusiness.beerman.dice_cheat"));
+                        v.life.standing().hearFromAfar(player.getUUID(), -3, false);
+                        if (Crimes.counts(player)) Crimes.caught(level, player, v, io.github.marcbalastegui.busybusiness.core.crime.Crime.CONTRABAND);
+                        else Contraband.seize(player);
+                        return 1;
+                    }
+                    mine = Math.max(mine, Math.max(roll(random), roll(random)));
+                }
+                level.playSound(null, him.get().blockPosition(), SoundEvents.BONE_BLOCK_HIT, SoundSource.NEUTRAL, 1f, 1.6f);
+                if (mine > his) win(level, v, player, DICE_BET, Component.translatable("busybusiness.beerman.dice_won", mine, his));
+                else if (mine == his) {
+                    give(player, new ItemStack(Items.EMERALD, DICE_BET));
+                    say(player, Component.translatable("busybusiness.beerman.dice_tie", mine));
+                } else say(player, Component.translatable("busybusiness.beerman.dice_lost", mine, his));
+            }
+            case "contact" -> {
+                Optional<Estates.Entry> estate = nearestStranger(world, v, player.getUUID());
+                if (estate.isEmpty()) {
+                    say(player, Component.translatable("busybusiness.beerman.no_contact"));
+                    return 0;
+                }
+                if (!charge(v, player, ROUND)) return 0;
+                Estate x = estate.get().estate;
+                x.introduce(player.getUUID());
+                world.setDirty();
+                int dx = x.x() - v.bell.getX(), dz = x.z() - v.bell.getZ();
+                int dir = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 2 : 0);
+                int far = (int) Math.round(Math.hypot(dx, dz) / 50.0) * 50;
+                say(player, Component.translatable("busybusiness.beerman.contact_given", x.name(),
+                        Component.translatable("busybusiness.direction." + dir), far,
+                        new ItemStack(ShopService.item(x.kind().good)).getHoverName()));
+            }
+            default -> {
+                return 0;
+            }
+        }
+        return 1;
+    }
+
+    private static void drinkMenu(ServerPlayer player, long bell, Contest c) {
+        player.sendSystemMessage(Component.literal(" ")
+                .append(option(bell, "another", Component.translatable("busybusiness.beerman.another"))).append(" ")
+                .append(option(bell, "giveup", Component.translatable("busybusiness.beerman.giveup"))));
+    }
+
+    /** Arm wrestling: every crouch counts; when the time is up, who did more wins. */
+    private static void arms(ServerLevel level) {
+        for (var it = CONTESTS.entrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            Contest c = e.getValue();
+            if (!c.kind.equals("arm")) continue;
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(e.getKey());
+            if (player == null || player.level() != level) {
+                it.remove();
+                continue;
+            }
+            boolean now = player.isShiftKeyDown();
+            if (now && !c.crouched) c.mine++;
+            c.crouched = now;
+            if (level.getGameTime() < c.ends) continue;
+            it.remove();
+            ShopWorld.VillageEntry v = ShopWorld.get(level).villages.get(BlockPos.of(c.bell));
+            if (v == null) continue;
+            if (c.mine > c.his) win(level, v, player, c.bet, Component.translatable("busybusiness.beerman.arm_won", c.mine, c.his));
+            else say(player, Component.translatable("busybusiness.beerman.arm_lost", c.mine, c.his));
+        }
+    }
+
+    /** A challenge won: the bet back twice, and a little fame in the village (the tavern talks). */
+    private static void win(ServerLevel level, ShopWorld.VillageEntry v, ServerPlayer player, int bet, Component how) {
+        give(player, new ItemStack(Items.EMERALD, bet * 2));
+        say(player, how);
+        v.life.standing().hearFromAfar(player.getUUID(), 1, false);
+        level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.2f);
+        ShopWorld.get(level).setDirty();
+    }
+
+    /** The nearest exclusive estate that does not know the player yet, within the region's reach. */
+    private static Optional<Estates.Entry> nearestStranger(ShopWorld world, ShopWorld.VillageEntry v, UUID player) {
+        return world.estates.values().stream()
+                .filter(e -> e.estate.exclusive() && !e.estate.knows(player))
+                .filter(e -> Math.hypot(e.estate.x() - v.bell.getX(), e.estate.z() - v.bell.getZ()) <= 1500)
+                .min(Comparator.comparingDouble(e -> Math.hypot(e.estate.x() - v.bell.getX(), e.estate.z() - v.bell.getZ())));
+    }
+
+    /** Pays him: with fake emeralds in hand, with those first (world/Contraband). */
+    private static boolean charge(ShopWorld.VillageEntry v, ServerPlayer player, int emeralds) {
+        return player.getAbilities().instabuild || Contraband.pay(player, emeralds, v);
+    }
+
+    private static void give(ServerPlayer player, ItemStack stack) {
+        if (!player.getInventory().add(stack)) player.drop(stack, false);
+    }
+
+    /** Test hook: starts an arm wrestle that the player has already lost or won by {@code mine} crouches. */
+    public static void armForTest(ServerPlayer player, long bell, int mine, int his) {
+        Contest c = new Contest("arm", bell, ARM_BET, his);
+        c.mine = mine;
+        c.ends = player.level().getGameTime();
+        CONTESTS.put(player.getUUID(), c);
+    }
+}
