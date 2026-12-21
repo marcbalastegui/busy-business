@@ -622,14 +622,17 @@ public final class Lives {
 
     private static void forgetPlaces(Villager mc) {
         for (var memory : List.of(MemoryModuleType.HOME, MemoryModuleType.JOB_SITE, MemoryModuleType.POTENTIAL_JOB_SITE,
-                MemoryModuleType.MEETING_POINT)) {
-            try {
-                mc.releasePoi(memory);
-            } catch (RuntimeException ignored) {
-                // a point that is no longer there: nothing to give back
-            }
-            mc.getBrain().eraseMemory(memory);
+                MemoryModuleType.MEETING_POINT)) forget(mc, memory);
+    }
+
+    /** They no longer hold this place: somebody else may take it. */
+    static void forget(Villager mc, MemoryModuleType<net.minecraft.core.GlobalPos> memory) {
+        try {
+            mc.releasePoi(memory);
+        } catch (RuntimeException ignored) {
+            // a point that is no longer there: nothing to give back
         }
+        mc.getBrain().eraseMemory(memory);
     }
 
     // ---------------------------------------------------------------- each dawn

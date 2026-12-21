@@ -3009,6 +3009,63 @@ public final class ShopGameTests {
         });
     }
 
+    /** At night a child walks to the bed of their parent and lies down there; both up, the child has a mind again. */
+    @GameTest(template = "floor", batch = "busybusiness_bedtime", timeoutTicks = 1200)
+    public static void aChildSleepsInTheirParentsBed(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos bell = meadow(level, 31600, 8600);
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        level.setDayTime(18000);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        BlockPos head = bell.offset(10, 0, 6);
+        var bed = Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.EAST);
+        level.setBlock(head.west(), bed, 2 | 16);
+        level.setBlock(head, bed.setValue(net.minecraft.world.level.block.BedBlock.PART,
+                net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2 | 16);
+        List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(VillagerProfession.NITWIT));
+            if (i == 1) x.setAge(-24000);
+            x.moveTo(bell.getX() + 1.5, bell.getY(), bell.getZ() + 6.5);
+            level.addFreshEntity(x);
+            people.add(x);
+        }
+        Villager parent = people.get(0), child = people.get(1);
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n; };
+        helper.succeedWhen(() -> {
+            var v = world.villages().get(bell);
+            if (v == null) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, parent.getUUID());
+            helper.assertTrue(v != null, "the village is known");
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                if (v.life.person(child.getUUID()).isEmpty()) v.life.takeInChild(child.getUUID(), new java.util.Random(1));
+                helper.assertTrue(v.life.person(child.getUUID()).filter(p -> p.isChildOf(parent.getUUID())).isPresent(), "their child");
+                parent.setNoAi(true);
+                parent.startSleeping(head);
+                step.n = 1;
+            }
+            if (step.n == 1) {
+                helper.assertTrue(child.getSleepingPos().filter(head::equals).isPresent(), "in bed with them, not at " + child.position());
+                helper.assertTrue(child.isNoAi() && parent.isSleeping(), "both asleep");
+                parent.stopSleeping();
+                step.n = 2;
+            }
+            helper.assertTrue(!child.isSleeping() && !child.isNoAi(), "up when their parent is");
+            people.forEach(net.minecraft.world.entity.Entity::discard);
+            level.setDayTime(6000);
+            for (int x = -5; x <= 5; x++) {
+                for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);
+            }
+        });
+    }
+
     /** On broken ground, with no level place anywhere near, the estate is built all the same (Marc's test, 21 Dec). */
     @GameTest(template = "floor", batch = "busybusiness_estate_hills", timeoutTicks = 200)
     public static void anEstateIsBuiltOnBrokenGroundToo(GameTestHelper helper) {

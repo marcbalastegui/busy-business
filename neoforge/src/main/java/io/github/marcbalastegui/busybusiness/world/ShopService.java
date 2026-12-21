@@ -848,6 +848,7 @@ public final class ShopService {
         Bells.tick(level, world);
         Neighbours.tick(level, world);
         Lives.tick(level, world);
+        Bedtime.tick(level, world);
         Market.tick(level, world);
         Town.tick(level, world);
         Vendors.tick(level, world);

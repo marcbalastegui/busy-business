@@ -44,6 +44,7 @@ public final class BusyBusiness {
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Drunkenness::walk);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Drunkenness::eyes);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Visions::tick);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ChildInBed::onRender);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Trip::angles);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Trip::fov);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::register);
@@ -137,6 +138,7 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Carters::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Carters::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Lives::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Bedtime::onEntityJoin);
         // Touch the core once at startup: if the core jar were missing, this fails loudly here.
         LOGGER.info("Busy Business loaded (core: {} goods, {} professions)",
                 CATALOG.goods().size(), CATALOG.professions().size());
