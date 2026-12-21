@@ -1591,8 +1591,8 @@
   "busybusiness.creepy.feast.2": "¡Callaos! ¡CALLAOS TODOS!",
   "commands.busybusiness.letter.neighbour": "Ya eres vecino de %s (fama %s).",
   "commands.busybusiness.letter.honoured": "Ya eres vecino de honor de %s (fama %s).",
-  "commands.busybusiness.village.beds": "Camas: %s, para %s vecinos (%s niños). Hay sitio para que nazca alguien.",
-  "commands.busybusiness.village.no_beds": "Camas: %s, para %s vecinos (%s niños). No puede nacer nadie: faltan %s camas.",
+  "commands.busybusiness.village.beds": "Camas: %s, para %s adultos. Niños: %s (duermen con sus padres). Quien crezca tendrá sitio.",
+  "commands.busybusiness.village.no_beds": "Camas: %s, para %s adultos. Niños: %s (duermen con sus padres). No sobran camas: quien crezca se irá a otra aldea.",
   "commands.busybusiness.estates.go": "ir",
   "commands.busybusiness.estates.unseen": "ir, se construye al acercarte"
 }

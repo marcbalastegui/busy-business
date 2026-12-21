@@ -116,8 +116,11 @@ class VillageLifeTest {
         village(12);
         live(200, false);
         assertTrue(village.villagers().size() >= 12);
-        assertEquals(0, count(LifeEvent.Kind.LEFT) + count(LifeEvent.Kind.DIED) + count(LifeEvent.Kind.STORE_BROKE));
-        assertTrue(count(LifeEvent.Kind.BORN) >= 1);
+        assertEquals(0, count(LifeEvent.Kind.DIED) + count(LifeEvent.Kind.STORE_BROKE));
+        // Only the young leave, for a bed of their own.
+        var born = events.stream().filter(e -> e.kind() == LifeEvent.Kind.BORN).map(LifeEvent::who).toList();
+        assertTrue(events.stream().filter(e -> e.kind() == LifeEvent.Kind.LEFT).allMatch(e -> born.contains(e.who())));
+        assertTrue(born.size() >= 1);
     }
 
     @Test
@@ -241,11 +244,22 @@ class VillageLifeTest {
     }
 
     @Test
-    void noChildWithoutASpareBed() {
+    void childrenSleepWithTheirParentsAndLeaveIfThereIsNoBedWhenTheyGrowUp() {
         village(12);
-        life.setBeds(12);
+        life.setBeds(9); // as in most Minecraft villages: more people than beds
         live(150, false);
-        assertEquals(0, count(LifeEvent.Kind.BORN));
+        assertTrue(count(LifeEvent.Kind.BORN) > 0);
+        assertTrue(count(LifeEvent.Kind.GREW_UP) > 0);
+        assertTrue(life.sleepers() <= 12, "no more grown-ups than there were: " + life.sleepers());
+        assertEquals(0, count(LifeEvent.Kind.EXODUS));
+    }
+
+    @Test
+    void whoGrowsUpStaysIfThereIsABed() {
+        village(12);
+        life.setBeds(30);
+        live(150, false);
+        assertTrue(life.sleepers() > 12);
     }
 
     @Test

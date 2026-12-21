@@ -1591,8 +1591,8 @@
   "busybusiness.creepy.feast.2": "Calleu! CALLEU TOTS!",
   "commands.busybusiness.letter.neighbour": "Ja ets veí de %s (fama %s).",
   "commands.busybusiness.letter.honoured": "Ja ets veí d’honor de %s (fama %s).",
-  "commands.busybusiness.village.beds": "Llits: %s, per a %s veïns (%s infants). Hi ha lloc perquè neixi algú.",
-  "commands.busybusiness.village.no_beds": "Llits: %s, per a %s veïns (%s infants). No pot néixer ningú: falten %s llits.",
+  "commands.busybusiness.village.beds": "Llits: %s, per a %s adults. Infants: %s (dormen amb els seus pares). Qui creixi tindrà lloc.",
+  "commands.busybusiness.village.no_beds": "Llits: %s, per a %s adults. Infants: %s (dormen amb els seus pares). No sobren llits: qui creixi se n’anirà a un altre poble.",
   "commands.busybusiness.estates.go": "anar-hi",
   "commands.busybusiness.estates.unseen": "anar-hi, es construeix en acostar-t’hi"
 }

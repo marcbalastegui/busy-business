@@ -1591,8 +1591,8 @@
   "busybusiness.creepy.feast.2": "Quiet! QUIET, ALL OF YOU!",
   "commands.busybusiness.letter.neighbour": "You are now a neighbour of %s (fame %s).",
   "commands.busybusiness.letter.honoured": "You are now an honoured neighbour of %s (fame %s).",
-  "commands.busybusiness.village.beds": "Beds: %s, for %s neighbours (%s children). There is room for somebody to be born.",
-  "commands.busybusiness.village.no_beds": "Beds: %s, for %s neighbours (%s children). Nobody can be born: %s beds are missing.",
+  "commands.busybusiness.village.beds": "Beds: %s, for %s grown-ups. Children: %s (they sleep with their parents). Whoever grows up will have room.",
+  "commands.busybusiness.village.no_beds": "Beds: %s, for %s grown-ups. Children: %s (they sleep with their parents). No bed to spare: whoever grows up will leave for another village.",
   "commands.busybusiness.estates.go": "go",
   "commands.busybusiness.estates.unseen": "go, it is built as you come near"
 }

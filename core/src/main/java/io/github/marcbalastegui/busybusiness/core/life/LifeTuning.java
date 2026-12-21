@@ -48,7 +48,7 @@ import io.github.marcbalastegui.busybusiness.core.econ.Money;
  * @param coupleChance      chance a day that a single villager finds a partner in the village, or, if there is
  *                          nobody for them, brings one from outside
  * @param newcomerPurse     what somebody who comes to live brings along
- * @param birthChance       chance a day of a child, for a couple with a spare bed and food
+ * @param birthChance       chance a day of a child, for a couple with food to spare
  * @param calmDays          days without hunger at home before having a child
  * @param childMeals        meals a child eats a day
  * @param childDays         days until a child is grown up

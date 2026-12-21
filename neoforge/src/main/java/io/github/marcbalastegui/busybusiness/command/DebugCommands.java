@@ -515,11 +515,8 @@ public final class DebugCommands {
                 Money.format(avg), Money.format(v.treasury())), false);
         var life = found.get().life;
         if (life != null && life.beds() != Integer.MAX_VALUE) {
-            int people = life.people().size();
-            source.sendSuccess(() -> people < life.beds()
-                    ? Component.translatable("commands.busybusiness.village.beds", life.beds(), people, life.children())
-                    : Component.translatable("commands.busybusiness.village.no_beds", life.beds(), people, life.children(),
-                            people - life.beds() + 1), false);
+            source.sendSuccess(() -> Component.translatable(life.freeBed() ? "commands.busybusiness.village.beds"
+                    : "commands.busybusiness.village.no_beds", life.beds(), life.sleepers(), life.children()), false);
         }
         // The trades as Minecraft has them, of the villagers loaded right now.
         Map<String, Long> trades = new TreeMap<>(ShopService.villagersInView(source.getLevel(), found.get().bell)

@@ -196,13 +196,15 @@ public final class VillageLife {
     public boolean hardTimes() { return hardTimes; }
     /**
      * How many it can take in: the beds nobody sleeps in, and a few more lodged with others while they find one
-     * (newborns fill every free bed, so without lodging nobody could ever move in). Unknown beds: a family or two.
+     * (the young fill every free bed, so without lodging nobody could ever move in). Unknown beds: a family or two.
      */
     public int room() {
         if (beds == Integer.MAX_VALUE) return 4;
         int lodging = Math.max(2, (int) Math.round(beds * 0.15));
-        return Math.max(0, beds + lodging - people.size());
+        return Math.max(0, beds + lodging - sleepers());
     }
+    /** Who needs a bed of their own: the children sleep with their parents (Marc, 21 Dec). */
+    public int sleepers() { return (int) people.values().stream().filter(p -> !p.isChild()).count(); }
     /** Meals at home per grown-up, on average. */
     public double foodPerHead() {
         return village.villagers().stream().mapToDouble(v -> v.atHome(Village.FOOD)).average().orElse(0);
@@ -496,10 +498,11 @@ public final class VillageLife {
         return workOf(v);
     }
 
-    /** Beds go to whoever has been in the village longest. */
+    /** Beds go to whoever has been in the village longest; the children are in their parents'. */
     public boolean hasBed(UUID id) {
-        return people.size() <= beds || !people.containsKey(id)
-                || people.keySet().stream().limit(beds).anyMatch(id::equals);
+        Person me = people.get(id);
+        return me == null || me.isChild() || sleepers() <= beds
+                || people.values().stream().filter(p -> !p.isChild()).limit(beds).anyMatch(p -> p == me);
     }
 
     // ---------------------------------------------------------------- the day
@@ -872,7 +875,7 @@ public final class VillageLife {
     }
 
     /** Whether there is a bed for one more. */
-    public boolean freeBed() { return people.size() < beds; }
+    public boolean freeBed() { return sleepers() < beds; }
 
     /** A vagrant who lets themselves be helped, with a bed for them: a neighbour again, without a trade. */
     public boolean house(int day, UUID id) {
@@ -1130,12 +1133,18 @@ public final class VillageLife {
         b.partner = a.id();
     }
 
+    /** Where no bed is to spare: one child at a time for each so many grown-ups, and born this much less often. */
+    private static final int CROWDED_PER_CHILD = 6;
+    private static final double CROWDED_BIRTHS = 0.5;
+
     private void families(int day, RandomGenerator random) {
         for (Person child : List.copyOf(people.values())) {
             if (!child.isChild() || --child.childDays > 0) continue;
             // A child who has grown up starts without a trade and without money.
             village.addVillager(new Villager(child.id(), village.jobless(), 0));
             note(day, LifeEvent.Kind.GREW_UP, child, null, null);
+            // Now they need a bed of their own: without one, they go and look for it in another village.
+            if (sleepers() > beds && leave(day, child)) leftLately.removeLast(); // no sign that the village is emptying
         }
         findPartners(day, random);
         for (Person a : List.copyOf(people.values())) {
@@ -1143,8 +1152,11 @@ public final class VillageLife {
             Person b = people.get(a.partner);
             long raising = people.values().stream().filter(c -> c.isChild() && c.isChildOf(a.id())).count();
             if (Math.min(a.calmDays, b.calmDays) < tuning.calmDays() || raising >= tuning.maxChildren()
-                    || isElder(a) || isElder(b)
-                    || people.size() >= beds || random.nextDouble() >= tuning.birthChance()) continue;
+                    || isElder(a) || isElder(b)) continue;
+            // With no beds for when they grow up there are fewer children: most of them would have to leave.
+            boolean crowded = people.size() >= beds;
+            if (crowded && children() >= Math.max(1, sleepers() / CROWDED_PER_CHILD)) continue;
+            if (random.nextDouble() >= tuning.birthChance() * (crowded ? CROWDED_BIRTHS : 1)) continue;
             Person child = new Person(new UUID(random.nextLong(), random.nextLong()), freshName(random),
                     (random.nextBoolean() ? a : b).surname(), a.id(), b.id(), tuning.childDays());
             child.lifespan = lifespan(random);
@@ -1160,7 +1172,7 @@ public final class VillageLife {
             if (a.partner != null || isElder(a) || a.ill || random.nextDouble() >= tuning.coupleChance()) continue;
             Optional<Person> here = singles.stream().filter(b -> b != a && b.partner == null && !isElder(b)
                     && !a.isCloseFamilyOf(b)).findFirst();
-            if (here.isEmpty() && (people.size() >= beds || a.calmDays < tuning.calmDays())) continue;
+            if (here.isEmpty() && (!freeBed() || a.calmDays < tuning.calmDays())) continue;
             Person b = here.orElseGet(() -> newcomer(day, random));
             join(a, b);
             note(day, LifeEvent.Kind.COUPLE, a, b.id(), null);

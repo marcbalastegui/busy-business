@@ -157,7 +157,10 @@ class TownLifeTest {
         village(12);
         live(200, false);
         assertTrue(village.villagers().size() >= 12);
-        assertEquals(0, events.stream().filter(e -> e.kind() == LifeEvent.Kind.LEFT || e.kind() == LifeEvent.Kind.STORE_BROKE).count());
+        // Only the young leave, for a bed of their own.
+        var born = events.stream().filter(e -> e.kind() == LifeEvent.Kind.BORN).map(LifeEvent::who).toList();
+        assertEquals(0, events.stream().filter(e -> e.kind() == LifeEvent.Kind.LEFT && !born.contains(e.who())
+                || e.kind() == LifeEvent.Kind.STORE_BROKE).count());
     }
 
     // ---------------------------------------------------------------- the campfire
