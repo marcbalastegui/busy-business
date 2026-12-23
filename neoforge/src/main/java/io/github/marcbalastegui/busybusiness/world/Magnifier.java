@@ -254,7 +254,7 @@ public final class Magnifier {
         }
         if (block == ModContent.STOREROOM.get()) return storeroom(level, world, player, pos);
         if (block instanceof StationBlock station) {
-            return ShopService.villageNear(level, pos).filter(v -> v.bell.closerThan(pos, ShopService.VILLAGE_RADIUS))
+            return ShopService.villageNear(level, pos).filter(v -> v.bell.closerThan(pos, ShopService.radius(v)))
                     .flatMap(v -> v.producers.ofType(station.typeId()).map(c -> company(v, player, c, pos)))
                     .orElse(null);
         }

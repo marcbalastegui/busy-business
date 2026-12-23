@@ -105,7 +105,7 @@ public final class Custody {
         List<IronGolem> near = level.getEntitiesOfClass(IronGolem.class, player.getBoundingBox().inflate(NEAR), Custody::fit);
         if (near.isEmpty()) {
             near = level.getEntitiesOfClass(IronGolem.class,
-                            new AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS + NEAR), Custody::fit)
+                            new AABB(v.bell).inflate(ShopService.radius(v) + NEAR), Custody::fit)
                     .stream().min(Comparator.comparingDouble(g -> g.distanceToSqr(player))).map(List::of).orElse(List.of());
         }
         if (!v.town.hasCell()) {

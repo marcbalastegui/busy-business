@@ -108,9 +108,12 @@ public final class Neighbours {
     /** Names everybody and opens the village's stores, if it has not been done yet. */
     public static void start(ServerLevel level, ShopWorld.VillageEntry v) {
         if (v.life != null) return;
+        ShopWorld world = ShopWorld.get(level);
+        Optional<TownPlan> plan = world.plans.stream().filter(p -> p.bell().equals(v.bell)).findFirst();
+        plan.ifPresent(p -> v.town.radius = p.radius); // before counting who lives there
         ShopService.countVillagers(level, v);
         v.life = newLife(v, culture(level, v.bell));
-        ShopWorld world = ShopWorld.get(level);
+        plan.ifPresent(p -> Town.adopt(level, v, p));
         Regions.join(world, v);
         FarVillages.arrived(world, v); // it was heard of: the same place
         FarVillages.lookAround(level, world, v);
@@ -131,7 +134,7 @@ public final class Neighbours {
         v.life.setFreeStalls(Vendors.freeStalls(v)); // on market day, sellers from outside come to those
         if (ShopService.loaded(level, v.bell)) {
             v.life.setBeds((int) level.getPoiManager().getCountInRange(h -> h.is(PoiTypes.HOME), v.bell,
-                    ShopService.VILLAGE_RADIUS, PoiManager.Occupancy.ANY));
+                    ShopService.radius(v), PoiManager.Occupancy.ANY));
             Lives.noteSteady(level, v);
         }
         v.life.setCanKeep(id -> level.getEntity(id) instanceof Villager mc && mc.isAlive()
@@ -203,7 +206,7 @@ public final class Neighbours {
             ShopWorld.VillageEntry v = world.villages.get(bell.get());
             if (v != null && v.life != null) continue;
             // A bell somebody put at home does not make a village, unless they deal with it as one.
-            if (v == null && !level.structureManager().getStructureWithPieceAt(bell.get(), StructureTags.VILLAGE).isValid()) continue;
+            if (v == null && world.plannedBell(bell.get()).isEmpty() && !level.structureManager().getStructureWithPieceAt(bell.get(), StructureTags.VILLAGE).isValid()) continue;
             if (ShopService.villagersInView(level, bell.get()).isEmpty()) continue;
             start(level, ShopService.villageAt(level, world, bell.get()));
         }
@@ -227,7 +230,7 @@ public final class Neighbours {
     /** Babies Minecraft had put there before the village came to life: they are somebody's children (Marc, 18 Dec). */
     private static void babies(ServerLevel level, ShopWorld.VillageEntry v) {
         for (Villager mc : level.getEntitiesOfClass(Villager.class,
-                new net.minecraft.world.phys.AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS),
+                new net.minecraft.world.phys.AABB(v.bell).inflate(ShopService.radius(v)),
                 x -> x.isAlive() && x.isBaby() && !x.getPersistentData().contains(Lives.CHILD_TAG))) {
             if (Lives.isGoing(v, mc.getUUID()) || Reputation.villageOf(level, mc.getUUID()).isPresent()) continue;
             v.life.takeInChild(mc.getUUID(), new Random(mc.getUUID().getLeastSignificantBits())).ifPresent(p -> {

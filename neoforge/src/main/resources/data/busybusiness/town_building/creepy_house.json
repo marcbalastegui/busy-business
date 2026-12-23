@@ -1,0 +1,20 @@
+{
+  "kind": "creepy",
+  "box": [2, -3, 2, 11, 20, 11],
+  "spots": {
+    "door": [7, 3, 10],
+    "window": [9, 3, 9],
+    "bed": [4, 3, 4],
+    "middle": [7, 3, 7],
+    "out": [7, 3, 13],
+    "cellar": [3, 3, 3]
+  },
+  "furnish": [
+    ["minecraft:air", 5, 3, 5, 8, 3, 7],
+    ["minecraft:oak_planks", 6, 2, 6],
+    ["busybusiness:reinforced_door[facing=north,half=lower]", 7, 3, 10],
+    ["busybusiness:reinforced_door[facing=north,half=upper]", 7, 4, 10],
+    ["busybusiness:straw_bed[facing=north,part=foot]", 4, 3, 5],
+    ["busybusiness:straw_bed[facing=north,part=head]", 4, 3, 4]
+  ]
+}

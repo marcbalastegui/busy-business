@@ -1,0 +1,36 @@
+{
+  "kind": "cell",
+  "box": [18, -1, 11, 27, 7, 19],
+  "inside": [19, 0, 15, 21, 2, 18],
+  "spots": {
+    "inside": [20, 0, 16],
+    "door": [22, 0, 16],
+    "outside": [23, 0, 16],
+    "commander": [30, 0, 15],
+    "bail": [19, 1, 16]
+  },
+  "furnish": [
+    ["minecraft:air", 27, 0, 16, 27, 2, 17],
+    ["minecraft:air", 28, 0, 16, 28, 2, 17],
+    ["minecraft:air", 25, 0, 17],
+    ["minecraft:lectern[facing=south]", 26, 0, 12],
+    ["minecraft:oak_wall_sign[facing=east]", 28, 2, 18],
+    ["minecraft:stone_bricks", 18, 0, 16, 18, 2, 18],
+    ["minecraft:stripped_oak_log", 18, 0, 15, 18, 2, 15],
+    ["minecraft:stone_bricks", 19, 0, 19, 21, 2, 19],
+    ["minecraft:oak_planks", 19, -1, 15, 21, -1, 18],
+    ["minecraft:oak_planks", 19, 3, 15, 21, 3, 18],
+    ["minecraft:air", 19, 0, 15, 21, 2, 18],
+    ["busybusiness:reinforced_bars", 19, 0, 14, 21, 2, 14],
+    ["busybusiness:reinforced_bars", 22, 0, 14, 22, 2, 15],
+    ["busybusiness:reinforced_bars", 22, 0, 17, 22, 2, 18],
+    ["busybusiness:reinforced_bars", 22, 2, 16],
+    ["busybusiness:reinforced_bars", 18, 1, 17],
+    ["busybusiness:cell_door[facing=west,half=lower]", 22, 0, 16],
+    ["busybusiness:cell_door[facing=west,half=upper]", 22, 1, 16],
+    ["minecraft:hay_block", 19, 0, 18],
+    ["minecraft:water_cauldron[level=2]", 21, 0, 18],
+    ["minecraft:cobweb", 19, 2, 18],
+    ["minecraft:oak_wall_sign[facing=east]", 19, 1, 16]
+  ]
+}

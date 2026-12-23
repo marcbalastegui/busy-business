@@ -1421,6 +1421,101 @@ public final class ShopGameTests {
     }
 
     /**
+     * A village laid out in blocks (DESIGN.md 6, "Aldeas propias"): it takes the buildings its plan names, however they
+     * are turned, puts up none of its own, and reaches as far as the plan says. All of it is saved.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_planned_town", timeoutTicks = 600)
+    public static void aPlannedVillageTakesItsBuildings(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos bell = meadow(level, 12600, 8000);
+        for (int x = -7; x <= 7; x++) {
+            for (int z = -7; z <= 7; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
+        StringBuilder pieces = new StringBuilder();
+        Object[][] where = {{"town_hall", 40, 0, 2}, {"police_station", 0, 40, 1}, {"temple", -40, -40, 0}, {"churchyard", -40, -40, 0},
+                {"tavern", 0, -20, 3}, {"creepy_house", -20, 40, 3}, {"square", -10, -10, 0}};
+        for (Object[] w : where) {
+            pieces.append(pieces.isEmpty() ? "" : ",").append(String.format("{\"design\":\"busybusiness:%s\",\"at\":[%d,%d,%d],\"turn\":%d}",
+                    w[0], bell.getX() + (int) w[1], bell.getY(), bell.getZ() + (int) w[2], (int) w[3]));
+        }
+        int hx = bell.getX() + 30, hz = bell.getZ() + 30;
+        var plan = io.github.marcbalastegui.busybusiness.world.TownPlan.parse(String.format(
+                "{\"bell\":[%d,%d,%d],\"radius\":100,\"pieces\":[%s],\"houses\":[[%d,%d,%d,%d,%d,%d]],\"land\":[[%d,%d,%d,%d]]}",
+                bell.getX(), bell.getY(), bell.getZ(), pieces, hx, bell.getY(), hz, hx + 5, bell.getY() + 5, hz + 5,
+                bell.getX() - 60, bell.getZ() - 60, bell.getX() + 60, bell.getZ() + 60));
+        ShopWorld world = ShopWorld.get(level);
+        world.plans.removeIf(p -> true);
+        world.plans.add(plan);
+        level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, around(bell).inflate(40)).forEach(x -> x.discard());
+        int[] off = {3, -4, 90}; // the last one lives past the reach of the villages of the game
+        for (int d : off) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setNoAi(true);
+            x.moveTo(bell.getX() + d + 0.5, bell.getY(), bell.getZ() + 4.5);
+            level.addFreshEntity(x);
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        var step = new Object() { int n; };
+        helper.succeedWhen(() -> {
+            if (step.n == 0) {
+                helper.assertTrue(level.getEntitiesOfClass(Villager.class, around(bell).inflate(40)).size() == 3, "three neighbours");
+                // Known from its outskirts, further than the bell of a village of the game is looked for.
+                player.setPos(bell.getX() + 88.5, bell.getY(), bell.getZ() + 0.5);
+                io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, java.util.UUID.randomUUID());
+                var v = world.villages().get(bell);
+                helper.assertTrue(v != null, "the village is known by the bell of its plan");
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                step.n = 1;
+            }
+            var v = world.villages().get(bell);
+            helper.assertTrue(ShopService.radius(v) == 100 && v.village.villagers().size() == 3, "it reaches a hundred blocks: "
+                    + ShopService.radius(v) + ", " + v.village.villagers().size());
+            BlockPos desk = io.github.marcbalastegui.busybusiness.world.Town.desk(v).orElseThrow();
+            helper.assertTrue(level.getBlockState(desk).is(ModContent.TOWN_HALL_DESK.get()), "the mayor's desk, in the hall there was");
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.settle(level, v), "a mayor comes to it");
+            BlockPos bed = io.github.marcbalastegui.busybusiness.world.Town.mayorBed(v).orElseThrow();
+            helper.assertTrue(level.getBlockState(bed).is(net.minecraft.tags.BlockTags.BEDS), "with a bed upstairs");
+            helper.assertTrue(level.getBlockState(io.github.marcbalastegui.busybusiness.world.Town.board(v).orElseThrow())
+                    .is(ModContent.ELECTION_BOARD.get()), "the election board");
+            helper.assertTrue(level.getBlockState(v.town.evidenceChest()).is(ModContent.EVIDENCE_CHEST.get()), "the evidence chest");
+            helper.assertTrue(level.getBlockEntity(v.town.bailSign()) instanceof net.minecraft.world.level.block.entity.SignBlockEntity s
+                    && !s.getFrontText().getMessage(0, false).getString().isEmpty(), "the bail sign, written");
+            var in = net.minecraft.world.phys.Vec3.atBottomCenterOf(v.town.cellInside());
+            helper.assertTrue(v.town.inCell(in) && !v.town.inCell(net.minecraft.world.phys.Vec3.atBottomCenterOf(v.town.cellOutside())), "in and out of the cell");
+            helper.assertTrue(level.getBlockState(v.town.cellDoor()).is(ModContent.CELL_DOOR.get())
+                    && level.getBlockState(v.town.cellDoor().above()).is(ModContent.CELL_DOOR.get()), "the cell's door, whole");
+            level.removeBlock(v.town.cellInside().below(), false);
+            level.removeBlock(v.town.cellDoor(), false);
+            io.github.marcbalastegui.busybusiness.world.Town.mendCell(level, v);
+            helper.assertTrue(!level.getBlockState(v.town.cellInside().below()).isAir()
+                    && level.getBlockState(v.town.cellDoor()).is(ModContent.CELL_DOOR.get())
+                    && level.getBlockState(v.town.cellDoor().above()).is(ModContent.CELL_DOOR.get()), "mended");
+            helper.assertTrue(v.town.hasTemple() && v.town.hasTavern() && v.town.templeInside().isInside(v.town.priestSpot())
+                    && v.town.isBuilding(v.town.beermanSpot()), "the temple and the tavern");
+            var creepy = level.getBlockStates(new net.minecraft.world.phys.AABB(bell.offset(-20, 0, 40)).inflate(20, 8, 20)).toList();
+            helper.assertTrue(creepy.stream().filter(b -> b.is(ModContent.REINFORCED_DOOR.get())).count() == 2
+                    && creepy.stream().filter(b -> b.is(Blocks.LADDER)).count() == 4
+                    && creepy.stream().filter(b -> b.is(Blocks.BROWN_CARPET)).count() == 6, "the creepy man's door, and the way down under the carpet");
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.fire(v).isPresent(), "the fire of the square");
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.build(level, v).isEmpty(), "nothing else goes up");
+            var again = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess())).villages().get(bell);
+            helper.assertTrue(ShopService.radius(again) == 100 && again.town.cellDoor().equals(v.town.cellDoor())
+                    && again.town.priestSpot().equals(v.town.priestSpot())
+                    && io.github.marcbalastegui.busybusiness.world.Town.desk(again).equals(java.util.Optional.of(desk)), "saved with the world");
+            level.getEntitiesOfClass(Villager.class, around(bell).inflate(40)).forEach(x -> x.discard());
+            world.plans.remove(plan);
+            world.forgetVillage(bell);
+            for (int x = -7; x <= 7; x++) {
+                for (int z = -7; z <= 7; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);
+            }
+        });
+    }
+
+    /**
      * The village's own town hall (DESIGN.md 6): it goes up near the bell with the campfire and, off the square, the
      * cemetery; the mayor moves to its desk, its lectern gives the chronicle once, and all of it is saved.
      */

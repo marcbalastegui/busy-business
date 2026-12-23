@@ -73,7 +73,7 @@ public final class Elections {
     public static boolean reconcile(ServerLevel level, ShopWorld.VillageEntry v) {
         Government gov = v.life.government();
         gov.takeChanges();
-        AABB around = new AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS);
+        AABB around = new AABB(v.bell).inflate(ShopService.radius(v));
         List<Villager> mayors = level.getEntitiesOfClass(Villager.class, around, TownHallService::isMayor);
         UUID desk = gov.atTheDesk();
         if (desk == null) {
@@ -109,7 +109,7 @@ public final class Elections {
         if (!gov.campaignOpen() || today(v) != gov.voteDate() || time < 1000 || time > 9000) return;
         Optional<BlockPos> door = Town.hallDoor(v);
         if (door.isEmpty()) return;
-        AABB around = new AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS);
+        AABB around = new AABB(v.bell).inflate(ShopService.radius(v));
         for (Villager mc : level.getEntitiesOfClass(Villager.class, around, m -> !m.isBaby() && !m.isSleeping())) {
             if (v.life.person(mc.getUUID()).isEmpty() || mc.blockPosition().closerThan(door.get(), 5)) continue;
             mc.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(door.get(), 0.6f, 3));

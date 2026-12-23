@@ -81,7 +81,7 @@ public final class Analyst {
 
     private static List<Villager> villagersOf(ServerLevel level, ShopWorld.VillageEntry v) {
         List<Villager> out = new ArrayList<>();
-        for (Villager mc : level.getEntitiesOfClass(Villager.class, new AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS))) {
+        for (Villager mc : level.getEntitiesOfClass(Villager.class, new AABB(v.bell).inflate(ShopService.radius(v)))) {
             ShopService.meetVillager(level, v, mc);
             if (v.village.villager(mc.getUUID()).isPresent()) out.add(mc);
         }

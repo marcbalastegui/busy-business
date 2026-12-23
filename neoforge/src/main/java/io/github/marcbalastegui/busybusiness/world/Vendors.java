@@ -243,7 +243,7 @@ public final class Vendors {
     /** On market day the village's peddler also sells the exclusive magnifier; on other days it is put away. */
     private static void peddlers(ServerLevel level, ShopWorld.VillageEntry v) {
         boolean market = v.life.isMarketDay(ShopService.today(v));
-        AABB around = new AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS);
+        AABB around = new AABB(v.bell).inflate(ShopService.radius(v));
         for (Villager mc : level.getEntitiesOfClass(Villager.class, around,
                 x -> x.getVillagerData().getProfession() == ModContent.PEDDLER.get())) {
             sellsExclusive(mc, market);

@@ -103,13 +103,21 @@ public final class CreepyMan {
             v.town.creepy = p;
             raise(level, v, p, secret);
         });
-        return Optional.ofNullable(v.town.creepy).map(p -> p.at(2, 0, 0));
+        return Optional.ofNullable(v.town.creepy).map(p -> p.spot("door", 2, 0, 0));
     }
 
     /** Where things are in his house, for the game tests: the window he looks out of, the trapdoor and the cellar. */
     public static BlockPos spot(ShopWorld.VillageEntry v, int a, int y, int b) { return v.town.creepy.at(a, y, b); }
 
-    static BoundingBox box(Town.Place p) { return BoundingBox.fromCorners(p.at(0, FLOOR, 0), p.at(W - 1, H - 1, D - 1)); }
+    static BoundingBox box(Town.Place p) {
+        if (p.design() != null) return p.box(W, H, D);
+        return BoundingBox.fromCorners(p.at(0, FLOOR, 0), p.at(W - 1, H - 1, D - 1));
+    }
+
+    /** The cellar's own frame: that of the house, or in a house somebody else designed, where its "cellar" is. */
+    private static Town.Place cellarOf(Town.Place p) {
+        return p.design() == null ? p : new Town.Place(p.spot("cellar", 0, 0, 0), p.rotation());
+    }
 
     // ---------------------------------------------------------------- the house
 
@@ -123,10 +131,14 @@ public final class CreepyMan {
                 : may.get(new Random(v.bell.asLong() * 31 + level.getSeed()).nextInt(may.size()));
         if (h.secret == Secret.LOST) h.lost = lost.orElseThrow();
         Block wood = ModContent.REINFORCED_PLANKS.get();
+        // In a house somebody else designed, only what is under the floor is made here.
+        boolean designed = p.design() != null;
+        Town.Place house = p;
+        p = cellarOf(p);
         for (int a = 0; a < W; a++) {
             for (int b = 0; b < D; b++) {
                 boolean wall = a == 0 || a == W - 1 || b == 0 || b == D - 1;
-                for (int y = FLOOR; y < H; y++) {
+                for (int y = FLOOR; y < (designed ? 0 : H); y++) {
                     Block block = y == FLOOR ? Blocks.COBBLED_DEEPSLATE
                             : y < CEILING ? wall ? Blocks.COBBLED_DEEPSLATE : Blocks.AIR
                             : y < 0 ? wood : y < 3 ? wall ? wood : Blocks.AIR
@@ -135,6 +147,7 @@ public final class CreepyMan {
                 }
             }
         }
+        if (!designed) {
         // The window he looks out of, by the door; another at the back.
         BlockState pane = Blocks.GRAY_STAINED_GLASS_PANE.defaultBlockState();
         Town.set(level, p, 5, 1, 0, pane);
@@ -151,6 +164,7 @@ public final class CreepyMan {
                 net.minecraft.world.level.block.state.properties.BedPart.FOOT));
         Town.raw(level, p, 1, 0, 5, bed.setValue(net.minecraft.world.level.block.BedBlock.PART,
                 net.minecraft.world.level.block.state.properties.BedPart.HEAD));
+        }
         // The way down: a ladder against the back wall, a trapdoor in the floor, and a carpet over it all.
         for (int y = FLOOR + 1; y <= CEILING; y++) {
             Town.set(level, p, 5, y, 5, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH));
@@ -163,15 +177,15 @@ public final class CreepyMan {
         }
         Town.set(level, p, 3, CEILING - 1, 3, Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
         furnish(level, p, h.secret);
-        BuildingSite.freeTrapped(level, p.box(W, H, D));
+        BuildingSite.freeTrapped(level, house.box(W, H, D));
         ShopWorld.get(level).odd.houses.put(String.valueOf(v.bell.asLong()), h);
         ShopWorld.get(level).setDirty();
     }
 
     /** Where the barrel with what he keeps stands; and whoever he keeps. */
-    static BlockPos barrel(Town.Place p) { return p.at(1, FLOOR + 1, 3); }
+    static BlockPos barrel(Town.Place p) { return cellarOf(p).at(1, FLOOR + 1, 3); }
 
-    private static BlockPos cage(Town.Place p) { return p.at(1, FLOOR + 1, 1); }
+    private static BlockPos cage(Town.Place p) { return cellarOf(p).at(1, FLOOR + 1, 1); }
 
     private static void furnish(ServerLevel level, Town.Place p, Secret secret) {
         int y = FLOOR + 1;
@@ -235,9 +249,9 @@ public final class CreepyMan {
             if (!Oddfolk.playerNear(level, p.origin(), SEEN)) continue;
             Villager him = him(level, v, p);
             boolean feast = Feasts.isOn(level, v);
-            Oddfolk.sleep(him, p.at(1, 0, 5), Keys.isNight(level) && !feast);
+            Oddfolk.sleep(him, p.spot("bed", 1, 0, 5), Keys.isNight(level) && !feast);
             if (!him.isSleeping() && !feast) {
-                BlockPos window = p.at(5, 0, 1);
+                BlockPos window = p.spot("window", 5, 0, 1);
                 him.setPos(window.getX() + 0.5, window.getY(), window.getZ() + 0.5);
                 Oddfolk.watch(level, him, 24);
             }
@@ -263,7 +277,7 @@ public final class CreepyMan {
                     || him.isSleeping() || !Feasts.isOn(level, v)) continue;
             long t = level.getGameTime();
             double a = Math.PI * 2 * (t % ROUND) / ROUND;
-            BlockPos middle = v.town.creepy.at(3, 0, 3);
+            BlockPos middle = v.town.creepy.spot("middle", 3, 0, 3);
             him.setPos(middle.getX() + 0.5 + Math.cos(a) * 1.1, middle.getY(), middle.getZ() + 0.5 + Math.sin(a) * 1.1);
             Oddfolk.turn(him, (t % SPIN) * 360f / SPIN);
             if (level.random.nextInt(SHOUTS) != 0) continue;
@@ -278,7 +292,7 @@ public final class CreepyMan {
     }
 
     private static Villager him(ServerLevel level, ShopWorld.VillageEntry v, Town.Place p) {
-        BlockPos at = p.at(5, 0, 1);
+        BlockPos at = p.spot("window", 5, 0, 1);
         Optional<Villager> there = Presence.only(level.getEntitiesOfClass(Villager.class,
                 new net.minecraft.world.phys.AABB(at).inflate(16), x -> x.isAlive() && Oddfolk.is(x, "creepy")), at);
         if (there.isPresent()) {
@@ -330,7 +344,7 @@ public final class CreepyMan {
             }
             if (INSIDE.add(key)) player.displayClientMessage(Component.translatable("busybusiness.creepy.smell"), true);
             level.sendParticles(player, ParticleTypes.MYCELIUM, false, player.getX(), player.getY() + 1, player.getZ(), 12, 1.5, 0.8, 1.5, 0);
-            if (!him.isSleeping() && Crimes.counts(player) && player.blockPosition().getY() >= p.origin().getY()
+            if (!him.isSleeping() && Crimes.counts(player) && player.blockPosition().getY() >= p.spot("window", 5, 0, 1).getY()
                     && him.hasLineOfSight(player) && INSIDE.add(key + "/seen")) {
                 Oddfolk.say(player, him.getDisplayName(), Component.translatable("busybusiness.creepy.shouts"));
                 level.playSound(null, him.blockPosition(), SoundEvents.VILLAGER_HURT, SoundSource.NEUTRAL, 2f, 0.5f);
@@ -489,7 +503,7 @@ public final class CreepyMan {
         Oddfolk.say(player, Component.literal(h.lost), Component.translatable("busybusiness.creepy.freed"));
         Oddfolk.vanish(level, prisoner);
         UUID id = v.life.comesBack(ShopService.today(v), h.lost, new Random(level.getRandom().nextLong()));
-        BlockPos out = CustomerVisits.standable(level, v.town.creepy.at(2, 0, -2));
+        BlockPos out = CustomerVisits.standable(level, v.town.creepy.spot("out", 2, 0, -2));
         if (Lives.create(level, id, out == null ? v.bell.north(2) : out) == null) {
             v.moves.put(id, new Lives.Move(Lives.Move.Kind.ARRIVE, ShopService.today(v)));
         }

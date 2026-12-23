@@ -36,7 +36,11 @@ public final class Bells {
 
     /** The bell that stands for the village this bell is in: another one, if a village is already known so near. */
     static BlockPos of(ShopWorld world, BlockPos bell) {
-        if (!enabled || world.villages.containsKey(bell)) return bell;
+        if (world.villages.containsKey(bell)) return bell;
+        // A village laid out in blocks says which of its bells is the one of the square.
+        Optional<BlockPos> planned = world.plannedBell(bell);
+        if (planned.isPresent()) return planned.get();
+        if (!enabled) return bell;
         return world.villages.keySet().stream().filter(b -> b.closerThan(bell, SAME_VILLAGE))
                 .min(Comparator.comparingDouble(b -> b.distSqr(bell))).orElse(bell);
     }
@@ -82,7 +86,7 @@ public final class Bells {
         world.shops.values().stream().filter(s -> gone.bell.equals(s.bell)).forEach(s -> s.bell = null);
         world.crimes.values().stream().filter(r -> gone.bell.equals(r.bell)).forEach(r -> r.bell = stays.bell);
         // One commander, one beerman, one priest...: those of the bell that goes, go.
-        AABB around = new AABB(gone.bell).inflate(ShopService.VILLAGE_RADIUS + 32);
+        AABB around = new AABB(gone.bell).inflate(ShopService.radius(gone) + 32);
         long key = gone.bell.asLong();
         for (Mob m : level.getEntitiesOfClass(Mob.class, around)) {
             var data = m.getPersistentData();

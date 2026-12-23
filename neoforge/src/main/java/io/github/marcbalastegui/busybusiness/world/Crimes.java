@@ -474,7 +474,7 @@ public final class Crimes {
     static Optional<ShopWorld.VillageEntry> wantedBy(ServerLevel level, ServerPlayer player) {
         return ShopWorld.get(level).villages.values().stream()
                 .filter(v -> v.life != null && v.town.hasCell() && v.life.justice().isWanted(player.getUUID())
-                        && player.blockPosition().closerThan(v.bell, ShopService.VILLAGE_RADIUS + GOLEMS_REACH))
+                        && player.blockPosition().closerThan(v.bell, ShopService.radius(v) + GOLEMS_REACH))
                 .min(java.util.Comparator.comparingDouble(v -> v.bell.distSqr(player.blockPosition())));
     }
 
@@ -736,7 +736,7 @@ public final class Crimes {
         if (plays && !isJailed(level, player) && !Contraband.hasPass(player)) {
             for (ShopWorld.VillageEntry v : world.villages.values()) {
                 if (v.life == null || !v.life.justice().isWanted(player.getUUID())
-                        || !player.blockPosition().closerThan(v.bell, ShopService.VILLAGE_RADIUS)) continue;
+                        || !player.blockPosition().closerThan(v.bell, ShopService.radius(v))) continue;
                 Custody.chase(level, player, v);
             }
         }
@@ -798,7 +798,7 @@ public final class Crimes {
     public static boolean payGolem(ServerLevel level, ServerPlayer player, IronGolem golem) {
         Optional<ShopWorld.VillageEntry> v = ShopWorld.get(level).villages.values().stream()
                 .filter(x -> x.life != null && x.life.justice().isWanted(player.getUUID())
-                        && x.bell.closerThan(golem.blockPosition(), ShopService.VILLAGE_RADIUS + 32))
+                        && x.bell.closerThan(golem.blockPosition(), ShopService.radius(x) + 32))
                 .findFirst();
         if (v.isEmpty()) return false;
         settle(level, player, v.get());
@@ -882,7 +882,7 @@ public final class Crimes {
             }
             Forgery.tick(level, world, v);
             List<ServerPlayer> near = level.players().stream()
-                    .filter(p -> p.blockPosition().closerThan(v.bell, ShopService.VILLAGE_RADIUS + 32)).toList();
+                    .filter(p -> p.blockPosition().closerThan(v.bell, ShopService.radius(v) + 32)).toList();
             if (near.isEmpty()) continue;
             int today = ShopService.today(v);
             List<Integer> ids = new ArrayList<>();
@@ -932,13 +932,13 @@ public final class Crimes {
     /** The known village (with its people) around this spot. */
     static Optional<ShopWorld.VillageEntry> village(ServerLevel level, BlockPos pos) {
         return ShopWorld.get(level).villages.values().stream()
-                .filter(v -> v.life != null && v.bell.closerThan(pos, ShopService.VILLAGE_RADIUS))
+                .filter(v -> v.life != null && v.bell.closerThan(pos, ShopService.radius(v)))
                 .min(java.util.Comparator.comparingDouble(v -> v.bell.distSqr(pos)));
     }
 
     /** A house of the village: a piece of the village as it was generated, or a building the village put up. */
     static boolean isHouse(ServerLevel level, ShopWorld.VillageEntry v, BlockPos pos) {
-        return v.town.isBuilding(pos) || level.structureManager().getStructureWithPieceAt(pos, StructureTags.VILLAGE).isValid();
+        return v.town.isBuilding(pos) || v.town.isHouse(pos) || level.structureManager().getStructureWithPieceAt(pos, StructureTags.VILLAGE).isValid();
     }
 
     /** What a house is made of: not the ground, the paths, the plants or the crops. */

@@ -274,7 +274,7 @@ public final class CustomerVisits {
                         && !x.isPassenger() && !busy.contains(x.getUUID())
                         && !Neighbours.isKeeper(village, x.getUUID())
                         && now - LAST_VISIT.getOrDefault(x.getUUID(), -COOLDOWN_TICKS) >= COOLDOWN_TICKS
-                        && (s.bell() == null || x.blockPosition().closerThan(s.bell(), ShopService.VILLAGE_RADIUS))
+                        && (s.bell() == null || x.blockPosition().closerThan(s.bell(), ShopService.radius(level, s.bell())))
                         // Only those who lack something this shop sells, and have not been today, come.
                         && village != null && village.village.wantsFrom(x.getUUID(), s.shop()));
         if (free.isEmpty()) return;

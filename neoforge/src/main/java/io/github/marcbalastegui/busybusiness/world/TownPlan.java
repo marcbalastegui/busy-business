@@ -1,0 +1,74 @@
+package io.github.marcbalastegui.busybusiness.world;
+
+import com.google.gson.Gson;
+import io.github.marcbalastegui.busybusiness.BusyBusiness;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.storage.LevelResource;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * A village laid out in blocks (DESIGN.md 6, "Aldeas propias"), as whoever built it leaves it written: its bell, how
+ * far it reaches, which building is which, and its houses and land. When the village comes to life it takes those
+ * buildings instead of putting up its own ({@link Town#adopt}).
+ *
+ * <p>For now it is read from {@code busybusiness_towns.json} in the world's folder, a list of plans.
+ */
+public final class TownPlan {
+    int[] bell;
+    /** How far from the bell the village reaches. */
+    int radius = ShopService.VILLAGE_RADIUS;
+    List<Piece> pieces = List.of();
+    /** Its houses, x, y, z of both corners; and its land, x and z of both corners, where the village builds nothing. */
+    List<int[]> houses = List.of(), land = List.of();
+
+    static final class Piece {
+        /** The id of its {@link TownDesign}. */
+        String design;
+        /** Where the design's 0, 0, 0 is, and its quarter turns clockwise. */
+        int[] at;
+        int turn;
+
+        Town.Place place() {
+            return new Town.Place(new BlockPos(at[0], at[1], at[2]), Rotation.values()[turn & 3], design);
+        }
+    }
+
+    private static final String FILE = "busybusiness_towns.json";
+
+    /** The datapacks' town buildings are read with the rest. */
+    public static void onReload(net.neoforged.neoforge.event.AddReloadListenerEvent event) { TownDesign.onReload(event); }
+
+    BlockPos bell() { return new BlockPos(bell[0], bell[1], bell[2]); }
+
+    List<BoundingBox> houseBoxes() {
+        return houses.stream().map(h -> BoundingBox.fromCorners(new BlockPos(h[0], h[1], h[2]), new BlockPos(h[3], h[4], h[5]))).toList();
+    }
+
+    List<BoundingBox> landBoxes() {
+        return land.stream().map(l -> new BoundingBox(l[0], 0, l[1], l[2], 0, l[3])).toList();
+    }
+
+    /** For the game tests: the plan written in this text. */
+    public static TownPlan parse(String json) { return new Gson().fromJson(json, TownPlan.class); }
+
+    static List<TownPlan> read(ServerLevel level) {
+        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return new ArrayList<>();
+        Path file = level.getServer().getWorldPath(LevelResource.ROOT).resolve(FILE);
+        if (!Files.exists(file)) return new ArrayList<>();
+        try {
+            List<TownPlan> out = new ArrayList<>(List.of(new Gson().fromJson(Files.readString(file), TownPlan[].class)));
+            out.removeIf(p -> p.bell == null || p.bell.length != 3);
+            return out;
+        } catch (java.io.IOException | RuntimeException e) {
+            BusyBusiness.LOGGER.error("The village plans of {} cannot be read: {}", FILE, e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+}

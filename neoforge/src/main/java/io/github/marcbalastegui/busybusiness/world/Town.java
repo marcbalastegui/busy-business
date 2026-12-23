@@ -85,6 +85,10 @@ public final class Town {
     /** Where the village's own buildings stand: null while it has none. Saved with the village. */
     public static final class Places {
         Place hall, cemetery, cell, temple, tavern, creepy, track;
+        /** How far from its bell the village reaches, if it was laid out in blocks ({@link TownPlan}); if not, 0. */
+        int radius;
+        /** Its houses, and the land where the village puts up nothing else, if it was laid out in blocks. */
+        final List<BoundingBox> houses = new ArrayList<>(), land = new ArrayList<>();
         /** What is put in the square for the night of a feast, to take it away ({@link Feasts}). */
         final List<BlockPos> feastBlocks = new ArrayList<>();
         /** The date of the last horse race, and the players who ran it ({@link HorseRace}). */
@@ -112,7 +116,15 @@ public final class Town {
         int hallD() { return bigHall ? BIG_HALL_D : HALL_D; }
 
         /** The head of the mayor's bed, in the big town hall. */
-        BlockPos mayorBed() { return hall.at(BIG_HALL_W - 2, 0, BEDROOM_ROW); }
+        BlockPos mayorBed() { return hall.spot("bed", BIG_HALL_W - 2, 0, BEDROOM_ROW); }
+
+        /** Outside the town hall's door; and what stands before it: the election board and the calendar. */
+        BlockPos hallDoor() { return hall.spot("door", hallW() / 2, 0, -1); }
+
+        BlockPos board() { return hall.spot("board", 1, 0, -1); }
+
+        BlockPos calendar() { return hall.spot("calendar", hallW() - 2, 1, -1); }
+
         /** The day the buildings were last tried, not to try every few seconds without room (not saved). */
         long tried = -1;
         /** What the calendar sign and the gravestones show now (not saved: they are written again after loading). */
@@ -133,6 +145,9 @@ public final class Town {
             if (!feastBlocks.isEmpty()) t.putLongArray("feastBlocks", feastBlocks.stream().map(BlockPos::asLong).toList());
             t.putInt("raceDay", raceDay);
             if (!raced.isEmpty()) t.putString("raced", String.join(",", raced.stream().map(UUID::toString).toList()));
+            if (radius > 0) t.putInt("radius", radius);
+            if (!houses.isEmpty()) t.putIntArray("houses", numbers(houses));
+            if (!land.isEmpty()) t.putIntArray("land", numbers(land));
             t.putBoolean("mayorMoved", mayorMoved);
             t.putBoolean("bigHall", bigHall);
             t.putBoolean("benches", benches);
@@ -152,13 +167,26 @@ public final class Town {
             for (long at : t.getLongArray("feastBlocks")) feastBlocks.add(BlockPos.of(at));
             if (t.contains("raceDay")) raceDay = t.getInt("raceDay");
             for (String id : t.getString("raced").split(",")) if (!id.isEmpty()) raced.add(UUID.fromString(id));
+            radius = t.getInt("radius");
+            boxes(t.getIntArray("houses"), houses);
+            boxes(t.getIntArray("land"), land);
             mayorMoved = t.getBoolean("mayorMoved");
             bigHall = t.getBoolean("bigHall");
             benches = t.getBoolean("benches");
             doors = t.getBoolean("doors");
         }
 
-        boolean isEmpty() { return hall == null && cemetery == null && fire == null && cell == null && temple == null && tavern == null
+        private static List<Integer> numbers(List<BoundingBox> boxes) {
+            List<Integer> out = new ArrayList<>();
+            for (BoundingBox b : boxes) out.addAll(List.of(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()));
+            return out;
+        }
+
+        private static void boxes(int[] n, List<BoundingBox> out) {
+            for (int i = 0; i + 5 < n.length; i += 6) out.add(new BoundingBox(n[i], n[i + 1], n[i + 2], n[i + 3], n[i + 4], n[i + 5]));
+        }
+
+        boolean isEmpty() { return radius == 0 && hall == null && cemetery == null && fire == null && cell == null && temple == null && tavern == null
                 && creepy == null && track == null; }
 
         /** Whether this block is of the creepy man's house, its cellar included. */
@@ -167,55 +195,64 @@ public final class Town {
         public boolean hasTavern() { return tavern != null; }
 
         /** Where the beerman sits: at the table by the door. */
-        public BlockPos beermanSpot() { return tavern.at(TAVERN_W / 2, 0, 2); }
+        public BlockPos beermanSpot() { return tavern.spot("beerman", TAVERN_W / 2, 0, 2); }
 
         public boolean hasTemple() { return temple != null; }
 
         /** Where the priest stands: before the altar, facing the door. */
-        public BlockPos priestSpot() { return temple.at(TEMPLE_W / 2, 0, TEMPLE_D - 3); }
+        public BlockPos priestSpot() { return temple.spot("priest", TEMPLE_W / 2, 0, TEMPLE_D - 3); }
 
         /** Where they stand to pray: behind each pew, the rows nearest to the altar first. */
         List<BlockPos> pews() {
             List<BlockPos> out = new ArrayList<>();
+            if (temple.design() != null) {
+                for (int[] p : temple.design().pews()) out.add(temple.at(p[0], p[1], p[2]));
+                return out;
+            }
             for (int b = TEMPLE_D - 4; b >= 3; b -= 2) {
                 for (int a : new int[] {1, 2, TEMPLE_W - 3, TEMPLE_W - 2}) out.add(temple.at(a, 0, b));
             }
             return out;
         }
 
-        public BlockPos templeDoor() { return temple.at(TEMPLE_W / 2, 0, 0); }
+        public BlockPos templeDoor() { return temple.spot("door", TEMPLE_W / 2, 0, 0); }
 
         /** Inside the temple, where the chant is heard. */
         public BoundingBox templeInside() {
+            if (temple.inside() != null) return temple.inside();
             return BoundingBox.fromCorners(temple.at(1, 0, 1), temple.at(TEMPLE_W - 2, TEMPLE_H - 3, TEMPLE_D - 2));
         }
 
         public boolean hasCell() { return cell != null; }
 
         /** Where a prisoner stands, in the middle of the cell. */
-        public BlockPos cellInside() { return cell.at(CELL_W / 2, 0, CELL_D / 2); }
+        public BlockPos cellInside() { return cell.spot("inside", CELL_W / 2, 0, CELL_D / 2); }
 
         /** Where they come out: in front of the bars. */
-        public BlockPos cellOutside() { return cell.at(CELL_W / 2, 0, -1); }
+        public BlockPos cellOutside() { return cell.spot("outside", CELL_W / 2, 0, -1); }
 
         /** Where the commander golem stands: a little way from the door, for it is wider than a block. */
-        BlockPos commanderPost() { return cell.at(CELL_W / 2, 0, -3); }
+        BlockPos commanderPost() { return cell.spot("commander", CELL_W / 2, 0, -3); }
 
         /** The cell's door, its lower half. */
-        public BlockPos cellDoor() { return cell.at(CELL_W / 2, 0, 0); }
+        public BlockPos cellDoor() { return cell.spot("door", CELL_W / 2, 0, 0); }
 
         /** Whether this spot is inside the cell (with a little room for the bars). */
         public boolean inCell(net.minecraft.world.phys.Vec3 at) {
-            BoundingBox b = BoundingBox.fromCorners(cell.at(1, 0, 1), cell.at(CELL_W - 2, CELL_H - 2, CELL_D - 2));
+            BoundingBox b = cell.inside() != null ? cell.inside()
+                    : BoundingBox.fromCorners(cell.at(1, 0, 1), cell.at(CELL_W - 2, CELL_H - 2, CELL_D - 2));
             return new net.minecraft.world.phys.AABB(b.minX(), b.minY(), b.minZ(), b.maxX() + 1, b.maxY() + 1,
                     b.maxZ() + 1).inflate(0.6).contains(at);
         }
 
         /** Where the evidence chest stands in the town hall, by the door. */
-        public BlockPos evidenceChest() { return hall.at(1, 0, 1); }
+        public BlockPos evidenceChest() { return hall.spot("evidence", 1, 0, 1); }
 
         /** The sign inside the cell that takes the bail. */
-        public BlockPos bailSign() { return cell.at(CELL_W / 2, 1, CELL_D - 2); }
+        public BlockPos bailSign() { return cell.spot("bail", CELL_W / 2, 1, CELL_D - 2); }
+
+        /** Whether this block is of one of its houses, in a village laid out in blocks. */
+        boolean isHouse(BlockPos pos) { return houses.stream().anyMatch(b -> b.isInside(pos)); }
 
         /** Whether this block is part of the village's own buildings (to break it is to break into a house). */
         public boolean isBuilding(BlockPos pos) {
@@ -234,25 +271,60 @@ public final class Town {
             if (tavern != null) out.add(tavern.box(TAVERN_W, TAVERN_H, TAVERN_D));
             if (creepy != null) out.add(CreepyMan.box(creepy));
             if (track != null) out.add(HorseRace.box(track));
+            out.addAll(land);
             if (fire != null) out.add(new BoundingBox(fire).inflatedBy(BENCH_RING));
         }
     }
 
     /** A building's ground-level corner (a 0, b 0) and how it is turned; b 0 is the front, towards the bell. */
-    record Place(BlockPos origin, Rotation rotation) {
+    record Place(BlockPos origin, Rotation rotation, String designId) {
+        /** One of the mod's own buildings. */
+        Place(BlockPos origin, Rotation rotation) { this(origin, rotation, null); }
+
+        /** What is known of it, if somebody else designed it; null for the mod's own. */
+        TownDesign design() { return TownDesign.of(designId); }
+
+        /** Where this is in the design; in the mod's own building, at these coordinates. */
+        BlockPos spot(String name, int a, int y, int b) {
+            TownDesign d = design();
+            int[] s = d == null ? null : d.spots().get(name);
+            return s == null ? at(a, y, b) : at(s[0], s[1], s[2]);
+        }
+
+        /** Which way what is there looks, in the world; in the mod's own building, this way in its frame. */
+        Direction facing(String name, Direction own) {
+            TownDesign d = design();
+            return rotation.rotate(d == null ? own : d.facing().getOrDefault(name, own));
+        }
+
+        /** The room that matters in a design, or null. */
+        BoundingBox inside() {
+            TownDesign d = design();
+            return d == null || d.inside() == null ? null : corners(d.inside());
+        }
+
+        private BoundingBox corners(int[] c) { return BoundingBox.fromCorners(at(c[0], c[1], c[2]), at(c[3], c[4], c[5])); }
+
         BlockPos at(int a, int y, int b) { return origin.offset(new BlockPos(a, 0, b).rotate(rotation)).above(y); }
 
-        BoundingBox box(int w, int h, int d) { return BoundingBox.fromCorners(at(0, -1, 0), at(w - 1, h - 1, d - 1)); }
+        /** The whole building: as large as the design says, or as the mod's own is. */
+        BoundingBox box(int w, int h, int d) {
+            TownDesign made = design();
+            if (made != null) return corners(made.box());
+            return BoundingBox.fromCorners(at(0, -1, 0), at(w - 1, h - 1, d - 1));
+        }
 
         CompoundTag save() {
             CompoundTag t = new CompoundTag();
             t.putLong("origin", origin.asLong());
             t.putInt("turn", rotation.ordinal());
+            if (designId != null) t.putString("design", designId);
             return t;
         }
 
         static Place load(CompoundTag t) {
-            return new Place(BlockPos.of(t.getLong("origin")), Rotation.values()[t.getInt("turn") & 3]);
+            return new Place(BlockPos.of(t.getLong("origin")), Rotation.values()[t.getInt("turn") & 3],
+                    t.contains("design") ? t.getString("design") : null);
         }
     }
 
@@ -393,13 +465,14 @@ public final class Town {
                 putBenches(level, v);
             }
             if (t.hall != null && t.bigHall && t.mayorMoved && !t.mayorHomed && level.isLoaded(t.mayorBed())) homeMayor(level, v);
-            if (t.hall != null && level.isLoaded(t.hall.at(1, 0, -1))
-                    && !level.getBlockState(t.hall.at(1, 0, -1)).is(ModContent.ELECTION_BOARD.get())) {
-                putUpBoard(level, t.hall);
+            if (t.hall != null && level.isLoaded(t.board())
+                    && !level.getBlockState(t.board()).is(ModContent.ELECTION_BOARD.get())) {
+                putUpBoard(level, t);
             }
             if (t.hall != null && level.isLoaded(t.evidenceChest()) && level.getBlockState(t.evidenceChest()).isAir()) {
-                set(level, t.hall, 1, 0, 1, ModContent.EVIDENCE_CHEST.get().defaultBlockState()
-                        .setValue(io.github.marcbalastegui.busybusiness.block.EvidenceChestBlock.FACING, Direction.EAST));
+                level.setBlock(t.evidenceChest(), ModContent.EVIDENCE_CHEST.get().defaultBlockState()
+                        .setValue(io.github.marcbalastegui.busybusiness.block.EvidenceChestBlock.FACING,
+                                t.hall.facing("evidence", Direction.EAST)), Block.UPDATE_ALL);
             }
             showCalendar(level, v);
             showGraves(level, v);
@@ -466,6 +539,55 @@ public final class Town {
         }
         if (!built.isEmpty()) ShopWorld.get(level).setDirty();
         return built;
+    }
+
+    /**
+     * The village takes the buildings it was laid out with ({@link TownPlan}) as its own: they get the mod's blocks and
+     * it puts up no others in their place. Returns what each one is. Public for the game tests.
+     */
+    public static List<String> adopt(ServerLevel level, ShopWorld.VillageEntry v, TownPlan plan) {
+        List<String> taken = new ArrayList<>();
+        Places t = v.town;
+        t.radius = plan.radius;
+        t.houses.addAll(plan.houseBoxes());
+        t.land.addAll(plan.landBoxes());
+        for (TownPlan.Piece piece : plan.pieces) {
+            Place p = piece.place();
+            TownDesign d = p.design();
+            if (d == null) {
+                io.github.marcbalastegui.busybusiness.BusyBusiness.LOGGER.error("No such town building: {}", piece.design);
+                continue;
+            }
+            BoundingBox b = p.box(0, 0, 0);
+            for (int x = b.minX() >> 4; x <= b.maxX() >> 4; x++) {
+                for (int z = b.minZ() >> 4; z <= b.maxZ() >> 4; z++) level.getChunk(x, z);
+            }
+            d.furnish(level, p);
+            switch (d.kind()) {
+                case "hall" -> {
+                    t.hall = p;
+                    t.bigHall = d.spots().containsKey("bed");
+                }
+                case "cell" -> {
+                    t.cell = p;
+                    writeBail(level, t.bailSign());
+                }
+                case "temple" -> t.temple = p;
+                case "tavern" -> t.tavern = p;
+                case "cemetery" -> t.cemetery = p;
+                case "creepy" -> {
+                    t.creepy = p;
+                    CreepyMan.raise(level, v, p, null);
+                }
+                case "square" -> t.fire = p.spot("fire", 0, 0, 0);
+                default -> { continue; }
+            }
+            taken.add(d.kind());
+        }
+        t.doors = true;
+        t.benches = t.fire != null;
+        ShopWorld.get(level).setDirty();
+        return taken;
     }
 
     static Optional<Place> site(ServerLevel level, ShopWorld.VillageEntry v, int w, int d, int h,
@@ -614,9 +736,7 @@ public final class Town {
         set(level, p, CELL_W - 2, 2, CELL_D - 2, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
         set(level, p, CELL_W / 2, 1, CELL_D - 2,
                 k.sign().defaultBlockState().setValue(WallSignBlock.FACING, Direction.NORTH));
-        write(level, p.at(CELL_W / 2, 1, CELL_D - 2), Component.translatable("busybusiness.crime.sign.1"),
-                Component.translatable("busybusiness.crime.sign.2"), Component.translatable("busybusiness.crime.sign.3"),
-                Component.translatable("busybusiness.crime.sign.4"));
+        writeBail(level, p.at(CELL_W / 2, 1, CELL_D - 2));
         // Outside: the sign over the door and a torch on each side, where nothing is in the way.
         putOutside(level, p, CELL_W / 2, 2, k.sign().defaultBlockState().setValue(WallSignBlock.FACING, Direction.NORTH));
         if (level.getBlockState(p.at(CELL_W / 2, 2, -1)).is(k.sign())) {
@@ -628,6 +748,12 @@ public final class Town {
                     .setValue(net.minecraft.world.level.block.WallTorchBlock.FACING, Direction.NORTH));
         }
         BuildingSite.freeTrapped(level, p.box(CELL_W, CELL_H, CELL_D));
+    }
+
+    private static void writeBail(ServerLevel level, BlockPos at) {
+        write(level, at, Component.translatable("busybusiness.crime.sign.1"),
+                Component.translatable("busybusiness.crime.sign.2"), Component.translatable("busybusiness.crime.sign.3"),
+                Component.translatable("busybusiness.crime.sign.4"));
     }
 
     private static void putOutside(ServerLevel level, Place p, int a, int y, BlockState state) {
@@ -755,7 +881,14 @@ public final class Town {
 
     /** Puts the whole cell back, walls, floor and bars: whoever was in it may have broken any of it. */
     public static void mendCell(ServerLevel level, ShopWorld.VillageEntry v) {
-        if (v.town.cell != null) raiseCell(level, v.town.cell, Palette.of(v));
+        Place p = v.town.cell;
+        if (p == null) return;
+        if (p.design() == null) {
+            raiseCell(level, p, Palette.of(v));
+            return;
+        }
+        p.design().furnish(level, p);
+        writeBail(level, v.town.bailSign());
     }
 
     private static void rebar(ServerLevel level, Place p) {
@@ -766,9 +899,9 @@ public final class Town {
         hang(level, p, CELL_W / 2, 0, ModContent.CELL_DOOR.get());
     }
 
-    private static BlockPos deskOf(Places t) { return t.hall.at(t.hallW() / 2, 0, DESK_ROW); }
+    private static BlockPos deskOf(Places t) { return t.hall.spot("desk", t.hallW() / 2, 0, DESK_ROW); }
 
-    private static BlockPos lecternOf(Places t) { return t.hall.at(t.hallW() / 2 - 1, 0, DESK_ROW); }
+    private static BlockPos lecternOf(Places t) { return t.hall.spot("lectern", t.hallW() / 2 - 1, 0, DESK_ROW); }
 
     /** A block put as it is, without fitting it to what is around yet (the two halves of a bed). */
     static void raw(ServerLevel level, Place p, int a, int y, int b, BlockState state) {
@@ -813,7 +946,7 @@ public final class Town {
         var poi = level.getPoiManager();
         if (!level.getBlockState(bed).is(BlockTags.BEDS) || poi.getType(bed).isEmpty()) return;
         BlockPos desk = deskOf(v.town);
-        AABB around = new AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS);
+        AABB around = new AABB(v.bell).inflate(ShopService.radius(v));
         Villager mayor = level.getEntitiesOfClass(Villager.class, around, TownHallService::isMayor).stream()
                 .filter(m -> m.getBrain().getMemory(MemoryModuleType.JOB_SITE).filter(g -> g.pos().equals(desk)).isPresent())
                 .findFirst().orElse(null);
@@ -897,14 +1030,14 @@ public final class Town {
         if (!level.getBlockState(desk).is(ModContent.TOWN_HALL_DESK.get())) return;
         var poi = level.getPoiManager();
         if (poi.getType(desk).isEmpty()) return; // not noted yet: next time
-        AABB around = new AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS);
+        AABB around = new AABB(v.bell).inflate(ShopService.radius(v));
         Villager mayor = level.getEntitiesOfClass(Villager.class, around, TownHallService::isMayor).stream()
                 .min(java.util.Comparator.comparingDouble(m -> m.distanceToSqr(desk.getX(), desk.getY(), desk.getZ())))
                 .orElse(null);
         if (mayor == null) {
             mayor = EntityType.VILLAGER.create(level);
             if (mayor == null) return;
-            BlockPos spot = v.town.hall.at(v.town.hallW() / 2, 0, DESK_ROW - 1);
+            BlockPos spot = v.town.hall.spot("mayor", v.town.hallW() / 2, 0, DESK_ROW - 1);
             mayor.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0, 0);
             mayor.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), MobSpawnType.STRUCTURE, null);
             mayor.setVillagerData(mayor.getVillagerData().setType(VillagerType.byBiome(level.getBiome(desk)))
@@ -937,7 +1070,7 @@ public final class Town {
         if (v.town.hall != null && !v.town.mayorMoved) moveMayor(level, v);
         if (v.town.hall != null && v.town.bigHall && v.town.mayorMoved && !v.town.mayorHomed) homeMayor(level, v);
         if (v.town.fire != null && !v.town.benches) putBenches(level, v);
-        if (v.town.hall != null) putUpBoard(level, v.town.hall);
+        if (v.town.hall != null) putUpBoard(level, v.town);
         showCalendar(level, v);
         showGraves(level, v);
         return v.town.mayorMoved;
@@ -985,7 +1118,7 @@ public final class Town {
         if (v.town.hall == null) return;
         int date = v.life.calendarDay(ShopService.today(v));
         if (v.town.calendarShown == date) return;
-        BlockPos at = v.town.hall.at(v.town.hallW() - 2, 1, -1);
+        BlockPos at = v.town.calendar();
         if (!level.isLoaded(at)) return;
         write(level, at, weekday(Calendar.weekday(date)),
                 Component.translatable("busybusiness.calendar.sign.day", Calendar.dayOfSeason(date),
@@ -1001,6 +1134,11 @@ public final class Town {
         if (c == null) return;
         List<Grave> graves = v.life.graves();
         if (v.town.gravesShown == graves.size() || !level.isLoaded(c.origin())) return;
+        if (c.design() != null) {
+            showGraves(level, c, graves);
+            v.town.gravesShown = graves.size();
+            return;
+        }
         int places = GRAVE_A.length * GRAVE_B.length;
         List<Grave> shown = graves.subList(Math.max(0, graves.size() - places), graves.size());
         BlockState sign = Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.NORTH);
@@ -1021,6 +1159,22 @@ public final class Town {
             }
         }
         v.town.gravesShown = graves.size();
+    }
+
+    /** In a cemetery somebody designed: the last dead under its stones; those left over are of people from before. */
+    private static void showGraves(ServerLevel level, Place c, List<Grave> graves) {
+        TownDesign d = c.design();
+        List<Grave> shown = graves.subList(Math.max(0, graves.size() - d.graves().size()), graves.size());
+        for (int i = 0; i < shown.size(); i++) {
+            Grave g = shown.get(i);
+            int[] s = d.graves().get(i);
+            BlockPos stone = c.at(s[0], s[1], s[2]);
+            Direction side = c.rotation().rotate(d.graveSigns().get(i));
+            level.setBlock(stone, (g.old() ? Blocks.MOSSY_STONE_BRICKS : Blocks.STONE_BRICKS).defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(stone.relative(side), Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, side), Block.UPDATE_ALL);
+            write(level, stone.relative(side), Component.literal(g.name()), trade(g.trade()),
+                    born(g.born()), Component.translatable("busybusiness.grave.died", shortDay(g.died())));
+        }
     }
 
     private static Component trade(String id) {
@@ -1460,22 +1614,22 @@ public final class Town {
 
     /** Where the town hall's door is (outside it), if the village has its own. */
     public static Optional<BlockPos> hallDoor(ShopWorld.VillageEntry v) {
-        return Optional.ofNullable(v.town.hall).map(h -> h.at(v.town.hallW() / 2, 0, -1));
+        return Optional.ofNullable(v.town.hall).map(h -> v.town.hallDoor());
     }
 
     /** Where the election board stands: before the town hall, left of the door. */
     public static Optional<BlockPos> board(ShopWorld.VillageEntry v) {
-        return Optional.ofNullable(v.town.hall).map(h -> h.at(1, 0, -1));
+        return Optional.ofNullable(v.town.hall).map(h -> v.town.board());
     }
 
-    private static void putUpBoard(ServerLevel level, Place hall) {
-        BlockPos at = hall.at(1, 0, -1);
+    private static void putUpBoard(ServerLevel level, Places t) {
+        BlockPos at = t.board();
         if (!level.getBlockState(at).canBeReplaced()) return;
         // Whatever took it may have left a hole: the ground is filled before it goes up again.
         if (!level.getBlockState(at.below()).isSolid()) level.setBlock(at.below(), Blocks.COARSE_DIRT.defaultBlockState(), Block.UPDATE_ALL);
         level.setBlock(at, ModContent.ELECTION_BOARD.get().defaultBlockState()
                 .setValue(io.github.marcbalastegui.busybusiness.block.ElectionBoardBlock.FACING,
-                        hall.rotation().rotate(Direction.NORTH)), Block.UPDATE_ALL);
+                        t.hall.facing("board", Direction.NORTH)), Block.UPDATE_ALL);
     }
 
     /** Whether this is the chronicle of some village. */

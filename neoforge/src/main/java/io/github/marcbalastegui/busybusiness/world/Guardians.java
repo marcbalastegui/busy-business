@@ -102,7 +102,7 @@ public final class Guardians {
     }
 
     private static List<IronGolem> commanders(ServerLevel level, ShopWorld.VillageEntry v) {
-        return level.getEntitiesOfClass(IronGolem.class, new net.minecraft.world.phys.AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS + 32),
+        return level.getEntitiesOfClass(IronGolem.class, new net.minecraft.world.phys.AABB(v.bell).inflate(ShopService.radius(v) + 32),
                 g -> g.isAlive() && g.getPersistentData().contains(COMMANDER)
                         && g.getPersistentData().getLong(COMMANDER) == v.bell.asLong());
     }
@@ -145,7 +145,7 @@ public final class Guardians {
         v.golemDay = today;
         world.setDirty();
         int want = Math.max(1, v.village.villagers().size() / ADULTS_PER_GOLEM);
-        long have = level.getEntitiesOfClass(IronGolem.class, new net.minecraft.world.phys.AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS),
+        long have = level.getEntitiesOfClass(IronGolem.class, new net.minecraft.world.phys.AABB(v.bell).inflate(ShopService.radius(v)),
                 x -> x.isAlive() && !x.getPersistentData().contains(COMMANDER)).size();
         if (have >= want) return;
         IronGolem fresh = EntityType.IRON_GOLEM.create(level);
@@ -243,7 +243,7 @@ public final class Guardians {
     }
 
     public static Optional<Villager> pillagerOf(ServerLevel level, ShopWorld.VillageEntry v) {
-        return level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS + 32),
+        return level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(v.bell).inflate(ShopService.radius(v) + 32),
                 x -> x.isAlive() && x.getPersistentData().contains(GOOD_PILLAGER)
                         && x.getPersistentData().getLong(GOOD_PILLAGER) == v.bell.asLong()).stream().findFirst();
     }

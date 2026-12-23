@@ -154,7 +154,7 @@ public final class Pillagers {
     /** One house set on fire: a few of its burning blocks near a bed, put out after a while. */
     private static void burn(ServerLevel level, ShopWorld.VillageEntry v) {
         List<BlockPos> beds = level.getPoiManager().findAll(h -> h.is(PoiTypes.HOME), p -> true, v.bell,
-                ShopService.VILLAGE_RADIUS, PoiManager.Occupancy.ANY).toList();
+                ShopService.radius(v), PoiManager.Occupancy.ANY).toList();
         if (beds.isEmpty()) return;
         Random random = new Random(level.getSeed() ^ v.bell.asLong() ^ level.getGameTime());
         BlockPos bed = beds.get(random.nextInt(beds.size()));
@@ -256,7 +256,7 @@ public final class Pillagers {
     /** The guards of an occupied village that are standing now. */
     public static List<AbstractIllager> guards(ServerLevel level, ShopWorld.VillageEntry v) {
         return level.getEntitiesOfClass(AbstractIllager.class,
-                new net.minecraft.world.phys.AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS),
+                new net.minecraft.world.phys.AABB(v.bell).inflate(ShopService.radius(v)),
                 g -> g.isAlive() && g.getPersistentData().contains(OCCUPIER)
                         && g.getPersistentData().getLong(OCCUPIER) == v.bell.asLong());
     }

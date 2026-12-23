@@ -53,8 +53,8 @@ public final class Lives {
     /** How near to the bell a player must be for the village's day to count as lived with them there. */
     static final int NEAR = 64;
     /** How far from the bell whoever leaves walks before they are gone, and where whoever comes appears. */
-    private static final int OUTSKIRTS = ShopService.VILLAGE_RADIUS - 16;
-    private static final int GONE_PAST = ShopService.VILLAGE_RADIUS + 8;
+    private static int outskirtsOf(int radius) { return radius - 16; }
+    private static int gonePast(ShopWorld.VillageEntry v) { return ShopService.radius(v) + 8; }
     /** Seconds somebody walks out (or in) before they are simply taken there. */
     private static final int WALK_SECONDS = 150;
     /** A player this near sees the column; this near the bell they go to, they have got there; steps ahead aimed at. */
@@ -183,7 +183,7 @@ public final class Lives {
     static void tick(ServerLevel level, ShopWorld world) {
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null || v.moves.isEmpty() || !level.isLoaded(v.bell)) continue;
-            boolean inView = Neighbours.inView(level, v.bell, ShopService.VILLAGE_RADIUS);
+            boolean inView = Neighbours.inView(level, v.bell, ShopService.radius(v));
             int today = ShopService.today(v);
             for (Map.Entry<UUID, Move> e : List.copyOf(v.moves.entrySet())) {
                 if (apply(level, v, e.getKey(), e.getValue(), inView)
@@ -235,7 +235,7 @@ public final class Lives {
             Vec3 away = far != null ? new Vec3(far.getX() - v.bell.getX(), 0, far.getZ() - v.bell.getZ())
                     : mc.position().subtract(Vec3.atCenterOf(v.bell));
             if (away.horizontalDistanceSqr() < 1) away = new Vec3(level.random.nextDouble() - 0.5, 0, level.random.nextDouble() - 0.5);
-            away = new Vec3(away.x, 0, away.z).normalize().scale(GONE_PAST + 12);
+            away = new Vec3(away.x, 0, away.z).normalize().scale(gonePast(v) + 12);
             BlockPos to = surface(level, v.bell.offset((int) away.x, 0, (int) away.z));
             Walk walk = new Walk(level, v.bell, to, true);
             walk.far = far;
@@ -251,8 +251,8 @@ public final class Lives {
         BlockPos far = destination(level, first);
         double a = far != null ? Math.atan2(far.getZ() - v.bell.getZ(), far.getX() - v.bell.getX())
                 : (v.bell.asLong() * 2654435761L % 360) * Math.PI / 180;
-        Column c = new Column(surface(level, v.bell.offset((int) (Math.cos(a) * (GONE_PAST + 12)), 0,
-                (int) (Math.sin(a) * (GONE_PAST + 12)))));
+        Column c = new Column(surface(level, v.bell.offset((int) (Math.cos(a) * (gonePast(v) + 12)), 0,
+                (int) (Math.sin(a) * (gonePast(v) + 12)))));
         c.far = far;
         c.from = Regions.name(v);
         level.playSound(null, v.bell, SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 3f, 0.5f);
@@ -314,7 +314,7 @@ public final class Lives {
 
     /** Somebody from another village appears on the outskirts and walks to the bell. */
     private static boolean arrive(ServerLevel level, ShopWorld.VillageEntry v, UUID id) {
-        Optional<BlockPos> from = outskirts(level, v.bell);
+        Optional<BlockPos> from = outskirts(level, v.bell, outskirtsOf(ShopService.radius(v)));
         if (from.isEmpty()) return false;
         Villager mc = create(level, id, from.get());
         if (mc == null) return false;
@@ -329,7 +329,7 @@ public final class Lives {
         BlockPos at = null;
         for (UUID parent : new UUID[]{child.parentA(), child.parentB()}) {
             if (parent != null && level.getEntity(parent) instanceof Villager p && p.isAlive()
-                    && p.blockPosition().closerThan(v.bell, ShopService.VILLAGE_RADIUS)) {
+                    && p.blockPosition().closerThan(v.bell, ShopService.radius(v))) {
                 at = p.blockPosition();
                 break;
             }
@@ -405,7 +405,7 @@ public final class Lives {
             }
             if (w.column != null && fromBell > GREET_FROM) greet(level, mc, w.column);
             // They leave the world only where nobody sees it: whoever follows them sees them walk on, to the end.
-            if ((fromBell > GONE_PAST || w.seconds <= 0) && !watched(level, mc)) {
+            if ((fromBell > ShopService.radius(level, w.bell) + 8 || w.seconds <= 0) && !watched(level, mc)) {
                 done(id, w);
                 goAway(mc);
                 WALKED_OUT.add(id);
@@ -640,7 +640,7 @@ public final class Lives {
     /** Children as big as their days; babies nobody counts any more (their family left) leave too. */
     static void dawn(ServerLevel level, ShopWorld.VillageEntry v) {
         if (!level.isLoaded(v.bell)) return;
-        AABB area = new AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS);
+        AABB area = new AABB(v.bell).inflate(ShopService.radius(v));
         for (Villager mc : level.getEntitiesOfClass(Villager.class, area, Villager::isAlive)) {
             Optional<Person> p = v.life.person(mc.getUUID());
             if (p.isPresent() && mc.getPersistentData().getBoolean(CHILD_TAG)) grow(mc, p.get());
@@ -687,11 +687,11 @@ public final class Lives {
     // ---------------------------------------------------------------- places
 
     /** A free spot on the ground on the outskirts, loaded, to come from. */
-    private static Optional<BlockPos> outskirts(ServerLevel level, BlockPos bell) {
+    private static Optional<BlockPos> outskirts(ServerLevel level, BlockPos bell, int off) {
         double start = level.random.nextDouble() * Math.PI * 2;
         for (int i = 0; i < 12; i++) {
             double a = start + i * Math.PI / 6;
-            BlockPos guess = bell.offset((int) (Math.cos(a) * OUTSKIRTS), 0, (int) (Math.sin(a) * OUTSKIRTS));
+            BlockPos guess = bell.offset((int) (Math.cos(a) * off), 0, (int) (Math.sin(a) * off));
             if (!level.isLoaded(guess)) continue;
             BlockPos ground = surface(level, guess);
             if (level.getBlockState(ground.below()).getFluidState().isEmpty()

@@ -244,7 +244,7 @@ public final class StaffService {
     /** The banker's desk of the village, if it has one (the collector walks there). */
     static Optional<BlockPos> bankDesk(ServerLevel level, BlockPos bell) {
         return level.getPoiManager().findClosest(h -> h.is(ModContent.BANK_DESK_POI.getKey()), bell,
-                ShopService.VILLAGE_RADIUS, PoiManager.Occupancy.ANY);
+                ShopService.radius(level, bell), PoiManager.Occupancy.ANY);
     }
 
     /** Whether this villager wears an employee's name. */
@@ -359,7 +359,7 @@ public final class StaffService {
             POSTS.keySet().removeIf(id -> v.staff.employees().stream().anyMatch(x -> x.villager().equals(id) && !x.isActive()));
             if (!clear) continue;
             for (Villager villager : level.getEntitiesOfClass(Villager.class,
-                    new AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS),
+                    new AABB(v.bell).inflate(ShopService.radius(v)),
                     x -> x.getPersistentData().getBoolean(NAME_TAG) && !working.contains(x.getUUID()))) {
                 villager.setCustomName(null);
                 villager.setCustomNameVisible(false);

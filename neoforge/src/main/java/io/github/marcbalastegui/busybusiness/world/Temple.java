@@ -236,7 +236,7 @@ public final class Temple {
         Component says = Component.translatable("busybusiness.errand.says", priest.get().getCustomName(),
                 Component.translatable("busybusiness.priest.wedded", player.getDisplayName(), nameOf(v, person)));
         for (ServerPlayer p : level.players()) {
-            if (p.blockPosition().closerThan(v.bell, ShopService.VILLAGE_RADIUS + 32)) p.sendSystemMessage(says);
+            if (p.blockPosition().closerThan(v.bell, ShopService.radius(v) + 32)) p.sendSystemMessage(says);
         }
         level.playSound(null, v.bell, SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 3f, 1f);
         level.playSound(null, priest.get().blockPosition(), SoundEvents.VILLAGER_CELEBRATE, SoundSource.NEUTRAL, 1f, 1f);

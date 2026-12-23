@@ -238,7 +238,19 @@ public final class ShopWorld extends SavedData {
     }
 
     public static ShopWorld get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(new Factory<>(ShopWorld::new, (tag, registries) -> load(tag)), NAME);
+        ShopWorld world = level.getDataStorage().computeIfAbsent(new Factory<>(ShopWorld::new, (tag, registries) -> load(tag)), NAME);
+        if (world.plans == null) world.plans = TownPlan.read(level);
+        return world;
+    }
+
+    /** The villages laid out in blocks in this world (not saved here: they have their own file). */
+    public List<TownPlan> plans;
+
+    /** The bell of the village laid out in blocks that reaches here, if there is one. */
+    java.util.Optional<BlockPos> plannedBell(BlockPos pos) {
+        if (plans == null) return java.util.Optional.empty();
+        return plans.stream().filter(p -> p.bell().closerThan(pos, p.radius)).map(TownPlan::bell)
+                .min(java.util.Comparator.comparingDouble((BlockPos b) -> b.distSqr(pos)));
     }
 
     public Map<BlockPos, VillageEntry> villages() { return villages; }

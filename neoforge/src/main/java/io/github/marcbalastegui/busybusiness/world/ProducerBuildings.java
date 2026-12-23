@@ -341,7 +341,7 @@ public final class ProducerBuildings {
         }
         Map<UUID, List<BlockPos>> stones = new HashMap<>();
         world.stones.forEach((pos, owner) -> {
-            if (pos.closerThan(v.bell, 2 * ShopService.VILLAGE_RADIUS)) {
+            if (pos.closerThan(v.bell, 2 * ShopService.radius(v))) {
                 stones.computeIfAbsent(owner, o -> new ArrayList<>()).add(pos);
                 taken.add(new BoundingBox(pos));
             }
@@ -370,7 +370,7 @@ public final class ProducerBuildings {
         Component news = Component.translatable("busybusiness.producer.founded", name(c),
                 place.origin().getX(), place.origin().getZ()).withStyle(net.minecraft.ChatFormatting.GOLD);
         for (var p : level.players()) {
-            if (p.blockPosition().closerThan(v.bell, 2 * ShopService.VILLAGE_RADIUS)
+            if (p.blockPosition().closerThan(v.bell, 2 * ShopService.radius(v))
                     || v.agency != null && v.agency.companyOf(p.getUUID()).isPresent()) p.sendSystemMessage(news);
         }
     }
@@ -387,7 +387,7 @@ public final class ProducerBuildings {
     /** What a work block says when used: the company that works at it, or what it is for. */
     public static Component describe(ServerLevel level, BlockPos station, String type) {
         var village = ShopService.villageNear(level, station)
-                .filter(v -> v.bell.closerThan(station, ShopService.VILLAGE_RADIUS));
+                .filter(v -> v.bell.closerThan(station, ShopService.radius(v)));
         var company = village.flatMap(v -> v.producers.ofType(type));
         if (company.isEmpty()) return Component.translatable("busybusiness.station." + type);
         return Component.translatable("busybusiness.station.company", name(company.get()),

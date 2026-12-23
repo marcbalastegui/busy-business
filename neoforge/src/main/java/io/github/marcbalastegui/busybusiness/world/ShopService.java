@@ -136,8 +136,18 @@ public final class ShopService {
         return Optional.ofNullable(best);
     }
 
-    /** The bell nearest to the counter, within {@link #VILLAGE_RADIUS}. */
+    /** How far from its bell this village reaches: further than {@link #VILLAGE_RADIUS} if it was laid out in blocks. */
+    public static int radius(ShopWorld.VillageEntry v) { return v.town.radius > 0 ? v.town.radius : VILLAGE_RADIUS; }
+
+    static int radius(ServerLevel level, BlockPos bell) {
+        ShopWorld.VillageEntry v = ShopWorld.get(level).villages.get(bell);
+        return v == null ? VILLAGE_RADIUS : radius(v);
+    }
+
+    /** The bell nearest to the counter, within the village's reach. */
     static Optional<BlockPos> bellNear(ServerLevel level, BlockPos pos) {
+        Optional<BlockPos> planned = ShopWorld.get(level).plannedBell(pos);
+        if (planned.isPresent()) return planned;
         return level.getPoiManager().findClosest(type -> type.is(PoiTypes.MEETING), pos, VILLAGE_RADIUS,
                 PoiManager.Occupancy.ANY).map(b -> Bells.of(ShopWorld.get(level), b));
     }
@@ -763,7 +773,7 @@ public final class ShopService {
      * another mod included). Those whose meeting point is another village's bell are left out.
      */
     public static Map<UUID, String> villagersInView(ServerLevel level, BlockPos bell) {
-        AABB area = new AABB(bell).inflate(VILLAGE_RADIUS);
+        AABB area = new AABB(bell).inflate(radius(level, bell));
         // A village with several bells reaches further: those who meet at the others are its people too.
         AABB wide = Bells.several(level, bell) ? area.inflate(Bells.SAME_VILLAGE / 2.0) : area;
         ShopWorld world = ShopWorld.get(level);
@@ -816,7 +826,7 @@ public final class ShopService {
         }
         // Seen from afar, half the village may be out of view: nobody is missed then.
         if (v.life != null && !Neighbours.inView(level, v.bell,
-                Bells.several(level, v.bell) ? VILLAGE_RADIUS + Bells.SAME_VILLAGE / 2 : VILLAGE_RADIUS)) return;
+                v.town.radius == 0 && Bells.several(level, v.bell) ? VILLAGE_RADIUS + Bells.SAME_VILLAGE / 2 : radius(v))) return;
         for (Villager known : List.copyOf(v.village.villagers())) {
             if (seen.containsKey(known.id()) || Lives.isComing(v, known.id())) continue;
             int n = v.unseen.merge(known.id(), 1, Integer::sum);

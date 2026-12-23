@@ -128,7 +128,7 @@ public final class Dealer {
     }
 
     private static java.util.List<Villager> dealers(ServerLevel level, ShopWorld.VillageEntry v) {
-        return level.getEntitiesOfClass(Villager.class, new AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS + 32),
+        return level.getEntitiesOfClass(Villager.class, new AABB(v.bell).inflate(ShopService.radius(v) + 32),
                 x -> x.isAlive() && x.getPersistentData().contains(DEALER)
                         && x.getPersistentData().getLong(DEALER) == v.bell.asLong());
     }

@@ -1,0 +1,33 @@
+{
+  "kind": "hall",
+  "box": [0, -1, 4, 13, 12, 23],
+  "spots": {
+    "door": [-2, 0, 13],
+    "desk": [7, 0, 13],
+    "mayor": [8, 0, 13],
+    "lectern": [7, 0, 15],
+    "evidence": [1, 0, 22],
+    "board": [-3, 0, 16],
+    "calendar": [-1, 1, 14],
+    "bed": [11, 4, 20]
+  },
+  "facing": {
+    "evidence": "east",
+    "board": "west"
+  },
+  "furnish": [
+    ["busybusiness:agency_desk", 7, 0, 7],
+    ["busybusiness:town_hall_desk", 7, 0, 13],
+    ["busybusiness:bank_desk", 7, 0, 19],
+    ["minecraft:air", 7, 1, 7],
+    ["minecraft:air", 7, 1, 13],
+    ["minecraft:air", 7, 1, 19],
+    ["minecraft:lectern[facing=west]", 7, 0, 15],
+    ["busybusiness:evidence_chest[facing=east]", 1, 0, 22],
+    ["minecraft:oak_wall_sign[facing=west]", -1, 1, 14],
+    ["minecraft:red_bed[facing=east,part=foot]", 10, 4, 20],
+    ["minecraft:red_bed[facing=east,part=head]", 11, 4, 20],
+    ["minecraft:chest[facing=west]", 12, 4, 18],
+    ["minecraft:bookshelf", 12, 4, 16, 12, 5, 17]
+  ]
+}

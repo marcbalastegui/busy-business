@@ -30,7 +30,7 @@ public final class Offices {
 
     /** Returns how many came. Public for the game tests. */
     public static int fill(ServerLevel level, ShopWorld.VillageEntry v) {
-        if (v.life == null || v.life.occupied() || !Neighbours.inView(level, v.bell, ShopService.VILLAGE_RADIUS)) return 0;
+        if (v.life == null || v.life.occupied() || !Neighbours.inView(level, v.bell, ShopService.radius(v))) return 0;
         int came = 0;
         if (fill(level, v, ModContent.CLERK.get(), ModContent.AGENCY_DESK_POI.getKey(), "clerk")) came++;
         if (fill(level, v, ModContent.BANKER.get(), ModContent.BANK_DESK_POI.getKey(), "banker")) came++;
@@ -46,7 +46,7 @@ public final class Offices {
     }
 
     private static boolean isThere(ServerLevel level, ShopWorld.VillageEntry v, VillagerProfession trade) {
-        return !level.getEntitiesOfClass(Villager.class, new AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS),
+        return !level.getEntitiesOfClass(Villager.class, new AABB(v.bell).inflate(ShopService.radius(v)),
                 mc -> mc.isAlive() && !mc.isBaby() && mc.getVillagerData().getProfession() == trade).isEmpty();
     }
 
@@ -56,7 +56,7 @@ public final class Offices {
         var poi = level.getPoiManager();
         // A desk nobody works at may still be spoken for: by somebody without a trade who was going to take it and
         // never did (a baby, in Minecraft). With nobody in the trade, it is free for the one who comes.
-        Optional<BlockPos> free = poi.findClosest(h -> h.is(desk), v.bell, ShopService.VILLAGE_RADIUS, PoiManager.Occupancy.ANY);
+        Optional<BlockPos> free = poi.findClosest(h -> h.is(desk), v.bell, ShopService.radius(v), PoiManager.Occupancy.ANY);
         if (free.isEmpty()) return false;
         if (poi.getFreeTickets(free.get()) == 0) poi.release(free.get());
         BlockPos at = null;

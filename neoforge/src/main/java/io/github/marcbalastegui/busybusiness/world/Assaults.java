@@ -98,7 +98,7 @@ public final class Assaults {
 
     private static boolean guarded(ServerLevel level, ShopWorld.VillageEntry v) {
         if (!level.isLoaded(v.bell)) return true;
-        return !level.getEntitiesOfClass(IronGolem.class, new AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS),
+        return !level.getEntitiesOfClass(IronGolem.class, new AABB(v.bell).inflate(ShopService.radius(v)),
                 IronGolem::isAlive).isEmpty();
     }
 
@@ -154,7 +154,7 @@ public final class Assaults {
 
     /** The band of this village standing now. */
     public static List<AbstractIllager> band(ServerLevel level, ShopWorld.VillageEntry v) {
-        return level.getEntitiesOfClass(AbstractIllager.class, new AABB(v.bell).inflate(ShopService.VILLAGE_RADIUS + DISTANCE + 32),
+        return level.getEntitiesOfClass(AbstractIllager.class, new AABB(v.bell).inflate(ShopService.radius(v) + DISTANCE + 32),
                 g -> g.isAlive() && g.getPersistentData().contains(ASSAULTER) && g.getPersistentData().getLong(ASSAULTER) == v.bell.asLong());
     }
 
