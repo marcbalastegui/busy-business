@@ -35,6 +35,7 @@ public final class ClientSetup {
 
     public static void models(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(BackpackLayer.MODEL, BackpackLayer::model);
+        event.registerLayerDefinition(GestureModel.LAYER, GestureModel::layer);
     }
 
     /** Grey hair over the villagers' clothes, for the elders; the backpack, on the nomad and the players. */

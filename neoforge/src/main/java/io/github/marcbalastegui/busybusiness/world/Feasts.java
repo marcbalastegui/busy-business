@@ -277,6 +277,7 @@ public final class Feasts {
             if (brain.isActive(Activity.PANIC) || brain.isActive(Activity.HIDE) || brain.isActive(Activity.RAID)) continue;
             BlockPos to = p.ring.get((int) ((step + (long) i * size / p.dancers.size()) % size));
             CustomerVisits.hold(mc, to, p.fire);
+            if (mc.blockPosition().closerThan(p.fire, RING + 3)) Gestures.hold(level, mc, Gesture.DANCE);
             if (mc.onGround() && mc.blockPosition().closerThan(p.fire, RING + 3) && level.random.nextInt(50) == 0) mc.getJumpControl().jump();
         }
         if (level.getGameTime() % 5 == 0) {

@@ -238,6 +238,21 @@ public final class ModContent {
                     io.github.marcbalastegui.busybusiness.world.SunkPoolElement>> SUNK_PIECE = PIECES.register("sunk",
             () -> () -> io.github.marcbalastegui.busybusiness.world.SunkPoolElement.CODEC);
 
+    private static final DeferredRegister<net.minecraft.world.level.levelgen.structure.StructureType<?>> STRUCTURES =
+            DeferredRegister.create(Registries.STRUCTURE_TYPE, BusyBusiness.MOD_ID);
+    /** The villages laid out in blocks (DESIGN.md 6, "Aldeas propias"), and what they are made of. */
+    public static final DeferredHolder<net.minecraft.world.level.levelgen.structure.StructureType<?>,
+            net.minecraft.world.level.levelgen.structure.StructureType<io.github.marcbalastegui.busybusiness.world.TownStructure>>
+            TOWN_STRUCTURE = STRUCTURES.register("town", () -> () -> io.github.marcbalastegui.busybusiness.world.TownStructure.CODEC);
+    private static final DeferredRegister<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> TOWN_PIECES =
+            DeferredRegister.create(Registries.STRUCTURE_PIECE, BusyBusiness.MOD_ID);
+    public static final DeferredHolder<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType,
+            net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> TOWN_GROUND = TOWN_PIECES.register(
+            "town_ground", () -> io.github.marcbalastegui.busybusiness.world.TownPieces.Ground::new);
+    public static final DeferredHolder<net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType,
+            net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType> TOWN_BLOCK = TOWN_PIECES.register(
+            "town_block", () -> io.github.marcbalastegui.busybusiness.world.TownPieces.Block::new);
+
     /** A boundary stone, one at each corner of the land to buy (DESIGN.md 4.7). */
     public static final DeferredBlock<BoundaryStoneBlock> BOUNDARY_STONE = BLOCKS.register("boundary_stone",
             () -> new BoundaryStoneBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.STONE).noOcclusion()));
@@ -381,6 +396,8 @@ public final class ModContent {
         PROFESSIONS.register(modBus);
         MENUS.register(modBus);
         PIECES.register(modBus);
+        STRUCTURES.register(modBus);
+        TOWN_PIECES.register(modBus);
         MOB_EFFECTS.register(modBus);
         modBus.addListener(ModContent::addToCreativeTab);
     }

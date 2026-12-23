@@ -203,6 +203,7 @@ public final class Tavern {
             case "another" -> {
                 if (c == null || !c.kind.equals("drink")) return 0;
                 c.mine++;
+                Gestures.play(level, him.get(), Gesture.DRINK);
                 int lately = Drinks.drank(player);
                 level.playSound(null, player.blockPosition(), SoundEvents.GENERIC_DRINK, SoundSource.PLAYERS, 1f, 1f);
                 if (lately >= Drinks.FALL_AT) {
@@ -221,6 +222,7 @@ public final class Tavern {
             case "giveup" -> {
                 if (c == null || !c.kind.equals("drink")) return 0;
                 CONTESTS.remove(player.getUUID());
+                Gestures.play(level, him.get(), Gesture.LAUGH);
                 say(player, Component.translatable("busybusiness.beerman.drink_lost"));
             }
             case "dice" -> {
@@ -246,7 +248,10 @@ public final class Tavern {
                 else if (mine == his) {
                     give(player, new ItemStack(Items.EMERALD, DICE_BET));
                     say(player, Component.translatable("busybusiness.beerman.dice_tie", mine));
-                } else say(player, Component.translatable("busybusiness.beerman.dice_lost", mine, his));
+                } else {
+                    Gestures.play(level, him.get(), Gesture.LAUGH);
+                    say(player, Component.translatable("busybusiness.beerman.dice_lost", mine, his));
+                }
             }
             case "contact" -> {
                 Optional<Estates.Entry> estate = nearestStranger(world, v, player.getUUID());
@@ -297,13 +302,17 @@ public final class Tavern {
             ShopWorld.VillageEntry v = ShopWorld.get(level).villages.get(BlockPos.of(c.bell));
             if (v == null) continue;
             if (c.mine > c.his) win(level, v, player, c.bet, Component.translatable("busybusiness.beerman.arm_won", c.mine, c.his));
-            else say(player, Component.translatable("busybusiness.beerman.arm_lost", c.mine, c.his));
+            else {
+                beermanOf(level, v).ifPresent(x -> Gestures.play(level, x, Gesture.LAUGH));
+                say(player, Component.translatable("busybusiness.beerman.arm_lost", c.mine, c.his));
+            }
         }
     }
 
     /** A challenge won: the bet back twice, and a little fame in the village (the tavern talks). */
     private static void win(ServerLevel level, ShopWorld.VillageEntry v, ServerPlayer player, int bet, Component how) {
         give(player, new ItemStack(Items.EMERALD, bet * 2));
+        beermanOf(level, v).ifPresent(x -> Gestures.play(level, x, Gesture.SHRUG));
         say(player, how);
         v.life.standing().hearFromAfar(player.getUUID(), 1, false);
         level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.2f);

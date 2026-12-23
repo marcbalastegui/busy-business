@@ -1,0 +1,265 @@
+package io.github.marcbalastegui.busybusiness.world;
+
+import io.github.marcbalastegui.busybusiness.BusyBusiness;
+import io.github.marcbalastegui.busybusiness.ModContent;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
+import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/** What a {@link TownStructure} is made of: first its ground and streets, and then each block of buildings on its own. */
+public final class TownPieces {
+    private TownPieces() {}
+
+    /** Fences, eaves and steps go this far over the pavement; the templates begin that much before, and this deep. */
+    private static final int OVER = 3, DEEP = 3;
+    /** The slopes at the edge of the village come no further than this. */
+    private static final int SKIRT = 10;
+    /** How deep a gap under the village is filled. */
+    private static final int FILL = 40;
+    private static final int QUIET = 2 | 16;
+
+    /** The ground, levelled where a block goes and sloped round it, and the streets with their lamps and trees. */
+    public static final class Ground extends StructurePiece {
+        /** Null if the datapack does not have its layout any more. */
+        final TownGround town;
+        private final CompoundTag saved;
+        private final AtomicBoolean told = new AtomicBoolean();
+
+        Ground(TownGround town) {
+            super(ModContent.TOWN_GROUND.get(), 0, around(town));
+            this.town = town;
+            saved = new CompoundTag();
+            saved.putString("layout", town.id().toString());
+            saved.putInt("turn", town.turn());
+            saved.putInt("x", town.x());
+            saved.putInt("z", town.z());
+            saved.putIntArray("levels", town.levels());
+        }
+
+        public Ground(StructurePieceSerializationContext context, CompoundTag tag) {
+            super(ModContent.TOWN_GROUND.get(), tag);
+            saved = tag.getCompound("town");
+            TownGround t = TownGround.at(ResourceLocation.parse(saved.getString("layout")), saved.getInt("turn"), saved.getInt("x"), saved.getInt("z"));
+            int[] levels = saved.getIntArray("levels");
+            if (t != null && t.levels().length == levels.length) System.arraycopy(levels, 0, t.levels(), 0, levels.length);
+            else t = null;
+            town = t;
+        }
+
+        @Override
+        protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) { tag.put("town", saved); }
+
+        private static BoundingBox around(TownGround t) {
+            int x0 = Integer.MAX_VALUE, z0 = x0, x1 = Integer.MIN_VALUE, z1 = x1, low = x0, high = x1;
+            for (TownGround.Rect r : t.rects()) {
+                x0 = Math.min(x0, r.x());
+                z0 = Math.min(z0, r.z());
+                x1 = Math.max(x1, r.x() + r.w() - 1);
+                z1 = Math.max(z1, r.z() + r.d() - 1);
+            }
+            for (int l : t.levels()) {
+                low = Math.min(low, l);
+                high = Math.max(high, l);
+            }
+            return new BoundingBox(x0 - SKIRT, low - SKIRT, z0 - SKIRT, x1 + SKIRT, high + SKIRT, z1 + SKIRT);
+        }
+
+        @Override
+        public void postProcess(WorldGenLevel level, StructureManager structures, ChunkGenerator generator, RandomSource random,
+                                BoundingBox box, ChunkPos chunk, BlockPos pivot) {
+            if (town == null) return;
+            if (told.compareAndSet(false, true)) TownStructure.found(level.getLevel(), town);
+            int x0 = Math.max(box.minX(), boundingBox.minX()), x1 = Math.min(box.maxX(), boundingBox.maxX());
+            int z0 = Math.max(box.minZ(), boundingBox.minZ()), z1 = Math.min(box.maxZ(), boundingBox.maxZ());
+            for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) column(level, x, z);
+            for (int x = x0 - 2; x <= x1 + 2; x++) {
+                for (int z = z0 - 2; z <= z1 + 2; z++) {
+                    char c = town.cell(x, z);
+                    if (c == 'T') tree(level, box, new BlockPos(x, town.height(x, z), z));
+                    else if (c == 'L' && box.isInside(x, box.minY(), z)) lamp(level, new BlockPos(x, town.height(x, z), z));
+                }
+            }
+        }
+
+        private void column(WorldGenLevel level, int x, int z) {
+            char c = town.cell(x, z);
+            int out = town.outside(x, z), natural = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
+            boolean street = c == 's' || c == 'w' || c == 'L' || c == 'T', built = out <= 0 || street;
+            if (!built && out > SKIRT) {
+                if (c == 'p') path(level, new BlockPos(x, natural - 1, z));
+                return;
+            }
+            int height = town.height(x, z), want = built ? height : Math.clamp(natural, height - out, height + out);
+            BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos(x, natural - 1, z);
+            BlockState top = level.getBlockState(at);
+            if (!built && natural >= want && !top.getFluidState().isEmpty()) return; // a pond by the village stays
+            if (built || want != natural) {
+                for (int y = natural + 1; y >= want; y--) level.setBlock(at.setY(y), Blocks.AIR.defaultBlockState(), QUIET);
+                for (int k = 1; k <= FILL; k++) {
+                    BlockState s = level.getBlockState(at.setY(want - k));
+                    boolean solid = !s.canBeReplaced() && s.getFluidState().isEmpty();
+                    if (k > 3 && solid) break;
+                    if (k == 1) level.setBlock(at, top.is(BlockTags.SAND) && !built ? top : Blocks.GRASS_BLOCK.defaultBlockState(), QUIET);
+                    else if (!solid || k == 2 && s.is(Blocks.GRASS_BLOCK)) level.setBlock(at, Blocks.DIRT.defaultBlockState(), QUIET);
+                }
+            }
+            if (c == 'p') path(level, at.setY(want - 1));
+            if (!street) return;
+            RandomSource r = RandomSource.create(net.minecraft.util.Mth.getSeed(x, 0, z));
+            BlockState floor = c == 's' ? (r.nextInt(5) == 0 ? Blocks.GRAVEL : Blocks.DIRT_PATH).defaultBlockState()
+                    : c == 'T' ? Blocks.GRASS_BLOCK.defaultBlockState() : (out == 3 ? Blocks.STONE_BRICKS : Blocks.STONE).defaultBlockState();
+            level.setBlock(at.setY(want - 1), floor, QUIET);
+            if (c == 'L' || c == 'T') return;
+            for (Direction d : Direction.Plane.HORIZONTAL) { // up to the next level, a stair
+                int nx = x + d.getStepX(), nz = z + d.getStepZ();
+                if (town.cell(nx, nz) == '.' || town.outside(nx, nz) <= 0 || town.height(nx, nz) <= want) continue;
+                if (c == 's') level.setBlock(at.setY(want - 1), Blocks.COBBLESTONE.defaultBlockState(), QUIET);
+                level.setBlock(at.setY(want), Blocks.COBBLESTONE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, d), QUIET);
+                break;
+            }
+        }
+
+        private static void path(WorldGenLevel level, BlockPos at) {
+            if (level.getBlockState(at).is(Blocks.GRASS_BLOCK)) level.setBlock(at, Blocks.DIRT_PATH.defaultBlockState(), QUIET);
+        }
+
+        private static void lamp(WorldGenLevel level, BlockPos at) {
+            level.setBlock(at, Blocks.STONE_BRICK_WALL.defaultBlockState(), QUIET);
+            level.setBlock(at.above(), Blocks.OAK_FENCE.defaultBlockState(), QUIET);
+            level.setBlock(at.above(2), Blocks.OAK_FENCE.defaultBlockState(), QUIET);
+            level.setBlock(at.above(3), Blocks.LANTERN.defaultBlockState(), QUIET);
+        }
+
+        private static void tree(WorldGenLevel level, BoundingBox box, BlockPos at) {
+            int tall = 5;
+            RandomSource r = RandomSource.create(net.minecraft.util.Mth.getSeed(at));
+            BlockState leaves = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+            for (int k = tall - 2; k <= tall + 1; k++) {
+                int wide = k >= tall ? 1 : 2;
+                for (int a = -wide; a <= wide; a++) {
+                    for (int b = -wide; b <= wide; b++) {
+                        boolean corner = Math.abs(a) == wide && Math.abs(b) == wide && (wide == 2 || r.nextBoolean());
+                        BlockPos p = at.offset(a, k, b);
+                        if (!corner && box.isInside(p) && level.isEmptyBlock(p)) level.setBlock(p, leaves, QUIET);
+                    }
+                }
+            }
+            if (!box.isInside(at)) return;
+            for (int k = 0; k < tall; k++) level.setBlock(at.above(k), Blocks.OAK_LOG.defaultBlockState(), QUIET);
+        }
+    }
+
+    /** A block of buildings, from its template, and the people who live there. */
+    public static final class Block extends StructurePiece {
+        private final String name;
+        /** The corner of its ground, at the height of the first air. */
+        private final BlockPos corner;
+        private final int turn;
+        private final StructureTemplate template;
+
+        Block(StructureTemplateManager templates, TownGround town, int i) {
+            this(templates, town.layout().blocks().get(i).name(),
+                    new BlockPos(town.rects().get(i).x(), town.levels()[i], town.rects().get(i).z()), town.blockTurn(i));
+        }
+
+        private Block(StructureTemplateManager templates, String name, BlockPos corner, int turn) {
+            super(ModContent.TOWN_BLOCK.get(), 0, boxOf(templates.getOrCreate(template(name)), corner, turn));
+            this.name = name;
+            this.corner = corner;
+            this.turn = turn;
+            template = templates.getOrCreate(template(name));
+        }
+
+        public Block(StructurePieceSerializationContext context, CompoundTag tag) {
+            super(ModContent.TOWN_BLOCK.get(), tag);
+            name = tag.getString("name");
+            corner = new BlockPos(tag.getInt("x"), tag.getInt("y"), tag.getInt("z"));
+            turn = tag.getInt("turn") & 3;
+            template = context.structureTemplateManager().getOrCreate(template(name));
+        }
+
+        @Override
+        protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
+            tag.putString("name", name);
+            tag.putInt("x", corner.getX());
+            tag.putInt("y", corner.getY());
+            tag.putInt("z", corner.getZ());
+            tag.putInt("turn", turn);
+        }
+
+        private static ResourceLocation template(String name) {
+            return ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "town/" + name);
+        }
+
+        private static BoundingBox boxOf(StructureTemplate t, BlockPos corner, int turn) {
+            var size = t.getSize(Rotation.values()[turn]);
+            return BoundingBox.fromCorners(corner.offset(-OVER, -DEEP, -OVER),
+                    corner.offset(size.getX() - 1 - OVER, size.getY() - 1 - DEEP, size.getZ() - 1 - OVER));
+        }
+
+        @Override
+        public void postProcess(WorldGenLevel level, StructureManager structures, ChunkGenerator generator, RandomSource random,
+                                BoundingBox box, ChunkPos chunk, BlockPos pivot) {
+            Rotation rotation = Rotation.values()[turn];
+            BlockPos from = template.getZeroPositionWithTransform(corner.offset(-OVER, -DEEP, -OVER), net.minecraft.world.level.block.Mirror.NONE, rotation);
+            template.placeInWorld(level, from, from, new StructurePlaceSettings().setRotation(rotation).setBoundingBox(box)
+                    .setKnownShape(true).setIgnoreEntities(true).setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING), random, QUIET);
+            TownLayout.Blk b = TownLayout.blk(name);
+            if (b == null) return;
+            Town.Place place = new Town.Place(new BlockPos(turn == 1 || turn == 2 ? corner.getX() + b.width(turn) - 1 : corner.getX(),
+                    corner.getY(), turn >= 2 ? corner.getZ() + b.depth(turn) - 1 : corner.getZ()), rotation);
+            for (int[] h : b.houses()) {
+                BoundingBox house = BoundingBox.fromCorners(place.at(h[0], h[1], h[2]), place.at(h[3], h[4], h[5]));
+                if (!house.intersects(box)) continue;
+                for (BlockPos p : BlockPos.betweenClosed(Math.max(house.minX(), box.minX()), house.minY(), Math.max(house.minZ(), box.minZ()),
+                        Math.min(house.maxX(), box.maxX()), house.maxY(), Math.min(house.maxZ(), box.maxZ()))) {
+                    BlockState s = level.getBlockState(p);
+                    if (s.getBlock() instanceof BedBlock && s.getValue(BedBlock.PART) == BedPart.HEAD
+                            && TownStructure.bornHere(RandomSource.create(net.minecraft.util.Mth.getSeed(p) ^ level.getSeed()))) {
+                        born(level, EntityType.VILLAGER, p, 0.6);
+                    }
+                }
+            }
+            if (b.bell() == null) return;
+            BlockPos bell = place.at(b.bell()[0], 0, b.bell()[2] + 4);
+            if (box.isInside(bell)) born(level, EntityType.IRON_GOLEM, bell, 0);
+        }
+
+        private static void born(WorldGenLevel level, EntityType<? extends Mob> type, BlockPos at, double up) {
+            Mob m = type.create(level.getLevel());
+            if (m == null) return;
+            m.moveTo(at.getX() + 0.5, at.getY() + up, at.getZ() + 0.5, 0, 0);
+            m.setPersistenceRequired();
+            m.finalizeSpawn(level, level.getCurrentDifficultyAt(at), MobSpawnType.STRUCTURE, null);
+            level.addFreshEntityWithPassengers(m);
+        }
+    }
+}

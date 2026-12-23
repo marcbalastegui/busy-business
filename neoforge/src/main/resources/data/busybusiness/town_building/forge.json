@@ -1,0 +1,15 @@
+{
+  "kind": "forge",
+  "box": [15, -1, 15, 27, 17, 27],
+  "spots": {
+    "cart0": [20, 0, 30],
+    "cart1": [27, 0, 30],
+    "cart2": [30, 0, 20]
+  },
+  "furnish": [
+    ["busybusiness:forge_station", 19, 0, 18],
+    ["busybusiness:forge_station", 23, 0, 18],
+    ["busybusiness:forge_station", 26, 0, 24],
+    ["busybusiness:forge_station", 16, 0, 21]
+  ]
+}

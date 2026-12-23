@@ -580,6 +580,7 @@ public final class Town {
                     CreepyMan.raise(level, v, p, null);
                 }
                 case "square" -> t.fire = p.spot("fire", 0, 0, 0);
+                case "market" -> Market.build(level, v);
                 default -> { continue; }
             }
             taken.add(d.kind());
@@ -1222,6 +1223,12 @@ public final class Town {
 
     private static final Map<BlockPos, Gathering> GATHERINGS = new HashMap<>();
     /** The last night counted at each village's fire (by its bell). */
+
+    /** Whether they are at the fire of this village tonight. */
+    static boolean isGathered(ShopWorld.VillageEntry v, UUID id) {
+        Gathering g = GATHERINGS.get(v.bell);
+        return g != null && g.seats.containsKey(id);
+    }
 
     /** Every tick: at dusk the villagers go to the fire and stay a while; then they go to bed. */
     static void steer(ServerLevel level, ShopWorld world) {

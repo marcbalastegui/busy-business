@@ -113,7 +113,10 @@ public final class Neighbours {
         plan.ifPresent(p -> v.town.radius = p.radius); // before counting who lives there
         ShopService.countVillagers(level, v);
         v.life = newLife(v, culture(level, v.bell));
-        plan.ifPresent(p -> Town.adopt(level, v, p));
+        plan.ifPresent(p -> {
+            Town.adopt(level, v, p);
+            ProducerBuildings.foundPlanned(level, v, ShopService.today(v), false);
+        });
         Regions.join(world, v);
         FarVillages.arrived(world, v); // it was heard of: the same place
         FarVillages.lookAround(level, world, v);
@@ -164,6 +167,7 @@ public final class Neighbours {
         babies(level, v);
         names(level, v);
         elders(level, v);
+        ProducerBuildings.giveStations(level, v);
         if (v.market == null) return;
         v.townHall.seatNeighbours(v.life.stores().all().stream().map(LocalStore::id).toList(), ShopService.today(v));
         Market.dress(level, v);
@@ -352,6 +356,12 @@ public final class Neighbours {
             if (brain.isActive(Activity.PANIC) || brain.isActive(Activity.HIDE) || brain.isActive(Activity.RAID)) return;
             CustomerVisits.hold(mc, d.spot, d.look);
         });
+    }
+
+    /** Whether they are behind their counter with nobody to serve. */
+    static boolean isIdleAtStall(Villager mc) {
+        Duty d = DUTIES.get(mc.getUUID());
+        return d != null && d.there && CustomerVisits.visitorsAt(d.counter) == 0;
     }
 
     /** The stores with somebody behind the counter, as {@link CustomerVisits} wants them. */

@@ -154,6 +154,12 @@ public final class DebugCommands {
                                         java.util.List.of("archive", "lost", "forger", "garden"), b))
                                 .executes(ctx -> creepy(ctx.getSource(),
                                         com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "secret")))))
+                .then(Commands.literal("gesture").then(Commands.argument("which",
+                                com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                java.util.Arrays.stream(io.github.marcbalastegui.busybusiness.world.Gesture.values()).map(g -> g.id()), b))
+                        .executes(ctx -> gesture(ctx.getSource(),
+                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "which")))))
                 .then(Commands.literal("feast").executes(ctx -> feast(ctx.getSource())))
                 .then(Commands.literal("race").executes(ctx -> race(ctx.getSource())))
                 .then(Commands.literal("kiosk").executes(ctx -> kiosk(ctx.getSource())))
@@ -306,6 +312,21 @@ public final class DebugCommands {
     }
 
     /** Today is the great feast of the nearest village, whatever the date. */
+    /** Every villager within 16 blocks makes this gesture now. */
+    private static int gesture(CommandSourceStack source, String which) {
+        var gesture = java.util.Arrays.stream(io.github.marcbalastegui.busybusiness.world.Gesture.values())
+                .filter(g -> g.id().equals(which)).findFirst();
+        var near = source.getLevel().getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class,
+                new net.minecraft.world.phys.AABB(source.getPosition(), source.getPosition()).inflate(16), x -> !x.isSleeping());
+        if (gesture.isEmpty() || near.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.gesture.no"));
+            return 0;
+        }
+        near.forEach(x -> io.github.marcbalastegui.busybusiness.world.Gestures.play(source.getLevel(), x, gesture.get()));
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.gesture.yes", near.size(), which), false);
+        return near.size();
+    }
+
     private static int feast(CommandSourceStack source) {
         var v = living(source);
         if (v.isEmpty()) return 0;

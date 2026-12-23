@@ -56,6 +56,8 @@ public final class ProducerBuildings {
     private static final int OFFICE_PEOPLE = 3;
     /** Free ground between one producer and the next, for the carts. */
     private static final int APART = 3;
+    /** How far from the middle of a building its work blocks may be. */
+    private static final int STATION_REACH = 24;
     /** The quarry's layers under street level: the floor of its pit and the floor of its yard. */
     private static final int QUARRY_SINK = 2;
 
@@ -215,7 +217,10 @@ public final class ProducerBuildings {
     }
 
     /** Where a producer's building stands: the template's origin (street level) and how it is turned. */
-    public record Place(BlockPos origin, Rotation rotation) {
+    public record Place(BlockPos origin, Rotation rotation, String designId) {
+        /** One of the mod's own buildings. */
+        Place(BlockPos origin, Rotation rotation) { this(origin, rotation, null); }
+
         /** A spot of the design (docs/edificios: x across the front, z from the street), y blocks over the floor. */
         BlockPos at(String type, int x, int y, int z) {
             int floor = type.equals("quarry") ? -1 : 0;
@@ -248,6 +253,12 @@ public final class ProducerBuildings {
     /** Open ground by the loading bay (the design: at the side, x 11 and 12), best first: on the street, then beside. */
     static List<BlockPos> outsideTheBay(Place place, String type) {
         List<BlockPos> out = new ArrayList<>();
+        if (place.designId() != null) {
+            TownDesign d = TownDesign.of(place.designId());
+            Town.Place at = new Town.Place(place.origin(), place.rotation(), place.designId());
+            for (int i = 0; d != null && d.spots().containsKey("cart" + i); i++) out.add(at.spot("cart" + i, 0, 0, 0));
+            return out;
+        }
         for (int[] p : new int[][] {{11, -2}, {10, -3}, {13, -3}, {8, -3}, {15, 3}, {15, 6}, {11, 13}}) {
             out.add(place.at(type, p[0], 0, p[1])); // the ground is a step below the floor
         }
@@ -264,12 +275,67 @@ public final class ProducerBuildings {
     static void foundIfGrown(ServerLevel level, ShopWorld.VillageEntry v, int today) {
         Map<UUID, String> trades = ShopService.villagersInView(level, v.bell);
         Predicate<UUID> canWork = canWork(trades);
+        foundPlanned(level, v, today, true);
         Random random = new Random(HashCommon.mix(level.getSeed() ^ v.bell.asLong() * 31 ^ today));
         v.producers.nextToFound(today, placesOf(level, v).keySet(), canWork, random).ifPresent(type -> {
             if (build(level, v, type).isEmpty()) return; // no room today: it is looked for again tomorrow
             ProducerCompany c = v.producers.found(type, today, canWork, random);
             employ(level, v, c);
             announce(level, v, c);
+        });
+    }
+
+    /**
+     * The producers whose building the village was laid out with open as soon as it has who works there, without
+     * waiting for one another: the buildings are there already.
+     */
+    static void foundPlanned(ServerLevel level, ShopWorld.VillageEntry v, int today, boolean tell) {
+        for (ProducerType t : BusyBusiness.CATALOG.producerTypes()) {
+            Optional<Town.Place> planned = TownPlan.place(level, v.bell, t.id());
+            if (v.founded.containsKey(t.id()) || planned.isEmpty()) continue;
+            Predicate<UUID> canWork = nearest(level, v, canWork(ShopService.villagersInView(level, v.bell)), planned.get());
+            if (!v.producers.canFound(t.id(), canWork) || build(level, v, t.id()).isEmpty()) continue;
+            ProducerCompany c = v.producers.found(t.id(), today, canWork,
+                    new Random(HashCommon.mix(level.getSeed() ^ v.bell.asLong() * 37 ^ t.id().hashCode())));
+            employ(level, v, c);
+            if (tell) announce(level, v, c);
+        }
+    }
+
+    /** Of those who can work, the ones who are nearest to the building: such a village is a long walk across. */
+    private static Predicate<UUID> nearest(ServerLevel level, ShopWorld.VillageEntry v, Predicate<UUID> canWork, Town.Place p) {
+        BlockPos middle = p.box(1, 1, 1).getCenter();
+        // Two more than it takes on: it leaves two without work for others to hire.
+        return v.village.villagers().stream().filter(x -> x.employer() == null && canWork.test(x.id())
+                        && x.profession().id().equals(io.github.marcbalastegui.busybusiness.core.village.Village.JOBLESS)
+                        && level.getEntity(x.id()) != null)
+                .map(x -> x.id()).sorted(java.util.Comparator.comparingDouble(id -> level.getEntity(id).blockPosition().distSqr(middle)))
+                .limit(v.producers.tuning().maxWorkers() + 2).collect(java.util.stream.Collectors.toSet())::contains;
+    }
+
+    /** This near to the work block, they are at work. */
+    private static final int AT_WORK = 8;
+
+    /**
+     * In a village laid out in blocks the workers are given their work block: they look for one by themselves only
+     * within 48 blocks, and there it may be further from home.
+     */
+    static void giveStations(ServerLevel level, ShopWorld.VillageEntry v) {
+        v.founded.forEach((type, place) -> {
+            ProducerCompany c = place.designId() == null ? null : v.producers.ofType(type).orElse(null);
+            if (c == null) return;
+            BlockPos middle = new Town.Place(place.origin(), place.rotation(), place.designId()).box(1, 1, 1).getCenter();
+            if (!level.isLoaded(middle)) return;
+            for (var w : v.producers.workers(c)) {
+                if (!(level.getEntity(w.id()) instanceof Villager mc) || mc.isBaby()) continue;
+                WayHome.bring(level, mc, net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE,
+                        net.minecraft.world.entity.schedule.Activity.WORK, AT_WORK);
+                if (mc.getBrain().hasMemoryValue(net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE)
+                        || mc.getBrain().hasMemoryValue(net.minecraft.world.entity.ai.memory.MemoryModuleType.POTENTIAL_JOB_SITE)) continue;
+                level.getPoiManager().take(mc.getVillagerData().getProfession().heldJobSite(), (kind, at) -> true, middle, STATION_REACH)
+                        .ifPresent(at -> mc.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE,
+                                net.minecraft.core.GlobalPos.of(level.dimension(), at)));
+            }
         });
     }
 
@@ -302,6 +368,15 @@ public final class ProducerBuildings {
 
     /** Puts the building up on the free ground nearest to the bell, and writes it down. Empty if there is none. */
     private static Optional<Place> build(ServerLevel level, ShopWorld.VillageEntry v, String type) {
+        Optional<Town.Place> planned = TownPlan.place(level, v.bell, type);
+        if (planned.isPresent()) {
+            Town.Place p = planned.get();
+            p.design().furnish(level, p); // the work blocks go in
+            Place place = new Place(p.origin(), p.rotation(), p.designId());
+            v.founded.put(type, place);
+            ShopWorld.get(level).setDirty();
+            return Optional.of(place);
+        }
         var id = ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "village/" + type);
         StructureTemplate template = level.getStructureManager().getOrCreate(id);
         int sink = type.equals("quarry") ? QUARRY_SINK : 0;

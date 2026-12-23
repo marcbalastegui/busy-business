@@ -1421,6 +1421,25 @@ public final class ShopGameTests {
     }
 
     /**
+     * The villages laid out in blocks that come with the world (DESIGN.md 6, "Aldeas propias"): every layout is whole and
+     * can be walked on a slope, one is laid out on level ground, and none on a mountainside.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_town_layouts", timeoutTicks = 200)
+    public static void townsAreLaidOutOnTheGroundThereIs(GameTestHelper helper) {
+        var faults = io.github.marcbalastegui.busybusiness.world.TownStructure.faults(
+                (x, z) -> 80 + Math.floorDiv(x - 1000, 12) + (int) (4 * Math.sin(z / 23.0)), 62);
+        helper.assertTrue(faults.isEmpty(), "Layouts that are wrong: " + faults.stream().limit(5).toList());
+        var steep = io.github.marcbalastegui.busybusiness.world.TownStructure.faults((x, z) -> 80 + x - 1000, 62);
+        helper.assertTrue(steep.stream().allMatch(f -> f.contains("no place")) && !steep.isEmpty(), "A village on a mountainside: " + steep.size());
+        var town = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "town"));
+        var start = village(helper.getLevel(), town, new net.minecraft.world.level.ChunkPos(900, 900));
+        helper.assertTrue(start.isValid() && start.getPieces().size() > 12, "No village on level ground");
+        for (var p : start.getPieces()) helper.assertTrue(p.getBoundingBox().getYSpan() > 5, "A block without its template");
+        helper.succeed();
+    }
+
+    /**
      * A village laid out in blocks (DESIGN.md 6, "Aldeas propias"): it takes the buildings its plan names, however they
      * are turned, puts up none of its own, and reaches as far as the plan says. All of it is saved.
      */
@@ -1434,9 +1453,14 @@ public final class ShopGameTests {
         io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
         io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
         io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
+        // The work blocks of a run before this one may still be written down as somebody's.
+        for (BlockPos p : BlockPos.betweenClosed(bell.offset(-100, 0, -100), bell.offset(100, 0, 100))) {
+            if (level.getBlockState(p).getBlock() instanceof io.github.marcbalastegui.busybusiness.block.StationBlock) level.removeBlock(p, false);
+        }
         StringBuilder pieces = new StringBuilder();
         Object[][] where = {{"town_hall", 40, 0, 2}, {"police_station", 0, 40, 1}, {"temple", -40, -40, 0}, {"churchyard", -40, -40, 0},
-                {"tavern", 0, -20, 3}, {"creepy_house", -20, 40, 3}, {"square", -10, -10, 0}};
+                {"tavern", 0, -20, 3}, {"creepy_house", -20, 40, 3}, {"square", -10, -10, 0}, {"market", -10, -10, 1},
+                {"farm", 60, -60, 1}, {"bakery", 60, -30, 2}, {"quarry", 60, 60, 0}, {"forge", 60, 30, 3}};
         for (Object[] w : where) {
             pieces.append(pieces.isEmpty() ? "" : ",").append(String.format("{\"design\":\"busybusiness:%s\",\"at\":[%d,%d,%d],\"turn\":%d}",
                     w[0], bell.getX() + (int) w[1], bell.getY(), bell.getZ() + (int) w[2], (int) w[3]));
@@ -1450,18 +1474,22 @@ public final class ShopGameTests {
         world.plans.removeIf(p -> true);
         world.plans.add(plan);
         level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, around(bell).inflate(40)).forEach(x -> x.discard());
+        java.util.Set<net.minecraft.world.entity.Entity> ours = new java.util.HashSet<>();
         int[] off = {3, -4, 90}; // the last one lives past the reach of the villages of the game
         for (int d : off) {
             Villager x = EntityType.VILLAGER.create(level);
             x.setNoAi(true);
             x.moveTo(bell.getX() + d + 0.5, bell.getY(), bell.getZ() + 4.5);
             level.addFreshEntity(x);
+            ours.add(x);
         }
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
         var step = new Object() { int n; };
         helper.succeedWhen(() -> {
             if (step.n == 0) {
+                // Those a run cut short left behind come in later, with their chunks.
+                level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, around(bell).inflate(100), x -> !ours.contains(x)).forEach(x -> x.discard());
                 helper.assertTrue(level.getEntitiesOfClass(Villager.class, around(bell).inflate(40)).size() == 3, "three neighbours");
                 // Known from its outskirts, further than the bell of a village of the game is looked for.
                 player.setPos(bell.getX() + 88.5, bell.getY(), bell.getZ() + 0.5);
@@ -1472,7 +1500,7 @@ public final class ShopGameTests {
                 step.n = 1;
             }
             var v = world.villages().get(bell);
-            helper.assertTrue(ShopService.radius(v) == 100 && v.village.villagers().size() == 3, "it reaches a hundred blocks: "
+            helper.assertTrue(ShopService.radius(v) == 100 && (step.n > 1 || v.village.villagers().size() == 3), "it reaches a hundred blocks: "
                     + ShopService.radius(v) + ", " + v.village.villagers().size());
             BlockPos desk = io.github.marcbalastegui.busybusiness.world.Town.desk(v).orElseThrow();
             helper.assertTrue(level.getBlockState(desk).is(ModContent.TOWN_HALL_DESK.get()), "the mayor's desk, in the hall there was");
@@ -1501,9 +1529,64 @@ public final class ShopGameTests {
                     && creepy.stream().filter(b -> b.is(Blocks.LADDER)).count() == 4
                     && creepy.stream().filter(b -> b.is(Blocks.BROWN_CARPET)).count() == 6, "the creepy man's door, and the way down under the carpet");
             helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.fire(v).isPresent(), "the fire of the square");
+            // The stalls of its square are the market: bare while nobody has them, with their roof and their name after.
+            var market = v.market;
+            helper.assertTrue(market != null && market.stalls() == 7 && v.townHall.stallCount() == 7, "the seven stalls of the square");
+            if (step.n == 1) {
+                for (int i = 0; i < 7; i++) {
+                    BlockPos front = market.counter(i, 1);
+                    helper.assertTrue(front.equals(market.stall(i).relative(market.aisle(i))), "the counter, towards the customers");
+                    for (int j = 0; j < i; j++) helper.assertTrue(market.stall(i).distManhattan(market.stall(j)) >= 4, "each on its own ground");
+                }
+                var free = v.townHall.marketStalls().stream().filter(p -> p.holder() == null).findFirst().orElseThrow();
+                int n = v.townHall.marketStalls().indexOf(free);
+                helper.assertTrue(level.getBlockState(market.stall(n).above(3)).isAir()
+                        && level.getBlockState(market.counter(n, 1)).is(net.minecraft.tags.BlockTags.STANDING_SIGNS), "to let: bare, with its sign");
+                var store = new java.util.UUID(3, 5);
+                var had = new java.util.ArrayList<>(v.townHall.marketStalls().stream().map(p -> p.holder()).filter(java.util.Objects::nonNull).toList());
+                had.add(store);
+                v.townHall.seatNeighbours(had, 0);
+                io.github.marcbalastegui.busybusiness.world.Market.dressNow(level, v);
+                helper.assertTrue(level.getBlockState(market.stall(n).above(3)).is(net.minecraft.tags.BlockTags.WOOL)
+                        && level.getBlockState(market.counter(n, 1)).isAir(), "rented: its roof goes up and the sign goes");
+                had.remove(store);
+                v.townHall.seatNeighbours(had, 0);
+                io.github.marcbalastegui.busybusiness.world.Market.dressNow(level, v);
+                helper.assertTrue(level.getBlockState(market.stall(n).above(3)).isAir(), "given up: bare again");
+                // Its producers open in the buildings there are, once there is who works in them.
+                helper.assertTrue(v.founded.isEmpty(), "three neighbours are too few for a producer");
+                for (int i = 0; i < 27; i++) {
+                    Villager x = EntityType.VILLAGER.create(level);
+                    x.setNoAi(true);
+                    x.moveTo(bell.getX() - 13 + i + 0.5, bell.getY(), bell.getZ() + 6.5);
+                    level.addFreshEntity(x);
+                }
+                step.n = 2;
+            }
+            if (step.n == 2) {
+                helper.assertTrue(level.getEntitiesOfClass(Villager.class, around(bell).inflate(40)).size() >= 28, "the rest arrive");
+                ShopService.liveDays(level, world, v, 1, null);
+                helper.assertTrue(v.founded.size() == 4 && v.producers.companies().size() == 4, "the four of them, at once: " + v.founded.keySet());
+                for (String type : v.founded.keySet()) {
+                    var place = v.founded.get(type);
+                    var station = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation
+                            .fromNamespaceAndPath(BusyBusiness.MOD_ID, type + "_station"));
+                    helper.assertTrue(level.getBlockStates(new net.minecraft.world.phys.AABB(place.origin()).inflate(44, 3, 44))
+                            .filter(b -> b.is(station)).count() == 4, "four work blocks in the " + type);
+                    helper.assertTrue(!v.producers.workers(v.producers.ofType(type).orElseThrow()).isEmpty(), "somebody works in the " + type);
+                }
+                step.n = 3;
+            }
+            for (var c : v.producers.companies()) {
+                for (var w : v.producers.workers(c)) {
+                    helper.assertTrue(level.getEntity(w.id()) instanceof Villager x && x.getBrain().hasMemoryValue(
+                            net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE), "each at a work block of the " + c.type().id());
+                }
+            }
             helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.build(level, v).isEmpty(), "nothing else goes up");
             var again = ShopWorld.load(world.save(new CompoundTag(), level.registryAccess())).villages().get(bell);
-            helper.assertTrue(ShopService.radius(again) == 100 && again.town.cellDoor().equals(v.town.cellDoor())
+            helper.assertTrue(ShopService.radius(again) == 100 && again.founded.equals(v.founded) && again.market.stalls() == 7
+                    && again.market.stall(6).equals(market.stall(6)) && again.town.cellDoor().equals(v.town.cellDoor())
                     && again.town.priestSpot().equals(v.town.priestSpot())
                     && io.github.marcbalastegui.busybusiness.world.Town.desk(again).equals(java.util.Optional.of(desk)), "saved with the world");
             level.getEntitiesOfClass(Villager.class, around(bell).inflate(40)).forEach(x -> x.discard());
@@ -3971,5 +4054,48 @@ public final class ShopGameTests {
         helper.assertTrue(use.isCanceled() && v.village.diary(player.getUUID()).orElseThrow().villager().equals(clerk.getUUID()),
                 "following the clerk");
         helper.succeed();
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_gestures", timeoutTicks = 200)
+    public static void aNeighbourWavesToWhoTheyLikeAndNotToAStranger(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(3000);
+        BlockPos bell = meadow(level, 51600, 16600);
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        // They stand still, both at the same distance and in full view.
+        Villager friend = EntityType.VILLAGER.create(level), other = EntityType.VILLAGER.create(level);
+        int side = -2;
+        for (Villager x : List.of(friend, other)) {
+            x.setNoAi(true);
+            x.moveTo(bell.getX() + 0.5 + side, bell.getY(), bell.getZ() + 6.5);
+            level.addFreshEntity(x);
+            side = 2;
+        }
+        var world = ShopWorld.get(level);
+        var sent = new io.github.marcbalastegui.busybusiness.network.GesturePayload(friend.getId(),
+                io.github.marcbalastegui.busybusiness.world.Gesture.CARRY, 77);
+        helper.assertTrue(arrives(player, io.github.marcbalastegui.busybusiness.network.GesturePayload.CODEC, sent), "it reaches the player whole");
+        var step = new Object() { boolean met; };
+        helper.succeedWhen(() -> {
+            if (!step.met) {
+                io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, friend.getUUID());
+                var v = world.villages().get(bell);
+                helper.assertTrue(v != null, "the village is known");
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                helper.assertTrue(v.life.person(friend.getUUID()).isPresent(), "the friend lives there");
+                v.life.standing().touch(player.getUUID(), friend.getUUID(), 40);
+                step.met = true;
+            }
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Gestures.of(friend).orElse(null)
+                    == io.github.marcbalastegui.busybusiness.world.Gesture.WAVE, "the friend waves");
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Gestures.of(other).isEmpty(), "the other does not");
+        });
     }
 }

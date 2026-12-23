@@ -77,7 +77,7 @@ public final class Vendors {
 
     private static List<Integer> freeStallList(ShopWorld.VillageEntry v) {
         List<Integer> out = new ArrayList<>();
-        for (int i = 0; i < 2 * v.market.pairs(); i++) {
+        for (int i = 0; i < v.market.stalls(); i++) {
             Optional<Plot> plot = Market.plot(v, i);
             if (plot.isPresent() && plot.get().holder() == null) out.add(i);
         }

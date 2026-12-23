@@ -31,7 +31,9 @@ import java.util.Map;
  * {@code data/<pack>/town_building/<name>.json}, in the building's own frame: a and b over the ground, y up from the
  * ground, as {@link Town.Place} turns them. The buildings the mod puts up by itself need none: {@link Town} knows them.
  *
- * @param kind    what the village uses it as: hall, cell, temple, tavern, creepy, cemetery or square
+ * @param kind    what the village uses it as: hall, cell, temple, tavern, creepy, cemetery, square,
+ *                market (its stalls are the places stall0, stall1...) or a type of producer (farm, bakery...; cart0,
+ *                cart1... are where its carts set off)
  * @param box     the whole building, from one corner to the other (a, y, b, a, y, b)
  * @param inside  the room that matters (the cell itself, the nave), or null
  * @param spots   the places, by name

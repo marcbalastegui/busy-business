@@ -115,6 +115,7 @@ public final class Temple {
                 if (brain.isActive(net.minecraft.world.entity.schedule.Activity.PANIC) || brain.isActive(net.minecraft.world.entity.schedule.Activity.HIDE)
                         || brain.isActive(net.minecraft.world.entity.schedule.Activity.RAID)) continue;
                 CustomerVisits.hold(mc, e.getValue(), p.towards);
+                if (mc.blockPosition().closerThan(e.getValue(), 1.5)) Gestures.hold(level, mc, Gesture.PRAY);
             }
         }
     }

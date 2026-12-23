@@ -1,0 +1,7 @@
+{
+  "type": "busybusiness:town",
+  "biomes": "#busybusiness:has_structure/town",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "roughness": 3.0
+}

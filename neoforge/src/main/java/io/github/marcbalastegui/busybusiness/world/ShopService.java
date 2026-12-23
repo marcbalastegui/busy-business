@@ -855,9 +855,11 @@ public final class ShopService {
         Labels.tick(level);
         if (level.getGameTime() % CHECK_EVERY_TICKS != 0) return;
         ShopWorld world = ShopWorld.get(level);
+        TownStructure.tick();
         Bells.tick(level, world);
         Neighbours.tick(level, world);
         Lives.tick(level, world);
+        WayHome.tick(level, world);
         Bedtime.tick(level, world);
         Market.tick(level, world);
         Town.tick(level, world);
@@ -873,6 +875,7 @@ public final class ShopService {
         Temple.tick(level, world);
         Tavern.tick(level, world);
         HorseRace.tick(level, world);
+        Gestures.tick(level, world);
         Dealer.tick(level, world);
         Oddfolk.tick(level, world);
         Contraband.tick(level);

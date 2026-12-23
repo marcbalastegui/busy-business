@@ -122,6 +122,8 @@ public final class BusyBusiness {
         // The great feasts, the horse race and the traditions.
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Traditions::onReload);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.TownPlan::onReload);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.TownStructure::onChunkLoad);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.TownStructure::onServerStopped);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Feasts::onSleep);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Feasts::onSpawn);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Feasts::onEntityJoin);

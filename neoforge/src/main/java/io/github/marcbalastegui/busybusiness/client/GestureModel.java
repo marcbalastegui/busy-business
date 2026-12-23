@@ -1,0 +1,185 @@
+package io.github.marcbalastegui.busybusiness.client;
+
+import io.github.marcbalastegui.busybusiness.BusyBusiness;
+import io.github.marcbalastegui.busybusiness.network.GesturePayload;
+import io.github.marcbalastegui.busybusiness.world.Gesture;
+import net.minecraft.client.model.VillagerModel;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.npc.Villager;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Minecraft's villager with two loose arms besides the folded ones (DESIGN.md 6, "VIDA"). The loose ones are only seen
+ * during a gesture, and take their sleeves and hands from the same drawing as the folded ones, so every skin and
+ * every trade's clothes fit them. Also bends the legs of who sits on a bench by the fire.
+ */
+public final class GestureModel extends VillagerModel<Villager> {
+    public static final ModelLayerLocation LAYER = new ModelLayerLocation(
+            ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "villager"), "main");
+
+    /** Ticks from the folded arms to the gesture, and back. */
+    private static final float EASE = 6;
+    /** The loose arms where the folded ones are: a gesture starts and ends there. */
+    private static final float FOLDED_X = -0.95f, FOLDED_Y = 0.6f;
+
+    /** What somebody is doing, in the client's game time. */
+    private record Doing(Gesture gesture, long from, long until) {}
+
+    private static final Map<Integer, Doing> DOING = new HashMap<>();
+
+    final ModelPart rightArm;
+    private final ModelPart leftArm, folded, head, rightLeg, leftLeg;
+
+    public GestureModel(ModelPart root) {
+        super(root);
+        rightArm = root.getChild("right_arm");
+        leftArm = root.getChild("left_arm");
+        folded = root.getChild("arms");
+        head = root.getChild("head");
+        rightLeg = root.getChild("right_leg");
+        leftLeg = root.getChild("left_leg");
+    }
+
+    public static LayerDefinition layer() {
+        MeshDefinition mesh = VillagerModel.createBodyModel();
+        mesh.getRoot().addOrReplaceChild("right_arm", arm(-3, false), PartPose.offset(-5, 2, 0));
+        mesh.getRoot().addOrReplaceChild("left_arm", arm(-1, true), PartPose.offset(5, 2, 0));
+        return LayerDefinition.create(mesh, 64, 64);
+    }
+
+    /** The sleeve, as in the folded arms, and under it the hand, from the middle of where they meet. */
+    private static CubeListBuilder arm(float x, boolean mirror) {
+        return CubeListBuilder.create()
+                .texOffs(44, 22).addBox(x, -2, -2, 4, 8, 4, mirror)
+                .texOffs(44, 38).addBox(x, 6, -2, 4, 4, 4, mirror);
+    }
+
+    // ---------------------------------------------------------------- what the server says
+
+    public static void show(GesturePayload p) {
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level == null) return;
+        long now = level.getGameTime();
+        DOING.values().removeIf(d -> now >= d.until || now < d.from);
+        Doing before = DOING.get(p.entity());
+        long from = before != null && before.gesture == p.gesture() ? before.from : now;
+        DOING.put(p.entity(), new Doing(p.gesture(), from, now + p.ticks()));
+    }
+
+    /** What this villager is doing now, or null. */
+    static Gesture of(Villager villager) {
+        Doing d = doing(villager);
+        return d == null ? null : d.gesture;
+    }
+
+    private static Doing doing(Villager villager) {
+        Doing d = DOING.get(villager.getId());
+        if (d == null || villager.isSleeping()) return null;
+        long now = villager.level().getGameTime();
+        return now >= d.from && now < d.until ? d : null;
+    }
+
+    // ---------------------------------------------------------------- the poses
+
+    @Override
+    public void setupAnim(Villager villager, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw,
+                          float headPitch) {
+        super.setupAnim(villager, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+        boolean sitting = GuardianRenderers.onBench(villager);
+        if (sitting) {
+            // As a sitting player.
+            rightLeg.xRot = leftLeg.xRot = -1.4137167F;
+            rightLeg.yRot = (float) Math.PI / 10F;
+            leftLeg.yRot = (float) -Math.PI / 10F;
+        }
+        Doing d = doing(villager);
+        folded.visible = d == null;
+        rightArm.visible = leftArm.visible = d != null;
+        if (d == null) return;
+        float now = villager.level().getGameTime() + ageInTicks - villager.tickCount;
+        float t = Math.max(0, now - d.from);
+        float in = Mth.clamp(Math.min(t, d.until - now) / EASE, 0, 1);
+        in = in * in * (3 - 2 * in);
+        // Hanging at the sides, swinging with the steps: whatever a gesture does not move.
+        float step = Mth.cos(limbSwing * 0.6662F) * limbSwingAmount * 0.7f;
+        set(rightArm, -step, 0, 0.06f);
+        set(leftArm, step, 0, -0.06f);
+        float headX = 0, headZ = 0;
+        switch (d.gesture) {
+            case WAVE -> {
+                set(rightArm, -0.15f, 0, 2.55f + 0.35f * Mth.sin(t * 0.65f));
+                headZ = 0.1f;
+            }
+            case POINT -> set(rightArm, -Mth.HALF_PI + head.xRot, head.yRot, 0);
+            case LAUGH -> {
+                float shake = Mth.sin(t * 1.2f);
+                set(rightArm, -0.8f + 0.06f * shake, -0.65f, 0);
+                set(leftArm, -0.8f + 0.06f * shake, 0.65f, 0);
+                headX = -0.35f + 0.12f * shake;
+            }
+            case SHRUG -> {
+                set(rightArm, -0.75f, 0.75f, 0.35f);
+                set(leftArm, -0.75f, -0.75f, -0.35f);
+                headZ = 0.22f;
+            }
+            case DRINK -> {
+                // Up to the mouth, a sip, and down again.
+                float sip = Mth.clamp(Mth.sin(t * Mth.TWO_PI / 60 - 0.6f) * 1.6f, 0, 1);
+                set(rightArm, -0.95f - 0.85f * sip, -0.45f * sip, 0);
+                headX = -0.3f * sip;
+            }
+            case SWEEP -> {
+                float side = Mth.sin(t * 0.25f);
+                set(rightArm, -0.8f, -0.25f + 0.35f * side, 0);
+                set(leftArm, -1.0f, 0.55f + 0.35f * side, 0);
+                headX = 0.3f;
+            }
+            case HAMMER -> {
+                // Slowly up, quickly down.
+                float beat = (t % 16) / 16;
+                float up = beat < 0.7f ? Mth.sin(beat / 0.7f * Mth.HALF_PI) : 1 - (beat - 0.7f) / 0.3f;
+                set(rightArm, -0.75f - 1.5f * up, -0.15f, 0);
+                set(leftArm, -0.7f, 0.35f, 0);
+                headX = 0.25f;
+            }
+            case PRAY -> {
+                set(rightArm, -1.25f, -0.5f, 0);
+                set(leftArm, -1.25f, 0.5f, 0);
+                headX = 0.45f + 0.04f * Mth.sin(t * 0.08f);
+            }
+            case DANCE -> {
+                float beat = Mth.sin(t * Mth.TWO_PI / 24);
+                set(rightArm, 0, 0, 2.2f + 0.6f * beat);
+                set(leftArm, 0, 0, -2.2f + 0.6f * beat);
+                headZ = 0.15f * beat;
+                if (!sitting) {
+                    rightLeg.xRot += Math.min(0, -0.6f * beat) * in;
+                    leftLeg.xRot += Math.min(0, 0.6f * beat) * in;
+                }
+            }
+            case CARRY -> {
+                set(rightArm, -2.1f, 0.12f, 0);
+                headZ = 0.12f; // away from the sack
+            }
+        }
+        ease(rightArm, in, -1);
+        ease(leftArm, in, 1);
+        head.xRot += headX * in;
+        head.zRot += headZ * in;
+    }
+
+    private static void set(ModelPart arm, float x, float y, float z) { arm.setRotation(x, y, z); }
+
+    private static void ease(ModelPart arm, float in, int side) {
+        arm.setRotation(Mth.lerp(in, FOLDED_X, arm.xRot), Mth.lerp(in, side * FOLDED_Y, arm.yRot), Mth.lerp(in, 0, arm.zRot));
+    }
+}

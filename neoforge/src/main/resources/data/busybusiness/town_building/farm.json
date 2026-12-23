@@ -1,0 +1,15 @@
+{
+  "kind": "farm",
+  "box": [0, -1, 0, 12, 13, 12],
+  "spots": {
+    "cart0": [-3, 0, 0],
+    "cart1": [-3, 0, 6],
+    "cart2": [0, 0, -3]
+  },
+  "furnish": [
+    ["busybusiness:farm_station", 1, 0, 6],
+    ["busybusiness:farm_station", 5, 0, 1],
+    ["busybusiness:farm_station", 7, 0, 1],
+    ["busybusiness:farm_station", 7, 0, 11]
+  ]
+}

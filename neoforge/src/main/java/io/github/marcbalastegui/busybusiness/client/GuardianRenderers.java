@@ -68,28 +68,6 @@ public final class GuardianRenderers {
         return e.getVehicle() instanceof net.minecraft.world.entity.decoration.ArmorStand seat && seat.isInvisible();
     }
 
-    /** Minecraft's villager, who bends the legs when sitting on a bench (in a boat the hull hides them). */
-    private static final class SittingModel extends VillagerModel<Villager> {
-        private final net.minecraft.client.model.geom.ModelPart right, left;
-
-        SittingModel(net.minecraft.client.model.geom.ModelPart root) {
-            super(root);
-            right = root.getChild("right_leg");
-            left = root.getChild("left_leg");
-        }
-
-        @Override
-        public void setupAnim(Villager villager, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw,
-                              float headPitch) {
-            super.setupAnim(villager, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
-            if (!onBench(villager)) return;
-            // As a sitting player.
-            right.xRot = left.xRot = -1.4137167F;
-            right.yRot = (float) Math.PI / 10F;
-            left.yRot = (float) -Math.PI / 10F;
-        }
-    }
-
     /** The iron golems: the commander wears his sash and badge. */
     public static final class Golems extends IronGolemRenderer {
         public Golems(EntityRendererProvider.Context context) { super(context); }
@@ -107,9 +85,13 @@ public final class GuardianRenderers {
     public static final class Villagers extends VillagerRenderer {
         public Villagers(EntityRendererProvider.Context context) {
             super(context);
-            this.model = new SittingModel(context.bakeLayer(net.minecraft.client.model.geom.ModelLayers.VILLAGER));
+            this.model = new GestureModel(context.bakeLayer(GestureModel.LAYER));
             List<RenderLayer<Villager, VillagerModel<Villager>>> wrapped = new ArrayList<>();
             for (RenderLayer<Villager, VillagerModel<Villager>> layer : layers) {
+                if (layer instanceof net.minecraft.client.renderer.entity.layers.CrossedArmsItemLayer<?, ?>) {
+                    wrapped.add(new GestureItemLayer(this, context.getItemInHandRenderer()));
+                    continue;
+                }
                 if (!(layer instanceof VillagerProfessionLayer<?, ?>)) {
                     wrapped.add(layer);
                     continue;

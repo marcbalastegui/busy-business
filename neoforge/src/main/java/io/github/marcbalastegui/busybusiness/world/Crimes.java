@@ -321,7 +321,10 @@ public final class Crimes {
         for (UUID id : witnesses) {
             if (level.getEntity(id) instanceof Villager mc) {
                 from.add(mc.getEyePosition());
-                if (whistler == null) whistler = mc;
+                if (whistler == null) {
+                    whistler = mc;
+                    Gestures.pointAt(level, mc, player);
+                }
             }
         }
         golems.forEach(g -> from.add(g.getEyePosition()));

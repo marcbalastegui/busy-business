@@ -1,0 +1,15 @@
+{
+  "kind": "quarry",
+  "box": [0, -2, 15, 12, 9, 27],
+  "spots": {
+    "cart0": [-3, 0, 20],
+    "cart1": [-3, 0, 27],
+    "cart2": [6, 0, 30]
+  },
+  "furnish": [
+    ["busybusiness:quarry_station", 8, 0, 15],
+    ["busybusiness:quarry_station", 10, 0, 15],
+    ["busybusiness:quarry_station", 12, 0, 18],
+    ["busybusiness:quarry_station", 12, 0, 20]
+  ]
+}

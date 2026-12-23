@@ -38,6 +38,8 @@ final class Fireside {
     /** How long somebody stays angry, in ticks, and what they think worse of who broke their seat. */
     private static final int ANGRY = 300;
     private static final double GRUDGE = -2;
+    /** Each one takes a sip about once in so many ticks. */
+    private static final int SIP = 900;
     /** How many lines of small talk, of answers and of complaints there are in the language files. */
     private static final int SMALL = 12, ANSWERS = 8, COMPLAINTS = 4;
 
@@ -80,7 +82,10 @@ final class Fireside {
         List<ServerPlayer> players = level.players().stream()
                 .filter(p -> !p.isSpectator() && p.position().closerThan(Vec3.atCenterOf(fire), 9)).toList();
         if (!players.isEmpty() && !company.isEmpty()) talk(level, v, talk, company, players, now);
-        for (Villager mc : company) look(level, mc, fire, company, players, talk, now);
+        for (Villager mc : company) {
+            look(level, mc, fire, company, players, talk, now);
+            if (level.getRandom().nextInt(SIP) == 0 && !isAngry(mc, now) && Gestures.of(mc).isEmpty()) Gestures.play(level, mc, Gesture.DRINK);
+        }
     }
 
     // ---------------------------------------------------------------- the talk
@@ -116,6 +121,9 @@ final class Fireside {
                               List<ServerPlayer> players, Component what, long now) {
         talk.speaker = mc.getUUID();
         talk.listenUntil = now + LISTEN;
+        // They talk with their hands, not always.
+        int hands = level.getRandom().nextInt(3);
+        if (hands < 2) Gestures.play(level, mc, hands == 0 ? Gesture.LAUGH : Gesture.SHRUG);
         Component who = Component.literal(Crimes.nameOf(v, mc.getUUID()));
         players.forEach(p -> Oddfolk.say(p, who, what));
         level.playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_AMBIENT, SoundSource.NEUTRAL, 0.7f,
@@ -243,6 +251,7 @@ final class Fireside {
         mc.setUnhappyCounter(40);
         level.playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 1f, 0.8f);
         if (who == null) return;
+        Gestures.pointAt(level, mc, who);
         GRUDGES.put(mc.getUUID(), new Grudge(who.getUUID(), level.getGameTime() + ANGRY));
         Oddfolk.say(who, Component.literal(Crimes.nameOf(v, mc.getUUID())),
                 Component.translatable("busybusiness.fire.seat." + (1 + level.getRandom().nextInt(COMPLAINTS))));

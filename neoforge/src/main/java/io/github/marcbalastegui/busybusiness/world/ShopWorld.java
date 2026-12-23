@@ -38,6 +38,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -239,12 +240,17 @@ public final class ShopWorld extends SavedData {
 
     public static ShopWorld get(ServerLevel level) {
         ShopWorld world = level.getDataStorage().computeIfAbsent(new Factory<>(ShopWorld::new, (tag, registries) -> load(tag)), NAME);
-        if (world.plans == null) world.plans = TownPlan.read(level);
+        if (world.plans == null) {
+            world.plans = TownPlan.read(level);
+            world.plans.addAll(world.towns);
+        }
         return world;
     }
 
-    /** The villages laid out in blocks in this world (not saved here: they have their own file). */
+    /** The villages laid out in blocks in this world: those built by hand, which have their own file, and {@link #towns}. */
     public List<TownPlan> plans;
+    /** Those that came with the world. */
+    final List<TownPlan> towns = new ArrayList<>();
 
     /** The bell of the village laid out in blocks that reaches here, if there is one. */
     java.util.Optional<BlockPos> plannedBell(BlockPos pos) {
@@ -267,6 +273,13 @@ public final class ShopWorld extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        ListTag plans = new ListTag();
+        for (TownPlan p : towns) {
+            CompoundTag t = new CompoundTag();
+            Nbt.putText(t, "plan", p.write());
+            plans.add(t);
+        }
+        if (!plans.isEmpty()) tag.put("towns", plans);
         ListTag vs = new ListTag();
         for (VillageEntry v : villages.values()) {
             CompoundTag t = new CompoundTag();
@@ -289,6 +302,7 @@ public final class ShopWorld extends SavedData {
                     CompoundTag f = new CompoundTag();
                     f.putLong("origin", place.origin().asLong());
                     f.putInt("turn", place.rotation().ordinal());
+                    if (place.designId() != null) f.putString("design", place.designId());
                     founded.put(type, f);
                 });
                 t.put("founded", founded);
@@ -298,6 +312,7 @@ public final class ShopWorld extends SavedData {
                 m.putLong("origin", v.market.origin.asLong());
                 m.putInt("turn", v.market.rotation.ordinal());
                 m.putInt("pairs", v.market.pairs);
+                if (v.market.designId != null) m.putString("design", v.market.designId);
                 m.putIntArray("dressed", List.copyOf(v.market.dressed));
                 m.putIntArray("furnished", List.copyOf(v.market.furnished));
                 t.put("market", m);
@@ -387,6 +402,7 @@ public final class ShopWorld extends SavedData {
     /** Reads a saved world (public for the game tests, which check that saving loses nothing). */
     public static ShopWorld load(CompoundTag tag) {
         ShopWorld w = new ShopWorld();
+        for (Tag t : tag.getList("towns", Tag.TAG_COMPOUND)) w.towns.add(TownPlan.parse(Nbt.getText((CompoundTag) t, "plan")));
         if (tag.contains("registry")) w.registry = CompanyRegistry.restore(Nbt.registry(tag.getCompound("registry")));
         if (tag.contains("defaulters")) {
             w.defaulters.restore(Nbt.json(Nbt.getText(tag, "defaulters"), RegisterState.class));
@@ -432,12 +448,14 @@ public final class ShopWorld extends SavedData {
             for (String type : founded.getAllKeys()) {
                 CompoundTag f = founded.getCompound(type);
                 v.founded.put(type, new ProducerBuildings.Place(BlockPos.of(f.getLong("origin")),
-                        net.minecraft.world.level.block.Rotation.values()[f.getInt("turn") & 3]));
+                        net.minecraft.world.level.block.Rotation.values()[f.getInt("turn") & 3],
+                        f.contains("design") ? f.getString("design") : null));
             }
             if (t.contains("market")) {
                 CompoundTag m = t.getCompound("market");
                 v.market = new Market.Site(BlockPos.of(m.getLong("origin")),
-                        net.minecraft.world.level.block.Rotation.values()[m.getInt("turn") & 3], m.getInt("pairs"));
+                        net.minecraft.world.level.block.Rotation.values()[m.getInt("turn") & 3], m.getInt("pairs"),
+                        m.contains("design") ? m.getString("design") : null);
                 for (int i : m.getIntArray("dressed")) v.market.dressed.add(i);
                 for (int i : m.getIntArray("furnished")) v.market.furnished.add(i);
             }

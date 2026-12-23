@@ -76,33 +76,73 @@ public final class Market {
          */
         final Map<Integer, io.github.marcbalastegui.busybusiness.core.shop.Shop> vendors = new HashMap<>();
 
-        Site(BlockPos origin, Rotation rotation, int pairs) {
+        /** The {@link TownDesign} of a market somebody laid out on the square, or null for the mod's own. */
+        final String designId;
+
+        Site(BlockPos origin, Rotation rotation, int pairs) { this(origin, rotation, pairs, null); }
+
+        Site(BlockPos origin, Rotation rotation, int pairs, String designId) {
             this.origin = origin;
             this.rotation = rotation;
             this.pairs = pairs;
+            this.designId = designId;
         }
 
         public int pairs() { return pairs; }
+
+        private TownDesign design() { return TownDesign.of(designId); }
+
+        /** How many stalls it has. */
+        public int stalls() {
+            if (designId == null) return 2 * pairs;
+            TownDesign d = design();
+            int n = 0;
+            while (d != null && d.spots().containsKey("stall" + n)) n++;
+            return n;
+        }
+
+        /**
+         * A block of a stall in a market somebody laid out: {@code side} along its counter (-2 to 2, posts at both
+         * ends) and {@code out} from the seller (0) to the counter (1) and the customers (2).
+         */
+        BlockPos of(int stall, int side, int y, int out) {
+            Direction d = aisle(stall), along = d.getClockWise();
+            return new Town.Place(origin, rotation, designId).spot("stall" + stall, 0, 0, 0)
+                    .relative(d, out).relative(along, side).above(y);
+        }
+
+        /** Whether all of it is loaded. */
+        boolean isLoaded(ServerLevel level) {
+            BoundingBox b = box();
+            return level.isLoaded(new BlockPos(b.minX(), b.minY(), b.minZ())) && level.isLoaded(new BlockPos(b.maxX(), b.minY(), b.maxZ()))
+                    && level.isLoaded(new BlockPos(b.minX(), b.minY(), b.maxZ())) && level.isLoaded(new BlockPos(b.maxX(), b.minY(), b.minZ()));
+        }
 
         BlockPos at(int a, int y, int b) {
             return origin.offset(new BlockPos(a, 0, b).rotate(rotation)).above(y);
         }
 
-        BoundingBox box() { return box(0, STEP * pairs); }
+        BoundingBox box() {
+            return designId == null ? box(0, STEP * pairs) : new Town.Place(origin, rotation, designId).box(1, 1, 1);
+        }
 
         BoundingBox box(int b0, int b1) { return BoundingBox.fromCorners(at(0, 0, b0), at(WIDTH - 1, HEIGHT - 1, b1)); }
 
         /** The middle of a stall's 3x3, at ground level. */
-        public BlockPos stall(int i) { return at(i % 2 == 0 ? 2 : 8, 0, STEP * (i / 2) + 2); }
+        public BlockPos stall(int i) { return designId != null ? of(i, 0, 0, 0) : at(i % 2 == 0 ? 2 : 8, 0, STEP * (i / 2) + 2); }
 
         /** The blocks of a neighbour's counter (0 to 2), between the seller and the aisle. */
-        public BlockPos counter(int i, int n) { return at(i % 2 == 0 ? 3 : 7, 0, STEP * (i / 2) + 1 + n); }
+        public BlockPos counter(int i, int n) { return designId != null ? of(i, n - 1, 0, 1) : at(i % 2 == 0 ? 3 : 7, 0, STEP * (i / 2) + 1 + n); }
 
         /** Which way the aisle is from this stall. */
-        public Direction aisle(int i) { return rotation.rotate(i % 2 == 0 ? Direction.EAST : Direction.WEST); }
+        public Direction aisle(int i) {
+            if (designId != null) return new Town.Place(origin, rotation, designId).facing("stall" + i, Direction.SOUTH);
+            return rotation.rotate(i % 2 == 0 ? Direction.EAST : Direction.WEST);
+        }
 
         /** Where customers wait: along the counter, so that they do not fill the aisle up to the stall in front. */
         List<BlockPos> queue(int i) {
+            if (designId != null) return List.of(of(i, 0, 0, 2), of(i, 1, 0, 2), of(i, -1, 0, 2));
             int a = i % 2 == 0 ? 4 : 6, b = STEP * (i / 2) + 2;
             return List.of(at(a, 0, b), at(a, 0, b + 1), at(a, 0, b - 1));
         }
@@ -112,6 +152,18 @@ public final class Market {
         int n = v.village.villagers().size(), pairs = MIN_PAIRS;
         for (int needed : VILLAGERS_FOR) if (n >= needed) pairs++;
         return Math.min(MAX_PAIRS, pairs);
+    }
+
+    /** The wood of a market: the mod's own is of spruce; one on a square, of what the village is built with. */
+    private record Wood(Block slab, Block wallSign, Block sign) {
+        static Wood of(ServerLevel level, Site s) {
+            return switch (s.designId == null ? "taiga" : Neighbours.culture(level, s.origin)) {
+                case "taiga", "snowy" -> new Wood(Blocks.SPRUCE_SLAB, Blocks.SPRUCE_WALL_SIGN, Blocks.SPRUCE_SIGN);
+                case "savanna" -> new Wood(Blocks.ACACIA_SLAB, Blocks.ACACIA_WALL_SIGN, Blocks.ACACIA_SIGN);
+                case "desert" -> new Wood(Blocks.SMOOTH_SANDSTONE_SLAB, Blocks.BIRCH_WALL_SIGN, Blocks.BIRCH_SIGN);
+                default -> new Wood(Blocks.OAK_SLAB, Blocks.OAK_WALL_SIGN, Blocks.OAK_SIGN);
+            };
+        }
     }
 
     // ---------------------------------------------------------------- building
@@ -131,6 +183,8 @@ public final class Market {
     /** Puts the market up on the free ground nearest to the bell. Empty if it has one already or there is no room. */
     public static Optional<Site> build(ServerLevel level, ShopWorld.VillageEntry v) {
         if (v.market != null) return Optional.empty();
+        Optional<Town.Place> planned = TownPlan.place(level, v.bell, "market");
+        if (planned.isPresent()) return Optional.of(onTheSquare(level, v, planned.get()));
         for (int pairs = pairsFor(v); pairs > 0; pairs--) {
             int length = STEP * pairs + 1;
             var found = BuildingSite.find(level, v.bell, WIDTH, length, HEIGHT, ProducerBuildings.taken(level, v));
@@ -146,10 +200,25 @@ public final class Market {
         return Optional.empty();
     }
 
+    /** The market somebody laid out on the square: its stalls are the village's, all of them from the first day. */
+    private static Site onTheSquare(ServerLevel level, ShopWorld.VillageEntry v, Town.Place p) {
+        Site s = new Site(p.origin(), p.rotation(), 0, p.designId());
+        v.market = s;
+        p.design().furnish(level, p);
+        for (int i = 0; i < s.stalls(); i++) {
+            BlockPos c = s.stall(i);
+            v.townHall.addMarketStall(c.getX() - 1, c.getZ() - 1, c.getX() + 1, c.getZ() + 1);
+            awning(level, s, i);
+            sign(level, s, i);
+        }
+        ShopWorld.get(level).setDirty();
+        return s;
+    }
+
     /** At dawn, with the bell loaded: one more pair of stalls if the village has grown and the ground there is free. */
     static void growIfNeeded(ServerLevel level, ShopWorld.VillageEntry v) {
         Site s = v.market;
-        if (s == null || s.pairs >= pairsFor(v)) return;
+        if (s == null || s.designId != null || s.pairs >= pairsFor(v)) return;
         int from = STEP * s.pairs + 1;
         BoundingBox more = s.box(from, from + STEP - 1);
         List<BoundingBox> taken = new ArrayList<>(ProducerBuildings.taken(level, v));
@@ -224,7 +293,7 @@ public final class Market {
         if (v.market == null) return OptionalInt.empty();
         Optional<Plot> has = v.townHall.stallOf(store);
         if (has.isEmpty()) return OptionalInt.empty();
-        for (int i = 0; i < 2 * v.market.pairs; i++) {
+        for (int i = 0; i < v.market.stalls(); i++) {
             BlockPos c = v.market.stall(i);
             if (has.get().overlaps(c.getX(), c.getZ(), c.getX(), c.getZ())) return OptionalInt.of(i);
         }
@@ -237,10 +306,10 @@ public final class Market {
      */
     static void furnish(ServerLevel level, ShopWorld.VillageEntry v) {
         Site s = v.market;
-        if (s == null || !level.isLoaded(s.at(0, 0, 0)) || !level.isLoaded(s.at(WIDTH - 1, 0, STEP * s.pairs))) return;
+        if (s == null || !s.isLoaded(level)) return;
         Map<Integer, LocalStore> stores = new HashMap<>();
         for (LocalStore x : v.life.stores().all()) stallOf(v, x.id()).ifPresent(i -> stores.put(i, x));
-        for (int i = 0; i < 2 * s.pairs; i++) {
+        for (int i = 0; i < s.stalls(); i++) {
             boolean want = stores.containsKey(i) || s.vendors.containsKey(i);
             if (want != s.furnished.contains(i)) {
                 if (want) s.furnished.add(i);
@@ -258,7 +327,8 @@ public final class Market {
     private static void counter(ServerLevel level, Site s, int stall, boolean put) {
         Direction aisle = s.aisle(stall);
         BlockPos sign = s.queue(stall).get(0);
-        if (!put && level.getBlockState(sign).is(Blocks.SPRUCE_WALL_SIGN)) level.removeBlock(sign, false);
+        Block board = Wood.of(level, s).wallSign;
+        if (!put && level.getBlockState(sign).is(board)) level.removeBlock(sign, false);
         for (int n = 0; n < 3; n++) {
             BlockPos at = s.counter(stall, n);
             BlockState there = level.getBlockState(at);
@@ -273,7 +343,7 @@ public final class Market {
         }
         if (put) BuildingSite.freeTrapped(level, s.box());
         if (put && level.getBlockState(sign).isAir() && level.getBlockState(s.counter(stall, 1)).is(ModContent.STALL_TABLE.get())) {
-            level.setBlock(sign, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, aisle), Block.UPDATE_ALL);
+            level.setBlock(sign, board.defaultBlockState().setValue(WallSignBlock.FACING, aisle), Block.UPDATE_ALL);
         }
     }
 
@@ -332,8 +402,8 @@ public final class Market {
      */
     static void dress(ServerLevel level, ShopWorld.VillageEntry v) {
         Site s = v.market;
-        if (s == null || !level.isLoaded(s.at(0, 0, 0)) || !level.isLoaded(s.at(WIDTH - 1, 0, STEP * s.pairs))) return;
-        for (int i = 0; i < 2 * s.pairs; i++) {
+        if (s == null || !s.isLoaded(level)) return;
+        for (int i = 0; i < s.stalls(); i++) {
             boolean held = plot(v, i).map(p -> p.holder() != null).orElse(false) || s.vendors.containsKey(i);
             if (held == s.dressed.contains(i)) continue;
             if (held) s.dressed.add(i);
@@ -345,7 +415,14 @@ public final class Market {
         }
     }
 
+    /** For the game tests: the awnings as the stalls are let now. */
+    public static void dressNow(ServerLevel level, ShopWorld.VillageEntry v) { dress(level, v); }
+
     private static void awning(ServerLevel level, Site s, int stall) {
+        if (s.designId != null) {
+            awningOnTheSquare(level, s, stall);
+            return;
+        }
         int pair = stall / 2, side = stall % 2;
         for (int k = 0; k <= STEP; k++) {
             int b = STEP * pair + k;
@@ -370,7 +447,30 @@ public final class Market {
         }
     }
 
+    /** A roof of stripes over the posts; without it, the beam over the counter. */
+    private static void awningOnTheSquare(ServerLevel level, Site s, int stall) {
+        boolean up = s.dressed.contains(stall);
+        Block beam = Wood.of(level, s).slab;
+        for (int side = -2; side <= 2; side++) {
+            for (int out = -1; out <= 1; out++) {
+                BlockPos at = s.of(stall, side, 3, out);
+                BlockState there = level.getBlockState(at);
+                if (!there.isAir() && !there.is(Blocks.RED_WOOL) && !there.is(Blocks.WHITE_WOOL) && !there.is(beam)) continue;
+                Block block = up ? side % 2 == 0 ? Blocks.RED_WOOL : Blocks.WHITE_WOOL : out == 1 ? beam : Blocks.AIR;
+                level.setBlock(at, block.defaultBlockState(), Block.UPDATE_ALL);
+            }
+        }
+        BlockPos at = s.of(stall, 0, 2, 0);
+        BlockState lamp = level.getBlockState(at);
+        if (up && lamp.isAir()) {
+            level.setBlock(at, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), Block.UPDATE_ALL);
+        } else if (!up && lamp.is(Blocks.LANTERN)) {
+            level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        }
+    }
+
     private static BlockPos signAt(Site s, int stall) {
+        if (s.designId != null) return s.counter(stall, 1);
         return s.at(stall % 2 == 0 ? 3 : WIDTH - 4, 0, STEP * (stall / 2) + 2);
     }
 
@@ -378,8 +478,8 @@ public final class Market {
     private static void sign(ServerLevel level, Site s, int stall) {
         BlockPos at = signAt(s, stall);
         if (!level.getBlockState(at).isAir()) return;
-        Direction aisle = s.rotation.rotate(stall % 2 == 0 ? Direction.EAST : Direction.WEST);
-        level.setBlock(at, Blocks.SPRUCE_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION,
+        Direction aisle = s.aisle(stall);
+        level.setBlock(at, Wood.of(level, s).sign.defaultBlockState().setValue(StandingSignBlock.ROTATION,
                 RotationSegment.convertToSegment(aisle)), Block.UPDATE_ALL);
         if (level.getBlockEntity(at) instanceof SignBlockEntity sign) {
             sign.setText(sign.getFrontText().setMessage(1, Component.translatable("busybusiness.market.free"))
@@ -391,6 +491,6 @@ public final class Market {
 
     private static void unsign(ServerLevel level, Site s, int stall) {
         BlockPos at = signAt(s, stall);
-        if (level.getBlockState(at).is(Blocks.SPRUCE_SIGN)) level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        if (level.getBlockState(at).is(Wood.of(level, s).sign)) level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
     }
 }

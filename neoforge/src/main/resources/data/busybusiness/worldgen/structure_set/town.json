@@ -1,0 +1,18 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 481516234,
+    "spacing": 20,
+    "separation": 14,
+    "exclusion_zone": {
+      "other_set": "minecraft:villages",
+      "chunk_count": 12
+    }
+  },
+  "structures": [
+    {
+      "structure": "busybusiness:town",
+      "weight": 1
+    }
+  ]
+}

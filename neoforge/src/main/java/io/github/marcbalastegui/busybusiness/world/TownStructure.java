@@ -1,0 +1,179 @@
+package io.github.marcbalastegui.busybusiness.world;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.github.marcbalastegui.busybusiness.ModContent;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.QuartPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.IntBinaryOperator;
+
+/**
+ * The villages laid out in blocks that come with the world (DESIGN.md 6, "Aldeas propias"). In each place it looks which
+ * layout, and turned which way, suits the ground best; where none does, there is no village. How often they are tried is
+ * in {@code worldgen/structure_set/town.json}, and in which biomes and how rough the ground may be, in
+ * {@code worldgen/structure/town.json}.
+ */
+public final class TownStructure extends Structure {
+    public static final MapCodec<TownStructure> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(settingsCodec(i),
+            Codec.doubleRange(0, 16).optionalFieldOf("roughness", 3.0).forGetter((TownStructure s) -> s.roughness))
+            .apply(i, TownStructure::new));
+
+    /** Of the ways that suit the ground, one of this many best ones: two villages on a plain are not the same. */
+    private static final int BEST = 6;
+    /** More than this between the highest and the lowest ground, and it is not worth looking closer. */
+    private static final int HILLY = 26;
+
+    /** Blocks between the heights that are worked out. */
+    private static final int GRID = 16;
+    /** It may stand a little to one side: no more, as Minecraft builds nothing further than 8 chunks from where it begins. */
+    private static final int[][] ASIDE = {{0, 0}, {14, 0}, {-14, 0}, {0, 14}, {0, -14}};
+
+    /** How much may be dug or filled, in blocks, on average. */
+    private final double roughness;
+
+    private TownStructure(StructureSettings settings, double roughness) {
+        super(settings);
+        this.roughness = roughness;
+    }
+
+    @Override
+    public StructureType<?> type() { return ModContent.TOWN_STRUCTURE.get(); }
+
+    private record Way(TownGround ground, double work) {}
+
+    @Override
+    protected Optional<GenerationStub> findGenerationPoint(GenerationContext c) {
+        int x = c.chunkPos().getMiddleBlockX(), z = c.chunkPos().getMiddleBlockZ(), sea = c.chunkGenerator().getSeaLevel();
+        if (!c.validBiome().test(c.biomeSource().getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(sea + 8),
+                QuartPos.fromBlock(z), c.randomState().sampler()))) return Optional.empty();
+        Map<Long, Integer> known = new HashMap<>();
+        IntBinaryOperator exact = (a, b) -> known.computeIfAbsent(BlockPos.asLong(a, 0, b), k -> c.chunkGenerator()
+                .getBaseHeight(a, b, Heightmap.Types.WORLD_SURFACE_WG, c.heightAccessor(), c.randomState()));
+        // Working out a height is slow: one every so many blocks, and the rest in between.
+        IntBinaryOperator ground = (a, b) -> {
+            int a0 = Math.floorDiv(a, GRID) * GRID, b0 = Math.floorDiv(b, GRID) * GRID, da = a - a0, db = b - b0;
+            int near = exact.applyAsInt(a0, b0) * (GRID - da) + (da == 0 ? 0 : exact.applyAsInt(a0 + GRID, b0) * da);
+            int far = db == 0 ? 0 : exact.applyAsInt(a0, b0 + GRID) * (GRID - da) + (da == 0 ? 0 : exact.applyAsInt(a0 + GRID, b0 + GRID) * da);
+            return Math.floorDiv(near * (GRID - db) + far * db + GRID * GRID / 2, GRID * GRID);
+        };
+        int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE, wet = 0;
+        for (int a = -2; a <= 2; a++) {
+            for (int b = -2; b <= 2; b++) {
+                int h = ground.applyAsInt(Math.floorDiv(x + a * 32, GRID) * GRID, Math.floorDiv(z + b * 32, GRID) * GRID);
+                low = Math.min(low, h);
+                high = Math.max(high, h);
+                if (h <= sea) wet++;
+            }
+        }
+        if (high - low > HILLY || wet > 5) return Optional.empty();
+        List<Way> ways = new ArrayList<>();
+        for (ResourceLocation id : TownLayout.all()) {
+            for (int turn = 0; turn < 4; turn++) {
+                for (int[] off : ASIDE) {
+                    TownGround g = TownGround.at(id, turn, x + off[0], z + off[1]);
+                    if (g == null) continue;
+                    double work = g.settle(ground, sea, roughness);
+                    if (work < Double.POSITIVE_INFINITY) ways.add(new Way(g, work));
+                }
+            }
+        }
+        if (ways.isEmpty()) return Optional.empty();
+        ways.sort(Comparator.comparingDouble(Way::work));
+        TownGround town = ways.get(c.random().nextInt(Math.min(BEST, ways.size()))).ground;
+        return Optional.of(new GenerationStub(new BlockPos(town.x(), town.levels()[0], town.z()), b -> {
+            b.addPiece(new TownPieces.Ground(town));
+            for (int i = 0; i < town.levels().length; i++) b.addPiece(new TownPieces.Block(c.structureTemplateManager(), town, i));
+        }));
+    }
+
+    /**
+     * For the game tests: each layout, turned each way, on this ground. Says what is wrong with it: a building nobody
+     * knows, no bell, or a street with a step too high to climb.
+     */
+    public static List<String> faults(IntBinaryOperator ground, int sea) {
+        List<String> out = new ArrayList<>();
+        if (TownLayout.all().isEmpty()) out.add("no layouts");
+        for (ResourceLocation id : TownLayout.all()) {
+            for (int turn = 0; turn < 4; turn++) {
+                TownGround g = TownGround.at(id, turn, 1000, -1000);
+                if (g == null) {
+                    out.add(id + " has a block nobody knows");
+                    break;
+                }
+                TownPlan plan = g.settle(ground, sea, 16) < Double.POSITIVE_INFINITY ? g.plan() : null;
+                if (plan == null || plan.pieces.stream().anyMatch(p -> p.place().design() == null)) {
+                    out.add(id + " turned " + turn + " has no place, no bell or an unknown building");
+                    continue;
+                }
+                for (int x = 1000 - 130; x < 1000 + 130; x++) {
+                    for (int z = -1000 - 130; z < -1000 + 130; z++) {
+                        if ("wsLT".indexOf(g.cell(x, z)) < 0) continue;
+                        int h = g.height(x, z);
+                        if ("wsLT".indexOf(g.cell(x + 1, z)) >= 0 && Math.abs(h - g.height(x + 1, z)) > 1
+                                || "wsLT".indexOf(g.cell(x, z + 1)) >= 0 && Math.abs(h - g.height(x, z + 1)) > 1) {
+                            out.add(id + " turned " + turn + " cannot be walked at " + x + " " + z);
+                        }
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    // ---------------------------------------------------------------- telling the village what it is
+
+    private record Found(ServerLevel level, TownPlan plan) {}
+
+    /** The villages seen as the world is made or loaded, which is not done on the game's own thread. */
+    private static final ConcurrentLinkedQueue<Found> FOUND = new ConcurrentLinkedQueue<>();
+
+    static void found(ServerLevel level, TownGround ground) {
+        TownPlan plan = ground.plan();
+        if (plan != null) FOUND.add(new Found(level, plan));
+    }
+
+    /** In case the world was not saved after the village was made. */
+    public static void onChunkLoad(ChunkEvent.Load event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !event.getChunk().hasAnyStructureReferences()) return;
+        for (StructureStart start : event.getChunk().getAllStarts().values()) {
+            if (!start.isValid() || !(start.getStructure() instanceof TownStructure)) continue;
+            for (StructurePiece p : start.getPieces()) if (p instanceof TownPieces.Ground g && g.town != null) found(level, g.town);
+        }
+    }
+
+    public static void onServerStopped(ServerStoppedEvent event) { FOUND.clear(); }
+
+    /** Each second, on the game's thread. */
+    static void tick() {
+        for (Found f = FOUND.poll(); f != null; f = FOUND.poll()) {
+            ShopWorld world = ShopWorld.get(f.level);
+            TownPlan plan = f.plan;
+            if (world.plans.stream().anyMatch(p -> p.bell().equals(plan.bell()))) continue;
+            world.plans.add(plan);
+            world.towns.add(plan);
+            world.setDirty();
+        }
+    }
+
+    /** The beds grown-ups are born beside: some are left free, for who comes and for the children when they grow. */
+    static boolean bornHere(RandomSource random) { return random.nextFloat() < 0.85f; }
+}

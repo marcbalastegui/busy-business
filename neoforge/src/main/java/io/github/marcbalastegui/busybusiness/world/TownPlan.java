@@ -18,7 +18,8 @@ import java.util.List;
  * far it reaches, which building is which, and its houses and land. When the village comes to life it takes those
  * buildings instead of putting up its own ({@link Town#adopt}).
  *
- * <p>For now it is read from {@code busybusiness_towns.json} in the world's folder, a list of plans.
+ * <p>The villages that come with the world write theirs ({@link TownStructure}); for one built by hand it is read from
+ * {@code busybusiness_towns.json} in the world's folder, a list of plans.
  */
 public final class TownPlan {
     int[] bell;
@@ -43,7 +44,16 @@ public final class TownPlan {
     private static final String FILE = "busybusiness_towns.json";
 
     /** The datapacks' town buildings are read with the rest. */
-    public static void onReload(net.neoforged.neoforge.event.AddReloadListenerEvent event) { TownDesign.onReload(event); }
+    public static void onReload(net.neoforged.neoforge.event.AddReloadListenerEvent event) {
+        TownDesign.onReload(event);
+        TownLayout.onReload(event);
+    }
+
+    /** Where the plan of the village of this bell has the building of this kind, if it has one. */
+    static java.util.Optional<Town.Place> place(ServerLevel level, BlockPos bell, String kind) {
+        return ShopWorld.get(level).plans.stream().filter(p -> p.bell().equals(bell)).flatMap(p -> p.pieces.stream())
+                .map(Piece::place).filter(p -> p.design() != null && p.design().kind().equals(kind)).findFirst();
+    }
 
     BlockPos bell() { return new BlockPos(bell[0], bell[1], bell[2]); }
 
@@ -55,7 +65,9 @@ public final class TownPlan {
         return land.stream().map(l -> new BoundingBox(l[0], 0, l[1], l[2], 0, l[3])).toList();
     }
 
-    /** For the game tests: the plan written in this text. */
+    String write() { return new Gson().toJson(this); }
+
+    /** The plan written in this text. Public for the game tests. */
     public static TownPlan parse(String json) { return new Gson().fromJson(json, TownPlan.class); }
 
     static List<TownPlan> read(ServerLevel level) {

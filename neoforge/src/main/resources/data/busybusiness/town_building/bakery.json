@@ -1,0 +1,14 @@
+{
+  "kind": "bakery",
+  "box": [15, -1, 0, 27, 17, 12],
+  "spots": {
+    "cart0": [30, 0, -3],
+    "cart1": [33, 0, 9]
+  },
+  "furnish": [
+    ["busybusiness:bakery_station", 18, 0, 7],
+    ["busybusiness:bakery_station", 20, 0, 7],
+    ["busybusiness:bakery_station", 22, 0, 7],
+    ["busybusiness:bakery_station", 24, 0, 7]
+  ]
+}

@@ -77,7 +77,8 @@ public final class Producers {
     /** Whether the village is big enough, has no such company yet and has people to work in it. */
     public boolean canFound(String typeId) { return canFound(typeId, id -> true); }
 
-    private boolean canFound(String typeId, Predicate<UUID> canWork) {
+    /** Whether one could be founded with those {@code canWork} accepts. */
+    public boolean canFound(String typeId, Predicate<UUID> canWork) {
         return catalog.producerType(typeId).isPresent() && ofType(typeId).isEmpty()
                 && village.villagers().size() >= tuning.bigVillage() && jobless(canWork).size() >= tuning.minWorkers();
     }
