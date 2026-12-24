@@ -141,7 +141,7 @@ public final class Rounds {
         return new ArrayList<>(out.values());
     }
 
-    private static boolean isFree(ShopWorld.VillageEntry v, Villager mc) {
+    static boolean isFree(ShopWorld.VillageEntry v, Villager mc) {
         UUID id = mc.getUUID();
         return !mc.isBaby() && !mc.isNoAi() && !RESTING.containsKey(id) && !isBusy(id) && canGoOn(v, mc)
                 && !StaffService.hasTag(mc) && !Neighbours.isKeeper(v, id) && !holdsOffice(mc.getVillagerData().getProfession())
@@ -360,7 +360,7 @@ public final class Rounds {
         mc.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new EntityTracker(whom, true));
     }
 
-    private static void walk(Villager mc, BlockPos to, int near) {
+    static void walk(Villager mc, BlockPos to, int near) {
         // A long way is not one they cannot get to the end of: the game would take their work block from them for it.
         mc.getBrain().eraseMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
         var now = mc.getBrain().getMemory(MemoryModuleType.WALK_TARGET);

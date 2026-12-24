@@ -122,6 +122,11 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Crimes::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Town::onBreak);
+        // The dice and the darts of the tavern.
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.TavernGames::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.TavernGames::onAttack);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.TavernGames::onLeftClick);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> io.github.marcbalastegui.busybusiness.world.TavernGames.clear());
         // The great feasts, the horse race and the traditions.
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Traditions::onReload);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.TownPlan::onReload);

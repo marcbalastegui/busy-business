@@ -57,7 +57,7 @@ public final class Tavern {
     private static final int EVERY = 40;
     private static final int NEAR = 64;
     public static final int WINE = 2, BEER = 1, CIDER = 1, ROUND = 1;
-    public static final int ARM_BET = 2, DRINK_BET = 3, DICE_BET = 1;
+    public static final int ARM_BET = 2, DRINK_BET = 3, DICE_BET = 1, DARTS_BET = 1;
     /** How long the arm wrestling lasts, in ticks. */
     private static final int ARM_TICKS = 20 * 4;
 
@@ -84,7 +84,9 @@ public final class Tavern {
     private static final double CHEAT_CAUGHT = 0.15;
     private static final Map<UUID, Long> CHEATS = new HashMap<>();
 
-    private static int roll(Random random) { return 2 + random.nextInt(6) + random.nextInt(6); }
+    private static int[] roll(Random random) { return new int[] {1 + random.nextInt(6), 1 + random.nextInt(6)}; }
+
+    private static int sum(int[] dice) { return dice[0] + dice[1]; }
 
     static void tick(ServerLevel level, ShopWorld world) {
         arms(level);
@@ -113,6 +115,7 @@ public final class Tavern {
         x.setNoAi(true);
         x.setInvulnerable(true);
         x.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        Oddfolk.turn(x, v.town.beermanLooks().toYRot());
         x.getPersistentData().putLong(BEERMAN, v.bell.asLong());
         level.addFreshEntity(x);
         return x;
@@ -143,12 +146,13 @@ public final class Tavern {
         player.sendSystemMessage(Component.literal(" ")
                 .append(option(bell, "arm", Component.translatable("busybusiness.beerman.arm", ARM_BET))).append(" ")
                 .append(option(bell, "drink", Component.translatable("busybusiness.beerman.drink", DRINK_BET))).append(" ")
-                .append(option(bell, "dice", Component.translatable("busybusiness.beerman.dice", DICE_BET))));
+                .append(option(bell, "dice", Component.translatable("busybusiness.beerman.dice", DICE_BET))).append(" ")
+                .append(option(bell, "darts", Component.translatable("busybusiness.beerman.darts", DARTS_BET))));
         player.sendSystemMessage(Component.literal(" ")
                 .append(option(bell, "contact", Component.translatable("busybusiness.beerman.contact", ROUND))));
     }
 
-    private static void say(ServerPlayer player, Component what) {
+    static void say(ServerPlayer player, Component what) {
         player.sendSystemMessage(Component.translatable("busybusiness.errand.says",
                 Component.translatable("busybusiness.beerman.name"), what));
     }
@@ -176,6 +180,10 @@ public final class Tavern {
         if (him.isEmpty() || him.get().distanceTo(player) > 8) return 0;
         Random random = new Random(player.getUUID().getLeastSignificantBits() ^ level.getGameTime());
         Contest c = CONTESTS.get(player.getUUID());
+        if (java.util.Set.of("arm", "drink", "dice", "darts").contains(what) && (TavernGames.isPlaying(v.bell) || TavernGames.isPlaying(player.getUUID()))) {
+            say(player, Component.translatable("busybusiness.beerman.busy"));
+            return 0;
+        }
         switch (what) {
             case "wine", "beer", "cider" -> {
                 int price = what.equals("wine") ? WINE : what.equals("beer") ? BEER : CIDER;
@@ -231,7 +239,7 @@ public final class Tavern {
                     return 0;
                 }
                 if (c != null || !charge(v, player, DICE_BET)) return 0;
-                int mine = roll(random), his = roll(random);
+                int[] mine = roll(random), his = roll(random);
                 if (player.getInventory().countItem(ModContent.LOADED_DICE.get()) > 0) {
                     if (random.nextDouble() < CHEAT_CAUGHT) {
                         CHEATS.put(player.getUUID(), level.getDayTime() / 24000L);
@@ -241,17 +249,32 @@ public final class Tavern {
                         else Contraband.seize(player);
                         return 1;
                     }
-                    mine = Math.max(mine, Math.max(roll(random), roll(random)));
+                    for (int i = 0; i < 2; i++) {
+                        int[] again = roll(random);
+                        if (sum(again) > sum(mine)) mine = again;
+                    }
                 }
-                level.playSound(null, him.get().blockPosition(), SoundEvents.BONE_BLOCK_HIT, SoundSource.NEUTRAL, 1f, 1.6f);
-                if (mine > his) win(level, v, player, DICE_BET, Component.translatable("busybusiness.beerman.dice_won", mine, his));
-                else if (mine == his) {
-                    give(player, new ItemStack(Items.EMERALD, DICE_BET));
-                    say(player, Component.translatable("busybusiness.beerman.dice_tie", mine));
-                } else {
-                    Gestures.play(level, him.get(), Gesture.LAUGH);
-                    say(player, Component.translatable("busybusiness.beerman.dice_lost", mine, his));
+                // What it comes to is told once the dice have stopped.
+                int a = sum(mine), b = sum(his);
+                TavernGames.dice(level, v, player, mine, his, p -> {
+                    if (a > b) win(level, v, p, DICE_BET, Component.translatable("busybusiness.beerman.dice_won", a, b));
+                    else if (a == b) {
+                        give(p, new ItemStack(Items.EMERALD, DICE_BET));
+                        say(p, Component.translatable("busybusiness.beerman.dice_tie", a));
+                    } else {
+                        beermanOf(level, v).ifPresent(x -> Gestures.play(level, x, Gesture.LAUGH));
+                        say(p, Component.translatable("busybusiness.beerman.dice_lost", a, b));
+                    }
+                });
+            }
+            case "darts" -> {
+                if (!TavernGames.hasBoard(level, v)) {
+                    say(player, Component.translatable("busybusiness.beerman.darts_no_board"));
+                    return 0;
                 }
+                if (c != null || !charge(v, player, DARTS_BET)) return 0;
+                say(player, Component.translatable("busybusiness.beerman.darts_go", TavernGames.EACH));
+                TavernGames.darts(level, v, player);
             }
             case "contact" -> {
                 Optional<Estates.Entry> estate = nearestStranger(world, v, player.getUUID());
@@ -309,6 +332,18 @@ public final class Tavern {
         }
     }
 
+    /** The darts are thrown: more points wins, and a draw is nobody's. */
+    static void dartsOver(ServerLevel level, ShopWorld.VillageEntry v, ServerPlayer player, int mine, int his) {
+        if (mine > his) win(level, v, player, DARTS_BET, Component.translatable("busybusiness.beerman.darts_won", mine, his));
+        else if (mine == his) {
+            give(player, new ItemStack(Items.EMERALD, DARTS_BET));
+            say(player, Component.translatable("busybusiness.beerman.dice_tie", mine));
+        } else {
+            beermanOf(level, v).ifPresent(x -> Gestures.play(level, x, Gesture.LAUGH));
+            say(player, Component.translatable("busybusiness.beerman.darts_lost", mine, his));
+        }
+    }
+
     /** A challenge won: the bet back twice, and a little fame in the village (the tavern talks). */
     private static void win(ServerLevel level, ShopWorld.VillageEntry v, ServerPlayer player, int bet, Component how) {
         give(player, new ItemStack(Items.EMERALD, bet * 2));
@@ -316,6 +351,7 @@ public final class Tavern {
         say(player, how);
         v.life.standing().hearFromAfar(player.getUUID(), 1, false);
         level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.2f);
+        TavernLife.cheers(level, player.blockPosition());
         ShopWorld.get(level).setDirty();
     }
 

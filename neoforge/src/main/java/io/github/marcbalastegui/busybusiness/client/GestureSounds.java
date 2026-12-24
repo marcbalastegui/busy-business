@@ -53,6 +53,9 @@ public final class GestureSounds {
             case DRINK -> {
                 if (t % 60 == 18) play(who, SoundEvents.GENERIC_DRINK, SoundSource.NEUTRAL, 0.3f, 0.9f + random.nextFloat() * 0.1f);
             }
+            case TOAST -> {
+                if (t == 34) play(who, SoundEvents.GENERIC_DRINK, SoundSource.NEUTRAL, 0.3f, 0.9f + random.nextFloat() * 0.1f);
+            }
             case WORK -> {
                 SoundEvent sound = who.getVillagerData().getProfession().workSound();
                 if (sound != null && t % 50 == 10) play(who, sound, SoundSource.NEUTRAL, 0.35f, 0.95f + random.nextFloat() * 0.1f);

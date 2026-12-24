@@ -16,11 +16,11 @@ import net.minecraft.world.item.Items;
 
 /**
  * What a villager holds: as in Minecraft with the arms folded, and in the right hand during a gesture. The broom, the
- * hammer and the sack are not real items, only drawn, put together from blocks until they have art of their own.
+ * hammer, the lute and the sack are not real items, only drawn, put together from blocks until they have art of their own.
  */
 public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, VillagerModel<Villager>> {
     private static final ItemStack WOOD = new ItemStack(Items.SPRUCE_PLANKS), IRON = new ItemStack(Items.IRON_BLOCK),
-            STRAW = new ItemStack(Items.HAY_BLOCK), CLOTH = new ItemStack(Items.PACKED_MUD);
+            STRAW = new ItemStack(Items.HAY_BLOCK), DARK = new ItemStack(Items.DARK_OAK_PLANKS), CLOTH = new ItemStack(Items.PACKED_MUD);
 
     private final ItemInHandRenderer items;
 
@@ -46,6 +46,18 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
             pose.popPose();
             return;
         }
+        if (gesture == Gesture.LUTE) {
+            // Across the chest: the round body under the right hand, the neck out to the left one.
+            pose.translate(0, 0.45f, -0.42f);
+            pose.mulPose(Axis.ZP.rotationDegrees(-18));
+            piece(villager, WOOD, pose, buffers, light, -0.12f, 0, 0, 0.36f, 0.3f, 0.13f);
+            piece(villager, WOOD, pose, buffers, light, -0.12f, 0, 0, 0.26f, 0.4f, 0.12f);
+            piece(villager, DARK, pose, buffers, light, -0.08f, 0, -0.065f, 0.1f, 0.1f, 0.02f);
+            piece(villager, DARK, pose, buffers, light, 0.27f, 0, -0.01f, 0.46f, 0.06f, 0.05f);
+            piece(villager, WOOD, pose, buffers, light, 0.52f, 0, 0.02f, 0.09f, 0.1f, 0.06f);
+            pose.popPose();
+            return;
+        }
         model.rightArm.translateAndRotate(pose);
         switch (gesture) {
             case HAMMER -> {
@@ -68,7 +80,7 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
                 piece(villager, STRAW, pose, buffers, light, 0, 0.85f, 0, 0.36f, 0.26f, 0.14f);
             }
             default -> {
-                ItemStack held = gesture == Gesture.DRINK ? new ItemStack(ModContent.BEER.get())
+                ItemStack held = gesture == Gesture.DRINK || gesture == Gesture.TOAST ? new ItemStack(ModContent.BEER.get())
                         : GestureModel.item(villager).isEmpty() ? villager.getMainHandItem() : GestureModel.item(villager);
                 pose.mulPose(Axis.XP.rotationDegrees(-90));
                 pose.mulPose(Axis.YP.rotationDegrees(180));

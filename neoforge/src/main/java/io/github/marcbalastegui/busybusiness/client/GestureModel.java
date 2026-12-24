@@ -199,6 +199,24 @@ public final class GestureModel extends VillagerModel<Villager> {
                 set(leftArm, -0.45f - 0.35f * Math.max(0, stress), -0.1f, -0.1f);
                 headX = 0.06f * say;
             }
+            case TOAST -> {
+                // The mug goes up and out to the others, knocks, and then to the mouth.
+                float sip = Mth.clamp((t - 24) / 8, 0, 1);
+                float knock = t > 10 && t < 18 ? 0.12f * Mth.sin((t - 10) / 8 * Mth.PI) : 0;
+                set(rightArm, Mth.lerp(sip, -1.75f - knock, -1.8f), Mth.lerp(sip, 0, -0.45f), 0);
+                headX = -0.3f * sip;
+            }
+            case THROW -> {
+                // Back by the ear, and out.
+                float out = Mth.clamp((t - 9) / 3, 0, 1);
+                set(rightArm, Mth.lerp(out, -2.7f, -1.25f), 0, 0.1f * (1 - out));
+            }
+            case LUTE -> {
+                set(rightArm, -0.85f + 0.14f * Mth.sin(t * Mth.TWO_PI / 12), -0.55f, 0);
+                set(leftArm, -1.15f, 0.25f + 0.08f * Mth.sin(t * 0.13f), 0);
+                headZ = 0.08f * Mth.sin(t * Mth.TWO_PI / 48);
+                headX = 0.12f;
+            }
             case GIVE -> set(rightArm, -1.3f, -0.15f, 0);
             case HOLD -> {
                 set(rightArm, -0.95f, -0.3f, 0);

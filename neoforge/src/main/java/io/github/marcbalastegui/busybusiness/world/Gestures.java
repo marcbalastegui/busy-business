@@ -103,7 +103,7 @@ public final class Gestures {
                     if (d.gesture == Gesture.HAMMER && done.add(mc.getUUID())) sparks(level, mc);
                     continue;
                 }
-                if (Rounds.isBusy(mc.getUUID())) continue;
+                if (Rounds.isBusy(mc.getUUID()) || TavernLife.isHere(mc.getUUID())) continue;
                 if (greet(level, world, mc, player, now) || !done.add(mc.getUUID())) continue;
                 everyday(level, mc);
             }

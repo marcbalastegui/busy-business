@@ -161,6 +161,7 @@ public final class DebugCommands {
                                 java.util.Arrays.stream(io.github.marcbalastegui.busybusiness.world.Gesture.values()).map(g -> g.id()), b))
                         .executes(ctx -> gesture(ctx.getSource(),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "which")))))
+                .then(Commands.literal("tavern").executes(ctx -> tavern(ctx.getSource())))
                 .then(Commands.literal("sound").then(Commands.argument("which",
                                 com.mojang.brigadier.arguments.StringArgumentType.word())
                         .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
@@ -315,6 +316,19 @@ public final class DebugCommands {
         var v = living(source);
         if (v.isEmpty()) return 0;
         io.github.marcbalastegui.busybusiness.world.Gibberish.bring(source.getLevel(), v.get(), source.getPlayerOrException());
+        return 1;
+    }
+
+    /** The tavern opens now, with its regulars and the minstrel, whatever the hour. */
+    private static int tavern(CommandSourceStack source) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        if (!io.github.marcbalastegui.busybusiness.world.TavernLife.force(source.getLevel(), v.get())) {
+            source.sendFailure(Component.translatable("commands.busybusiness.tavern.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.tavern.yes",
+                v.get().town.beermanSpot().toShortString()), false);
         return 1;
     }
 

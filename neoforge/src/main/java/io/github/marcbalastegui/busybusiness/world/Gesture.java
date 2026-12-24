@@ -5,7 +5,8 @@ package io.github.marcbalastegui.busybusiness.world;
  */
 public enum Gesture {
     WAVE(40), POINT(50), LAUGH(50), SHRUG(30), DRINK(60), SWEEP(120), HAMMER(96), PRAY(100), DANCE(100), CARRY(100),
-    WORK(100), TALK(60), GIVE(40), HOLD(100);
+    WORK(100), TALK(60), GIVE(40), HOLD(100),
+    TOAST(56), THROW(26), LUTE(100);
 
     /** How long it lasts when nobody says otherwise, in ticks. */
     public final int ticks;

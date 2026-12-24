@@ -249,7 +249,7 @@ public final class Feasts {
         return null;
     }
 
-    private static Villager minstrel(ServerLevel level, ShopWorld.VillageEntry v, BlockPos at, BlockPos fire, net.minecraft.world.item.Item plays) {
+    static Villager minstrel(ServerLevel level, ShopWorld.VillageEntry v, BlockPos at, BlockPos fire, net.minecraft.world.item.Item plays) {
         Villager x = EntityType.VILLAGER.create(level);
         if (x == null) return null;
         x.setVillagerData(x.getVillagerData().setType(VillagerType.byBiome(level.getBiome(at))).setProfession(VillagerProfession.NITWIT));
@@ -300,7 +300,7 @@ public final class Feasts {
     private static final int NOTE_TICKS = 4;
 
     /** The scale of each village's music, in semitones. */
-    private static int[] scale(String culture) {
+    static int[] scale(String culture) {
         return switch (culture) {
             case "desert" -> new int[] {0, 1, 4, 5, 7, 8, 10, 12};
             case "savanna" -> new int[] {0, 2, 4, 5, 7, 9, 11, 12};

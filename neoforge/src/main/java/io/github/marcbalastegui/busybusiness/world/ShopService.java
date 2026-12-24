@@ -843,6 +843,8 @@ public final class ShopService {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         Rounds.steer(level, ShopWorld.get(level)); // whoever is about their own errands
         Ambience.steer(level); // the voices of the square
+        TavernLife.steer(level, ShopWorld.get(level)); // the regulars and the minstrel
+        TavernGames.steer(level, ShopWorld.get(level));
         CustomerVisits.steer(level); // every tick: customers keep to their place in the queue
         Carters.steer(level); // and the carts roll behind their mules
         Lives.steer(level); // who leaves or comes walks on, whatever the hour
@@ -876,6 +878,7 @@ public final class ShopService {
         Assaults.tick(level, world);
         Temple.tick(level, world);
         Tavern.tick(level, world);
+        TavernLife.tick(level, world);
         HorseRace.tick(level, world);
         Gestures.tick(level, world);
         Rounds.tick(level, world);

@@ -1,6 +1,7 @@
 package io.github.marcbalastegui.busybusiness.item;
 
 import io.github.marcbalastegui.busybusiness.world.Drinks;
+import io.github.marcbalastegui.busybusiness.world.TavernLife;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -41,6 +42,7 @@ public class DrinkItem extends Item {
         if (entity instanceof ServerPlayer player) {
             player.getFoodData().eat(1, 0.1f);
             Drinks.drank(player);
+            TavernLife.cheers(player.serverLevel(), player.blockPosition());
         }
         if (entity instanceof Player p && p.getAbilities().instabuild) return stack;
         stack.shrink(1);

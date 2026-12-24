@@ -106,6 +106,8 @@ public final class Town {
         boolean bigHall;
         /** Whether the benches round the fire are put (Marc, 18 Dec). */
         boolean benches;
+        /** Whether the tavern has the stools and the board for the evenings (24 Dec): older ones get them once. */
+        boolean tavernFurnished;
         /** Whether its buildings have been given the doors they lacked (those put up before 18 Dec). */
         boolean doors;
         /** Whether the mayor's bed is theirs already (not saved: looked at again after loading). */
@@ -151,6 +153,7 @@ public final class Town {
             t.putBoolean("mayorMoved", mayorMoved);
             t.putBoolean("bigHall", bigHall);
             t.putBoolean("benches", benches);
+            t.putBoolean("tavernFurnished", tavernFurnished);
             t.putBoolean("doors", doors);
             return t;
         }
@@ -173,6 +176,7 @@ public final class Town {
             mayorMoved = t.getBoolean("mayorMoved");
             bigHall = t.getBoolean("bigHall");
             benches = t.getBoolean("benches");
+            tavernFurnished = t.getBoolean("tavernFurnished");
             doors = t.getBoolean("doors");
         }
 
@@ -196,6 +200,58 @@ public final class Town {
 
         /** Where the beerman sits: at the table by the door. */
         public BlockPos beermanSpot() { return tavern.spot("beerman", TAVERN_W / 2, 0, 2); }
+
+        /** Which way he looks at his table. */
+        Direction beermanLooks() { return tavern.facing("beerman", Direction.NORTH); }
+
+        public BlockPos tavernDoor() { return tavern.spot("door", TAVERN_W / 2, 0, 0); }
+
+        public BlockPos minstrelSpot() { return tavern.spot("minstrel", TAVERN_W / 2 + 1, 0, 1); }
+
+        /** What the minstrel looks at. */
+        BlockPos tavernMiddle() { return tavern.spot("middle", TAVERN_W / 2, 0, TAVERN_D / 2); }
+
+        /** The table the dice are thrown on: its post. */
+        BlockPos diceTable() { return tavern.spot("dice", 1, 0, 2); }
+
+        public BlockPos dartboard() { return tavern.spot("board", TAVERN_W - 1, 1, TAVERN_D - 4); }
+
+        /** The beerman's way from his table to where he throws from, in straight lines. */
+        List<BlockPos> toTheLine() {
+            return List.of(beermanSpot(), tavern.spot("aisle", TAVERN_W / 2, 0, TAVERN_D - 4), tavern.spot("line", 2, 0, TAVERN_D - 4));
+        }
+
+        /** Where the regulars drink: the stools and, in a tavern somebody designed, the bar. */
+        public List<TavernLife.Place> tavernPlaces() {
+            List<TavernLife.Place> out = new ArrayList<>();
+            TownDesign d = tavern.design();
+            if (d == null) {
+                for (int a : new int[] {1, TAVERN_W - 2}) {
+                    out.add(new TavernLife.Place(tavern.at(a, 0, 1), tavern.rotation.rotate(Direction.SOUTH), true, a));
+                    out.add(new TavernLife.Place(tavern.at(a, 0, 3), tavern.rotation.rotate(Direction.NORTH), true, a));
+                }
+                return out;
+            }
+            // Two to a table, one after the other: seat0 and seat1, seat2 and seat3...
+            for (int i = 0; d.spots().containsKey("seat" + i); i++) {
+                out.add(new TavernLife.Place(tavern.spot("seat" + i, 0, 0, 0), tavern.facing("seat" + i, Direction.NORTH), true, i / 2));
+            }
+            for (int i = 0; d.spots().containsKey("bar" + i); i++) {
+                out.add(new TavernLife.Place(tavern.spot("bar" + i, 0, 0, 0), tavern.facing("bar" + i, Direction.SOUTH), false, 100 + i / 2));
+            }
+            return out;
+        }
+
+        /** The stool across the beerman's table, left for players; the mod's own tavern has none. */
+        Optional<TavernLife.Place> guestStool() {
+            TownDesign d = tavern.design();
+            return d == null || !d.spots().containsKey("guest") ? Optional.empty()
+                    : Optional.of(new TavernLife.Place(tavern.spot("guest", 0, 0, 0), tavern.facing("guest", Direction.WEST), true, -1));
+        }
+
+        /** Whether this block is in the tavern. */
+        boolean isTavern(BlockPos pos) { return tavern != null && tavern.box(TAVERN_W, TAVERN_H, TAVERN_D).isInside(pos); }
+
 
         public boolean hasTemple() { return temple != null; }
 
@@ -865,12 +921,11 @@ public final class Town {
                     .setValue(net.minecraft.world.level.block.BarrelBlock.FACING, Direction.NORTH));
         }
         // Two tables (a post and a plate) with stools, either side of the door.
-        BlockState stool = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.WEST);
         for (int a : new int[] {1, TAVERN_W - 2}) {
             set(level, p, a, 0, 2, Blocks.OAK_FENCE);
             set(level, p, a, 1, 2, Blocks.OAK_PRESSURE_PLATE);
-            set(level, p, a, 0, 3, stool);
         }
+        stools(level, p);
         set(level, p, door, 3, 2, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
         set(level, p, door, 3, TAVERN_D - 3, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
         BlockState sign = k.sign().defaultBlockState().setValue(WallSignBlock.FACING, Direction.NORTH);
@@ -878,6 +933,25 @@ public final class Town {
         write(level, p.at(door, 2, -1), Component.empty(), Component.translatable("busybusiness.tavern.sign"),
                 Component.empty(), Component.empty());
         BuildingSite.freeTrapped(level, p.box(TAVERN_W, TAVERN_H, TAVERN_D));
+    }
+
+    /** Two stools to each table, their backs away from it, and the dartboard in the wall. */
+    private static void stools(ServerLevel level, Place p) {
+        BlockState stool = Blocks.OAK_STAIRS.defaultBlockState();
+        for (int a : new int[] {1, TAVERN_W - 2}) {
+            set(level, p, a, 0, 1, stool.setValue(StairBlock.FACING, Direction.NORTH));
+            set(level, p, a, 0, 3, stool.setValue(StairBlock.FACING, Direction.SOUTH));
+        }
+        set(level, p, TAVERN_W - 1, 1, TAVERN_D - 4, Blocks.TARGET);
+    }
+
+    /** What a tavern from before the evenings lacks: put once, and what a player breaks later stays broken. */
+    static void furnishTavern(ServerLevel level, ShopWorld.VillageEntry v) {
+        TownDesign d = v.town.tavern.design();
+        if (d != null) d.furnish(level, v.town.tavern);
+        else stools(level, v.town.tavern);
+        v.town.tavernFurnished = true;
+        ShopWorld.get(level).setDirty();
     }
 
     /** Puts the whole cell back, walls, floor and bars: whoever was in it may have broken any of it. */
@@ -1224,10 +1298,10 @@ public final class Town {
     private static final Map<BlockPos, Gathering> GATHERINGS = new HashMap<>();
     /** The last night counted at each village's fire (by its bell). */
 
-    /** Whether they are at the fire of this village tonight. */
+    /** Whether they are at the fire of this village tonight, or at its tavern. */
     static boolean isGathered(ShopWorld.VillageEntry v, UUID id) {
         Gathering g = GATHERINGS.get(v.bell);
-        return g != null && g.seats.containsKey(id);
+        return g != null && g.seats.containsKey(id) || TavernLife.isHere(id);
     }
 
     /** Every tick: at dusk the villagers go to the fire and stay a while; then they go to bed. */
@@ -1357,7 +1431,7 @@ public final class Town {
         List<Villager> who = new ArrayList<>();
         for (Person p : v.life.people()) {
             if (p.isChild() || !(level.getEntity(p.id()) instanceof Villager mc) || !mc.isAlive() || mc.isSleeping()
-                    || mc.isPassenger() || StaffService.hasTag(mc) || !mc.blockPosition().closerThan(fire, 48)) continue;
+                    || mc.isPassenger() || StaffService.hasTag(mc) || TavernLife.isHere(p.id()) || !mc.blockPosition().closerThan(fire, 48)) continue;
             who.add(mc);
         }
         who.sort(java.util.Comparator.comparingDouble(mc -> mc.distanceToSqr(fire.getX(), fire.getY(), fire.getZ())));
@@ -1482,11 +1556,12 @@ public final class Town {
         for (Entity seat : List.copyOf(SEATS)) {
             if (seat.level() != level) continue;
             if (seat.getFirstPassenger() instanceof Villager mc
-                    && GATHERINGS.values().stream().noneMatch(g -> g.seats.containsKey(mc.getUUID()))) mc.stopRiding();
+                    && GATHERINGS.values().stream().noneMatch(g -> g.seats.containsKey(mc.getUUID()))
+                    && !TavernLife.isHere(mc.getUUID())) mc.stopRiding();
             // A player whose bench is broken is on their feet too.
-            if (seat.getFirstPassenger() instanceof ServerPlayer player && seat.tickCount > 1
-                    && !level.getBlockState(BlockPos.containing(seat.getX(), seat.getY() - 0.5, seat.getZ())).is(BlockTags.LOGS)) {
-                player.stopRiding();
+            if (seat.getFirstPassenger() instanceof ServerPlayer player && seat.tickCount > 1) {
+                BlockPos under = BlockPos.containing(seat.getX(), seat.getY() - 0.5, seat.getZ());
+                if (!level.getBlockState(under).is(BlockTags.LOGS) && !TavernLife.isStool(level, under)) player.stopRiding();
             }
             if (seat.getPassengers().isEmpty() && seat.tickCount > 1) seat.discard();
             if (seat.isRemoved()) SEATS.remove(seat);
@@ -1494,16 +1569,27 @@ public final class Town {
     }
 
     /** A villager gets up from the bench, if they are on one (not from a boat). */
-    private static void getUp(Villager mc) {
+    static void getUp(Villager mc) {
         if (mc.getVehicle() != null && mc.getVehicle().getTags().contains(SEAT)) mc.stopRiding();
     }
 
     /** Somebody sits on the bench, looking at the fire: on an unseen seat. False if it is taken. */
     static boolean sit(ServerLevel level, net.minecraft.world.entity.LivingEntity who, BlockPos log, BlockPos fire) {
-        if (!level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ArmorStand.class, new AABB(log).inflate(0.1),
-                s -> s.getTags().contains(SEAT) && s.isVehicle()).isEmpty()) return false;
-        var seat = new net.minecraft.world.entity.decoration.ArmorStand(level, log.getX() + 0.5, log.getY() + SEAT_HEIGHT,
-                log.getZ() + 0.5);
+        int dx = fire.getX() - log.getX(), dz = fire.getZ() - log.getZ();
+        return sit(level, who, log, Math.abs(dx) > Math.abs(dz) ? dx > 0 ? Direction.EAST : Direction.WEST
+                : dz > 0 ? Direction.SOUTH : Direction.NORTH, SEAT_HEIGHT);
+    }
+
+    /** Whether somebody sits on this block already. */
+    static boolean isTaken(ServerLevel level, BlockPos at) {
+        return !level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ArmorStand.class, new AABB(at).inflate(0.1),
+                s -> s.getTags().contains(SEAT) && s.isVehicle()).isEmpty();
+    }
+
+    /** Somebody sits on this block, this high, looking this way. False if it is taken. */
+    static boolean sit(ServerLevel level, net.minecraft.world.entity.LivingEntity who, BlockPos at, Direction looks, double height) {
+        if (isTaken(level, at)) return false;
+        var seat = new net.minecraft.world.entity.decoration.ArmorStand(level, at.getX() + 0.5, at.getY() + height, at.getZ() + 0.5);
         seat.setInvisible(true);
         seat.setNoGravity(true);
         seat.setInvulnerable(true);
@@ -1513,9 +1599,7 @@ public final class Town {
         seat.addAdditionalSaveData(marker);
         marker.putBoolean("Marker", true);
         seat.readAdditionalSaveData(marker);
-        int dx = fire.getX() - log.getX(), dz = fire.getZ() - log.getZ();
-        float yaw = (Math.abs(dx) > Math.abs(dz) ? dx > 0 ? Direction.EAST : Direction.WEST
-                : dz > 0 ? Direction.SOUTH : Direction.NORTH).toYRot();
+        float yaw = looks.toYRot();
         seat.setYRot(yaw);
         seat.setYBodyRot(yaw);
         if (!level.addFreshEntity(seat)) return false;
@@ -1723,6 +1807,15 @@ public final class Town {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
             return;
+        }
+        // A stool of the tavern, the same.
+        if (state.getBlock() instanceof StairBlock && !player.isShiftKeyDown() && player.getMainHandItem().isEmpty() && !player.isPassenger()) {
+            Optional<Direction> looks = TavernLife.stoolAt(level, pos);
+            if (looks.isPresent() && sit(level, player, pos, looks.get(), 0.5)) {
+                event.setCanceled(true);
+                event.setCancellationResult(InteractionResult.SUCCESS);
+                return;
+            }
         }
         if (!state.is(Blocks.LECTERN) || state.getValue(BlockStateProperties.HAS_BOOK)) return;
         for (ShopWorld.VillageEntry v : ShopWorld.get(level).villages.values()) {

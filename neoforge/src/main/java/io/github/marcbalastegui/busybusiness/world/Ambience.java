@@ -128,7 +128,7 @@ public final class Ambience {
         due.forEach(l -> l.what.run());
     }
 
-    private static void later(ServerLevel level, int ticks, Runnable what) {
+    static void later(ServerLevel level, int ticks, Runnable what) {
         LATER.add(new Later(level, level.getGameTime() + ticks, what));
     }
 
@@ -157,16 +157,16 @@ public final class Ambience {
             mugs(level, at);
             return;
         }
-        // The beerman laughs in sight, with the sound his gesture makes; now and then somebody else joins in.
-        Optional<Villager> him = Tavern.beermanOf(level, v);
-        if (him.isPresent() && Gestures.of(him.get()).isEmpty()) {
-            Gestures.play(level, him.get(), Gesture.LAUGH);
-            did(Kind.LAUGH);
-            if (level.random.nextBoolean()) later(level, 12, () -> laugh(level, at));
-        } else laugh(level, at);
+        // One of the regulars laughs in sight, with the sound the gesture makes; or the beerman; and another joins in.
+        Optional<Villager> one = TavernLife.somebody(level, v.bell)
+                .or(() -> Tavern.beermanOf(level, v).filter(b -> Gestures.of(b).isEmpty() && !TavernGames.isPlaying(v.bell)));
+        if (one.isEmpty()) return;
+        Gestures.play(level, one.get(), Gesture.LAUGH);
+        did(Kind.LAUGH);
+        if (level.random.nextBoolean()) later(level, 12, () -> TavernLife.somebody(level, v.bell).ifPresent(x -> Gestures.play(level, x, Gesture.LAUGH)));
     }
 
-    private static void mugs(ServerLevel level, Vec3 at) {
+    static void mugs(ServerLevel level, Vec3 at) {
         play(level, at, ModContent.MUGS.get(), SoundSource.NEUTRAL, 1, 0.9f + level.random.nextFloat() * 0.2f);
         did(Kind.MUGS);
     }

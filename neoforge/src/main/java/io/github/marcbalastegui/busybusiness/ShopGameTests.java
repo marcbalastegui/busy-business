@@ -2172,6 +2172,112 @@ public final class ShopGameTests {
     }
 
     /**
+     * The living tavern (DESIGN.md 6, "VIDA"): the regulars walk in and sit on the stools, the minstrel sings; the dice
+     * are seen on the table before what they come to is told, and the darts score where they land.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_tavern_life", timeoutTicks = 3000)
+    public static void theTavernFillsAtDuskAndItsGamesAreSeen(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(6000);
+        BlockPos bell = meadow(level, 55600, 12600);
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get() : VillagerProfession.NITWIT));
+            x.moveTo(bell.getX() - 8 + i * 0.8, bell.getY(), bell.getZ() - 3);
+            level.addFreshEntity(x);
+            people.add(x);
+        }
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n, had; long at; };
+        helper.onEachTick(() -> {
+            if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            var v = world.villages().get(bell);
+            if (v == null) return;
+            long now = level.getGameTime();
+            java.util.function.Supplier<Villager> him = () -> io.github.marcbalastegui.busybusiness.world.Tavern.beermanOf(level, v).orElseThrow();
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                var built = io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
+                helper.assertTrue(built.contains("tavern"), "the tavern goes up: " + built);
+                io.github.marcbalastegui.busybusiness.world.Tavern.stand(level, v);
+                BlockPos in = v.town.beermanSpot();
+                player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                player.getInventory().clearContent();
+                player.getInventory().add(new net.minecraft.world.item.ItemStack(Items.EMERALD, 20));
+                player.teleportTo(in.getX() + 0.5, in.getY(), in.getZ() + 0.5);
+                level.setDayTime(11000);
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.TavernLife.force(level, v), "it opens");
+                step.n = 1;
+            } else if (step.n == 1) {
+                if (level.getDayTime() > 11500) level.setDayTime(11000); // still light: nobody goes to bed
+                if (io.github.marcbalastegui.busybusiness.world.TavernLife.inside(bell) < 2
+                        || !io.github.marcbalastegui.busybusiness.world.TavernLife.isSinging(bell)) return;
+                helper.assertTrue(people.stream().filter(x -> x.isPassenger() && v.town.isBuilding(x.blockPosition())).count() >= 2, "on their stools");
+                helper.assertTrue(level.getBlockState(v.town.dartboard()).is(Blocks.TARGET), "the board");
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Tavern.act(player, bell.asLong(), "dice") == 1, "dice");
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Tavern.act(player, bell.asLong(), "dice") == 0, "one game at a time");
+                step.at = now;
+                step.n = 2;
+            } else if (step.n == 2) {
+                if (now == step.at + 50) {
+                    var shown = level.getEntitiesOfClass(net.minecraft.world.entity.Display.class, new net.minecraft.world.phys.AABB(v.town.beermanSpot()).inflate(5));
+                    helper.assertTrue(shown.size() >= 8, "four dice, each with its pips: " + shown.size());
+                    helper.assertTrue(player.getInventory().countItem(Items.EMERALD) == 19, "nothing told yet");
+                }
+                if (now < step.at + 70) return;
+                int left = player.getInventory().countItem(Items.EMERALD);
+                helper.assertTrue(left >= 19 && left <= 21, "the dice are paid: " + left);
+                step.had = left;
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Tavern.act(player, bell.asLong(), "darts") == 1, "darts");
+                // From across the room, looking at the board.
+                var board = net.minecraft.world.phys.Vec3.atCenterOf(v.town.dartboard());
+                var from = board;
+                for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                    BlockPos p = v.town.dartboard().relative(d, 4).below();
+                    if (v.town.isBuilding(p) && level.getBlockState(p).isAir()) from = net.minecraft.world.phys.Vec3.atBottomCenterOf(p);
+                }
+                player.teleportTo(from.x, from.y, from.z);
+                player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, board);
+                step.at = now;
+                step.n = 3;
+            } else if (step.n == 3) {
+                player.swinging = now % 20 < 5; // a click a second
+                if (now < step.at + 60) return;
+                int left = player.getInventory().countItem(Items.EMERALD);
+                boolean back = him.get().position().closerThan(net.minecraft.world.phys.Vec3.atBottomCenterOf(v.town.beermanSpot()), 0.2);
+                helper.assertTrue(now < step.at + 700, "the darts end, and he goes back: " + left + " of " + step.had + ", " + him.get().position());
+                if (now < step.at + 250 || !back) return;
+                helper.assertTrue(left >= step.had - 1 && left <= step.had + 1, "the darts are paid: " + left + " of " + step.had);
+                people.forEach(net.minecraft.world.entity.Entity::discard);
+                him.get().discard();
+                world.forgetVillage(bell);
+                for (int x = -5; x <= 5; x++) {
+                    for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);
+                }
+                step.n = 4;
+                helper.succeed();
+            }
+        });
+    }
+
+    /** What a dart is worth: ten in the middle, one at the corner. */
+    @GameTest(template = "floor")
+    public static void aDartIsWorthMoreTheNearerTheMiddle(GameTestHelper helper) {
+        int middle = io.github.marcbalastegui.busybusiness.world.TavernGames.points(0), out = io.github.marcbalastegui.busybusiness.world.TavernGames.points(0.7);
+        helper.assertTrue(middle == 10 && out == 1 && io.github.marcbalastegui.busybusiness.world.TavernGames.points(0.25) < 10, middle + " " + out);
+        helper.succeed();
+    }
+
+    /**
      * The dealer (DESIGN.md 6, paso 8): he is no neighbour, sells for good emeralds only, and runs from a golem. What
      * he sells is taken from whoever is seen with it; a lockpick opens a door; who is put to sleep sees nothing.
      */
