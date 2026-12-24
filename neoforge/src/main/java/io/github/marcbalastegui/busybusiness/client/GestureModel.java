@@ -76,6 +76,15 @@ public final class GestureModel extends VillagerModel<Villager> {
         DOING.put(p.entity(), new Doing(p.gesture(), from, now + p.ticks(), new ItemStack(p.item())));
     }
 
+    interface Seen { void at(Villager villager, Gesture gesture, long ticks); }
+
+    /** Everybody who is doing something now, and for how long they have been. */
+    static void each(net.minecraft.client.multiplayer.ClientLevel level, Seen seen) {
+        DOING.forEach((id, d) -> {
+            if (level.getEntity(id) instanceof Villager v && doing(v) == d) seen.at(v, d.gesture, level.getGameTime() - d.from);
+        });
+    }
+
     /** What this villager is doing now, or null. */
     static Gesture of(Villager villager) {
         Doing d = doing(villager);

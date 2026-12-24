@@ -1625,5 +1625,15 @@
   "busybusiness.town.sign.police": "Comisaría",
   "busybusiness.town.sign.tavern": "Taberna",
   "busybusiness.town.sign.big_bakery": "Gran horno",
-  "busybusiness.town.sign.to_let": "Se alquila"
+  "busybusiness.town.sign.to_let": "Se alquila",
+  "subtitles.busybusiness.murmur": "Murmullo de gente",
+  "subtitles.busybusiness.children": "Niños jugando",
+  "subtitles.busybusiness.laugh": "Alguien ríe",
+  "subtitles.busybusiness.mugs": "Jarras que chocan",
+  "subtitles.busybusiness.hour_bell": "La campana da la hora",
+  "subtitles.busybusiness.hammer_iron": "Martillo sobre hierro",
+  "subtitles.busybusiness.hammer_stone": "Martillo sobre piedra",
+  "subtitles.busybusiness.broom": "Escoba que barre",
+  "commands.busybusiness.sound.yes": "Suena: %s",
+  "commands.busybusiness.sound.no": "Ese sonido no existe, o no hay aldea o aldeanos despiertos cerca."
 }

@@ -126,8 +126,7 @@ final class Fireside {
         if (hands < 2) Gestures.play(level, mc, hands == 0 ? Gesture.LAUGH : Gesture.SHRUG);
         Component who = Component.literal(Crimes.nameOf(v, mc.getUUID()));
         players.forEach(p -> Oddfolk.say(p, who, what));
-        level.playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_AMBIENT, SoundSource.NEUTRAL, 0.7f,
-                0.85f + level.getRandom().nextFloat() * 0.3f);
+        Ambience.say(level, mc, 0.7f);
     }
 
     /** Something not said yet tonight: the news first, then what is going on, then small talk. Null: nothing left. */

@@ -1,0 +1,72 @@
+package io.github.marcbalastegui.busybusiness.client;
+
+import io.github.marcbalastegui.busybusiness.ModContent;
+import io.github.marcbalastegui.busybusiness.world.Ambience;
+import io.github.marcbalastegui.busybusiness.world.Gesture;
+import net.minecraft.client.Minecraft;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+
+/**
+ * What the gestures sound like (DESIGN.md 6, "VIDA"), in step with the arms of {@link GestureModel}: the hammer when it
+ * comes down, the broom as it goes across, a laugh as the shoulders shake.
+ */
+public final class GestureSounds {
+    private GestureSounds() {}
+
+    /** Further than this from the player nothing is played: it would not be heard. */
+    private static final double HEARD = 24;
+    private static long last;
+
+    public static void tick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || mc.isPaused()) return;
+        long now = mc.level.getGameTime();
+        if (now == last) return;
+        last = now;
+        GestureModel.each(mc.level, (villager, gesture, t) -> {
+            if (villager.closerThan(mc.player, HEARD)) at(villager, gesture, t);
+        });
+    }
+
+    /** @param t ticks since the gesture began */
+    private static void at(Villager who, Gesture gesture, long t) {
+        RandomSource random = who.getRandom();
+        switch (gesture) {
+            // The numbers are those of the poses in GestureModel.
+            case HAMMER -> {
+                if (t > 0 && t % 16 == 0) play(who, stone(who) ? ModContent.HAMMER_STONE.get() : ModContent.HAMMER_IRON.get(),
+                        SoundSource.NEUTRAL, 0.85f + random.nextFloat() * 0.15f, 0.96f + random.nextFloat() * 0.08f);
+            }
+            case SWEEP -> {
+                if (t % 13 == 6) play(who, ModContent.BROOM.get(), SoundSource.NEUTRAL, 1, 0.95f + random.nextFloat() * 0.1f);
+            }
+            case LAUGH -> {
+                if (t >= 6 && t <= 31 && (t - 6) % 5 == 0) play(who, ModContent.LAUGH.get(), SoundSource.NEUTRAL, 0.8f,
+                        Ambience.voice(who) * (who.isBaby() ? 1.35f : 1) * (1.04f - 0.006f * (t - 6)));
+            }
+            case DRINK -> {
+                if (t % 60 == 18) play(who, SoundEvents.GENERIC_DRINK, SoundSource.NEUTRAL, 0.3f, 0.9f + random.nextFloat() * 0.1f);
+            }
+            case WORK -> {
+                SoundEvent sound = who.getVillagerData().getProfession().workSound();
+                if (sound != null && t % 50 == 10) play(who, sound, SoundSource.NEUTRAL, 0.35f, 0.95f + random.nextFloat() * 0.1f);
+            }
+            default -> {}
+        }
+    }
+
+    private static boolean stone(Villager who) {
+        VillagerProfession trade = who.getVillagerData().getProfession();
+        return trade == VillagerProfession.MASON || trade == ModContent.QUARRYMAN.get();
+    }
+
+    private static void play(Villager who, SoundEvent sound, SoundSource source, float volume, float pitch) {
+        who.level().playLocalSound(who.getX(), who.getY() + 1, who.getZ(), sound, source, volume, pitch, false);
+    }
+}

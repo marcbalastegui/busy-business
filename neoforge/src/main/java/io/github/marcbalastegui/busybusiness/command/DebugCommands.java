@@ -161,6 +161,12 @@ public final class DebugCommands {
                                 java.util.Arrays.stream(io.github.marcbalastegui.busybusiness.world.Gesture.values()).map(g -> g.id()), b))
                         .executes(ctx -> gesture(ctx.getSource(),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "which")))))
+                .then(Commands.literal("sound").then(Commands.argument("which",
+                                com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                io.github.marcbalastegui.busybusiness.world.Ambience.DEMOS, b))
+                        .executes(ctx -> sound(ctx.getSource(),
+                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "which")))))
                 .then(Commands.literal("feast").executes(ctx -> feast(ctx.getSource())))
                 .then(Commands.literal("race").executes(ctx -> race(ctx.getSource())))
                 .then(Commands.literal("kiosk").executes(ctx -> kiosk(ctx.getSource())))
@@ -312,7 +318,16 @@ public final class DebugCommands {
         return 1;
     }
 
-    /** Today is the great feast of the nearest village, whatever the date. */
+    /** One of the village's sounds by itself, to listen to it. */
+    private static int sound(CommandSourceStack source, String which) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        if (io.github.marcbalastegui.busybusiness.world.Ambience.demo(source.getLevel(), source.getPlayerOrException(), which)) {
+            source.sendSuccess(() -> Component.translatable("commands.busybusiness.sound.yes", which), false);
+            return 1;
+        }
+        source.sendFailure(Component.translatable("commands.busybusiness.sound.no"));
+        return 0;
+    }
+
     /** Some of the neighbours around set out on their own errands now: sacks, visits, talks. */
     private static int errands(CommandSourceStack source) {
         var v = living(source);
@@ -337,6 +352,7 @@ public final class DebugCommands {
         return near.size();
     }
 
+    /** Today is the great feast of the nearest village, whatever the date. */
     private static int feast(CommandSourceStack source) {
         var v = living(source);
         if (v.isEmpty()) return 0;

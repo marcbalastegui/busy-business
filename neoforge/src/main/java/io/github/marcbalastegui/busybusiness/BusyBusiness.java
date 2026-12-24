@@ -34,6 +34,8 @@ public final class BusyBusiness {
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.GuiPreview::onTick);
         }
         ModContent.register(modEventBus);
+        // Each villager speaks in their own voice (DESIGN.md 6, "VIDA").
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Ambience::onSound);
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::screens);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::renderers);
@@ -44,6 +46,7 @@ public final class BusyBusiness {
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Drunkenness::walk);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Drunkenness::eyes);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Visions::tick);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.GestureSounds::tick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ChildInBed::onRender);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Trip::angles);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Trip::fov);

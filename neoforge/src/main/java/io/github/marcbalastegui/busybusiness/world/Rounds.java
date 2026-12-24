@@ -350,8 +350,7 @@ public final class Rounds {
     }
 
     private static void voice(Villager mc) {
-        mc.level().playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_AMBIENT, SoundSource.NEUTRAL, 0.45f,
-                mc.getVoicePitch());
+        if (mc.level() instanceof ServerLevel level) Ambience.say(level, mc, 0.45f);
     }
 
     private static void face(Villager mc, Villager whom) {

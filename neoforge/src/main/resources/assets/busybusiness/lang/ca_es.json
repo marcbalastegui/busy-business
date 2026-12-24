@@ -1625,5 +1625,15 @@
   "busybusiness.town.sign.police": "Comissaria",
   "busybusiness.town.sign.tavern": "Taverna",
   "busybusiness.town.sign.big_bakery": "Gran forn",
-  "busybusiness.town.sign.to_let": "Es lloga"
+  "busybusiness.town.sign.to_let": "Es lloga",
+  "subtitles.busybusiness.murmur": "Murmuri de gent",
+  "subtitles.busybusiness.children": "Nens jugant",
+  "subtitles.busybusiness.laugh": "Algú riu",
+  "subtitles.busybusiness.mugs": "Gerres que xoquen",
+  "subtitles.busybusiness.hour_bell": "La campana toca l'hora",
+  "subtitles.busybusiness.hammer_iron": "Martell sobre ferro",
+  "subtitles.busybusiness.hammer_stone": "Martell sobre pedra",
+  "subtitles.busybusiness.broom": "Escombra que escombra",
+  "commands.busybusiness.sound.yes": "Sona: %s",
+  "commands.busybusiness.sound.no": "Aquest so no existeix, o no hi ha cap vila ni vilatans desperts a prop."
 }

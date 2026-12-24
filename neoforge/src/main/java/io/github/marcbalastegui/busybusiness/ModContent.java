@@ -51,6 +51,20 @@ public final class ModContent {
     public static final DeferredRegister<VillagerProfession> PROFESSIONS =
             DeferredRegister.create(Registries.VILLAGER_PROFESSION, BusyBusiness.MOD_ID);
 
+    /** What the village sounds like (world/Ambience): which recordings, in assets/busybusiness/sounds.json. */
+    private static final DeferredRegister<net.minecraft.sounds.SoundEvent> SOUNDS =
+            DeferredRegister.create(Registries.SOUND_EVENT, BusyBusiness.MOD_ID);
+    public static final DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent>
+            MURMUR = sound("village.murmur", 20), CHILDREN = sound("village.children", 24), LAUGH = sound("villager.laugh", 20),
+            MUGS = sound("tavern.mugs", 16), HOUR_BELL = sound("village.hour_bell", 112),
+            HAMMER_IRON = sound("villager.hammer_iron", 24), HAMMER_STONE = sound("villager.hammer_stone", 20),
+            BROOM = sound("villager.broom", 12);
+
+    /** @param range how far it is heard, in blocks: the same as attenuation_distance in sounds.json */
+    private static DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> sound(String name, float range) {
+        return SOUNDS.register(name, id -> net.minecraft.sounds.SoundEvent.createFixedRangeEvent(id, range));
+    }
+
     public static final DeferredBlock<ShopPartBlock> COUNTER = BLOCKS.register("counter",
             () -> new ShopPartBlock(ShopPartBlock.Part.COUNTER, BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS)));
     public static final DeferredBlock<StoreroomBlock> STOREROOM = BLOCKS.register("storeroom",
@@ -399,6 +413,7 @@ public final class ModContent {
         STRUCTURES.register(modBus);
         TOWN_PIECES.register(modBus);
         MOB_EFFECTS.register(modBus);
+        SOUNDS.register(modBus);
         modBus.addListener(ModContent::addToCreativeTab);
     }
 

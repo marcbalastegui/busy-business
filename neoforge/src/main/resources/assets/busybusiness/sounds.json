@@ -1,0 +1,264 @@
+{
+  "village.murmur": {
+    "subtitle": "subtitles.busybusiness.murmur",
+    "sounds": [
+      {
+        "name": "minecraft:mob/villager/idle1",
+        "volume": 0.5,
+        "pitch": 0.85,
+        "attenuation_distance": 20
+      },
+      {
+        "name": "minecraft:mob/villager/idle1",
+        "volume": 0.5,
+        "pitch": 0.95,
+        "attenuation_distance": 20
+      },
+      {
+        "name": "minecraft:mob/villager/idle2",
+        "volume": 0.5,
+        "pitch": 0.85,
+        "attenuation_distance": 20
+      },
+      {
+        "name": "minecraft:mob/villager/idle2",
+        "volume": 0.5,
+        "pitch": 0.95,
+        "attenuation_distance": 20
+      },
+      {
+        "name": "minecraft:mob/villager/idle3",
+        "volume": 0.5,
+        "pitch": 0.85,
+        "attenuation_distance": 20
+      },
+      {
+        "name": "minecraft:mob/villager/idle3",
+        "volume": 0.5,
+        "pitch": 0.95,
+        "attenuation_distance": 20
+      },
+      {
+        "name": "minecraft:mob/villager/haggle3",
+        "volume": 0.5,
+        "pitch": 0.85,
+        "attenuation_distance": 20
+      },
+      {
+        "name": "minecraft:mob/villager/haggle3",
+        "volume": 0.5,
+        "pitch": 0.95,
+        "attenuation_distance": 20
+      }
+    ]
+  },
+  "village.children": {
+    "subtitle": "subtitles.busybusiness.children",
+    "sounds": [
+      {
+        "name": "minecraft:mob/villager/yes1",
+        "volume": 0.45,
+        "pitch": 1.6,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "minecraft:mob/villager/yes1",
+        "volume": 0.45,
+        "pitch": 1.8,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "minecraft:mob/villager/yes2",
+        "volume": 0.45,
+        "pitch": 1.6,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "minecraft:mob/villager/yes2",
+        "volume": 0.45,
+        "pitch": 1.8,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "minecraft:mob/villager/haggle1",
+        "volume": 0.45,
+        "pitch": 1.6,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "minecraft:mob/villager/haggle1",
+        "volume": 0.45,
+        "pitch": 1.8,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "minecraft:mob/villager/haggle2",
+        "volume": 0.45,
+        "pitch": 1.6,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "minecraft:mob/villager/haggle2",
+        "volume": 0.45,
+        "pitch": 1.8,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "villager.laugh": {
+    "subtitle": "subtitles.busybusiness.laugh",
+    "sounds": [
+      {
+        "name": "minecraft:mob/villager/haggle1",
+        "volume": 0.6,
+        "pitch": 1.25,
+        "attenuation_distance": 20
+      },
+      {
+        "name": "minecraft:mob/villager/haggle2",
+        "volume": 0.6,
+        "pitch": 1.25,
+        "attenuation_distance": 20
+      }
+    ]
+  },
+  "tavern.mugs": {
+    "subtitle": "subtitles.busybusiness.mugs",
+    "sounds": [
+      {
+        "name": "minecraft:block/decorated_pot/step1",
+        "volume": 0.6,
+        "pitch": 1.15,
+        "attenuation_distance": 16
+      },
+      {
+        "name": "minecraft:block/decorated_pot/step2",
+        "volume": 0.6,
+        "pitch": 1.15,
+        "attenuation_distance": 16
+      },
+      {
+        "name": "minecraft:block/decorated_pot/step3",
+        "volume": 0.6,
+        "pitch": 1.15,
+        "attenuation_distance": 16
+      },
+      {
+        "name": "minecraft:block/decorated_pot/step4",
+        "volume": 0.6,
+        "pitch": 1.15,
+        "attenuation_distance": 16
+      },
+      {
+        "name": "minecraft:block/decorated_pot/step5",
+        "volume": 0.6,
+        "pitch": 1.15,
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "village.hour_bell": {
+    "subtitle": "subtitles.busybusiness.hour_bell",
+    "sounds": [
+      {
+        "name": "minecraft:block/bell/bell_use01",
+        "volume": 1.0,
+        "pitch": 0.85,
+        "attenuation_distance": 112
+      },
+      {
+        "name": "minecraft:block/bell/bell_use02",
+        "volume": 1.0,
+        "pitch": 0.85,
+        "attenuation_distance": 112
+      }
+    ]
+  },
+  "villager.hammer_iron": {
+    "subtitle": "subtitles.busybusiness.hammer_iron",
+    "sounds": [
+      {
+        "name": "minecraft:random/anvil_land",
+        "volume": 0.18,
+        "pitch": 1.5,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "minecraft:random/anvil_land",
+        "volume": 0.18,
+        "pitch": 1.6,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "villager.hammer_stone": {
+    "subtitle": "subtitles.busybusiness.hammer_stone",
+    "sounds": [
+      {
+        "name": "minecraft:step/stone1",
+        "volume": 0.7,
+        "pitch": 0.8,
+        "attenuation_distance": 20
+      },
+      {
+        "name": "minecraft:step/stone2",
+        "volume": 0.7,
+        "pitch": 0.8,
+        "attenuation_distance": 20
+      },
+      {
+        "name": "minecraft:step/stone3",
+        "volume": 0.7,
+        "pitch": 0.8,
+        "attenuation_distance": 20
+      },
+      {
+        "name": "minecraft:step/stone4",
+        "volume": 0.7,
+        "pitch": 0.8,
+        "attenuation_distance": 20
+      },
+      {
+        "name": "minecraft:step/stone5",
+        "volume": 0.7,
+        "pitch": 0.8,
+        "attenuation_distance": 20
+      },
+      {
+        "name": "minecraft:step/stone6",
+        "volume": 0.7,
+        "pitch": 0.8,
+        "attenuation_distance": 20
+      }
+    ]
+  },
+  "villager.broom": {
+    "subtitle": "subtitles.busybusiness.broom",
+    "sounds": [
+      {
+        "name": "minecraft:item/brush/brushing_generic1",
+        "volume": 0.6,
+        "pitch": 0.8,
+        "attenuation_distance": 12
+      },
+      {
+        "name": "minecraft:item/brush/brushing_generic2",
+        "volume": 0.6,
+        "pitch": 0.8,
+        "attenuation_distance": 12
+      },
+      {
+        "name": "minecraft:item/brush/brushing_generic3",
+        "volume": 0.6,
+        "pitch": 0.8,
+        "attenuation_distance": 12
+      },
+      {
+        "name": "minecraft:item/brush/brushing_generic4",
+        "volume": 0.6,
+        "pitch": 0.8,
+        "attenuation_distance": 12
+      }
+    ]
+  }
+}

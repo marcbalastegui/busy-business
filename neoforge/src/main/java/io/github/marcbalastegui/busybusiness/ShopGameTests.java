@@ -4137,4 +4137,70 @@ public final class ShopGameTests {
                     && !io.github.marcbalastegui.busybusiness.world.Rounds.isBusy(waits.getUUID()), "and are free again");
         });
     }
+
+    @GameTest(template = "floor", batch = "busybusiness_ambience", timeoutTicks = 600)
+    public static void theSquareMurmursTheBellTellsTheHourAndNobodyHides(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(5900);
+        BlockPos bell = meadow(level, 52600, 20600);
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 6.5);
+        List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(VillagerProfession.NITWIT));
+            if (i > 3) x.setAge(-24000);
+            x.setNoAi(true); // they stay together
+            x.moveTo(bell.getX() + 2.5 + i % 2, bell.getY(), bell.getZ() + 2.5 + i / 2);
+            level.addFreshEntity(x);
+            people.add(x);
+        }
+        var kinds = io.github.marcbalastegui.busybusiness.world.Ambience.Kind.values();
+        var before = new java.util.EnumMap<io.github.marcbalastegui.busybusiness.world.Ambience.Kind, Integer>(
+                io.github.marcbalastegui.busybusiness.world.Ambience.Kind.class);
+        for (var k : kinds) before.put(k, io.github.marcbalastegui.busybusiness.world.Ambience.count(k));
+        var step = new Object() { boolean known; };
+        helper.succeedWhen(() -> {
+            if (!step.known) {
+                io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+                var v = ShopWorld.get(level).villages().get(bell);
+                helper.assertTrue(v != null, "the village is known");
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                step.known = true;
+                level.setDayTime(5985);
+            }
+            for (var k : List.of(io.github.marcbalastegui.busybusiness.world.Ambience.Kind.MURMUR,
+                    io.github.marcbalastegui.busybusiness.world.Ambience.Kind.CHILDREN,
+                    io.github.marcbalastegui.busybusiness.world.Ambience.Kind.BELL)) {
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Ambience.count(k) > before.get(k), k + " is heard");
+            }
+            helper.assertTrue(people.stream().noneMatch(x -> x.getBrain().hasMemoryValue(
+                    net.minecraft.world.entity.ai.memory.MemoryModuleType.HEARD_BELL_TIME)), "the hour is not an alarm");
+        });
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_voices")
+    public static void aSmithSpeaksLowerThanABakerAndEachAlwaysTheSame(GameTestHelper helper) {
+        var level = helper.getLevel();
+        Villager smith = EntityType.VILLAGER.create(level), baker = EntityType.VILLAGER.create(level);
+        smith.setVillagerData(smith.getVillagerData().setProfession(VillagerProfession.ARMORER));
+        baker.setVillagerData(baker.getVillagerData().setProfession(ModContent.BAKER.get()));
+        smith.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.3, 2, 1.4)));
+        level.addFreshEntity(smith);
+        float low = io.github.marcbalastegui.busybusiness.world.Ambience.voice(smith);
+        helper.assertTrue(low < io.github.marcbalastegui.busybusiness.world.Ambience.voice(baker), "each trade its voice");
+        var said = net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(
+                net.minecraft.sounds.SoundEvents.VILLAGER_AMBIENT);
+        var own = net.neoforged.neoforge.event.EventHooks.onPlaySoundAtPosition(level, smith.getX(), smith.getY(), smith.getZ(),
+                said, net.minecraft.sounds.SoundSource.NEUTRAL, 1, 1);
+        helper.assertTrue(Math.abs(own.getNewPitch() - low) < 1e-4, "what they say comes out in it");
+        var scene = net.neoforged.neoforge.event.EventHooks.onPlaySoundAtPosition(level, smith.getX(), smith.getY() + 0.5, smith.getZ(),
+                said, net.minecraft.sounds.SoundSource.NEUTRAL, 1, 0.5f);
+        helper.assertTrue(scene.getNewPitch() == 0.5f, "a scene keeps the voice it chose");
+        smith.discard();
+        helper.succeed();
+    }
 }
