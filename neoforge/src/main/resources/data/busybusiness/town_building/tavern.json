@@ -29,6 +29,7 @@
     "bar1": "south"
   },
   "furnish": [
+    ["minecraft:oak_stairs[facing=west]", 2, 0, 4],
     ["minecraft:oak_stairs[facing=west]", 10, 0, 4],
     ["minecraft:oak_stairs[facing=west]", 5, 0, 2],
     ["minecraft:oak_stairs[facing=east]", 7, 0, 2],

@@ -52,12 +52,23 @@ public final class TavernGames {
 
     static boolean isPlaying(UUID player) { return PLAYING.containsValue(player); }
 
+    static void begin(BlockPos bell, ServerPlayer player) {
+        PLAYING.put(bell, player.getUUID());
+        BACK.remove(bell);
+    }
+
+    static void done(BlockPos bell) { PLAYING.remove(bell); }
+
+    /** He goes back to his table from this place of {@code toTheLine}, or straight there from anywhere (0). */
+    static void goBack(ServerLevel level, BlockPos bell, int from) { BACK.put(bell, new Back(level, from)); }
+
     /** What belongs to a world that was closed. */
     public static void clear() {
         PLAYING.clear();
         DARTS.clear();
         SHOWN.clear();
         BACK.clear();
+        ArmWrestle.clear();
     }
 
     // ---------------------------------------------------------------- the dice
@@ -213,6 +224,7 @@ public final class TavernGames {
         PLAYING.put(v.bell, player.getUUID());
         DARTS.put(v.bell, new Darts(level, v.bell, player.getUUID()));
         BACK.remove(v.bell);
+        Tavern.beermanOf(level, v).ifPresent(Town::getUp);
     }
 
     /** Every tick. */
@@ -246,6 +258,7 @@ public final class TavernGames {
                 else {
                     BACK.remove(bell);
                     Oddfolk.turn(x, v.town.beermanLooks().toYRot());
+                    Tavern.sitDown(level, v, x);
                 }
             });
         }
@@ -310,7 +323,7 @@ public final class TavernGames {
     }
 
     /** Goes there in a straight line, his legs moving. True once there. */
-    private static boolean glide(Villager mc, BlockPos to) {
+    static boolean glide(Villager mc, BlockPos to) {
         Vec3 left = Vec3.atBottomCenterOf(to).subtract(mc.position());
         if (left.length() <= GLIDE) {
             mc.setPos(Vec3.atBottomCenterOf(to));

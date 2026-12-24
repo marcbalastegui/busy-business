@@ -42,7 +42,7 @@ import java.util.UUID;
  * The tavern and its beerman (DESIGN.md 6, paso 8, decided by Marc on 17 Dec). The beerman never works: he sits at
  * his table by the door and does two things.
  * <ul>
- *   <li><b>Challenges</b>, for emeralds: arm wrestling (crouch as many times as you can in four seconds), drinking
+ *   <li><b>Challenges</b>, for emeralds: arm wrestling ({@link ArmWrestle}), drinking
  *   (one mug after another until one of you gives in or falls) and dice.</li>
  *   <li><b>Contacts</b>: for a round, he vouches for the player at an exclusive estate, one that deals only with people
  *   it knows (and sells cheaper), and says where it is.</li>
@@ -58,8 +58,6 @@ public final class Tavern {
     private static final int NEAR = 64;
     public static final int WINE = 2, BEER = 1, CIDER = 1, ROUND = 1;
     public static final int ARM_BET = 2, DRINK_BET = 3, DICE_BET = 1, DARTS_BET = 1;
-    /** How long the arm wrestling lasts, in ticks. */
-    private static final int ARM_TICKS = 20 * 4;
 
     /** A challenge under way with a player. Not saved: a restart calls it off. */
     private static final class Contest {
@@ -68,8 +66,6 @@ public final class Tavern {
         final int bet;
         final int his;
         int mine;
-        long ends;
-        boolean crouched;
 
         Contest(String kind, long bell, int bet, int his) {
             this.kind = kind;
@@ -89,12 +85,12 @@ public final class Tavern {
     private static int sum(int[] dice) { return dice[0] + dice[1]; }
 
     static void tick(ServerLevel level, ShopWorld world) {
-        arms(level);
         if (level.getGameTime() % EVERY != 0) return;
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null || !v.town.hasTavern() || !Presence.ready(level, v.town.beermanSpot(), 1)) continue;
             if (level.getNearestPlayer(v.bell.getX(), v.bell.getY(), v.bell.getZ(), NEAR, false) == null) continue;
             if (Presence.only(beermen(level, v), v.town.beermanSpot()).isEmpty()) stand(level, v);
+            beermanOf(level, v).ifPresent(x -> sitDown(level, v, x));
         }
     }
 
@@ -193,12 +189,13 @@ public final class Tavern {
                 v.village.addToTreasury(io.github.marcbalastegui.busybusiness.core.econ.Money.emeralds(price) / 10);
             }
             case "arm" -> {
+                if (!ArmWrestle.canStart(level, v, player)) {
+                    say(player, Component.translatable("busybusiness.beerman.arm_no_table"));
+                    return 0;
+                }
                 if (c != null || !charge(v, player, ARM_BET)) return 0;
-                Contest arm = new Contest("arm", bell, ARM_BET, 16 + random.nextInt(14));
-                arm.ends = level.getGameTime() + ARM_TICKS;
-                arm.crouched = player.isShiftKeyDown();
-                CONTESTS.put(player.getUUID(), arm);
-                say(player, Component.translatable("busybusiness.beerman.arm_go"));
+                ArmWrestle.start(level, v, player, him.get());
+                say(player, Component.translatable("busybusiness.beerman.arm_go", Component.keybind("key.jump")));
                 level.playSound(null, him.get().blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1f, 0.7f);
             }
             case "drink" -> {
@@ -306,29 +303,20 @@ public final class Tavern {
                 .append(option(bell, "giveup", Component.translatable("busybusiness.beerman.giveup"))));
     }
 
-    /** Arm wrestling: every crouch counts; when the time is up, who did more wins. */
-    private static void arms(ServerLevel level) {
-        for (var it = CONTESTS.entrySet().iterator(); it.hasNext(); ) {
-            var e = it.next();
-            Contest c = e.getValue();
-            if (!c.kind.equals("arm")) continue;
-            ServerPlayer player = level.getServer().getPlayerList().getPlayer(e.getKey());
-            if (player == null || player.level() != level) {
-                it.remove();
-                continue;
-            }
-            boolean now = player.isShiftKeyDown();
-            if (now && !c.crouched) c.mine++;
-            c.crouched = now;
-            if (level.getGameTime() < c.ends) continue;
-            it.remove();
-            ShopWorld.VillageEntry v = ShopWorld.get(level).villages.get(BlockPos.of(c.bell));
-            if (v == null) continue;
-            if (c.mine > c.his) win(level, v, player, c.bet, Component.translatable("busybusiness.beerman.arm_won", c.mine, c.his));
-            else {
-                beermanOf(level, v).ifPresent(x -> Gestures.play(level, x, Gesture.LAUGH));
-                say(player, Component.translatable("busybusiness.beerman.arm_lost", c.mine, c.his));
-            }
+    /** The arm wrestling has ended. @param left whether the player got up halfway */
+    static void armOver(ServerLevel level, ShopWorld.VillageEntry v, ServerPlayer player, boolean won, boolean left) {
+        if (won) win(level, v, player, ARM_BET, Component.translatable("busybusiness.beerman.arm_won"));
+        else {
+            beermanOf(level, v).ifPresent(x -> Gestures.play(level, x, Gesture.LAUGH));
+            say(player, Component.translatable(left ? "busybusiness.beerman.arm_left" : "busybusiness.beerman.arm_lost"));
+        }
+    }
+
+    /** At his table he sits, if his stool is there. */
+    static void sitDown(ServerLevel level, ShopWorld.VillageEntry v, Villager him) {
+        BlockPos at = v.town.beermanSpot();
+        if (!him.isPassenger() && TavernLife.isStool(level, at) && !TavernGames.isPlaying(v.bell) && him.blockPosition().equals(at)) {
+            Town.sit(level, him, at, v.town.beermanLooks(), 0.5);
         }
     }
 
@@ -372,11 +360,9 @@ public final class Tavern {
         if (!player.getInventory().add(stack)) player.drop(stack, false);
     }
 
-    /** Test hook: starts an arm wrestle that the player has already lost or won by {@code mine} crouches. */
-    public static void armForTest(ServerPlayer player, long bell, int mine, int his) {
-        Contest c = new Contest("arm", bell, ARM_BET, his);
-        c.mine = mine;
-        c.ends = player.level().getGameTime();
-        CONTESTS.put(player.getUUID(), c);
+    /** Test hook: an arm wrestle paid for, that ends like this. */
+    public static void armForTest(ServerPlayer player, long bell, boolean won) {
+        ShopWorld.VillageEntry v = ShopWorld.get(player.serverLevel()).villages.get(BlockPos.of(bell));
+        armOver(player.serverLevel(), v, player, won, false);
     }
 }

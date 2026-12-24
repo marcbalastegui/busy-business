@@ -106,8 +106,9 @@ public final class Town {
         boolean bigHall;
         /** Whether the benches round the fire are put (Marc, 18 Dec). */
         boolean benches;
-        /** Whether the tavern has the stools and the board for the evenings (24 Dec): older ones get them once. */
-        boolean tavernFurnished;
+        /** Which of the tavern's furniture it has (24 Dec): the stools and the board, 1; the beerman's stool, 2. Older ones get it once. */
+        int tavernFurnished;
+        static final int TAVERN_FURNITURE = 2;
         /** Whether its buildings have been given the doors they lacked (those put up before 18 Dec). */
         boolean doors;
         /** Whether the mayor's bed is theirs already (not saved: looked at again after loading). */
@@ -153,7 +154,7 @@ public final class Town {
             t.putBoolean("mayorMoved", mayorMoved);
             t.putBoolean("bigHall", bigHall);
             t.putBoolean("benches", benches);
-            t.putBoolean("tavernFurnished", tavernFurnished);
+            t.putInt("tavernFurnished", tavernFurnished);
             t.putBoolean("doors", doors);
             return t;
         }
@@ -176,7 +177,7 @@ public final class Town {
             mayorMoved = t.getBoolean("mayorMoved");
             bigHall = t.getBoolean("bigHall");
             benches = t.getBoolean("benches");
-            tavernFurnished = t.getBoolean("tavernFurnished");
+            tavernFurnished = t.getInt("tavernFurnished");
             doors = t.getBoolean("doors");
         }
 
@@ -247,6 +248,15 @@ public final class Town {
             TownDesign d = tavern.design();
             return d == null || !d.spots().containsKey("guest") ? Optional.empty()
                     : Optional.of(new TavernLife.Place(tavern.spot("guest", 0, 0, 0), tavern.facing("guest", Direction.WEST), true, -1));
+        }
+
+        /** Where one arm wrestles: his table and the stool across, or in the mod's own tavern the two of the first table. */
+        Optional<ArmWrestle.Seats> armSeats() {
+            if (tavern.design() != null) {
+                return guestStool().map(p -> new ArmWrestle.Seats(new TavernLife.Place(beermanSpot(), beermanLooks(), true, -1), p, diceTable()));
+            }
+            List<TavernLife.Place> places = tavernPlaces();
+            return Optional.of(new ArmWrestle.Seats(places.get(1), places.get(0), diceTable()));
         }
 
         /** Whether this block is in the tavern. */
@@ -950,7 +960,7 @@ public final class Town {
         TownDesign d = v.town.tavern.design();
         if (d != null) d.furnish(level, v.town.tavern);
         else stools(level, v.town.tavern);
-        v.town.tavernFurnished = true;
+        v.town.tavernFurnished = Places.TAVERN_FURNITURE;
         ShopWorld.get(level).setDirty();
     }
 
@@ -1557,7 +1567,7 @@ public final class Town {
             if (seat.level() != level) continue;
             if (seat.getFirstPassenger() instanceof Villager mc
                     && GATHERINGS.values().stream().noneMatch(g -> g.seats.containsKey(mc.getUUID()))
-                    && !TavernLife.isHere(mc.getUUID())) mc.stopRiding();
+                    && !TavernLife.isHere(mc.getUUID()) && !mc.getPersistentData().contains(Tavern.BEERMAN)) mc.stopRiding();
             // A player whose bench is broken is on their feet too.
             if (seat.getFirstPassenger() instanceof ServerPlayer player && seat.tickCount > 1) {
                 BlockPos under = BlockPos.containing(seat.getX(), seat.getY() - 0.5, seat.getZ());
@@ -1588,8 +1598,14 @@ public final class Town {
 
     /** Somebody sits on this block, this high, looking this way. False if it is taken. */
     static boolean sit(ServerLevel level, net.minecraft.world.entity.LivingEntity who, BlockPos at, Direction looks, double height) {
+        return sit(level, who, at, looks, height, 0);
+    }
+
+    /** @param forward how much nearer than the middle of the block, the way they look */
+    static boolean sit(ServerLevel level, net.minecraft.world.entity.LivingEntity who, BlockPos at, Direction looks, double height, double forward) {
         if (isTaken(level, at)) return false;
-        var seat = new net.minecraft.world.entity.decoration.ArmorStand(level, at.getX() + 0.5, at.getY() + height, at.getZ() + 0.5);
+        var seat = new net.minecraft.world.entity.decoration.ArmorStand(level, at.getX() + 0.5 + looks.getStepX() * forward,
+                at.getY() + height, at.getZ() + 0.5 + looks.getStepZ() * forward);
         seat.setInvisible(true);
         seat.setNoGravity(true);
         seat.setInvulnerable(true);

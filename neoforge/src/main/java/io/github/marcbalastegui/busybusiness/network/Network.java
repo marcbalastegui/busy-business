@@ -29,6 +29,10 @@ public final class Network {
         r.playToClient(EldersPayload.TYPE, EldersPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.ElderLayer.show(p));
         r.playToClient(ThievesPayload.TYPE, ThievesPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.ThiefLayer.show(p));
         r.playToClient(GesturePayload.TYPE, GesturePayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.GestureModel.show(p));
+        r.playToClient(ArmPayload.TYPE, ArmPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.ArmView.show(p));
+        r.playToServer(ArmPushPayload.TYPE, ArmPushPayload.CODEC, (p, ctx) -> {
+            if (ctx.player() instanceof ServerPlayer player) io.github.marcbalastegui.busybusiness.world.ArmWrestle.push(player);
+        });
         r.playToClient(SeenPayload.TYPE, SeenPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.CrimeMark.seen(p));
         r.playToClient(CrimePayload.TYPE, CrimePayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.CrimeMark.show(p));
         r.playToClient(MagnifierPayload.TYPE, MagnifierPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.MagnifierView.show(p));

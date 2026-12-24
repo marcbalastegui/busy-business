@@ -139,7 +139,7 @@ public final class TavernLife {
                 if (gone != null && gone.level == level) close(gone);
                 continue;
             }
-            if (!v.town.tavernFurnished) Town.furnishTavern(level, v);
+            if (v.town.tavernFurnished < Town.Places.TAVERN_FURNITURE) Town.furnishTavern(level, v);
             Room r = room(level, v);
             r.second++;
             boolean forced = now < r.forcedUntil;
@@ -173,7 +173,7 @@ public final class TavernLife {
         Set<Integer> tables = new HashSet<>();
         r.regulars.forEach(x -> tables.add(x.place.table));
         Optional<Place> place = places.stream().filter(p -> r.regulars.stream().noneMatch(x -> x.place.at.equals(p.at)))
-                .filter(p -> !p.stool || isStool(r.level, p.at) && !Town.isTaken(r.level, p.at))
+                .filter(p -> !p.stool || isStool(r.level, p.at) && !Town.isTaken(r.level, p.at) && !ArmWrestle.uses(p.at))
                 .min(Comparator.comparingInt(p -> tables.contains(p.table) ? 0 : 1));
         if (place.isEmpty()) return;
         // The same ones most evenings: some have it nearer, some like it more.
@@ -332,6 +332,11 @@ public final class TavernLife {
         if (now - x.since <= STUCK) return true;
         r.lost.add(x.id);
         return false;
+    }
+
+    /** Whoever drinks here gets up: the beerman needs the stool. */
+    static void clear(BlockPos stool) {
+        for (Room r : ROOMS.values()) for (Regular x : List.copyOf(r.regulars)) if (x.place.at.equals(stool)) goHome(r, x);
     }
 
     static boolean isStool(ServerLevel level, BlockPos at) { return level.getBlockState(at).getBlock() instanceof StairBlock; }

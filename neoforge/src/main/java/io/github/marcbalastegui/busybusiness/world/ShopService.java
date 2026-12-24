@@ -845,6 +845,7 @@ public final class ShopService {
         Ambience.steer(level); // the voices of the square
         TavernLife.steer(level, ShopWorld.get(level)); // the regulars and the minstrel
         TavernGames.steer(level, ShopWorld.get(level));
+        ArmWrestle.steer(level, ShopWorld.get(level));
         CustomerVisits.steer(level); // every tick: customers keep to their place in the queue
         Carters.steer(level); // and the carts roll behind their mules
         Lives.steer(level); // who leaves or comes walks on, whatever the hour

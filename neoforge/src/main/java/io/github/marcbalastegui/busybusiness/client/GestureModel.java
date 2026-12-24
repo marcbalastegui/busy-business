@@ -120,6 +120,7 @@ public final class GestureModel extends VillagerModel<Villager> {
         Doing d = doing(villager);
         folded.visible = d == null;
         rightArm.visible = leftArm.visible = d != null;
+        rightArm.yScale = 1;
         if (d == null) return;
         float now = villager.level().getGameTime() + ageInTicks - villager.tickCount;
         float t = Math.max(0, now - d.from);
@@ -216,6 +217,13 @@ public final class GestureModel extends VillagerModel<Villager> {
                 set(leftArm, -1.15f, 0.25f + 0.08f * Mth.sin(t * 0.13f), 0);
                 headZ = 0.08f * Mth.sin(t * Mth.TWO_PI / 48);
                 headX = 0.12f;
+            }
+            case ARM -> {
+                // The elbow on the table: the forearm is drawn there (ArmView). The other hand holds on to the edge.
+                rightArm.yScale = Mth.lerp(in, 1, 0.68f);
+                set(rightArm, -1.2f, -0.55f, 0);
+                set(leftArm, -1.0f, 0.35f, 0);
+                headX = 0.12f + 0.02f * Mth.sin(t * 1.7f);
             }
             case GIVE -> set(rightArm, -1.3f, -0.15f, 0);
             case HOLD -> {

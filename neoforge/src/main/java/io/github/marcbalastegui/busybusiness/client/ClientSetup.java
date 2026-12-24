@@ -25,6 +25,7 @@ public final class ClientSetup {
         event.registerBelowAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "trip"), Trip::render);
         // The mark of having been seen, in the cells or wanted (DESIGN.md 6, "Delitos").
         event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "crime"), CrimeMark::render);
+        event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "arm"), ArmView::render);
     }
 
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -40,6 +41,7 @@ public final class ClientSetup {
 
     /** Grey hair over the villagers' clothes, for the elders; the backpack, on the nomad and the players. */
     public static void addLayers(EntityRenderersEvent.AddLayers event) {
+        ArmView.reload();
         var renderer = event.getRenderer(EntityType.VILLAGER);
         if (renderer instanceof net.minecraft.client.renderer.entity.VillagerRenderer villagers) {
             villagers.addLayer(new ElderLayer(villagers));

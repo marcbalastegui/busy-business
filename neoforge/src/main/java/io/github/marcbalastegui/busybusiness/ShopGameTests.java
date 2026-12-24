@@ -1615,17 +1615,26 @@ public final class ShopGameTests {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5); // a village is known once somebody is there
         Villager mayor = null;
+        java.util.Set<Villager> ours = new java.util.HashSet<>();
         for (int i = 0; i < 6; i++) {
             Villager x = EntityType.VILLAGER.create(level);
             x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get() : VillagerProfession.NITWIT));
             x.moveTo(bell.getX() - 2 + i, bell.getY(), bell.getZ() - 3);
+            x.setVillagerXp(1); // or the game takes the mayor's trade away before there is a desk
             level.addFreshEntity(x);
+            ours.add(x);
             if (i == 0) mayor = x;
         }
         Villager theMayor = mayor;
         ShopWorld world = ShopWorld.get(level);
         var step = new Object() { int n; };
+        long began = level.getGameTime();
         helper.succeedWhen(() -> {
+            if (step.n == 0) {
+                // Those a run cut short left behind come in a moment later, with their chunks; one of them is a mayor.
+                level.getEntitiesOfClass(Villager.class, around(bell), x -> !ours.contains(x)).forEach(x -> x.discard());
+                helper.assertTrue(level.getGameTime() > began + 20, "nobody of another run is left");
+            }
             if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, theMayor.getUUID());
             var v = world.villages().get(bell);
             helper.assertTrue(v != null, "the village is known");
@@ -2158,7 +2167,7 @@ public final class ShopGameTests {
                 helper.assertTrue(!step.estate.knows(player.getUUID()), "the estate does not know them");
                 helper.assertTrue(T.act("contact") == 1, "a round for a contact");
                 helper.assertTrue(step.estate.knows(player.getUUID()), "now it does");
-                io.github.marcbalastegui.busybusiness.world.Tavern.armForTest(player, b, 30, 10);
+                io.github.marcbalastegui.busybusiness.world.Tavern.armForTest(player, b, true);
                 step.n = 1;
                 return;
             }
@@ -2257,16 +2266,61 @@ public final class ShopGameTests {
                 helper.assertTrue(now < step.at + 700, "the darts end, and he goes back: " + left + " of " + step.had + ", " + him.get().position());
                 if (now < step.at + 250 || !back) return;
                 helper.assertTrue(left >= step.had - 1 && left <= step.had + 1, "the darts are paid: " + left + " of " + step.had);
+                step.had = left;
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Tavern.act(player, bell.asLong(), "arm") == 1, "arm wrestling");
+                step.at = now;
+                step.n = 4;
+            } else if (step.n == 4) {
+                // Both sit, and the player pushes at every beat that is not a feint: they win, twice the bet.
+                var bout = io.github.marcbalastegui.busybusiness.world.ArmWrestle.bout(player);
+                int left = player.getInventory().countItem(Items.EMERALD);
+                if (bout != null) {
+                    helper.assertTrue(player.isPassenger() && him.get().isPassenger() && player.distanceTo(him.get()) < 2, "face to face");
+                    if (now == bout.at() && bout.seen(now) != io.github.marcbalastegui.busybusiness.world.ArmWrestle.Beat.FEINT) {
+                        io.github.marcbalastegui.busybusiness.world.ArmWrestle.push(player);
+                    }
+                    step.at = now;
+                    return;
+                }
+                boolean back = him.get().position().closerThan(net.minecraft.world.phys.Vec3.atBottomCenterOf(v.town.beermanSpot()), 0.2);
+                helper.assertTrue(now < step.at + 260, "the bout is over and he goes back: " + left + " of " + step.had + ", " + him.get().position());
+                if (left < step.had || !back) return;
+                helper.assertTrue(left == step.had + 2, "won: " + left + " of " + step.had);
+                player.stopRiding(); // they stay seated until they get up: other tests count the seats
                 people.forEach(net.minecraft.world.entity.Entity::discard);
                 him.get().discard();
                 world.forgetVillage(bell);
                 for (int x = -5; x <= 5; x++) {
                     for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);
                 }
-                step.n = 4;
+                step.n = 5;
                 helper.succeed();
             }
         });
+    }
+
+    /** Arm wrestling: whoever keeps time and sees the feints beats him; whoever hammers the key, or sleeps, loses. */
+    @GameTest(template = "floor")
+    public static void inArmWrestlingTheTimingWinsAndNotTheHaste(GameTestHelper helper) {
+        var random = net.minecraft.util.RandomSource.create(7);
+        int[] won = new int[5];
+        for (int how = 0; how < 5; how++) {
+            for (int i = 0; i < 200; i++) {
+                var bout = new io.github.marcbalastegui.busybusiness.world.ArmWrestle.Bout(random, 0);
+                long now = 0;
+                boolean ahead = how != 4;
+                for (; bout.end() == io.github.marcbalastegui.busybusiness.world.ArmWrestle.End.NONE && now < 4000; now++) {
+                    boolean feint = bout.seen(now) == io.github.marcbalastegui.busybusiness.world.ArmWrestle.Beat.FEINT;
+                    if (how == 0 && now == bout.at() && !feint || how == 1 && now == bout.at() || how == 2 && now % 3 == 0
+                            || how == 4 && now == bout.at() && !feint && !(ahead |= bout.lean() > 0.4)) bout.press(now);
+                    bout.tick(now, 0);
+                }
+                helper.assertTrue(now < 1200, "it ends within a minute");
+                if (bout.end() == io.github.marcbalastegui.busybusiness.world.ArmWrestle.End.WON && ahead) won[how]++;
+            }
+        }
+        helper.assertTrue(won[0] == 200 && won[2] == 0 && won[3] == 0 && won[4] == 0, "in time, feints too, hammering, asleep, asleep once ahead: " + java.util.Arrays.toString(won));
+        helper.succeed();
     }
 
     /** What a dart is worth: ten in the middle, one at the corner. */
