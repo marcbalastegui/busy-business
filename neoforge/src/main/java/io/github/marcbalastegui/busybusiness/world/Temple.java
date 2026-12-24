@@ -54,13 +54,14 @@ public final class Temple {
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null || !v.town.hasTemple() || !Presence.ready(level, v.town.priestSpot(), 1)) continue;
             if (level.getNearestPlayer(v.bell.getX(), v.bell.getY(), v.bell.getZ(), NEAR, false) == null) continue;
-            if (Presence.only(priests(level, v), v.town.priestSpot()).isEmpty()) stand(level, v);
+            // Out with a burial or a procession: nobody stands in for him.
+            if (Rites.priest(level, v.bell).isEmpty() && Presence.only(priests(level, v), v.town.priestSpot()).isEmpty()) stand(level, v);
             chant(level, v);
         }
     }
 
     public static Optional<Villager> priestOf(ServerLevel level, ShopWorld.VillageEntry v) {
-        return priests(level, v).stream().findFirst();
+        return Rites.priest(level, v.bell).or(() -> priests(level, v).stream().findFirst());
     }
 
     private static List<Villager> priests(ServerLevel level, ShopWorld.VillageEntry v) {
@@ -102,7 +103,8 @@ public final class Temple {
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             Prayer p = PRAYERS.get(v.bell);
             if (p != null && p.level != level) continue;
-            if (!hour || v.life == null || !v.life.devout() || !level.isLoaded(v.bell) || Pillagers.occupied(v)) {
+            if (!hour || v.life == null || !v.life.devout() || !level.isLoaded(v.bell) || Pillagers.occupied(v)
+                    || Rites.now(v.bell).isPresent()) {
                 if (p == null) continue;
                 PRAYERS.remove(v.bell);
                 p.places.keySet().forEach(id -> { if (level.getEntity(id) instanceof Villager mc) CustomerVisits.release(mc); });
@@ -175,6 +177,10 @@ public final class Temple {
         ShopWorld.VillageEntry v = ShopWorld.get(level).villages.get(BlockPos.of(target.getPersistentData().getLong(PRIEST)));
         if (v == null || v.life == null) return;
         Component name = target.getCustomName();
+        if (Rites.now(v.bell).isPresent()) {
+            Oddfolk.say(player, name, Component.translatable("busybusiness.priest.busy"));
+            return;
+        }
         Optional<UUID> spouse = v.life.spouseOf(player.getUUID());
         if (spouse.isPresent()) {
             player.sendSystemMessage(Component.translatable("busybusiness.errand.says", name,

@@ -856,6 +856,7 @@ public final class ShopService {
         CreepyMan.steer(level, ShopWorld.get(level)); // which the creepy man cannot stand
         Nomads.steer(level, ShopWorld.get(level));
         HorseRace.steer(level, ShopWorld.get(level));
+        Rites.steer(level, ShopWorld.get(level)); // a burial, a procession, a sermon
         Temple.steer(level, ShopWorld.get(level)); // where they are devout, the evening prayer
         Labels.tick(level);
         if (level.getGameTime() % CHECK_EVERY_TICKS != 0) return;
@@ -878,6 +879,7 @@ public final class ShopService {
         Guardians.tick(level, world);
         Assaults.tick(level, world);
         Temple.tick(level, world);
+        Rites.tick(level, world);
         Tavern.tick(level, world);
         TavernLife.tick(level, world);
         HorseRace.tick(level, world);

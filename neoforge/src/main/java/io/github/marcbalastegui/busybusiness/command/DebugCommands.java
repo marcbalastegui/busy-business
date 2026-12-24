@@ -162,6 +162,10 @@ public final class DebugCommands {
                         .executes(ctx -> gesture(ctx.getSource(),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "which")))))
                 .then(Commands.literal("tavern").executes(ctx -> tavern(ctx.getSource())))
+                .then(Commands.literal("priest")
+                        .then(Commands.literal("burial").executes(ctx -> priest(ctx.getSource(), io.github.marcbalastegui.busybusiness.world.Rites.Kind.BURIAL)))
+                        .then(Commands.literal("procession").executes(ctx -> priest(ctx.getSource(), io.github.marcbalastegui.busybusiness.world.Rites.Kind.PROCESSION)))
+                        .then(Commands.literal("sermon").executes(ctx -> priest(ctx.getSource(), io.github.marcbalastegui.busybusiness.world.Rites.Kind.SERMON))))
                 .then(Commands.literal("sound").then(Commands.argument("which",
                                 com.mojang.brigadier.arguments.StringArgumentType.word())
                         .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
@@ -329,6 +333,19 @@ public final class DebugCommands {
         }
         source.sendSuccess(() -> Component.translatable("commands.busybusiness.tavern.yes",
                 v.get().town.beermanSpot().toShortString()), false);
+        return 1;
+    }
+
+    /** The priest holds one of these now, whatever the day. */
+    private static int priest(CommandSourceStack source, io.github.marcbalastegui.busybusiness.world.Rites.Kind kind) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        if (!io.github.marcbalastegui.busybusiness.world.Rites.force(source.getLevel(), v.get(), kind)) {
+            source.sendFailure(Component.translatable("commands.busybusiness.priest.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.priest.yes",
+                v.get().town.priestSpot().toShortString()), false);
         return 1;
     }
 

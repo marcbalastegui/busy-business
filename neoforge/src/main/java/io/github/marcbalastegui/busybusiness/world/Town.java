@@ -109,6 +109,8 @@ public final class Town {
         /** Which of the tavern's furniture it has (24 Dec): the stools and the board, 1; the beerman's stool, 2. Older ones get it once. */
         int tavernFurnished;
         static final int TAVERN_FURNITURE = 2;
+        /** How many of the dead have been buried, and have their stone; the rest wait for the priest ({@link Rites}). -1: not known yet. */
+        int buried = -1;
         /** Whether its buildings have been given the doors they lacked (those put up before 18 Dec). */
         boolean doors;
         /** Whether the mayor's bed is theirs already (not saved: looked at again after loading). */
@@ -156,6 +158,7 @@ public final class Town {
             t.putBoolean("benches", benches);
             t.putInt("tavernFurnished", tavernFurnished);
             t.putBoolean("doors", doors);
+            t.putInt("buried", buried);
             return t;
         }
 
@@ -179,6 +182,7 @@ public final class Town {
             benches = t.getBoolean("benches");
             tavernFurnished = t.getInt("tavernFurnished");
             doors = t.getBoolean("doors");
+            if (t.contains("buried")) buried = t.getInt("buried");
         }
 
         private static List<Integer> numbers(List<BoundingBox> boxes) {
@@ -262,6 +266,8 @@ public final class Town {
         /** Whether this block is in the tavern. */
         boolean isTavern(BlockPos pos) { return tavern != null && tavern.box(TAVERN_W, TAVERN_H, TAVERN_D).isInside(pos); }
 
+
+        boolean isCemetery(BlockPos pos) { return cemetery != null && cemetery.box(CEMETERY_W, 2, CEMETERY_D).isInside(pos); }
 
         public boolean hasTemple() { return temple != null; }
 
@@ -1214,10 +1220,10 @@ public final class Town {
     }
 
     /** One gravestone for each of the last dead, with their name, trade and dates. */
-    private static void showGraves(ServerLevel level, ShopWorld.VillageEntry v) {
+    static void showGraves(ServerLevel level, ShopWorld.VillageEntry v) {
         Place c = v.town.cemetery;
         if (c == null) return;
-        List<Grave> graves = v.life.graves();
+        List<Grave> graves = Rites.withStone(level, v);
         if (v.town.gravesShown == graves.size() || !level.isLoaded(c.origin())) return;
         if (c.design() != null) {
             showGraves(level, c, graves);
@@ -1262,7 +1268,32 @@ public final class Town {
         }
     }
 
-    private static Component trade(String id) {
+    /** Where somebody is buried: their stone, the side its sign is on, where the priest stands, and the way in. */
+    public record Plot(BlockPos stone, Direction side, BlockPos path, BlockPos gate) {}
+
+    /** Writes the stones now, and tells where the last of the dead lies or will lie (for the game tests). */
+    public static Plot graves(ServerLevel level, ShopWorld.VillageEntry v) {
+        showGraves(level, v);
+        return plot(v, Math.max(1, v.life.graves().size()));
+    }
+
+    /** Where the last of so many dead lies: the place {@link #showGraves} gives them. */
+    static Plot plot(ShopWorld.VillageEntry v, int dead) {
+        Place c = v.town.cemetery;
+        TownDesign d = c.design();
+        if (d != null) {
+            int i = Math.min(dead, d.graves().size()) - 1;
+            int[] s = d.graves().get(i);
+            Direction side = c.rotation().rotate(d.graveSigns().get(i));
+            BlockPos stone = c.at(s[0], s[1], s[2]);
+            return new Plot(stone, side, stone.relative(side, 2), c.spot("gate", 0, 0, 0));
+        }
+        int i = Math.min(dead, GRAVE_A.length * GRAVE_B.length) - 1;
+        int a = GRAVE_A[i % GRAVE_A.length], b = GRAVE_B[i / GRAVE_A.length];
+        return new Plot(c.at(a, 0, b), c.rotation().rotate(Direction.NORTH), c.at(CEMETERY_W / 2, 0, b - 1), c.at(CEMETERY_W / 2, 0, 0));
+    }
+
+    static Component trade(String id) {
         var key = net.minecraft.resources.ResourceLocation.parse(id);
         return Component.translatable("entity.minecraft.villager." + ("minecraft".equals(key.getNamespace())
                 ? key.getPath() : key.getNamespace() + "." + key.getPath()));
@@ -1311,7 +1342,7 @@ public final class Town {
     /** Whether they are at the fire of this village tonight, or at its tavern. */
     static boolean isGathered(ShopWorld.VillageEntry v, UUID id) {
         Gathering g = GATHERINGS.get(v.bell);
-        return g != null && g.seats.containsKey(id) || TavernLife.isHere(id);
+        return g != null && g.seats.containsKey(id) || TavernLife.isHere(id) || Rites.isIn(id);
     }
 
     /** Every tick: at dusk the villagers go to the fire and stay a while; then they go to bed. */
@@ -1640,9 +1671,9 @@ public final class Town {
         return spots(level, v.town.fire).stream().anyMatch(s -> s.log != null && sit(level, mc, s.log, v.town.fire));
     }
 
-    /** How many unseen seats there are in this level (for the game tests). */
-    public static long seatsIn(ServerLevel level) {
-        return SEATS.stream().filter(s -> s.level() == level && !s.isRemoved()).count();
+    /** How many unseen seats there are round this bell (for the game tests). */
+    public static long seatsIn(ServerLevel level, BlockPos bell) {
+        return SEATS.stream().filter(s -> s.level() == level && !s.isRemoved() && s.blockPosition().closerThan(bell, 200)).count();
     }
 
     // ---------------------------------------------------------------- the chronicle

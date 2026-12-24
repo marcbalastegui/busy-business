@@ -1661,12 +1661,12 @@ public final class ShopGameTests {
             if (step.n == 1) {
                 Villager sitter = level.getEntitiesOfClass(Villager.class, around(bell), x -> x != theMayor).get(0);
                 helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.trySit(level, v, sitter)
-                        && sitter.isPassenger() && io.github.marcbalastegui.busybusiness.world.Town.seatsIn(level) == 1, "seated by the fire");
+                        && sitter.isPassenger() && io.github.marcbalastegui.busybusiness.world.Town.seatsIn(level, bell) == 1, "seated by the fire");
                 sitter.stopRiding();
                 helper.assertTrue(!sitter.isPassenger(), "up again");
                 step.n = 2;
             }
-            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.seatsIn(level) == 0, "the seat is gone");
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.seatsIn(level, bell) == 0, "the seat is gone");
             helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.giveChronicle(level, player, v), "the chronicle");
             helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Town.giveChronicle(level, player, v), "only once");
             var book = player.getInventory().items.stream()
@@ -3097,6 +3097,121 @@ public final class ShopGameTests {
                     "five emeralds to the temple: " + player.getInventory().countItem(Items.EMERALD));
             people.forEach(net.minecraft.world.entity.Entity::discard);
             priest.discard();
+        });
+    }
+
+    /**
+     * What the priest does with the village (DESIGN.md 6, "VIDA"): a sermon to those in the pews; whoever died last night
+     * has no stone until they are buried, with the neighbours behind the coffin; and a procession to the fire.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_rites", timeoutTicks = 9000)
+    public static void thePriestPreachesBuriesTheDeadAndLeadsTheProcession(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(8500);
+        BlockPos bell = meadow(level, 61600, 12600);
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get() : VillagerProfession.NITWIT));
+            x.moveTo(bell.getX() - 8 + i * 0.8, bell.getY(), bell.getZ() - 3);
+            level.addFreshEntity(x);
+            people.add(x);
+        }
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n, most, came; boolean carried; net.minecraft.world.phys.Vec3 altar; };
+        helper.onEachTick(() -> {
+            if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            var v = world.villages().get(bell);
+            if (v == null) return;
+            var stage = io.github.marcbalastegui.busybusiness.world.Rites.stage(bell).orElse(null);
+            var kind = io.github.marcbalastegui.busybusiness.world.Rites.now(bell).orElse(null);
+            java.util.function.Supplier<Villager> him = () -> io.github.marcbalastegui.busybusiness.world.Temple.priestOf(level, v).orElseThrow();
+            var in = io.github.marcbalastegui.busybusiness.world.Rites.people(bell);
+            long praying = people.stream().filter(x -> in.contains(x.getUUID()) && io.github.marcbalastegui.busybusiness.world.Gestures.of(x)
+                    .filter(g -> g == io.github.marcbalastegui.busybusiness.world.Gesture.PRAY).isPresent()).count();
+            step.most = Math.max(step.most, (int) praying);
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                var built = io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
+                helper.assertTrue(built.contains("temple") && built.contains("cemetery"), "the temple and the cemetery go up: " + built);
+                io.github.marcbalastegui.busybusiness.world.Temple.stand(level, v);
+                step.altar = net.minecraft.world.phys.Vec3.atBottomCenterOf(v.town.priestSpot());
+                step.n = -1;
+            } else if (step.n == -1) { // once those there are known
+                if (level.getGameTime() % 20 == 0 && io.github.marcbalastegui.busybusiness.world.Rites.force(level, v, io.github.marcbalastegui.busybusiness.world.Rites.Kind.SERMON)) step.n = 1;
+            } else if (step.n == 1) {
+                if (level.getDayTime() > 11000) level.setDayTime(8500);
+                if (kind != null) return;
+                helper.assertTrue(step.most >= 6, "they pray in the pews: " + step.most);
+                helper.assertTrue(people.stream().noneMatch(Villager::isNoAi), "and go about their own again");
+                // Somebody dies in the night.
+                var one = v.life.people().stream().filter(p -> !p.isChild()).findFirst().orElseThrow();
+                level.setDayTime(3000);
+                try {
+                    var graves = v.life.getClass().getDeclaredField("graves");
+                    graves.setAccessible(true);
+                    int today = v.life.calendarDay(io.github.marcbalastegui.busybusiness.world.ShopService.today(v));
+                    @SuppressWarnings("unchecked") var list = (List<io.github.marcbalastegui.busybusiness.core.town.Grave>) graves.get(v.life);
+                    io.github.marcbalastegui.busybusiness.world.Town.graves(level, v);
+                    list.add(new io.github.marcbalastegui.busybusiness.core.town.Grave(java.util.UUID.randomUUID(), "Old " + one.surname(), today - 90, today - 1, "minecraft:mason", true));
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+                var plot = io.github.marcbalastegui.busybusiness.world.Town.graves(level, v);
+                helper.assertTrue(level.getBlockState(plot.stone()).isAir(), "no stone before the burial");
+                step.most = 0;
+                step.n = 2;
+            } else if (step.n == 2) { // it begins by itself
+                if (level.getDayTime() < 3100) return;
+                helper.assertTrue(kind == io.github.marcbalastegui.busybusiness.world.Rites.Kind.BURIAL, "the burial begins");
+                step.n = 3;
+            } else if (step.n == 3) {
+                var plot = io.github.marcbalastegui.busybusiness.world.Town.graves(level, v);
+                if (stage == io.github.marcbalastegui.busybusiness.world.Rites.Stage.WALK) {
+                    step.carried |= !level.getEntitiesOfClass(net.minecraft.world.entity.Display.class, new net.minecraft.world.phys.AABB(him.get().blockPosition()).inflate(6),
+                            x -> him.get().position().distanceTo(step.altar) > 12 && x.getY() > him.get().getY() + 0.5).isEmpty();
+                    helper.assertTrue(level.getBlockState(plot.stone()).isAir(), "no stone on the way");
+                }
+                if (stage == io.github.marcbalastegui.busybusiness.world.Rites.Stage.RITE) {
+                    helper.assertTrue(him.get().blockPosition().closerThan(plot.stone(), 4), "by the grave: " + him.get().blockPosition() + " " + plot);
+                    helper.assertTrue(people.stream().filter(x -> in.contains(x.getUUID())).noneMatch(x -> x.isInWall()), "nobody inside the stone");
+                }
+                if (kind != null) return;
+                helper.assertTrue(step.carried, "the coffin was carried");
+                helper.assertTrue(step.most >= 6, "they pray by the grave: " + step.most);
+                helper.assertTrue(level.getBlockState(plot.stone()).is(Blocks.MOSSY_STONE_BRICKS), "the stone is there: " + level.getBlockState(plot.stone()));
+                helper.assertTrue(level.getBlockState(plot.gate()).getOptionalValue(net.minecraft.world.level.block.FenceGateBlock.OPEN).orElse(true) == false, "and the gate shut");
+                helper.assertTrue(him.get().isNoAi() && him.get().position().closerThan(step.altar, 0.1), "he is back at the altar");
+                step.most = 0;
+                level.setDayTime(8590);
+                io.github.marcbalastegui.busybusiness.world.Feasts.force(level, v);
+                step.n = 4;
+            } else if (step.n == 4) { // by itself too, the day of the feast
+                if (level.getDayTime() < 8640) return;
+                helper.assertTrue(step.most > 0 || kind == io.github.marcbalastegui.busybusiness.world.Rites.Kind.PROCESSION, "the procession begins");
+                BlockPos fire = io.github.marcbalastegui.busybusiness.world.Town.fire(v).orElseThrow();
+                if (stage == io.github.marcbalastegui.busybusiness.world.Rites.Stage.RITE) {
+                    helper.assertTrue(him.get().blockPosition().closerThan(fire, 8), "to the fire: " + him.get().blockPosition());
+                    step.came = Math.max(step.came, in.size());
+                    if (praying > 0) helper.assertTrue(people.stream().filter(x -> in.contains(x.getUUID())).noneMatch(x -> level.getBlockState(x.blockPosition().below())
+                            .is(net.minecraft.tags.BlockTags.LOGS) && x.onGround()), "nobody up on the benches");
+                }
+                if (kind != null) return;
+                helper.assertTrue(step.most >= 2 && step.most * 2 >= step.came, "they pray round it: " + step.most + " of " + step.came);
+                helper.assertTrue(level.getEntitiesOfClass(Villager.class, around(bell), x -> x.getPersistentData()
+                        .contains(io.github.marcbalastegui.busybusiness.world.Temple.PRIEST)).size() == 1, "one priest");
+                people.forEach(net.minecraft.world.entity.Entity::discard);
+                him.get().discard();
+                helper.succeed();
+            }
         });
     }
 

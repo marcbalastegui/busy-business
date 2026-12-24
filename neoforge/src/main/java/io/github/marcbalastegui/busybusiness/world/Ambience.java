@@ -197,7 +197,7 @@ public final class Ambience {
      * The bell swings and sounds, this many times. Only told to the players: villagers who hear a real stroke take it
      * for the alarm and hide.
      */
-    private static void strike(ServerLevel level, BlockPos bell, int times) {
+    static void strike(ServerLevel level, BlockPos bell, int times) {
         for (int i = 0; i < times; i++) later(level, i * BETWEEN_STRIKES, () -> {
             if (!level.isLoaded(bell) || !level.getBlockState(bell).is(Blocks.BELL)) return;
             level.getServer().getPlayerList().broadcast(null, bell.getX(), bell.getY(), bell.getZ(), 64, level.dimension(),

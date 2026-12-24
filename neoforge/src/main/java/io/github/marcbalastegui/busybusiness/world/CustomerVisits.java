@@ -278,7 +278,7 @@ public final class CustomerVisits {
         }
         List<Villager> free = level.getEntitiesOfClass(Villager.class,
                 new AABB(s.pos()).inflate(CUSTOMER_RADIUS), x -> x.isAlive() && !x.isBaby() && !x.isSleeping()
-                        && !x.isPassenger() && !busy.contains(x.getUUID()) && !Rounds.isBusy(x.getUUID()) && !TavernLife.isHere(x.getUUID())
+                        && !x.isPassenger() && !busy.contains(x.getUUID()) && !Rounds.isBusy(x.getUUID()) && !TavernLife.isHere(x.getUUID()) && !Rites.isIn(x.getUUID())
                         && !Neighbours.isKeeper(village, x.getUUID())
                         && now - LAST_VISIT.getOrDefault(x.getUUID(), -COOLDOWN_TICKS) >= COOLDOWN_TICKS
                         && (s.bell() == null || x.blockPosition().closerThan(s.bell(), ShopService.radius(level, s.bell())))
