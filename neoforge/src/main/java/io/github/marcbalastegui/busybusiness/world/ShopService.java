@@ -841,6 +841,7 @@ public final class ShopService {
 
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
+        Rounds.steer(level, ShopWorld.get(level)); // whoever is about their own errands
         CustomerVisits.steer(level); // every tick: customers keep to their place in the queue
         Carters.steer(level); // and the carts roll behind their mules
         Lives.steer(level); // who leaves or comes walks on, whatever the hour
@@ -876,6 +877,7 @@ public final class ShopService {
         Tavern.tick(level, world);
         HorseRace.tick(level, world);
         Gestures.tick(level, world);
+        Rounds.tick(level, world);
         Dealer.tick(level, world);
         Oddfolk.tick(level, world);
         Contraband.tick(level);

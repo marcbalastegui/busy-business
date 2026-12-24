@@ -1550,6 +1550,7 @@
   "busybusiness.tradition.wary": "desconfiada",
   "busybusiness.tradition.devout": "devota",
   "busybusiness.tradition.hospitable": "hospitalaria",
+  "commands.busybusiness.errands": "Recados que empiezan ahora: %s",
   "commands.busybusiness.gesture.no": "No hay ningún aldeano despierto a menos de 16 bloques, o ese gesto no existe.",
   "commands.busybusiness.gesture.yes": "%s aldeanos hacen el gesto: %s",
   "commands.busybusiness.feast.yes": "Hoy es fiesta grande en esta aldea: empieza al anochecer (/time set 11900) y acaba a medianoche.",

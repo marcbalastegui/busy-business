@@ -414,6 +414,9 @@ public final class HorseRace {
         }
     }
 
+    /** Whether they have a place to watch the race from now. */
+    static boolean isWatching(UUID id) { return STANDS.values().stream().anyMatch(s -> s.containsKey(id)); }
+
     /** Every tick: the spectators keep to their places and the race goes on. */
     static void steer(ServerLevel level, ShopWorld world) {
         for (ShopWorld.VillageEntry v : world.villages.values()) {

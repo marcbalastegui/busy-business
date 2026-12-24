@@ -71,6 +71,8 @@ public final class CustomerVisits {
         BlockPos away;
         /** Their place in the queue now (null while leaving). */
         BlockPos spot;
+        /** The first thing they bought, to be seen taking it home (null: nothing). */
+        net.minecraft.world.item.Item bought;
 
         Visit(UUID villager, BlockPos counter, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension) {
             this.villager = villager;
@@ -177,9 +179,10 @@ public final class CustomerVisits {
             v.seconds++;
             if (v.phase == Phase.LEAVING) {
                 v.spot = null;
-                if (v.seconds >= LEAVE_SECONDS) {
+                if (v.seconds >= LEAVE_SECONDS || v.bought != null) {
                     release(villager);
                     it.remove();
+                    if (v.bought != null) Rounds.takeHome(level, s.bell(), villager, v.bought);
                 } else {
                     walk(villager, v.away, 2);
                 }
@@ -210,7 +213,7 @@ public final class CustomerVisits {
                     v.seconds = 0; // waiting in the queue is not getting lost
                 }
             } else if (v.seconds >= AT_COUNTER_SECONDS && !StoreTrade.isBusy(s.shop().id())) {
-                served(level, world, s, villager);
+                v.bought = served(level, world, s, villager);
                 v.phase = Phase.LEAVING;
                 v.seconds = 0;
                 v.away = s.entry() != null ? awayFrom(level, s.pos(), villager) : alongTheAisle(level, s);
@@ -224,9 +227,9 @@ public final class CustomerVisits {
     /**
      * The customer is served, for real: they buy what they lack, if the price and their purse allow it. Pleased
      * (green sparks, "yes", the money changes hands) if they bought; cross (angry cloud, "no") if they left without
-     * something they wanted from this shop; a plain "no" if they could not pay for it.
+     * something they wanted from this shop; a plain "no" if they could not pay for it. Returns what they take home.
      */
-    private static void served(ServerLevel level, ShopWorld world, Counter s, Villager villager) {
+    private static net.minecraft.world.item.Item served(ServerLevel level, ShopWorld world, Counter s, Villager villager) {
         Map<String, Long> prices = Map.copyOf(s.shop().prices());
         var visit = s.entry() != null ? ShopService.sellAtCounter(level, world, s.entry(), villager.getUUID())
                 : ShopService.sellAtStore(level, world, s.bell(), s.shop(), villager.getUUID());
@@ -244,7 +247,9 @@ public final class CustomerVisits {
             level.sendParticles(ParticleTypes.HAPPY_VILLAGER, head.x, head.y, head.z, 5, 0.3, 0.2, 0.3, 0);
             level.playSound(null, villager.blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.6f, 1f);
             level.playSound(null, s.pos(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.5f, 1.4f);
-            villager.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            var what = ShopService.item(visit.bought().keySet().iterator().next());
+            Gestures.play(level, villager, Gesture.GIVE, 30, net.minecraft.world.item.Items.EMERALD);
+            return what;
         } else if (visit.disappointed()) {
             Labels.show(level, label, Component.translatable("busybusiness.label.left_empty")
                     .withStyle(net.minecraft.ChatFormatting.RED));
@@ -255,6 +260,8 @@ public final class CustomerVisits {
                     .withStyle(net.minecraft.ChatFormatting.GRAY));
             level.playSound(null, villager.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.6f, 1f);
         }
+        Gestures.play(level, villager, Gesture.SHRUG);
+        return null;
     }
 
     /** Sends a villager of the village nearby to the shop, if there is one free. */
@@ -271,7 +278,7 @@ public final class CustomerVisits {
         }
         List<Villager> free = level.getEntitiesOfClass(Villager.class,
                 new AABB(s.pos()).inflate(CUSTOMER_RADIUS), x -> x.isAlive() && !x.isBaby() && !x.isSleeping()
-                        && !x.isPassenger() && !busy.contains(x.getUUID())
+                        && !x.isPassenger() && !busy.contains(x.getUUID()) && !Rounds.isBusy(x.getUUID())
                         && !Neighbours.isKeeper(village, x.getUUID())
                         && now - LAST_VISIT.getOrDefault(x.getUUID(), -COOLDOWN_TICKS) >= COOLDOWN_TICKS
                         && (s.bell() == null || x.blockPosition().closerThan(s.bell(), ShopService.radius(level, s.bell())))
@@ -348,6 +355,11 @@ public final class CustomerVisits {
         if (villager == null) return;
         villager.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
         villager.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);
+    }
+
+    static boolean isCustomer(UUID id) {
+        for (Visit v : VISITS) if (v.villager.equals(id)) return true;
+        return false;
     }
 
     /** How many customers are on their way to, or at, this counter (for the game tests). */

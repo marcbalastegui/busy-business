@@ -154,6 +154,7 @@ public final class DebugCommands {
                                         java.util.List.of("archive", "lost", "forger", "garden"), b))
                                 .executes(ctx -> creepy(ctx.getSource(),
                                         com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "secret")))))
+                .then(Commands.literal("errands").executes(ctx -> errands(ctx.getSource())))
                 .then(Commands.literal("gesture").then(Commands.argument("which",
                                 com.mojang.brigadier.arguments.StringArgumentType.word())
                         .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
@@ -312,6 +313,15 @@ public final class DebugCommands {
     }
 
     /** Today is the great feast of the nearest village, whatever the date. */
+    /** Some of the neighbours around set out on their own errands now: sacks, visits, talks. */
+    private static int errands(CommandSourceStack source) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        int n = io.github.marcbalastegui.busybusiness.world.Rounds.startSome(source.getLevel(), v.get());
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.errands", n), false);
+        return n;
+    }
+
     /** Every villager within 16 blocks makes this gesture now. */
     private static int gesture(CommandSourceStack source, String which) {
         var gesture = java.util.Arrays.stream(io.github.marcbalastegui.busybusiness.world.Gesture.values())

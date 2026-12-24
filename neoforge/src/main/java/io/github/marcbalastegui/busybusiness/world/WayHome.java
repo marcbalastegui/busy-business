@@ -39,7 +39,8 @@ final class WayHome {
         Map<UUID, Seen> way = ON_THE_WAY.computeIfAbsent(where, m -> new HashMap<>());
         BlockPos to = mc.getBrain().getMemory(where).filter(g -> g.dimension() == level.dimension()).map(GlobalPos::pos).orElse(null);
         if (to == null) return; // just taken away: they get another, and the count goes on
-        if (mc.isSleeping() || mc.isPassenger() || to.closerThan(mc.blockPosition(), near) || !mc.getBrain().isActive(hour)) {
+        if (mc.isSleeping() || mc.isPassenger() || to.closerThan(mc.blockPosition(), near) || !mc.getBrain().isActive(hour)
+                || Rounds.isBusy(mc.getUUID())) { // out on an errand, not lost
             way.remove(mc.getUUID());
             return;
         }

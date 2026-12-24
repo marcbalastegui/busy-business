@@ -13,6 +13,7 @@ import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -32,7 +33,7 @@ public final class GestureModel extends VillagerModel<Villager> {
     private static final float FOLDED_X = -0.95f, FOLDED_Y = 0.6f;
 
     /** What somebody is doing, in the client's game time. */
-    private record Doing(Gesture gesture, long from, long until) {}
+    private record Doing(Gesture gesture, long from, long until, ItemStack item) {}
 
     private static final Map<Integer, Doing> DOING = new HashMap<>();
 
@@ -72,13 +73,19 @@ public final class GestureModel extends VillagerModel<Villager> {
         DOING.values().removeIf(d -> now >= d.until || now < d.from);
         Doing before = DOING.get(p.entity());
         long from = before != null && before.gesture == p.gesture() ? before.from : now;
-        DOING.put(p.entity(), new Doing(p.gesture(), from, now + p.ticks()));
+        DOING.put(p.entity(), new Doing(p.gesture(), from, now + p.ticks(), new ItemStack(p.item())));
     }
 
     /** What this villager is doing now, or null. */
     static Gesture of(Villager villager) {
         Doing d = doing(villager);
         return d == null ? null : d.gesture;
+    }
+
+    /** What they are drawn with in their hands meanwhile, if anything. */
+    static ItemStack item(Villager villager) {
+        Doing d = doing(villager);
+        return d == null ? ItemStack.EMPTY : d.item;
     }
 
     private static Doing doing(Villager villager) {
@@ -169,6 +176,24 @@ public final class GestureModel extends VillagerModel<Villager> {
             case CARRY -> {
                 set(rightArm, -2.1f, 0.12f, 0);
                 headZ = 0.12f; // away from the sack
+            }
+            case WORK -> {
+                // Bent over the bench: one hand works, the other holds.
+                float busy = Mth.sin(t * 0.45f);
+                set(rightArm, -0.95f + 0.22f * busy, -0.25f + 0.15f * Mth.sin(t * 0.2f), 0);
+                set(leftArm, -0.9f, 0.4f, 0);
+                headX = 0.3f;
+            }
+            case TALK -> {
+                float say = Mth.sin(t * 0.3f), stress = Mth.sin(t * 0.13f);
+                set(rightArm, -0.85f + 0.3f * say, 0.15f + 0.25f * stress, 0.1f);
+                set(leftArm, -0.45f - 0.35f * Math.max(0, stress), -0.1f, -0.1f);
+                headX = 0.06f * say;
+            }
+            case GIVE -> set(rightArm, -1.3f, -0.15f, 0);
+            case HOLD -> {
+                set(rightArm, -0.95f, -0.3f, 0);
+                set(leftArm, -0.95f, 0.3f, 0);
             }
         }
         ease(rightArm, in, -1);

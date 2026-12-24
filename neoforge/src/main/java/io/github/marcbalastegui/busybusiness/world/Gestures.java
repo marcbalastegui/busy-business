@@ -11,6 +11,8 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.schedule.Activity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.HashMap;
@@ -21,8 +23,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The villagers move their arms (DESIGN.md 6, "VIDA"): they greet who they like, work with a hammer or a broom, carry
- * sacks, talk with their hands. The server says who does what, only to the players near enough to see it; the
+ * The villagers move their arms (DESIGN.md 6, "VIDA"): they greet who they like, work with a hammer or a broom, talk
+ * with their hands ({@link Rounds} has them go about with things). The server says who does what, only to the players near enough to see it; the
  * player's side draws it (client/GestureModel). What happens elsewhere (a prayer, a dance, a theft seen) calls
  * {@link #play} or {@link #hold}; the everyday ones are chosen here.
  */
@@ -36,8 +38,6 @@ public final class Gestures {
     /** They greet a player this near who they think this well of, once in so many ticks. */
     private static final double GREET = 7, LIKED = 10;
     private static final int GREET_AGAIN = 20 * 120;
-    /** Who carries a sack still has this far to go, at least. */
-    private static final double FAR_TO_GO = 6;
     private static final double AT_WORK = 2.5;
 
     private record Doing(ServerLevel level, Gesture gesture, long until) {}
@@ -50,10 +50,13 @@ public final class Gestures {
     /** Starts a gesture, instead of whatever they were doing. */
     public static void play(ServerLevel level, Villager mc, Gesture gesture) { play(level, mc, gesture, gesture.ticks); }
 
-    static void play(ServerLevel level, Villager mc, Gesture gesture, int ticks) {
+    static void play(ServerLevel level, Villager mc, Gesture gesture, int ticks) { play(level, mc, gesture, ticks, Items.AIR); }
+
+    /** @param item what they hold meanwhile: only drawn, they do not have it */
+    static void play(ServerLevel level, Villager mc, Gesture gesture, int ticks, Item item) {
         if (!mc.isAlive() || mc.isSleeping()) return;
         DOING.put(mc.getUUID(), new Doing(level, gesture, level.getGameTime() + ticks));
-        GesturePayload payload = new GesturePayload(mc.getId(), gesture, ticks);
+        GesturePayload payload = new GesturePayload(mc.getId(), gesture, ticks, item);
         for (ServerPlayer p : level.players()) {
             if (p.distanceToSqr(mc) > SEEN * SEEN) continue;
             // Only to a real player whose game has the mod: a test player has no such channel.
@@ -62,10 +65,12 @@ public final class Gestures {
     }
 
     /** Called again and again while something lasts: the gesture goes on until it is no longer called. */
-    static void hold(ServerLevel level, Villager mc, Gesture gesture) {
+    static void hold(ServerLevel level, Villager mc, Gesture gesture) { hold(level, mc, gesture, Items.AIR); }
+
+    static void hold(ServerLevel level, Villager mc, Gesture gesture, Item item) {
         Doing d = DOING.get(mc.getUUID());
         if (d != null && d.level == level && d.gesture == gesture && d.until - level.getGameTime() > RENEW) return;
-        play(level, mc, gesture, 2 * RENEW);
+        play(level, mc, gesture, 2 * RENEW, item);
     }
 
     /** What this villager is doing now. */
@@ -93,10 +98,14 @@ public final class Gestures {
             for (Villager mc : level.getEntitiesOfClass(Villager.class, player.getBoundingBox().inflate(AROUND, 16, AROUND))) {
                 if (!mc.isAlive() || mc.isSleeping() || isScared(mc)) continue;
                 Doing d = DOING.get(mc.getUUID());
-                boolean carrying = d != null && d.gesture == Gesture.CARRY;
-                if (d != null && !carrying) continue;
+                if (d != null) {
+                    // Sparks, for whoever beats iron.
+                    if (d.gesture == Gesture.HAMMER && done.add(mc.getUUID())) sparks(level, mc);
+                    continue;
+                }
+                if (Rounds.isBusy(mc.getUUID())) continue;
                 if (greet(level, world, mc, player, now) || !done.add(mc.getUUID())) continue;
-                everyday(level, mc, carrying);
+                everyday(level, mc);
             }
         }
     }
@@ -124,7 +133,7 @@ public final class Gestures {
         return false;
     }
 
-    private static void everyday(ServerLevel level, Villager mc, boolean carrying) {
+    private static void everyday(ServerLevel level, Villager mc) {
         var random = level.getRandom();
         var data = mc.getPersistentData();
         if (data.contains(Temple.PRIEST)) {
@@ -142,18 +151,13 @@ public final class Gestures {
         }
         if (!mc.getBrain().isActive(Activity.WORK)) return;
         VillagerProfession trade = mc.getVillagerData().getProfession();
-        var way = mc.getBrain().getMemory(MemoryModuleType.WALK_TARGET);
-        if (way.isPresent()) {
-            boolean far = way.get().getTarget().currentPosition().distanceTo(mc.position()) > (carrying ? 2 : FAR_TO_GO);
-            if (carries(trade) && far && (carrying || random.nextInt(3) == 0)) hold(level, mc, Gesture.CARRY);
-            return;
-        }
-        if (carrying) return;
+        if (mc.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)) return;
         GlobalPos site = mc.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null);
         if (site == null || site.dimension() != level.dimension() || !site.pos().closerToCenterThan(mc.position(), AT_WORK)) return;
         if (hammers(trade)) {
-            if (random.nextInt(5) == 0) play(level, mc, Gesture.HAMMER);
+            if (random.nextInt(3) == 0) atBench(level, mc, site, Gesture.HAMMER, Items.AIR);
         } else if (random.nextInt(25) == 0) play(level, mc, Gesture.SWEEP);
+        else if (random.nextInt(3) == 0) atBench(level, mc, site, Gesture.WORK, tool(trade));
     }
 
     private static boolean hammers(VillagerProfession t) {
@@ -161,8 +165,34 @@ public final class Gestures {
                 || t == VillagerProfession.MASON || t == ModContent.QUARRYMAN.get() || t == ModContent.FOUNDRY_HAND.get();
     }
 
-    private static boolean carries(VillagerProfession t) {
-        return t == VillagerProfession.FARMER || t == ModContent.FARM_HAND.get() || t == ModContent.BAKER.get()
-                || t == ModContent.QUARRYMAN.get();
+    /** At their work, looking at it. */
+    private static void atBench(ServerLevel level, Villager mc, GlobalPos site, Gesture gesture, Item tool) {
+        CustomerVisits.look(mc, site.pos());
+        play(level, mc, gesture, gesture.ticks, tool);
+    }
+
+    private static void sparks(ServerLevel level, Villager mc) {
+        VillagerProfession t = mc.getVillagerData().getProfession();
+        if (t == VillagerProfession.MASON || t == ModContent.QUARRYMAN.get()) return;
+        var at = mc.position().add(net.minecraft.world.phys.Vec3.directionFromRotation(0, mc.yBodyRot).scale(0.8)).add(0, 1.05, 0);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, at.x, at.y, at.z, 4, 0.1, 0.05, 0.1, 0.15);
+    }
+
+    /** What each trade works with. */
+    private static Item tool(VillagerProfession t) {
+        if (t == VillagerProfession.FARMER) return Items.IRON_HOE;
+        if (t == ModContent.FARM_HAND.get()) return Items.WHEAT;
+        if (t == ModContent.BAKER.get()) return Items.BREAD;
+        if (t == VillagerProfession.BUTCHER) return Items.IRON_AXE;
+        if (t == VillagerProfession.FISHERMAN) return Items.COD;
+        if (t == VillagerProfession.FLETCHER) return Items.ARROW;
+        if (t == VillagerProfession.LEATHERWORKER) return Items.LEATHER;
+        if (t == VillagerProfession.SHEPHERD) return Items.SHEARS;
+        if (t == VillagerProfession.CLERIC) return Items.GLASS_BOTTLE;
+        if (t == VillagerProfession.CARTOGRAPHER) return Items.MAP;
+        if (t == VillagerProfession.LIBRARIAN) return Items.BOOK;
+        if (t == ModContent.BANKER.get()) return Items.EMERALD;
+        if (t == ModContent.CLERK.get() || t == ModContent.MAYOR.get()) return Items.FEATHER;
+        return Items.AIR;
     }
 }

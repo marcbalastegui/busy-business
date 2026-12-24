@@ -4080,7 +4080,7 @@ public final class ShopGameTests {
         }
         var world = ShopWorld.get(level);
         var sent = new io.github.marcbalastegui.busybusiness.network.GesturePayload(friend.getId(),
-                io.github.marcbalastegui.busybusiness.world.Gesture.CARRY, 77);
+                io.github.marcbalastegui.busybusiness.world.Gesture.HOLD, 77, Items.BREAD);
         helper.assertTrue(arrives(player, io.github.marcbalastegui.busybusiness.network.GesturePayload.CODEC, sent), "it reaches the player whole");
         var step = new Object() { boolean met; };
         helper.succeedWhen(() -> {
@@ -4096,6 +4096,45 @@ public final class ShopGameTests {
             helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Gestures.of(friend).orElse(null)
                     == io.github.marcbalastegui.busybusiness.world.Gesture.WAVE, "the friend waves");
             helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Gestures.of(other).isEmpty(), "the other does not");
+        });
+    }
+
+    @GameTest(template = "floor", batch = "busybusiness_errands", timeoutTicks = 1200)
+    public static void aNeighbourVisitsAnotherAndBothGoBackToTheirOwn(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(3000);
+        BlockPos bell = meadow(level, 51600, 20600);
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        Villager walks = EntityType.VILLAGER.create(level), waits = EntityType.VILLAGER.create(level);
+        walks.moveTo(bell.getX() - 11.5, bell.getY(), bell.getZ() + 6.5);
+        waits.moveTo(bell.getX() + 8.5, bell.getY(), bell.getZ() + 6.5);
+        for (Villager x : List.of(walks, waits)) {
+            x.setVillagerData(x.getVillagerData().setProfession(VillagerProfession.NITWIT));
+            level.addFreshEntity(x);
+        }
+        var visits = io.github.marcbalastegui.busybusiness.world.Rounds.Kind.VISIT;
+        int before = io.github.marcbalastegui.busybusiness.world.Rounds.count(visits)[0];
+        var step = new Object() { boolean sent; };
+        helper.succeedWhen(() -> {
+            if (!step.sent) {
+                io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, walks.getUUID());
+                var v = ShopWorld.get(level).villages().get(bell);
+                helper.assertTrue(v != null, "the village is known");
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                io.github.marcbalastegui.busybusiness.world.Rounds.visit(level, v, walks, waits);
+                step.sent = true;
+            }
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Rounds.count(visits)[0] == before + 1, "the visit ends well");
+            helper.assertTrue(walks.distanceTo(waits) < 6, "they met");
+            helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Rounds.isBusy(walks.getUUID())
+                    && !io.github.marcbalastegui.busybusiness.world.Rounds.isBusy(waits.getUUID()), "and are free again");
         });
     }
 }

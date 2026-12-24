@@ -52,6 +52,15 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
                 piece(villager, WOOD, pose, buffers, light, -0.0625f, 0.53f, -0.25f, 0.07f, 0.07f, 0.65f);
                 piece(villager, IRON, pose, buffers, light, -0.0625f, 0.53f, -0.55f, 0.17f, 0.36f, 0.17f);
             }
+            case HOLD -> {
+                // Between both hands, upright.
+                pose.popPose();
+                pose.pushPose();
+                pose.translate(0, 0.42f, -0.62f);
+                pose.mulPose(Axis.XP.rotationDegrees(180));
+                pose.scale(1.1f, 1.1f, 1.1f);
+                items.renderItem(villager, GestureModel.item(villager), ItemDisplayContext.GROUND, false, pose, buffers, light);
+            }
             case SWEEP -> {
                 pose.translate(-0.0625f, 0.55f, 0);
                 pose.mulPose(Axis.XP.rotation(0.65f)); // upright, whatever the arm does
@@ -59,7 +68,8 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
                 piece(villager, STRAW, pose, buffers, light, 0, 0.85f, 0, 0.36f, 0.26f, 0.14f);
             }
             default -> {
-                ItemStack held = gesture == Gesture.DRINK ? new ItemStack(ModContent.BEER.get()) : villager.getMainHandItem();
+                ItemStack held = gesture == Gesture.DRINK ? new ItemStack(ModContent.BEER.get())
+                        : GestureModel.item(villager).isEmpty() ? villager.getMainHandItem() : GestureModel.item(villager);
                 pose.mulPose(Axis.XP.rotationDegrees(-90));
                 pose.mulPose(Axis.YP.rotationDegrees(180));
                 pose.translate(0.0625f, 0.125f, -0.625f);
