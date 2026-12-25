@@ -33,6 +33,15 @@ public final class ModContent {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(BusyBusiness.MOD_ID);
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, BusyBusiness.MOD_ID);
+    public static final DeferredRegister<net.minecraft.world.entity.EntityType<?>> ENTITIES =
+            DeferredRegister.create(Registries.ENTITY_TYPE, BusyBusiness.MOD_ID);
+    /** The darts of the tavern ({@code world/TavernGames}): an arrow's size and sight. */
+    public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>,
+            net.minecraft.world.entity.EntityType<io.github.marcbalastegui.busybusiness.world.DartEntity>> DART =
+            ENTITIES.register("dart", () -> net.minecraft.world.entity.EntityType.Builder
+                    .<io.github.marcbalastegui.busybusiness.world.DartEntity>of(
+                            io.github.marcbalastegui.busybusiness.world.DartEntity::new, net.minecraft.world.entity.MobCategory.MISC)
+                    .sized(0.5f, 0.5f).eyeHeight(0.13f).clientTrackingRange(4).updateInterval(20).noSave().noSummon().build("dart"));
     public static final DeferredRegister<PoiType> POI_TYPES =
             DeferredRegister.create(Registries.POINT_OF_INTEREST_TYPE, BusyBusiness.MOD_ID);
     public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS =
@@ -188,6 +197,9 @@ public final class ModContent {
     /** What the creepy man wrote about a neighbour ({@code world/CreepyMan}). */
     public static final DeferredItem<Item> FOLDER =
             ITEMS.registerSimpleItem("folder", new Item.Properties().stacksTo(1));
+    /** Only to draw what two neighbours carry at a burial ({@code world/Rites}): nobody gets one. */
+    public static final DeferredItem<Item> COFFIN =
+            ITEMS.registerSimpleItem("coffin", new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> SLEEPING_POWDER =
             ITEMS.registerSimpleItem("sleeping_powder", new Item.Properties().stacksTo(16));
     public static final DeferredItem<Item> FAKE_EMERALD =
@@ -319,7 +331,7 @@ public final class ModContent {
             BLOCKS.register("reinforced_bars", () -> new net.minecraft.world.level.block.IronBarsBlock(
                     BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(40f, 1200f)));
 
-    /** The door of the cells (Marc, 18 Dec): only a golem opens it, and it is as hard as the bars. Drawn as iron doors are. */
+    /** The door of the cells (Marc, 18 Dec): only a golem opens it, and it is as hard as the bars. */
     public static final DeferredBlock<net.minecraft.world.level.block.DoorBlock> CELL_DOOR =
             BLOCKS.register("cell_door", () -> new net.minecraft.world.level.block.DoorBlock(
                     net.minecraft.world.level.block.state.properties.BlockSetType.IRON,
@@ -346,6 +358,9 @@ public final class ModContent {
             () -> new net.minecraft.world.item.BedItem(BEDROLL.get(), new Item.Properties().stacksTo(1)));
     public static final DeferredItem<net.minecraft.world.item.DoubleHighBlockItem> REINFORCED_DOOR_ITEM =
             ITEMS.register("reinforced_door", () -> new net.minecraft.world.item.DoubleHighBlockItem(REINFORCED_DOOR.get(),
+                    new Item.Properties()));
+    public static final DeferredItem<net.minecraft.world.item.DoubleHighBlockItem> CELL_DOOR_ITEM =
+            ITEMS.register("cell_door", () -> new net.minecraft.world.item.DoubleHighBlockItem(CELL_DOOR.get(),
                     new Item.Properties()));
 
     /** The election board by the town hall (DESIGN.md 6, "Elecciones y leyes"). */
@@ -406,6 +421,7 @@ public final class ModContent {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
+        ENTITIES.register(modBus);
         POI_TYPES.register(modBus);
         PROFESSIONS.register(modBus);
         MENUS.register(modBus);
@@ -436,6 +452,7 @@ public final class ModContent {
             event.accept(BEDROLL_ITEM);
             event.accept(REINFORCED_PLANKS);
             event.accept(REINFORCED_DOOR_ITEM);
+            event.accept(CELL_DOOR_ITEM);
             event.accept(AGENCY_DESK);
             event.accept(BANK_DESK);
             event.accept(TOWN_HALL_DESK);

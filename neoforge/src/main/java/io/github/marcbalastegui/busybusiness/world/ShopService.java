@@ -892,6 +892,7 @@ public final class ShopService {
         HorseRace.tick(level, world);
         Gestures.tick(level, world);
         Rounds.tick(level, world);
+        Rescue.tick(level, world);
         Ambience.tick(level, world);
         Dealer.tick(level, world);
         Oddfolk.tick(level, world);

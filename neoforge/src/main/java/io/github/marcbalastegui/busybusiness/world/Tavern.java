@@ -53,6 +53,7 @@ public final class Tavern {
     private Tavern() {}
 
     public static final String BEERMAN = BusyBusiness.MOD_ID + ":beerman";
+    private static final String NAME = "busybusiness.beerman.name";
     public static final String COMMAND = BusyBusiness.MOD_ID + "_tavern";
     private static final int EVERY = 40;
     private static final int NEAR = 64;
@@ -107,7 +108,7 @@ public final class Tavern {
         Villager x = EntityType.VILLAGER.create(level);
         BlockPos at = v.town.beermanSpot();
         x.setVillagerData(x.getVillagerData().setProfession(VillagerProfession.NITWIT));
-        x.setCustomName(Component.translatable("busybusiness.beerman.name"));
+        x.setCustomName(Component.translatable(NAME));
         x.setNoAi(true);
         x.setInvulnerable(true);
         x.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
@@ -123,6 +124,16 @@ public final class Tavern {
 
     public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
         Entity target = event.getTarget();
+        // On the client's side only the name tells who he is.
+        boolean him = target.getPersistentData().contains(BEERMAN) || target.getCustomName() != null
+                && target.getCustomName().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                && t.getKey().equals(NAME);
+        if (him && event.getItemStack().getItem() instanceof io.github.marcbalastegui.busybusiness.item.DrinkItem) {
+            // With a drink in hand one drinks it, looking at him or not: else the click held down only asks him again and again.
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.PASS);
+            return;
+        }
         if (!target.getPersistentData().contains(BEERMAN)) return;
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
@@ -150,7 +161,7 @@ public final class Tavern {
 
     static void say(ServerPlayer player, Component what) {
         player.sendSystemMessage(Component.translatable("busybusiness.errand.says",
-                Component.translatable("busybusiness.beerman.name"), what));
+                Component.translatable(NAME), what));
     }
 
     private static Component option(long bell, String what, Component text) {

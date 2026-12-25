@@ -259,6 +259,27 @@ class TownLifeTest {
     // ---------------------------------------------------------------- cemetery and chronicle
 
     @Test
+    void whoIsKilledGetsAGraveToo() {
+        village(12);
+        live(5, false);
+        Person p = life.people().stream().filter(x -> !x.isChild()).findFirst().orElseThrow();
+        life.killed(5, p.id());
+        life.killed(5, p.id());
+        village.removeVillager(p.id());
+        live(1, false);
+        assertTrue(life.person(p.id()).isEmpty());
+        assertEquals(1, life.graves().size());
+        Grave g = life.graves().get(0);
+        assertEquals(p.name(), g.name());
+        assertTrue(g.killed());
+        assertFalse(g.old());
+        assertTrue(g.trade().startsWith("minecraft:"));
+        assertTrue(g.born() < g.died());
+        assertEquals(1, chronicled(Chronicle.Kind.KILLED));
+        assertEquals(0, chronicled(Chronicle.Kind.DIED));
+    }
+
+    @Test
     void whoDiesGetsAGraveWithTheirNameDatesAndTrade() {
         village(12);
         live(5, false);

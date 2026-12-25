@@ -32,6 +32,7 @@ public final class ClientSetup {
         event.registerEntityRenderer(EntityType.WANDERING_TRADER, CarterRenderer::new);
         event.registerEntityRenderer(EntityType.IRON_GOLEM, GuardianRenderers.Golems::new);
         event.registerEntityRenderer(EntityType.VILLAGER, GuardianRenderers.Villagers::new);
+        event.registerEntityRenderer(ModContent.DART.get(), DartRenderer::new);
     }
 
     public static void models(EntityRenderersEvent.RegisterLayerDefinitions event) {
@@ -39,7 +40,10 @@ public final class ClientSetup {
         event.registerLayerDefinition(GestureModel.LAYER, GestureModel::layer);
     }
 
-    /** Grey hair over the villagers' clothes, for the elders; the backpack, on the nomad and the players. */
+    /** The broom, the hammer, the sack and the lute. */
+    public static void props(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional event) { Props.register(event); }
+
+    /** Grey hair over the villagers' clothes, for the elders; the backpack, on the nomad and the players; and on these, the thief's cloak. */
     public static void addLayers(EntityRenderersEvent.AddLayers event) {
         ArmView.reload();
         var renderer = event.getRenderer(EntityType.VILLAGER);
@@ -54,6 +58,8 @@ public final class ClientSetup {
             if (event.getSkin(skin) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer players) {
                 players.addLayer(new BackpackLayer<>(players,
                         event.getEntityModels().bakeLayer(BackpackLayer.MODEL).getChild("pack"), m -> m.body, 2.3f));
+                players.addLayer(new CloakLayer(players, event.getEntityModels()
+                        .bakeLayer(net.minecraft.client.model.geom.ModelLayers.PLAYER_OUTER_ARMOR)));
             }
         }
     }

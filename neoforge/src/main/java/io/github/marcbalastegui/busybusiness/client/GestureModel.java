@@ -97,6 +97,12 @@ public final class GestureModel extends VillagerModel<Villager> {
         return d == null ? ItemStack.EMPTY : d.item;
     }
 
+    /** For how many ticks they have been at it. */
+    static long since(Villager villager) {
+        Doing d = doing(villager);
+        return d == null ? 0 : villager.level().getGameTime() - d.from;
+    }
+
     private static Doing doing(Villager villager) {
         Doing d = DOING.get(villager.getId());
         if (d == null || villager.isSleeping()) return null;

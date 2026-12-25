@@ -303,11 +303,12 @@ public final class Neighbours {
         return v != null && v.life != null && v.life.stores().of(villager).isPresent();
     }
 
-    /** Somebody died: the village knows at once, and that evening their store passes to their heirs or is sold. */
+    /** Somebody died: the village knows at once, and that evening their store passes to their heirs or is sold. Buried the next morning. */
     public static void onDeath(LivingDeathEvent event) {
         if (!(event.getEntity() instanceof Villager mc) || !(mc.level() instanceof ServerLevel level)) return;
         for (ShopWorld.VillageEntry v : ShopWorld.get(level).villages.values()) {
             if (v.life == null || v.life.person(mc.getUUID()).isEmpty()) continue;
+            v.life.killed(ShopService.today(v), mc.getUUID());
             if (v.life.person(mc.getUUID()).get().isChild()) Lives.childDied(v, mc.getUUID());
             v.village.removeVillager(mc.getUUID());
             v.unseen.remove(mc.getUUID());

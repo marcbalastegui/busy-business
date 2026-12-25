@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "busybusiness:item/introduction_letter"
+    "layer0": "busybusiness:item/neighbour_letter"
   }
 }

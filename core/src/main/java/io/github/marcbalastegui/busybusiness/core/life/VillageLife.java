@@ -446,6 +446,20 @@ public final class VillageLife {
      */
     public void setSteady(Predicate<UUID> steady) { this.steady = steady; }
 
+    /**
+     * Somebody of the village has been killed, whoever did it: they get their line in the chronicle and their grave
+     * (proposal), as those who die of age or hunger. Before the village lets go of them, for their trade.
+     */
+    public void killed(int day, UUID id) {
+        Person p = people.get(id);
+        if (p == null || graves.stream().anyMatch(g -> id.equals(g.who()))) return;
+        int date = calendarDay(day);
+        String trade = village.villager(id).map(v -> v.profession().id()).orElse(Village.JOBLESS);
+        int born = p.isChild() ? date - (tuning.childDays() - p.childDays) : date - p.age - tuning.childDays();
+        graves.add(new Grave(id, p.name(), born, date, trade, false, true));
+        chronicle.write(date, Chronicle.Kind.KILLED, id, p.name(), "", "");
+    }
+
     /** A child who is no longer in the world (killed, say): they are let go of, as a grown-up is by the count. */
     public void forgetChild(UUID id) {
         Person p = people.get(id);

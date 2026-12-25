@@ -3168,6 +3168,13 @@ public final class ShopGameTests {
                     int today = v.life.calendarDay(io.github.marcbalastegui.busybusiness.world.ShopService.today(v));
                     @SuppressWarnings("unchecked") var list = (List<io.github.marcbalastegui.busybusiness.core.town.Grave>) graves.get(v.life);
                     io.github.marcbalastegui.busybusiness.world.Town.graves(level, v);
+                    // Whoever is killed has a grave too, but no burial before the next morning.
+                    var victim = people.stream().filter(x -> x.getVillagerData().getProfession() == VillagerProfession.NITWIT && !x.getUUID().equals(one.id())
+                            && v.life.person(x.getUUID()).isPresent()).findFirst().orElseThrow();
+                    victim.kill();
+                    helper.assertTrue(list.size() == 1 && list.get(0).killed() && list.get(0).who().equals(victim.getUUID()), "a grave for the killed: " + list);
+                    helper.assertTrue(level.getBlockState(io.github.marcbalastegui.busybusiness.world.Town.graves(level, v).stone()).isAir(), "with no stone yet");
+                    list.clear();
                     list.add(new io.github.marcbalastegui.busybusiness.core.town.Grave(java.util.UUID.randomUUID(), "Old " + one.surname(), today - 90, today - 1, "minecraft:mason", true));
                 } catch (ReflectiveOperationException e) {
                     throw new IllegalStateException(e);
@@ -4760,5 +4767,47 @@ public final class ShopGameTests {
         helper.assertTrue(scene.getNewPitch() == 0.5f, "a scene keeps the voice it chose");
         smith.discard();
         helper.succeed();
+    }
+
+    /** Saved sitting and not let back in, as the beerman is: their seat counted them for ever, and nobody sat there again. */
+    @GameTest(template = "floor", batch = "busybusiness_ghost_seat", timeoutTicks = 100)
+    public static void aSeatIsFreeAgainWhenWhoSatThereDoesNotComeBack(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
+        var seat = new net.minecraft.world.entity.decoration.ArmorStand(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        seat.setNoGravity(true);
+        seat.addTag(io.github.marcbalastegui.busybusiness.world.Town.SEAT);
+        level.addFreshEntity(seat);
+        Villager gone = EntityType.VILLAGER.create(level); // never in the world
+        gone.setPos(seat.position());
+        gone.startRiding(seat, true);
+        helper.assertTrue(seat.isVehicle(), "somebody on it");
+        helper.succeedWhen(() -> helper.assertTrue(seat.isRemoved(), "the seat of who is not there goes"));
+    }
+
+    /** Between two banks too high to climb a villager would stay in the river until they drown: they are helped out. */
+    @GameTest(template = "floor", batch = "busybusiness_river", timeoutTicks = 200)
+    public static void whoFallsInTheRiverIsHelpedOut(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos bell = meadow(level, 64600, 12600);
+        level.setChunkForced((bell.getX() + 9) >> 4, bell.getZ() >> 4, true);
+        for (BlockPos p : BlockPos.betweenClosed(bell.offset(9, -5, -4), bell.offset(10, -1, 4))) {
+            level.setBlockAndUpdate(p, (p.getY() < bell.getY() - 2 ? Blocks.WATER : Blocks.AIR).defaultBlockState());
+        }
+        Villager mc = EntityType.VILLAGER.create(level);
+        mc.setNoAi(true);
+        mc.moveTo(bell.getX() + 9.5, bell.getY() - 3.5, bell.getZ() + 0.5);
+        level.addFreshEntity(mc);
+        helper.succeedWhen(() -> {
+            helper.assertTrue(mc.isInWater(), "in the river");
+            for (int i = 1; i < io.github.marcbalastegui.busybusiness.world.Rescue.PATIENCE; i++) {
+                helper.assertFalse(io.github.marcbalastegui.busybusiness.world.Rescue.mind(level, mc, bell), "not at once");
+            }
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Rescue.mind(level, mc, bell), "helped out");
+            helper.assertTrue(mc.getY() >= bell.getY() && mc.getX() < bell.getX() + 9, "on the bank, on the side of the bell: " + mc.position());
+            helper.assertTrue(mc.getPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.WATER) > 8, "and not back through the water");
+            mc.discard();
+            level.setChunkForced((bell.getX() + 9) >> 4, bell.getZ() >> 4, false);
+        });
     }
 }

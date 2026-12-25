@@ -456,7 +456,7 @@ public final class Town {
     /** The benches: logs this far from the fire (the villagers stand nearer, between them and the fire). */
     private static final int BENCH_RING = 3;
     /** The tag of the unseen seat a player sits on, on a bench. */
-    private static final String SEAT = "busybusiness_seat";
+    public static final String SEAT = "busybusiness_seat";
     /** The tag of the chronicle book: the bell of its village. */
     private static final String CHRONICLE = "busybusiness_chronicle";
     /** Entries on a page of the chronicle, and the most pages a book takes. */
@@ -1617,6 +1617,9 @@ public final class Town {
     private static void sweepSeats(ServerLevel level) {
         for (Entity seat : List.copyOf(SEATS)) {
             if (seat.level() != level) continue;
+            // Saved sitting and not let back in (the beerman, a traveller): nobody is there, but the seat still counts them.
+            if (seat.tickCount > 1 && level.isPositionEntityTicking(seat.blockPosition()) && seat.getFirstPassenger() != null
+                    && level.getEntity(seat.getFirstPassenger().getId()) != seat.getFirstPassenger()) seat.ejectPassengers();
             if (seat.getFirstPassenger() instanceof Villager mc
                     && GATHERINGS.values().stream().noneMatch(g -> g.seats.containsKey(mc.getUUID()))
                     && !TavernLife.isHere(mc.getUUID()) && !Travellers.is(mc) && !mc.getPersistentData().contains(Tavern.BEERMAN)) mc.stopRiding();

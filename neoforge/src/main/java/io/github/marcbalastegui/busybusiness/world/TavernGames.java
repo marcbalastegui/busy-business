@@ -2,7 +2,6 @@ package io.github.marcbalastegui.busybusiness.world;
 
 import io.github.marcbalastegui.busybusiness.BusyBusiness;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
@@ -15,12 +14,8 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.world.entity.projectile.Arrow;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
@@ -187,7 +182,9 @@ public final class TavernGames {
     private static final double LINE = 3.5, TOO_FAR = 14;
     /** How far from where they aim it goes, in blocks (one in three goes further): the player's, each drink's, his. */
     private static final double HAND = 0.11, PER_DRINK = 0.05, HIS_HAND = 0.15;
-    private static final int BETWEEN = 12, RELEASE = 11, WAIT_FOR = 20 * 60;
+    /** Into his throw, when the dart leaves his hand. */
+    public static final int RELEASE = 11;
+    private static final int BETWEEN = 12, WAIT_FOR = 20 * 60;
     private static final double GLIDE = 0.13;
 
     private static final class Darts {
@@ -295,7 +292,7 @@ public final class TavernGames {
             d.thrown++;
             d.next = now + BETWEEN;
             double hand = HAND + PER_DRINK * Drinks.lately(player);
-            fly(level, player.getEyePosition().subtract(0, 0.1, 0), player.getEyePosition().add(player.getLookAngle()
+            fly(level, false, player.getEyePosition().subtract(0, 0.1, 0), player.getEyePosition().add(player.getLookAngle()
                     .scale(player.getEyePosition().distanceTo(middle))), hand, board, points -> {
                 d.mine += points;
                 d.landed++;
@@ -309,7 +306,7 @@ public final class TavernGames {
             d.hisThrown++;
             d.next = now + 34;
             Gestures.play(level, him, Gesture.THROW, Gesture.THROW.ticks, Items.ARROW);
-            Ambience.later(level, RELEASE, () -> fly(level, him.getEyePosition().subtract(0, 0.05, 0), middle, HIS_HAND, board, points -> {
+            Ambience.later(level, RELEASE, () -> fly(level, true, him.getEyePosition().subtract(0, 0.05, 0), middle, HIS_HAND, board, points -> {
                 d.his += points;
                 d.hisLanded++;
                 player.displayClientMessage(Component.translatable("busybusiness.beerman.darts_his", points, d.his, d.mine), true);
@@ -340,11 +337,11 @@ public final class TavernGames {
     }
 
     /** A dart from here to about there. What it scores is told when it lands: 10 in the middle, less further out. */
-    private static void fly(ServerLevel level, Vec3 from, Vec3 aim, double hand, BlockPos board, IntConsumer scored) {
+    private static void fly(ServerLevel level, boolean beermans, Vec3 from, Vec3 aim, double hand, BlockPos board, IntConsumer scored) {
         Vec3 way = aim.subtract(from).normalize();
         Vec3 side = way.cross(new Vec3(0, 1, 0)).normalize(), up = side.cross(way);
         Vec3 to = aim.add(side.scale(level.random.nextGaussian() * hand)).add(up.scale(level.random.nextGaussian() * hand));
-        Dart dart = new Dart(level, from, board, scored);
+        DartEntity dart = new DartEntity(level, from, beermans, board, scored);
         Vec3 v = to.subtract(from).normalize().scale(1.4);
         dart.shoot(v.x, v.y, v.z, 1.4f, 0);
         level.addFreshEntity(dart);
@@ -354,48 +351,6 @@ public final class TavernGames {
 
     /** How many points a hit here is worth, of a block of side 1 with its middle at 0. Public for the tests. */
     public static int points(double off) { return (int) Math.max(1, Math.round(10 * (1 - off / 0.55))); }
-
-    /** An arrow for the eyes: it goes through people and nobody can pick it up. */
-    private static final class Dart extends Arrow {
-        private final BlockPos board;
-        private IntConsumer scored;
-
-        Dart(ServerLevel level, Vec3 at, BlockPos board, IntConsumer scored) {
-            super(level, at.x, at.y, at.z, new ItemStack(Items.ARROW), null);
-            this.board = board;
-            this.scored = scored;
-            pickup = AbstractArrow.Pickup.DISALLOWED;
-            setNoGravity(true);
-        }
-
-        @Override
-        protected boolean canHitEntity(Entity target) { return false; }
-
-        @Override
-        public boolean shouldBeSaved() { return false; }
-
-        @Override
-        protected void onHitBlock(BlockHitResult hit) {
-            super.onHitBlock(hit);
-            if (scored == null) return;
-            Vec3 off = hit.getLocation().subtract(Vec3.atCenterOf(board));
-            Direction.Axis through = hit.getDirection().getAxis();
-            double a = through == Direction.Axis.X ? off.z : off.x, b = through == Direction.Axis.Y ? off.z : off.y;
-            scored.accept(hit.getBlockPos().equals(board) ? points(Math.hypot(a, b)) : 0);
-            scored = null;
-        }
-
-        @Override
-        public void tick() {
-            super.tick();
-            // Out of a door or a window: it scores nothing.
-            if (scored != null && tickCount > 40) {
-                scored.accept(0);
-                scored = null;
-                discard();
-            }
-        }
-    }
 
     // While they throw, the left hand's click neither breaks nor hits.
 

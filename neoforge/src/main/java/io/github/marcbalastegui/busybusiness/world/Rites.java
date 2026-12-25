@@ -1,6 +1,7 @@
 package io.github.marcbalastegui.busybusiness.world;
 
 import io.github.marcbalastegui.busybusiness.BusyBusiness;
+import io.github.marcbalastegui.busybusiness.ModContent;
 import io.github.marcbalastegui.busybusiness.core.life.Person;
 import io.github.marcbalastegui.busybusiness.core.town.Calendar;
 import io.github.marcbalastegui.busybusiness.core.town.Chronicle;
@@ -27,6 +28,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -152,13 +154,28 @@ public final class Rites {
     private static boolean awaits(ServerLevel level, ShopWorld.VillageEntry v) {
         Rite r = RITES.get(v.bell);
         if (r != null && r.level == level && r.kind == Kind.BURIAL) return true;
-        return v.town.hasTemple() && v.town.cemetery != null && !Pillagers.occupied(v) && hour(level) < BURIAL_UNTIL
-                && v.life.calendarDay(ShopService.today(v)) - v.life.graves().get(v.life.graves().size() - 1).died() <= 1;
+        if (!v.town.hasTemple() || v.town.cemetery == null || Pillagers.occupied(v)) return false;
+        Grave last = v.life.graves().get(v.life.graves().size() - 1);
+        int since = v.life.calendarDay(ShopService.today(v)) - last.died();
+        return last.killed() && since == 0 || since <= 1 && hour(level) < BURIAL_UNTIL;
+    }
+
+    /** Whether somebody waits to be buried: whoever is killed by day, until the next morning. */
+    private static boolean isReady(ShopWorld.VillageEntry v) {
+        int today = v.life.calendarDay(ShopService.today(v));
+        return waiting(v).stream().anyMatch(g -> !g.killed() || g.died() < today);
     }
 
     private static void buried(ServerLevel level, ShopWorld.VillageEntry v) {
         v.town.buried = v.life.graves().size();
         ShopWorld.get(level).setDirty();
+    }
+
+    /** Those of this burial have their stone; whoever was killed meanwhile waits for their own. */
+    private static void buried(Rite r, ShopWorld.VillageEntry v) {
+        int last = r.dead.isEmpty() ? -1 : v.life.graves().indexOf(r.dead.get(r.dead.size() - 1));
+        v.town.buried = Math.max(v.town.buried, last + 1);
+        ShopWorld.get(r.level).setDirty();
     }
 
     // ---------------------------------------------------------------- once a second: is it time?
@@ -171,7 +188,7 @@ public final class Rites {
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null || !v.town.hasTemple() || RITES.containsKey(v.bell) || Parade.stage(v.bell).isPresent() || Pillagers.occupied(v)) continue;
             Kind kind;
-            if (hour >= BURIAL_FROM && hour < BURIAL_UNTIL && v.town.buried >= 0 && v.life.graves().size() > v.town.buried) kind = Kind.BURIAL;
+            if (hour >= BURIAL_FROM && hour < BURIAL_UNTIL && v.town.buried >= 0 && isReady(v)) kind = Kind.BURIAL;
             else if (hour >= SERMON_FROM && hour < SERMON_UNTIL && isSermonDay(level, v)) kind = Kind.SERMON;
             else if (hour >= PROCESSION_FROM && hour < PROCESSION_UNTIL && v.town.fire != null && Feasts.isToday(level, v)) kind = Kind.PROCESSION;
             else continue;
@@ -326,7 +343,7 @@ public final class Rites {
         else if (r.dead.size() == 1) {
             Grave g = r.dead.get(0);
             boolean trade = !g.trade().equals(Village.JOBLESS) && !g.trade().endsWith(":nitwit") && !g.trade().endsWith(":none");
-            String how = g.old() ? "aged" : "hunger";
+            String how = g.killed() ? "killed" : g.old() ? "aged" : "hunger";
             r.words.add(trade ? Component.translatable(p + how + ".trade", Town.trade(g.trade())) : Component.translatable(p + how));
         } else r.words.add(Component.translatable(p + "aged"));
         r.words.add(Component.translatable(p + "rest"));
@@ -342,7 +359,7 @@ public final class Rites {
         for (Chronicle.Entry e : v.life.chronicle().entries()) {
             if (date - e.day() > Calendar.WEEK || e.day() > date) continue;
             switch (e.kind()) {
-                case DIED, DIED_OF_OLD_AGE -> about.add(Component.translatable(p + "died", e.name()));
+                case DIED, DIED_OF_OLD_AGE, KILLED -> about.add(Component.translatable(p + "died", e.name()));
                 case BORN -> about.add(Component.translatable(p + "born", e.name()));
                 case COUPLE -> { if (!e.other().isEmpty()) about.add(Component.translatable(p + "couple", e.name(), e.other())); }
                 case CAME_TO_LIVE -> about.add(Component.translatable(p + "came", e.name()));
@@ -671,7 +688,7 @@ public final class Rites {
             }
             if (t == STONE_AT) {
                 if (r.coffin != null) r.coffin.discard();
-                buried(level, v);
+                buried(r, v);
                 Town.showGraves(level, v);
                 level.playSound(null, r.stone, SoundEvents.STONE_PLACE, SoundSource.BLOCKS, 1, 0.7f);
                 level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.STONE_BRICKS.defaultBlockState()),
@@ -743,7 +760,7 @@ public final class Rites {
         letGo(r);
         if (r.kind == Kind.BURIAL) {
             gate(r, v, false);
-            buried(r.level, v);
+            buried(r, v);
         }
         if (r.level.getEntity(r.priest) instanceof Villager x && !x.isNoAi()) {
             x.discard();
@@ -764,18 +781,15 @@ public final class Rites {
 
     // ---------------------------------------------------------------- the coffin
 
-    /** A plain wooden box on the ground, seen and not touched. It is not saved. */
+    /** On the ground, seen and not touched. It is not saved. Its drawing hangs from its middle, four pixels up. */
     private static Entity coffin(ServerLevel level, Vec3 at, float yaw) {
-        CompoundTag tag = new CompoundTag(), of = new CompoundTag(), props = new CompoundTag(), t = new CompoundTag();
-        tag.putString("id", "minecraft:block_display");
-        of.putString("Name", "minecraft:stripped_dark_oak_log");
-        props.putString("axis", "z");
-        of.put("Properties", props);
-        tag.put("block_state", of);
+        CompoundTag tag = new CompoundTag(), t = new CompoundTag();
+        tag.putString("id", "minecraft:item_display");
+        tag.put("item", new ItemStack(ModContent.COFFIN.get()).save(level.registryAccess()));
         t.put("left_rotation", floats(0, 0, 0, 1));
         t.put("right_rotation", floats(0, 0, 0, 1));
-        t.put("translation", floats(-0.35f, 0, -0.85f));
-        t.put("scale", floats(0.7f, 0.5f, 1.7f));
+        t.put("translation", floats(0, 0.25f, 0));
+        t.put("scale", floats(1, 1, 1));
         tag.put("transformation", t);
         Entity e = EntityType.loadEntityRecursive(tag, level, x -> x);
         if (e == null) return null;

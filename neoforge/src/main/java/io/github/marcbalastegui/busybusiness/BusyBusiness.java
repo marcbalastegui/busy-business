@@ -56,6 +56,7 @@ public final class BusyBusiness {
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::register);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.BackpackKey::register);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::models);
+            modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::props);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.BackpackKey::onTick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::onTick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.CrimeMark::onBreakSpeed);

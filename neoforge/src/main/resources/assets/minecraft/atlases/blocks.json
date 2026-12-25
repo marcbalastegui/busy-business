@@ -1,0 +1,24 @@
+{
+  "sources": [
+    {
+      "type": "single",
+      "resource": "busybusiness:prop/broom"
+    },
+    {
+      "type": "single",
+      "resource": "busybusiness:prop/hammer"
+    },
+    {
+      "type": "single",
+      "resource": "busybusiness:prop/sack"
+    },
+    {
+      "type": "single",
+      "resource": "busybusiness:prop/lute"
+    },
+    {
+      "type": "single",
+      "resource": "busybusiness:prop/coffin"
+    }
+  ]
+}

@@ -252,7 +252,7 @@ public final class Travellers {
     }
 
     private static final Set<Chronicle.Kind> WORTH_TELLING = EnumSet.of(Chronicle.Kind.BORN, Chronicle.Kind.COUPLE, Chronicle.Kind.CAME_TO_LIVE,
-            Chronicle.Kind.LEFT, Chronicle.Kind.DIED, Chronicle.Kind.DIED_OF_OLD_AGE, Chronicle.Kind.HOMELESS, Chronicle.Kind.STORE_OPENED,
+            Chronicle.Kind.LEFT, Chronicle.Kind.DIED, Chronicle.Kind.DIED_OF_OLD_AGE, Chronicle.Kind.KILLED, Chronicle.Kind.HOMELESS, Chronicle.Kind.STORE_OPENED,
             Chronicle.Kind.STORE_BROKE, Chronicle.Kind.HARD_TIMES, Chronicle.Kind.HARD_TIMES_OVER, Chronicle.Kind.RAID_REPELLED,
             Chronicle.Kind.RAID_LOST, Chronicle.Kind.OCCUPIED, Chronicle.Kind.LIBERATED, Chronicle.Kind.ASSAULT_REPELLED,
             Chronicle.Kind.ASSAULT_LOST, Chronicle.Kind.GREW, Chronicle.Kind.SHRANK, Chronicle.Kind.COMMANDER_FELL, Chronicle.Kind.THIEF_CAUGHT,
