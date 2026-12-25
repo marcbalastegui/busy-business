@@ -149,7 +149,7 @@ public final class Camp {
         return out;
     }
 
-    private static News.Kind kindOf(Region region, Region.Member m) {
+    public static News.Kind kindOf(Region region, Region.Member m) {
         var life = m.life();
         if (life.leftLately() > 0 && life.hardTimes()) return News.Kind.EMPTYING;
         if (life.hardTimes()) return News.Kind.HUNGER;

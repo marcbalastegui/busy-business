@@ -1123,6 +1123,8 @@ public final class ShopGameTests {
             if (level.getBlockState(p) != want) level.setBlock(p, want, 2 | 16);
         }
         BlockPos bell = new BlockPos(cx, top, cz);
+        io.github.marcbalastegui.busybusiness.world.Travellers.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Children.automatic = false;
         ShopWorld.get(level).forgetVillage(bell);
         level.setBlockAndUpdate(bell, Blocks.BELL.defaultBlockState());
         return bell;
@@ -3211,6 +3213,187 @@ public final class ShopGameTests {
                 people.forEach(net.minecraft.world.entity.Entity::discard);
                 him.get().discard();
                 helper.succeed();
+            }
+        });
+    }
+
+    /**
+     * The travellers (DESIGN.md 6, "VIDA"): they come from out of sight, sit at the tavern, tell true things of the village
+     * they come from, sleep there (on straw where there are no beds) and leave in the morning with their cart.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_travellers", timeoutTicks = 9000)
+    public static void travellersSupAndSleepAtTheTavernAndGoOnInTheMorning(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(9500);
+        BlockPos bell = meadow(level, 82600, 12600);
+        for (int x = -6; x <= 6; x++) {
+            for (int z = -6; z <= 6; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get() : VillagerProfession.NITWIT));
+            x.moveTo(bell.getX() - 8 + i * 0.8, bell.getY(), bell.getZ() - 3);
+            level.addFreshEntity(x);
+            people.add(x);
+        }
+        ShopWorld world = ShopWorld.get(level);
+        var far = io.github.marcbalastegui.busybusiness.core.region.FarVillage.heardOf("test-road", "Valdeprueba", bell.getX() + 500, bell.getZ(),
+                "desert", 9, 77, 0, BusyBusiness.CATALOG, BusyBusiness.TUNING, io.github.marcbalastegui.busybusiness.core.life.LifeTuning.defaults());
+        far.life().chronicle().write(0, io.github.marcbalastegui.busybusiness.core.town.Chronicle.Kind.THIEF_CAUGHT, java.util.UUID.randomUUID(), "Ana", "Blas", "");
+        var step = new Object() { int n; boolean cart; BlockPos straw; };
+        helper.onEachTick(() -> {
+            if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            var v = world.villages().get(bell);
+            if (v == null) return;
+            var stages = io.github.marcbalastegui.busybusiness.world.Travellers.stages(bell);
+            List<Villager> them = io.github.marcbalastegui.busybusiness.world.Travellers.people(bell).stream().map(level::getEntity).filter(x -> x instanceof Villager).map(x -> (Villager) x).toList();
+            switch (step.n) {
+                case 0 -> {
+                    io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                    var built = io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
+                    helper.assertTrue(built.contains("tavern"), "the tavern goes up: " + built);
+                    world.region.join(String.valueOf(bell.asLong()), "Prueba", bell.getX(), bell.getZ(), v.life); // regions are off in the tests
+                    world.region.join(far.id(), far.name(), far.x(), far.z(), far.life());
+                    step.n = 1;
+                }
+                case 1 -> { // once those there are known
+                    level.setDayTime(9500);
+                    if (level.getGameTime() % 20 == 0 && io.github.marcbalastegui.busybusiness.world.Travellers.force(level, v, step.cart)) step.n = 2;
+                }
+                case 2 -> {
+                    helper.assertTrue(!stages.isEmpty(), "they find a way in");
+                    if (stages.contains(io.github.marcbalastegui.busybusiness.world.Travellers.Stage.SCOUTING)) return;
+                    helper.assertTrue(them.stream().allMatch(x -> x.distanceTo(player) > 20), "they come from out of sight");
+                    helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Travellers.hasCart(bell) == step.cart, "with a cart: " + step.cart);
+                    helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Travellers.lines(bell) >= 6, "they have something to tell: " + io.github.marcbalastegui.busybusiness.world.Travellers.lines(bell));
+                    step.n = 3;
+                }
+                case 3 -> {
+                    helper.assertTrue(!stages.isEmpty(), "nobody is lost on the way");
+                    if (!stages.stream().allMatch(x -> x == io.github.marcbalastegui.busybusiness.world.Travellers.Stage.EVENING) || !them.stream().allMatch(net.minecraft.world.entity.Entity::isPassenger)) return;
+                    helper.assertTrue(them.stream().allMatch(x -> x.blockPosition().closerThan(v.town.tavernDoor(), 9)), "they sit at the tavern");
+                    helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Travellers.talk(level, player, them.get(0)), "they talk");
+                    helper.assertTrue(them.stream().noneMatch(x -> v.village.villager(x.getUUID()).isPresent()), "they are not neighbours");
+                    level.setDayTime(17900);
+                    step.n = 4;
+                }
+                case 4 -> {
+                    helper.assertTrue(!stages.isEmpty(), "nobody is lost in the night");
+                    if (!stages.stream().allMatch(x -> x == io.github.marcbalastegui.busybusiness.world.Travellers.Stage.ASLEEP)) return;
+                    helper.assertTrue(them.stream().allMatch(net.minecraft.world.entity.LivingEntity::isSleeping), "asleep");
+                    step.straw = them.get(0).getSleepingPos().orElseThrow();
+                    helper.assertTrue(level.getBlockState(step.straw).is(ModContent.STRAW_BED.get()), "on straw: " + level.getBlockState(step.straw));
+                    if (level.getDayTime() < 18000) return; // it stays while they sleep
+                    level.setDayTime(24000 + 850);
+                    step.n = 5;
+                }
+                case 5 -> {
+                    if (!stages.isEmpty()) {
+                        if (level.getDayTime() > 24000 + 900) helper.assertTrue(stages.stream().allMatch(x -> x == io.github.marcbalastegui.busybusiness.world.Travellers.Stage.LEAVING), "they set out: " + stages);
+                        return;
+                    }
+                    helper.assertTrue(level.getBlockState(step.straw).isAir(), "the straw is taken away");
+                    helper.assertTrue(level.getEntitiesOfClass(net.minecraft.world.entity.animal.horse.Mule.class, around(bell)).isEmpty(), "and the mule is gone");
+                    if (!step.cart) {
+                        step.cart = true;
+                        step.n = 1;
+                        return;
+                    }
+                    world.region.forget("test-road");
+                    world.region.forget(String.valueOf(bell.asLong()));
+                    people.forEach(net.minecraft.world.entity.Entity::discard);
+                    io.github.marcbalastegui.busybusiness.world.Tavern.beermanOf(level, v).ifPresent(net.minecraft.world.entity.Entity::discard);
+                    helper.succeed();
+                }
+                default -> { }
+            }
+        });
+    }
+
+    /** The children (DESIGN.md 6, "VIDA"): they play tag, and whoever is touched is it; and they go after a player with the letter only. */
+    @GameTest(template = "floor", batch = "busybusiness_children", timeoutTicks = 4000)
+    public static void childrenPlayTagAndFollowWhoeverIsFamous(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(3000);
+        BlockPos bell = meadow(level, 103600, 12600);
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 4; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 8.5);
+        List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            boolean baby = i >= 8;
+            if (baby) x.setBaby(true);
+            else x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get() : VillagerProfession.NITWIT));
+            x.moveTo(bell.getX() - 6 + i, bell.getY(), bell.getZ() + (baby ? 5 : -5));
+            level.addFreshEntity(x);
+            people.add(x);
+        }
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n; long since; java.util.Set<java.util.UUID> its = new java.util.HashSet<>(); };
+        helper.onEachTick(() -> {
+            if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            var v = world.villages().get(bell);
+            if (v == null) return;
+            long now = level.getGameTime();
+            switch (step.n) {
+                case 0 -> {
+                    io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                    io.github.marcbalastegui.busybusiness.world.Neighbours.look(level, v);
+                    helper.assertTrue(v.life.children() == 4, "four children: " + v.life.children());
+                    helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Lives.bringChildren(level, v, bell.south(9), 2) == 2
+                            && v.life.children() == 6, "and two more brought: " + v.life.children());
+                    step.n = 1;
+                }
+                case 1 -> {
+                    if (level.getGameTime() % 20 != 0 || !io.github.marcbalastegui.busybusiness.world.Children.play(level, v, player.position())) return;
+                    step.n = 2;
+                }
+                case 2 -> {
+                    var them = io.github.marcbalastegui.busybusiness.world.Children.playing(bell);
+                    helper.assertTrue(them.size() == 6, "they all play: " + them.size());
+                    helper.assertTrue(them.stream().allMatch(x -> level.getEntity(x) instanceof Villager c && c.isBaby()), "and only children");
+                    step.its.add(them.get(0));
+                    if (io.github.marcbalastegui.busybusiness.world.Children.touches(bell) < 5 || step.its.size() < 3) return;
+                    // To a stranger they pay no heed.
+                    io.github.marcbalastegui.busybusiness.world.Children.automatic = true;
+                    step.since = now;
+                    step.n = 3;
+                }
+                case 3 -> {
+                    helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Children.behind(player.getUUID()).isEmpty(), "nobody follows a stranger");
+                    if (now < step.since + 60) return;
+                    io.github.marcbalastegui.busybusiness.world.Children.automatic = false;
+                    helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Children.follow(level, v, player), "sent, they do");
+                    helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Children.playing(bell).isEmpty(), "and leave the game");
+                    v.life.standing().grant(io.github.marcbalastegui.busybusiness.world.ShopService.today(v), player.getUUID(), io.github.marcbalastegui.busybusiness.core.life.Standing.Level.NEIGHBOUR);
+                    player.setPos(bell.getX() + 14.5, bell.getY(), bell.getZ() + 8.5);
+                    step.since = now;
+                    step.n = 4;
+                }
+                case 4 -> {
+                    var them = io.github.marcbalastegui.busybusiness.world.Children.behind(player.getUUID());
+                    helper.assertTrue(them.size() == 4, "all four: " + them.size());
+                    if (!them.stream().allMatch(x -> level.getEntity(x).distanceTo(player) < 10)) return;
+                    if (level.getEntity(them.get(0)).distanceTo(player) >= 4) return; // the first, right behind
+                    level.setDayTime(12500);
+                    people.forEach(net.minecraft.world.entity.Entity::discard);
+                    step.n = 5;
+                }
+                default -> {
+                    if (io.github.marcbalastegui.busybusiness.world.Children.behind(player.getUUID()).isEmpty()) helper.succeed();
+                }
             }
         });
     }

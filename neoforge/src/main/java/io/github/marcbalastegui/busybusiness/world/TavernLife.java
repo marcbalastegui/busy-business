@@ -174,6 +174,7 @@ public final class TavernLife {
         r.regulars.forEach(x -> tables.add(x.place.table));
         Optional<Place> place = places.stream().filter(p -> r.regulars.stream().noneMatch(x -> x.place.at.equals(p.at)))
                 .filter(p -> !p.stool || isStool(r.level, p.at) && !Town.isTaken(r.level, p.at) && !ArmWrestle.uses(p.at))
+                .filter(p -> !Travellers.has(p.at))
                 .min(Comparator.comparingInt(p -> tables.contains(p.table) ? 0 : 1));
         if (place.isEmpty()) return;
         // The same ones most evenings: some have it nearer, some like it more.
@@ -207,7 +208,7 @@ public final class TavernLife {
     }
 
     /** Where one stands to sit down on this stool: beside it, not at the table; at the bar, the place itself. */
-    private static BlockPos beside(ServerLevel level, Place p) {
+    static BlockPos beside(ServerLevel level, Place p) {
         if (!p.stool) return p.at;
         for (Direction d : new Direction[] {p.looks.getClockWise(), p.looks.getCounterClockWise(), p.looks.getOpposite()}) {
             BlockPos at = p.at.relative(d);
@@ -215,6 +216,13 @@ public final class TavernLife {
                     && level.getBlockState(at.above()).getCollisionShape(level, at.above()).isEmpty()) return at;
         }
         return p.at;
+    }
+
+    /** Gets up by the free side of the stool: on the side of the table they would be left inside it, unable to walk. */
+    static void rise(ServerLevel level, Villager mc, Place p) {
+        boolean sat = p.stool && mc.isPassenger();
+        Town.getUp(mc);
+        if (sat) mc.moveTo(Vec3.atBottomCenterOf(beside(level, p)));
     }
 
     /** One second of somebody's evening. */
@@ -335,8 +343,21 @@ public final class TavernLife {
     }
 
     /** Whoever drinks here gets up: the beerman needs the stool. */
-    static void clear(BlockPos stool) {
-        for (Room r : ROOMS.values()) for (Regular x : List.copyOf(r.regulars)) if (x.place.at.equals(stool)) goHome(r, x);
+    static boolean clear(BlockPos stool) {
+        boolean any = false;
+        for (Room r : ROOMS.values()) {
+            for (Regular x : List.copyOf(r.regulars)) {
+                if (!x.place.at.equals(stool)) continue;
+                goHome(r, x);
+                any = true;
+            }
+        }
+        return any;
+    }
+
+    /** Whether somebody is there, or on their way. */
+    static boolean isTaken(ServerLevel level, BlockPos at) {
+        return Town.isTaken(level, at) || ROOMS.values().stream().anyMatch(r -> r.regulars.stream().anyMatch(x -> x.place.at.equals(at)));
     }
 
     static boolean isStool(ServerLevel level, BlockPos at) { return level.getBlockState(at).getBlock() instanceof StairBlock; }
@@ -355,7 +376,7 @@ public final class TavernLife {
     private static void goHome(Room r, Regular x) {
         r.regulars.remove(x);
         if (!(r.level.getEntity(x.id) instanceof Villager mc)) return;
-        Town.getUp(mc);
+        rise(r.level, mc, x.place);
         if (!mc.isSleeping()) CustomerVisits.release(mc);
     }
 

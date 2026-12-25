@@ -58,7 +58,7 @@ public final class Vagabonds {
             }
         }
         for (Map.Entry<String, Long> e : List.copyOf(world.odd.mats.entrySet())) {
-            if (alive.contains(e.getKey()) || !level.isLoaded(BlockPos.of(e.getValue()))) continue;
+            if (alive.contains(e.getKey()) || Travellers.sleepsHere(e.getKey()) || !level.isLoaded(BlockPos.of(e.getValue()))) continue;
             clear(level, world, UUID.fromString(e.getKey()));
         }
     }

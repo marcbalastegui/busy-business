@@ -207,7 +207,7 @@ public final class Carters {
         return out;
     }
 
-    private static boolean roomForTheCart(ServerLevel level, BlockPos p) {
+    static boolean roomForTheCart(ServerLevel level, BlockPos p) {
         return level.noCollision(new net.minecraft.world.phys.AABB(p).inflate(1.2, 0, 1.2).move(0, 1, 0))
                 && level.noCollision(new net.minecraft.world.phys.AABB(p).inflate(0.7, 0, 0.7));
     }

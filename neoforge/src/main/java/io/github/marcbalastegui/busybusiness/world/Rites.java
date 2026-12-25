@@ -465,7 +465,7 @@ public final class Rites {
         Lives.openDoors(level, mc);
     }
 
-    private static void go(ServerLevel level, Villager mc, Vec3 to, double speed, int every) {
+    static void go(ServerLevel level, Villager mc, Vec3 to, double speed, int every) {
         var nav = mc.getNavigation();
         long turn = level.getGameTime() + mc.getId();
         if (turn % every == 0 || nav.isDone() && turn % Math.min(every, 20) == 0) {
@@ -476,22 +476,22 @@ public final class Rites {
     }
 
     /** He walks by himself, with nothing of a villager's own mind, and finds his way through a whole village. */
-    private static void legs(Villager x) {
+    static void legs(Villager x) {
         x.setNoAi(false);
         x.removeFreeWill();
         var far = x.getAttribute(Attributes.FOLLOW_RANGE);
         if (far != null) far.setBaseValue(96);
     }
 
-    /** Whoever is in front of the priest and does not go with him steps back and aside: in a doorway neither got through. */
-    private static void makeWay(Rite r, Villager priest) {
+    /** Whoever is in front of the priest (or of a traveller) and does not go with them steps back and aside: in a doorway neither got through. */
+    static void makeWay(ServerLevel level, Villager priest, java.util.function.Predicate<UUID> with) {
         var path = priest.getNavigation().getPath();
         if (path == null || path.isDone()) return;
         Vec3 ahead = path.getNextEntityPos(priest).subtract(priest.position()).multiply(1, 0, 1);
         if (ahead.lengthSqr() < 0.01) return;
         Vec3 dir = ahead.normalize(), side = new Vec3(-dir.z, 0, dir.x);
-        for (Villager x : r.level.getEntitiesOfClass(Villager.class, priest.getBoundingBox().inflate(1.2, 0.5, 1.2))) {
-            if (x == priest || r.people.contains(x.getUUID()) || x.isNoAi() || x.isSleeping() || x.isPassenger()) continue;
+        for (Villager x : level.getEntitiesOfClass(Villager.class, priest.getBoundingBox().inflate(1.2, 0.5, 1.2))) {
+            if (x == priest || with.test(x.getUUID()) || x.isNoAi() || x.isSleeping() || x.isPassenger()) continue;
             Vec3 off = x.position().subtract(priest.position());
             if (off.dot(dir) <= 0) continue;
             x.getNavigation().stop();
@@ -535,7 +535,7 @@ public final class Rites {
             if (behind <= WAIT_FOR) r.waited = Math.max(0, r.waited - 1);
             r.stuck++;
             go(level, priest, Vec3.atBottomCenterOf(to), PACE, 100);
-            makeWay(r, priest);
+            makeWay(r.level, priest, r.people::contains);
         }
         Gestures.hold(level, priest, Gesture.HOLD, r.kind == Kind.BURIAL ? Items.BOOK : Items.LANTERN);
         if (r.kind == Kind.BURIAL) {
@@ -709,7 +709,7 @@ public final class Rites {
             if (priest.position().closerThan(to, 3)) r.trail.remove(r.trail.size() - 1);
             go(r.level, priest, to, 0.5, 10);
         } else go(r.level, priest, to, 0.5, 100);
-        makeWay(r, priest);
+        makeWay(r.level, priest, r.people::contains);
     }
 
     // ---------------------------------------------------------------- the end

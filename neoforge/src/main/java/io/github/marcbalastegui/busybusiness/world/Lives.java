@@ -349,6 +349,25 @@ public final class Lives {
         return true;
     }
 
+    /** So many children more by this place, as if a family had let them in: to try things ({@code /busybusiness children bring}). */
+    public static int bringChildren(ServerLevel level, ShopWorld.VillageEntry v, BlockPos near, int many) {
+        int came = 0;
+        spawning = true;
+        try {
+            for (int i = 0; i < many; i++) {
+                BlockPos at = CustomerVisits.standable(level, near.offset(i % 2 * 2 - 1, 0, i / 2 * 2 - 1));
+                Villager mc = create(level, UUID.randomUUID(), at == null ? near : at);
+                if (mc == null) continue;
+                mc.setBaby(true);
+                came++;
+            }
+        } finally {
+            spawning = false;
+        }
+        Neighbours.look(level, v); // the core takes them in
+        return came;
+    }
+
     static Villager create(ServerLevel level, UUID id, BlockPos at) {
         if (level.getEntity(id) != null) return null;
         Villager mc = EntityType.VILLAGER.create(level);

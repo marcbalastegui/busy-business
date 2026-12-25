@@ -765,7 +765,8 @@ public final class ShopService {
     static boolean isExtra(net.minecraft.world.entity.Entity e) {
         var data = e.getPersistentData();
         return data.contains(Tavern.BEERMAN) || data.contains(Temple.PRIEST) || data.contains(Dealer.DEALER)
-                || data.contains(Oddfolk.TAG) || data.contains(Feasts.MINSTREL) || data.contains(HorseRace.JUDGE);
+                || data.contains(Oddfolk.TAG) || data.contains(Feasts.MINSTREL) || data.contains(HorseRace.JUDGE)
+                || data.contains(Travellers.TAG);
     }
 
     /**
@@ -844,6 +845,8 @@ public final class ShopService {
         Rounds.steer(level, ShopWorld.get(level)); // whoever is about their own errands
         Ambience.steer(level); // the voices of the square
         TavernLife.steer(level, ShopWorld.get(level)); // the regulars and the minstrel
+        Children.steer(level, ShopWorld.get(level)); // tag, and the line behind somebody famous
+        Travellers.steer(level, ShopWorld.get(level)); // whoever comes by the road and sleeps there
         TavernGames.steer(level, ShopWorld.get(level));
         ArmWrestle.steer(level, ShopWorld.get(level));
         CustomerVisits.steer(level); // every tick: customers keep to their place in the queue
@@ -881,6 +884,8 @@ public final class ShopService {
         Temple.tick(level, world);
         Rites.tick(level, world);
         Tavern.tick(level, world);
+        Travellers.tick(level, world);
+        Children.tick(level, world);
         TavernLife.tick(level, world);
         HorseRace.tick(level, world);
         Gestures.tick(level, world);

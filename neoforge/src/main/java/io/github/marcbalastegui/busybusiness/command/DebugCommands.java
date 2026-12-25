@@ -162,6 +162,19 @@ public final class DebugCommands {
                         .executes(ctx -> gesture(ctx.getSource(),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "which")))))
                 .then(Commands.literal("tavern").executes(ctx -> tavern(ctx.getSource())))
+                .then(Commands.literal("travellers").executes(ctx -> travellers(ctx.getSource(), false))
+                        .then(Commands.literal("cart").executes(ctx -> travellers(ctx.getSource(), true))))
+                .then(Commands.literal("children")
+                        .then(Commands.literal("bring").executes(ctx -> {
+                            var v = living(ctx.getSource());
+                            if (v.isEmpty()) return 0;
+                            int came = io.github.marcbalastegui.busybusiness.world.Lives.bringChildren(ctx.getSource().getLevel(), v.get(),
+                                    BlockPos.containing(ctx.getSource().getPosition()), 4);
+                            ctx.getSource().sendSuccess(() -> Component.translatable("commands.busybusiness.children.bring", came), false);
+                            return came;
+                        }))
+                        .then(Commands.literal("tag").executes(ctx -> children(ctx.getSource(), false)))
+                        .then(Commands.literal("follow").executes(ctx -> children(ctx.getSource(), true))))
                 .then(Commands.literal("priest")
                         .then(Commands.literal("burial").executes(ctx -> priest(ctx.getSource(), io.github.marcbalastegui.busybusiness.world.Rites.Kind.BURIAL)))
                         .then(Commands.literal("procession").executes(ctx -> priest(ctx.getSource(), io.github.marcbalastegui.busybusiness.world.Rites.Kind.PROCESSION)))
@@ -334,6 +347,31 @@ public final class DebugCommands {
         source.sendSuccess(() -> Component.translatable("commands.busybusiness.tavern.yes",
                 v.get().town.beermanSpot().toShortString()), false);
         return 1;
+    }
+
+    /** Somebody comes along the road now, on foot or with a cart, whatever the hour. */
+    private static int travellers(CommandSourceStack source, boolean cart) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        if (!io.github.marcbalastegui.busybusiness.world.Travellers.force(source.getLevel(), v.get(), cart)) {
+            source.sendFailure(Component.translatable("commands.busybusiness.travellers.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.travellers.yes",
+                v.get().town.tavernDoor().toShortString()), false);
+        return 1;
+    }
+
+    /** The children near the player play tag now, or go after the player. */
+    private static int children(CommandSourceStack source, boolean follow) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        boolean done = follow ? io.github.marcbalastegui.busybusiness.world.Children.follow(source.getLevel(), v.get(), player)
+                : io.github.marcbalastegui.busybusiness.world.Children.play(source.getLevel(), v.get(), player.position());
+        if (!done) source.sendFailure(Component.translatable("commands.busybusiness.children.no"));
+        else source.sendSuccess(() -> Component.translatable("commands.busybusiness.children." + (follow ? "follow" : "tag")), false);
+        return done ? 1 : 0;
     }
 
     /** The priest holds one of these now, whatever the day. */

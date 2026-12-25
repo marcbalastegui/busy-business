@@ -138,7 +138,7 @@ public final class Ambience {
         did(Kind.MURMUR);
     }
 
-    private static void shout(ServerLevel level, Villager mc) {
+    static void shout(ServerLevel level, Villager mc) {
         play(level, mc.getEyePosition(), ModContent.CHILDREN.get(), SoundSource.NEUTRAL, 0.8f + level.random.nextFloat() * 0.2f,
                 voice(mc) * (0.95f + level.random.nextFloat() * 0.15f));
         did(Kind.CHILDREN);

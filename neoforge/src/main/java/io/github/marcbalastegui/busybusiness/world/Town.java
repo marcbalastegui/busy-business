@@ -263,6 +263,27 @@ public final class Town {
             return Optional.of(new ArmWrestle.Seats(places.get(1), places.get(0), diceTable()));
         }
 
+        /** The heads of the beds of the tavern; the mod's own has none. */
+        List<BlockPos> tavernBeds(ServerLevel level) {
+            List<BlockPos> out = new ArrayList<>();
+            BoundingBox b = tavern.box(TAVERN_W, TAVERN_H, TAVERN_D);
+            for (BlockPos p : BlockPos.betweenClosed(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ())) {
+                var s = level.getBlockState(p);
+                if (s.getBlock() instanceof net.minecraft.world.level.block.BedBlock && !(s.getBlock() instanceof io.github.marcbalastegui.busybusiness.block.MatBlock)
+                        && s.getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.HEAD) out.add(p.immutable());
+            }
+            return out;
+        }
+
+        /** The blocks over the floor of its room. */
+        List<BlockPos> tavernFloor() {
+            List<BlockPos> out = new ArrayList<>();
+            BoundingBox b = tavern.box(TAVERN_W, TAVERN_H, TAVERN_D);
+            int y = tavernMiddle().getY();
+            for (BlockPos p : BlockPos.betweenClosed(b.minX() + 1, y, b.minZ() + 1, b.maxX() - 1, y, b.maxZ() - 1)) out.add(p.immutable());
+            return out;
+        }
+
         /** Whether this block is in the tavern. */
         boolean isTavern(BlockPos pos) { return tavern != null && tavern.box(TAVERN_W, TAVERN_H, TAVERN_D).isInside(pos); }
 
@@ -1598,7 +1619,7 @@ public final class Town {
             if (seat.level() != level) continue;
             if (seat.getFirstPassenger() instanceof Villager mc
                     && GATHERINGS.values().stream().noneMatch(g -> g.seats.containsKey(mc.getUUID()))
-                    && !TavernLife.isHere(mc.getUUID()) && !mc.getPersistentData().contains(Tavern.BEERMAN)) mc.stopRiding();
+                    && !TavernLife.isHere(mc.getUUID()) && !Travellers.is(mc) && !mc.getPersistentData().contains(Tavern.BEERMAN)) mc.stopRiding();
             // A player whose bench is broken is on their feet too.
             if (seat.getFirstPassenger() instanceof ServerPlayer player && seat.tickCount > 1) {
                 BlockPos under = BlockPos.containing(seat.getX(), seat.getY() - 0.5, seat.getZ());

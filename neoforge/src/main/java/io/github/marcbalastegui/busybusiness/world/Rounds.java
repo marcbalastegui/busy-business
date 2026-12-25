@@ -149,7 +149,7 @@ public final class Rounds {
     }
 
     /** What calls them away from it, before setting out or on the way. */
-    private static boolean canGoOn(ShopWorld.VillageEntry v, Villager mc) {
+    static boolean canGoOn(ShopWorld.VillageEntry v, Villager mc) {
         var brain = mc.getBrain();
         return mc.isAlive() && !mc.isSleeping() && !mc.isPassenger() && !mc.isTrading() && !v.moves.containsKey(mc.getUUID())
                 && !brain.isActive(Activity.PANIC) && !brain.isActive(Activity.HIDE) && !brain.isActive(Activity.RAID)
