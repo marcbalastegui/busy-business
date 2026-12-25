@@ -4,7 +4,7 @@ Todo lo de este archivo está programado (25 dic 2026). Las cifras son provision
 
 ## Ya hecho
 
-- Los vecinos huyen de la lava a cielo abierto, suena la campana y sale un aviso.
+- Los vecinos huyen de la lava, a cielo abierto y dentro de los edificios, suena la campana y sale un aviso.
 - No se generan lagos dentro de la aldea.
 
 ## Golems bomberos (hecho)
@@ -12,6 +12,7 @@ Todo lo de este archivo está programado (25 dic 2026). Las cifras son provision
 - **Aspecto**: golem nuevo, aparte de los policías, con casco de cuero y un cubo de madera.
 - **Cuántos**: uno por aldea y dos desde 80 adultos. El 80 es provisional.
 - **Qué hacen**: van al fuego o a la lava más cercanos, los apagan a cubos y vuelven junto a la campana. Al fuego, cada cubo apaga también las llamas pegadas. Desde el suelo llegan a los tejados.
+- **Dentro de un edificio**: no caben por la puerta. Se ponen en la calle, la abren y echan el agua desde ahí. Si arde la taberna, el beerman y los clientes salen, y él vuelve a la barra al apagarse. Lo que se queme antes (la barra es de madera) no se reconstruye.
 - **Qué no tocan**: hogueras, fuego sobre netherrack, la lava quieta de la forja ni la lava de una parcela con dueño. El fuego sí lo apagan también en una parcela, lo haya puesto quien lo haya puesto. Tampoco van a lo que quede fuera de la aldea o muy por debajo.
 - **No son policías**: no detienen, no ven delitos y no cobran multas. Sí se defienden de los monstruos.
 - **Si matan a uno**: viene otro al día siguiente. También es provisional.

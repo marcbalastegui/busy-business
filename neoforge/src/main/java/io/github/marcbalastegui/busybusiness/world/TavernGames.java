@@ -46,26 +46,120 @@ public final class TavernGames {
     static boolean isPlaying(BlockPos bell) { return PLAYING.containsKey(bell); }
 
     /** Playing with a player, or on his way back from it. */
-    static boolean isBusy(BlockPos bell) { return isPlaying(bell) || BACK.containsKey(bell); }
+    static boolean isBusy(BlockPos bell) { return isPlaying(bell) || isWalking(bell); }
 
     static boolean isPlaying(UUID player) { return PLAYING.containsValue(player); }
 
     static void begin(BlockPos bell, ServerPlayer player) {
         PLAYING.put(bell, player.getUUID());
-        BACK.remove(bell);
     }
 
     static void done(BlockPos bell) { PLAYING.remove(bell); }
 
-    /** He goes back to his table from this place of {@code toTheLine}, or straight there from anywhere (0). */
-    static void goBack(ServerLevel level, BlockPos bell, int from) { BACK.put(bell, new Back(level, from)); }
+    // ---------------------------------------------------------------- the beerman walks
+
+    /** His pace indoors, and when he runs. */
+    static final double RUNS = 0.24;
+
+    private static final class Walk {
+        final ServerLevel level;
+        final List<BlockPos> way;
+        final double pace;
+        final Runnable there;
+        int at;
+
+        Walk(ServerLevel level, List<BlockPos> way, double pace, Runnable there) {
+            this.level = level;
+            this.way = way;
+            this.pace = pace;
+            this.there = there;
+        }
+    }
+
+    /** By the village's bell. */
+    private static final Map<BlockPos, Walk> WALKS = new HashMap<>();
+
+    static boolean isWalking(BlockPos bell) { return WALKS.containsKey(bell); }
+
+    /** The blocks he goes through to get there; none if he cannot. */
+    static List<BlockPos> way(ServerLevel level, Villager him, BlockPos to) {
+        if (him.blockPosition().equals(to)) return List.of(to);
+        him.setOnGround(true); // the path finder only plans for somebody standing, and he has no legs of his own
+        var path = him.getNavigation().createPath(to, 0);
+        him.getNavigation().stop();
+        List<BlockPos> out = new ArrayList<>();
+        if (path != null && path.canReach()) for (int i = 0; i < path.getNodeCount(); i++) out.add(path.getNodePos(i));
+        return out;
+    }
+
+    /** Off his stool, by its free side. */
+    static void standUp(ServerLevel level, ShopWorld.VillageEntry v, Villager him) {
+        if (!him.isPassenger()) return;
+        BlockPos stool = him.getVehicle().blockPosition();
+        Town.getUp(him);
+        var looks = TavernLife.stoolAt(level, stool).orElse(v.town.beermanLooks());
+        him.moveTo(Vec3.atBottomCenterOf(TavernLife.beside(level, new TavernLife.Place(stool, looks, true, -1))));
+    }
+
+    /** He gets up and walks there, round the bar and the tables. False if there is no way. */
+    static boolean walk(ServerLevel level, ShopWorld.VillageEntry v, Villager him, BlockPos to, double pace, Runnable there) {
+        standUp(level, v, him);
+        List<BlockPos> way = way(level, him, to);
+        if (way.isEmpty()) return false;
+        WALKS.put(v.bell, new Walk(level, way, pace, there));
+        return true;
+    }
+
+    /** The same, but he is put there if somebody has built in his way: a game that has been paid for is played. */
+    static void send(ServerLevel level, ShopWorld.VillageEntry v, Villager him, BlockPos to, Runnable there) {
+        if (walk(level, v, him, to, GLIDE, there)) return;
+        WALKS.remove(v.bell);
+        him.moveTo(Vec3.atBottomCenterOf(to));
+        there.run();
+    }
+
+    /** Beside his table, to sit down at it. */
+    private static BlockPos byTheTable(ServerLevel level, ShopWorld.VillageEntry v) {
+        BlockPos at = v.town.beermanSpot();
+        return TavernLife.beside(level, new TavernLife.Place(at, v.town.beermanLooks(), TavernLife.isStool(level, at), -1));
+    }
+
+    /** Back behind the bar. */
+    static void goBack(ServerLevel level, ShopWorld.VillageEntry v, Villager him) {
+        send(level, v, him, v.town.barSpot(), () -> Oddfolk.turn(him, v.town.barLooks().toYRot()));
+    }
+
+    private static void goBack(ServerLevel level, BlockPos bell) {
+        ShopWorld.VillageEntry v = ShopWorld.get(level).villages.get(bell);
+        if (v != null && v.town.hasTavern()) Tavern.beermanOf(level, v).ifPresent(him -> goBack(level, v, him));
+    }
+
+    private static void stepOn(ServerLevel level, ShopWorld world) {
+        for (BlockPos bell : List.copyOf(WALKS.keySet())) {
+            Walk w = WALKS.get(bell);
+            if (w.level != level) {
+                if (w.level.getServer() != level.getServer()) WALKS.remove(bell);
+                continue;
+            }
+            ShopWorld.VillageEntry v = world.villages.get(bell);
+            Villager him = v == null || !v.town.hasTavern() ? null : Tavern.beermanOf(level, v).orElse(null);
+            if (him == null) {
+                WALKS.remove(bell);
+                continue;
+            }
+            Lives.openDoor(level, him, w.way.get(w.at));
+            if (!glide(him, w.way.get(w.at), w.pace) || ++w.at < w.way.size()) continue;
+            WALKS.remove(bell);
+            w.there.run();
+        }
+    }
 
     /** What belongs to a world that was closed. */
     public static void clear() {
         PLAYING.clear();
         DARTS.clear();
         SHOWN.clear();
-        BACK.clear();
+        WALKS.clear();
         ArmWrestle.clear();
         Barkeep.clear();
     }
@@ -81,10 +175,18 @@ public final class TavernGames {
 
     private static final List<Shown> SHOWN = new ArrayList<>();
 
-    /** Two dice of the player's, two of his, and then what comes of it: only if the player is still about. */
+    /** He comes to his table; two dice of the player's, two of his, and then what comes of it: only if the player is still about. */
     static void dice(ServerLevel level, ShopWorld.VillageEntry v, ServerPlayer player, int[] mine, int[] his, Consumer<ServerPlayer> then) {
+        PLAYING.put(v.bell, player.getUUID());
+        Villager him = Tavern.beermanOf(level, v).orElseThrow();
+        send(level, v, him, byTheTable(level, v), () -> {
+            Tavern.sitDown(level, v, him);
+            roll(level, v, player, mine, his, then);
+        });
+    }
+
+    private static void roll(ServerLevel level, ShopWorld.VillageEntry v, ServerPlayer player, int[] mine, int[] his, Consumer<ServerPlayer> then) {
         UUID who = player.getUUID();
-        PLAYING.put(v.bell, who);
         Vec3 table = Vec3.atBottomCenterOf(v.town.diceTable()).add(0, 1.07, 0);
         throwDice(level, table, mine, -0.16);
         Ambience.later(level, HIS_TURN, () -> {
@@ -93,6 +195,7 @@ public final class TavernGames {
         });
         Ambience.later(level, SETTLED, () -> {
             PLAYING.remove(v.bell);
+            // Unless they play again at once, Barkeep has him back at the bar.
             if (level.getServer().getPlayerList().getPlayer(who) instanceof ServerPlayer p && p.level() == level) then.accept(p);
         });
     }
@@ -199,8 +302,8 @@ public final class TavernGames {
         long next, ends;
         boolean swinging;
         int swingTime;
-        /** Which of the places on his way he goes to now: out to the line, and back. */
-        int way;
+        /** Whether he is at the line. */
+        boolean there;
 
         Darts(ServerLevel level, BlockPos bell, UUID player) {
             this.level = level;
@@ -212,10 +315,6 @@ public final class TavernGames {
     }
 
     private static final Map<BlockPos, Darts> DARTS = new HashMap<>();
-    /** Beermen on their way back to their table. */
-    private static final Map<BlockPos, Back> BACK = new HashMap<>();
-
-    private record Back(ServerLevel level, int way) {}
 
     static boolean hasBoard(ServerLevel level, ShopWorld.VillageEntry v) {
         return level.getBlockState(v.town.dartboard()).is(Blocks.TARGET);
@@ -223,9 +322,9 @@ public final class TavernGames {
 
     static void darts(ServerLevel level, ShopWorld.VillageEntry v, ServerPlayer player) {
         PLAYING.put(v.bell, player.getUUID());
-        DARTS.put(v.bell, new Darts(level, v.bell, player.getUUID()));
-        BACK.remove(v.bell);
-        Tavern.beermanOf(level, v).ifPresent(Town::getUp);
+        Darts d = new Darts(level, v.bell, player.getUUID());
+        DARTS.put(v.bell, d);
+        Tavern.beermanOf(level, v).ifPresent(him -> send(level, v, him, v.town.dartsLine(), () -> d.there = true));
     }
 
     /** Every tick. */
@@ -247,28 +346,13 @@ public final class TavernGames {
             }
             step(d, v, player, him);
         }
-        for (BlockPos bell : List.copyOf(BACK.keySet())) {
-            if (BACK.get(bell).level != level) continue;
-            ShopWorld.VillageEntry v = world.villages.get(bell);
-            if (v == null) BACK.remove(bell);
-            else if (v.town.hasTavern() && level.isLoaded(v.town.beermanSpot())) Tavern.beermanOf(level, v).ifPresent(x -> {
-                List<BlockPos> way = v.town.toTheLine();
-                int i = BACK.get(bell).way;
-                if (!glide(x, way.get(i))) return;
-                if (i > 0) BACK.put(bell, new Back(level, i - 1));
-                else {
-                    BACK.remove(bell);
-                    Oddfolk.turn(x, v.town.beermanLooks().toYRot());
-                    Tavern.sitDown(level, v, x);
-                }
-            });
-        }
+        stepOn(level, world);
     }
 
     private static void over(Darts d) {
         DARTS.remove(d.bell);
         PLAYING.remove(d.bell);
-        BACK.put(d.bell, new Back(d.level, Math.max(0, d.way - 1)));
+        goBack(d.level, d.bell);
     }
 
     private static void step(Darts d, ShopWorld.VillageEntry v, ServerPlayer player, Villager him) {
@@ -276,9 +360,7 @@ public final class TavernGames {
         long now = level.getGameTime();
         BlockPos board = v.town.dartboard();
         Vec3 middle = Vec3.atCenterOf(board);
-        List<BlockPos> way = v.town.toTheLine();
-        if (d.way < way.size() && glide(him, way.get(d.way))) d.way++;
-        if (d.way == way.size()) Oddfolk.turn(him, yawTo(him.position(), middle));
+        if (d.there) Oddfolk.turn(him, yawTo(him.position(), middle));
         boolean swung = player.swinging && (!d.swinging || player.swingTime < d.swingTime);
         d.swinging = player.swinging;
         d.swingTime = player.swingTime;
@@ -306,7 +388,7 @@ public final class TavernGames {
             return;
         }
         if (d.hisThrown < EACH) {
-            if (now < d.next || d.landed < EACH || d.way < way.size()) return;
+            if (now < d.next || d.landed < EACH || !d.there) return;
             d.hisThrown++;
             d.next = now + 34;
             Gestures.play(level, him, Gesture.THROW, Gesture.THROW.ticks, Items.ARROW);
@@ -324,13 +406,15 @@ public final class TavernGames {
     }
 
     /** Goes there in a straight line, his legs moving. True once there. */
-    static boolean glide(Villager mc, BlockPos to) {
+    static boolean glide(Villager mc, BlockPos to) { return glide(mc, to, GLIDE); }
+
+    static boolean glide(Villager mc, BlockPos to, double pace) {
         Vec3 left = Vec3.atBottomCenterOf(to).subtract(mc.position());
-        if (left.length() <= GLIDE) {
+        if (left.length() <= pace) {
             mc.setPos(Vec3.atBottomCenterOf(to));
             return true;
         }
-        Vec3 at = mc.position().add(left.normalize().scale(GLIDE));
+        Vec3 at = mc.position().add(left.normalize().scale(pace));
         mc.setPos(at);
         Oddfolk.turn(mc, yawTo(Vec3.ZERO, left));
         return false;

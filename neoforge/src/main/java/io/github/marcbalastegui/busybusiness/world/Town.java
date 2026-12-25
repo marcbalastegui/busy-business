@@ -203,7 +203,12 @@ public final class Town {
 
         public boolean hasTavern() { return tavern != null; }
 
-        /** Where the beerman sits: at the table by the door. */
+        /** Where the beerman waits on his customers: behind the bar; in the mod's own tavern, at the open end of it. */
+        public BlockPos barSpot() { return tavern.spot("barman", 1, 0, TAVERN_D - 3); }
+
+        Direction barLooks() { return tavern.facing("barman", Direction.NORTH); }
+
+        /** Where the beerman sits to play: at the table by the door. */
         public BlockPos beermanSpot() { return tavern.spot("beerman", TAVERN_W / 2, 0, 2); }
 
         /** Which way he looks at his table. */
@@ -221,10 +226,8 @@ public final class Town {
 
         public BlockPos dartboard() { return tavern.spot("board", TAVERN_W - 1, 1, TAVERN_D - 4); }
 
-        /** The beerman's way from his table to where he throws from, in straight lines. */
-        List<BlockPos> toTheLine() {
-            return List.of(beermanSpot(), tavern.spot("aisle", TAVERN_W / 2, 0, TAVERN_D - 4), tavern.spot("line", 2, 0, TAVERN_D - 4));
-        }
+        /** Where the beerman throws his darts from. */
+        BlockPos dartsLine() { return tavern.spot("line", 2, 0, TAVERN_D - 4); }
 
         /** Where the regulars drink: the stools and, in a tavern somebody designed, the bar. */
         public List<TavernLife.Place> tavernPlaces() {
@@ -346,6 +349,9 @@ public final class Town {
 
         /** Whether this block is of one of its houses, in a village laid out in blocks. */
         boolean isHouse(BlockPos pos) { return houses.stream().anyMatch(b -> b.isInside(pos)); }
+
+        /** One more house, for the game tests. */
+        public void addHouse(BlockPos from, BlockPos to) { houses.add(BoundingBox.fromCorners(from, to)); }
 
         /** Whether this block is part of the village's own buildings (to break it is to break into a house). */
         public boolean isBuilding(BlockPos pos) {

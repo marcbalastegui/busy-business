@@ -1583,6 +1583,8 @@
   "busybusiness.tradition.devout": "devot",
   "busybusiness.tradition.hospitable": "hospitalari",
   "commands.busybusiness.errands": "Encàrrecs que comencen ara: %s",
+  "commands.busybusiness.shopping": "%s se’n va a casa amb una pastanaga",
+  "commands.busybusiness.shopping.nobody": "Ara no hi ha ningú que pugui anar a casa seva",
   "commands.busybusiness.gesture.no": "No hi ha cap vilatà despert a menys de 16 blocs, o aquest gest no existeix.",
   "commands.busybusiness.gesture.yes": "%s vilatans fan el gest: %s",
   "commands.busybusiness.feast.yes": "Avui és festa grossa en aquest poble: comença en fer-se fosc (/time set 11900) i acaba a mitjanit.",

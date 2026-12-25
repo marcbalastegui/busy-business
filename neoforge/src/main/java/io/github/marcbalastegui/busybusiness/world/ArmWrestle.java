@@ -173,7 +173,7 @@ public final class ArmWrestle {
         TavernLife.clear(s.his.at());
         TavernLife.clear(s.yours.at());
         player.stopRiding();
-        Town.getUp(him);
+        TavernGames.send(level, v, him, TavernLife.beside(level, s.his), () -> { });
     }
 
     /** The bout of this player, for the tests. */
@@ -236,9 +236,9 @@ public final class ArmWrestle {
             Tavern.armOver(level, v, player, false, true);
             return;
         }
+        if (TavernGames.isWalking(m.bell)) return;
         if (!him.isPassenger()) {
-            if (!TavernGames.glide(him, m.seats.his.at())
-                    || !Town.sit(level, him, m.seats.his.at(), m.seats.his.looks(), 0.5, LEAN_IN)) return;
+            if (!Town.sit(level, him, m.seats.his.at(), m.seats.his.looks(), 0.5, LEAN_IN)) return;
             Oddfolk.turn(him, m.seats.his.looks().toYRot());
         }
         if (!player.isPassenger() && !Town.sit(level, player, m.seats.yours.at(), m.seats.yours.looks(), 0.5, LEAN_IN)) return;
@@ -253,9 +253,10 @@ public final class ArmWrestle {
         MATCHES.remove(m.bell);
         TavernGames.done(m.bell);
         if (him != null) {
-            Town.getUp(him);
             tell(m, him, player, true);
-            TavernGames.goBack(m.level, m.bell, 0);
+            ShopWorld.VillageEntry v = ShopWorld.get(m.level).villages.get(m.bell);
+            if (v != null && v.town.hasTavern()) TavernGames.goBack(m.level, v, him);
+            else Town.getUp(him);
         }
     }
 

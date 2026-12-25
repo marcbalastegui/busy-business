@@ -60,7 +60,13 @@ public final class CustomerVisits {
     static final long COOLDOWN_TICKS = 3600;
 
     /** A counter with somebody behind it, the player's or a neighbour's (then {@code entry} is null), and its queue. */
-    record Counter(BlockPos pos, Shop shop, BlockPos bell, List<BlockPos> queue, ShopWorld.ShopEntry entry) {}
+    record Counter(BlockPos pos, Shop shop, BlockPos bell, List<BlockPos> queue, ShopWorld.ShopEntry entry) {
+        /** Where the customers wait: at a neighbour's stall the last place is left for those who only look, or bring a sack. */
+        List<BlockPos> places() { return isAlong() && queue.size() > 2 ? queue.subList(0, 2) : queue; }
+
+        /** The places are along the counter: each buys from theirs, and nobody moves up. */
+        boolean isAlong() { return entry == null; }
+    }
 
     private enum Phase { WALKING, AT_COUNTER, LEAVING }
 
@@ -73,6 +79,10 @@ public final class CustomerVisits {
         BlockPos away;
         /** Their place in the queue now (null while leaving). */
         BlockPos spot;
+        /** Whether they have got to the queue: who comes later is behind them, though they set off before. */
+        boolean arrived;
+        /** Beside their place now: from there on nobody pushes them. */
+        boolean firm;
         /** The first thing they bought, to be seen taking it home (null: nothing). */
         net.minecraft.world.item.Item bought;
 
@@ -85,6 +95,8 @@ public final class CustomerVisits {
 
     /** The visits under way, in the order the customers set off (that is their place in the queue). */
     private static final List<Visit> VISITS = new ArrayList<>();
+    /** Who was served last at each counter: until they are out of the way nobody takes their place. */
+    private static final Map<BlockPos, UUID> SERVED_LAST = new HashMap<>();
     /** When each villager last left a shop (game time). */
     private static final Map<UUID, Long> LAST_VISIT = new HashMap<>();
 
@@ -118,7 +130,10 @@ public final class CustomerVisits {
             long waiting = VISITS.stream().filter(v -> v.dimension == level.dimension() && v.counter.equals(s.pos())
                     && v.phase != Phase.LEAVING).count();
             boolean market = isMarketDay(world, s);
-            if (waiting < s.queue().size() && level.random.nextDouble() < arrivalChance * (market ? MARKET_RUSH : 1)) send(level, world, s, market);
+            // Along a counter, a place is free once whoever was served has gone from it.
+            if (s.isAlong()) waiting += SERVED_LAST.get(s.pos()) instanceof UUID last && level.getEntity(last) instanceof Villager x
+                    && s.places().stream().anyMatch(p -> x.position().closerThan(Vec3.atBottomCenterOf(p), 1.1)) ? 1 : 0;
+            if (waiting < s.places().size() && level.random.nextDouble() < arrivalChance * (market ? MARKET_RUSH : 1)) send(level, world, s, market);
         }
     }
 
@@ -171,10 +186,29 @@ public final class CustomerVisits {
         return null;
     }
 
+    /** The place nearest to them that nobody has taken or stands in. */
+    private static BlockPos nearestFree(ServerLevel level, Counter s, List<BlockPos> places, Villager villager) {
+        BlockPos best = null;
+        double least = Double.MAX_VALUE;
+        for (BlockPos p : places) {
+            boolean taken = VISITS.stream().anyMatch(o -> !o.villager.equals(villager.getUUID()) && p.equals(o.spot) && o.counter.equals(s.pos()));
+            double far = Math.sqrt(p.distToCenterSqr(villager.position())) + (taken ? 1000 : 0);
+            if (far < least) {
+                best = p;
+                least = far;
+            }
+        }
+        return best;
+    }
+
     /** Moves the customers of one shop on. */
     private static void step(ServerLevel level, ShopWorld world, Counter s) {
-        List<BlockPos> queue = s.queue();
+        List<BlockPos> queue = s.places();
         int place = 0;
+        boolean blocked = SERVED_LAST.get(s.pos()) instanceof UUID last && level.getGameTime() - LAST_VISIT.getOrDefault(last, 0L) < 160 && level.getEntity(last) instanceof Villager x
+                && x.position().closerThan(Vec3.atBottomCenterOf(queue.get(0)), 1.1);
+        if (!blocked) SERVED_LAST.remove(s.pos());
+        VISITS.sort(java.util.Comparator.comparingInt(v -> v.arrived ? 0 : 1));
         for (Iterator<Visit> it = VISITS.iterator(); it.hasNext(); ) {
             Visit v = it.next();
             if (v.dimension != level.dimension() || !v.counter.equals(s.pos())) continue;
@@ -188,8 +222,6 @@ public final class CustomerVisits {
                     if (v.bought != null) Rounds.takeHome(level, s.bell(), villager, v.bought);
                 } else {
                     walk(villager, v.away, 2);
-                    // Until they are out of the way nobody takes their place: the next one would only push them.
-                    if (place == 0 && villager.position().closerThan(Vec3.atBottomCenterOf(queue.get(0)), 1)) place++;
                 }
                 continue;
             }
@@ -198,15 +230,19 @@ public final class CustomerVisits {
                 it.remove();
                 continue;
             }
-            BlockPos spot = queue.get(place);
+            // Along a counter each keeps the nearest that was free; in a line, while the last one is still going, everybody waits.
+            BlockPos spot = s.isAlong() ? v.spot != null && queue.contains(v.spot) ? v.spot : nearestFree(level, s, queue, villager) : !blocked ? queue.get(place) : v.spot != null ? v.spot : queue.get(Math.min(place + 1, queue.size() - 1));
             v.spot = spot;
             if (!isBeside(villager, spot)) walk(villager, spot, 0);
             look(villager, s.pos());
             Vec3 at = villager.position(), centre = Vec3.atBottomCenterOf(spot);
             boolean there = Math.abs(at.x - centre.x) < 0.7 && Math.abs(at.z - centre.z) < 0.7
                     && Math.abs(at.y - centre.y) < 0.7;
+            if (there) v.arrived = true;
             if (v.phase == Phase.WALKING) {
-                if (there && place == 0) {
+                boolean turn = s.isAlong() ? VISITS.stream().noneMatch(o -> o.phase == Phase.AT_COUNTER && o.counter.equals(s.pos()) && o.dimension == v.dimension)
+                        : place == 0 && spot.equals(queue.get(0));
+                if (there && turn) {
                     v.phase = Phase.AT_COUNTER;
                     v.seconds = 0;
                 } else if (!there && v.seconds > GIVE_UP_SECONDS) {
@@ -219,6 +255,7 @@ public final class CustomerVisits {
                 }
             } else if (v.seconds >= AT_COUNTER_SECONDS && !StoreTrade.isBusy(s.shop().id())) {
                 v.bought = served(level, world, s, villager);
+                SERVED_LAST.put(s.pos(), v.villager);
                 v.phase = Phase.LEAVING;
                 v.seconds = 0;
                 v.away = s.entry() != null ? awayFrom(level, s.pos(), villager) : alongTheAisle(level, s);
@@ -309,6 +346,7 @@ public final class CustomerVisits {
         for (Visit v : VISITS) {
             if (v.dimension != level.dimension() || v.spot == null) continue;
             if (!(level.getEntity(v.villager) instanceof Villager villager)) continue;
+            v.firm = isBeside(villager, v.spot);
             hold(villager, v.spot, v.counter);
         }
     }
@@ -383,8 +421,11 @@ public final class CustomerVisits {
         return false;
     }
 
-    /** Customers and keepers are not pushed about by others, nor push each other. */
-    public static boolean standsFirm(UUID id) { return isCustomer(id) || Neighbours.isOnDuty(id); }
+    /** Who is in their place at the counter, on either side of it, is not pushed about. Who comes or goes makes way. */
+    public static boolean standsFirm(UUID id) {
+        for (Visit v : VISITS) if (v.villager.equals(id)) return v.firm && v.spot != null;
+        return Neighbours.isOnDuty(id);
+    }
 
     /** Whether they are on their way to a counter or in the queue, and not leaving (for the game tests). */
     public static boolean isWaiting(UUID id) {
@@ -400,6 +441,7 @@ public final class CustomerVisits {
     /** Forgets every visit (a new world, or a test). */
     static void clear() {
         VISITS.clear();
+        SERVED_LAST.clear();
         LAST_VISIT.clear();
     }
 }

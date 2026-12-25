@@ -1583,6 +1583,8 @@
   "busybusiness.tradition.devout": "devout",
   "busybusiness.tradition.hospitable": "hospitable",
   "commands.busybusiness.errands": "Errands setting out now: %s",
+  "commands.busybusiness.shopping": "%s is taking a carrot home",
+  "commands.busybusiness.shopping.nobody": "Nobody can go home just now",
   "commands.busybusiness.gesture.no": "There is no villager awake within 16 blocks, or no such gesture.",
   "commands.busybusiness.gesture.yes": "%s villagers make the gesture: %s",
   "commands.busybusiness.feast.yes": "Today is the great feast of this village: it starts at dusk (/time set 11900) and ends at midnight.",

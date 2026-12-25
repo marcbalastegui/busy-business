@@ -616,12 +616,17 @@ public final class Lives {
     static void openDoors(ServerLevel level, Villager mc) {
         var path = mc.getNavigation().getPath();
         BlockPos here = mc.blockPosition();
-        for (BlockPos p : new BlockPos[] {here, path == null || path.isDone() ? here : path.getNextNodePos()}) {
-            var s = level.getBlockState(p);
-            if (!(s.getBlock() instanceof DoorBlock d) || !d.type().canOpenByHand() || d.isOpen(s)) continue;
-            d.setOpen(mc, level, s, p, true);
-            OPENED.put(p.immutable(), level.getGameTime() + 60);
-        }
+        openDoor(level, mc, here);
+        if (path != null && !path.isDone()) openDoor(level, mc, path.getNextNodePos());
+    }
+
+    /** Opens the door here, if there is one; it is shut after them. */
+    static void openDoor(ServerLevel level, net.minecraft.world.entity.Entity who, BlockPos p) {
+        var s = level.getBlockState(p);
+        if (!(s.getBlock() instanceof DoorBlock d) || !d.type().canOpenByHand()) return;
+        if (!d.isOpen(s)) d.setOpen(who, level, s, p, true);
+        else if (!OPENED.containsKey(p)) return; // somebody left it open: so it stays
+        OPENED.put(p.immutable(), level.getGameTime() + 60);
     }
 
     private static void shutDoors(ServerLevel level) {

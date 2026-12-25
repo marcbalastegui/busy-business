@@ -91,7 +91,7 @@ public final class Tavern {
             if (v.life == null || !v.town.hasTavern() || !Presence.ready(level, v.town.beermanSpot(), 1)) continue;
             if (level.getNearestPlayer(v.bell.getX(), v.bell.getY(), v.bell.getZ(), NEAR, false) == null) continue;
             if (Presence.only(beermen(level, v), v.town.beermanSpot()).isEmpty()) stand(level, v);
-            beermanOf(level, v).ifPresent(x -> sitDown(level, v, x));
+            beermanOf(level, v).ifPresent(x -> Barkeep.mind(level, v, x));
         }
     }
 
@@ -106,13 +106,13 @@ public final class Tavern {
 
     public static Villager stand(ServerLevel level, ShopWorld.VillageEntry v) {
         Villager x = EntityType.VILLAGER.create(level);
-        BlockPos at = v.town.beermanSpot();
+        BlockPos at = v.town.barSpot();
         x.setVillagerData(x.getVillagerData().setProfession(VillagerProfession.NITWIT));
         x.setCustomName(Component.translatable(NAME));
         x.setNoAi(true);
         x.setInvulnerable(true);
         x.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
-        Oddfolk.turn(x, v.town.beermanLooks().toYRot());
+        Oddfolk.turn(x, v.town.barLooks().toYRot());
         x.getPersistentData().putLong(BEERMAN, v.bell.asLong());
         level.addFreshEntity(x);
         return x;
@@ -184,7 +184,7 @@ public final class Tavern {
         ShopWorld world = ShopWorld.get(level);
         ShopWorld.VillageEntry v = world.villages.get(BlockPos.of(bell));
         Optional<Villager> him = v == null ? Optional.empty() : beermanOf(level, v);
-        if (him.isEmpty() || him.get().distanceTo(player) > 8) return 0;
+        if (him.isEmpty() || him.get().distanceTo(player) > 8 || Barkeep.isOut(v.bell)) return 0;
         Random random = new Random(player.getUUID().getLeastSignificantBits() ^ level.getGameTime());
         Contest c = CONTESTS.get(player.getUUID());
         if (java.util.Set.of("arm", "drink", "dice", "darts").contains(what) && (TavernGames.isPlaying(v.bell) || TavernGames.isPlaying(player.getUUID()))) {
@@ -327,9 +327,8 @@ public final class Tavern {
     /** At his table he sits, if his stool is there. */
     static void sitDown(ServerLevel level, ShopWorld.VillageEntry v, Villager him) {
         BlockPos at = v.town.beermanSpot();
-        if (!him.isPassenger() && TavernLife.isStool(level, at) && !TavernGames.isPlaying(v.bell) && him.blockPosition().equals(at)) {
-            Town.sit(level, him, at, v.town.beermanLooks(), 0.5);
-        }
+        if (!him.isPassenger() && TavernLife.isStool(level, at)) Town.sit(level, him, at, v.town.beermanLooks(), 0.5);
+        else Oddfolk.turn(him, v.town.beermanLooks().toYRot());
     }
 
     /** The darts are thrown: more points wins, and a draw is nobody's. */

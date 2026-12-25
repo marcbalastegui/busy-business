@@ -29,7 +29,7 @@ public abstract class VillagerStepsMixin extends NodeEvaluator {
         if (no) return null;
         // Over a work block only if there is no other way: it may be all that shuts them in behind their counter.
         if (PoiTypes.forState(under).filter(t -> t.is(PoiTypeTags.ACQUIRABLE_JOB_SITE)).isPresent()) {
-            node.costMalus = Math.max(node.costMalus, 16);
+            node.costMalus = Math.max(node.costMalus, 64);
         }
         return node;
     }

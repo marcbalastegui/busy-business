@@ -143,7 +143,7 @@ public final class TavernLife {
             Room r = room(level, v);
             r.second++;
             boolean forced = now < r.forcedUntil;
-            boolean open = !Pillagers.occupied(v) && (forced || hour >= FROM && hour < UNTIL && !Feasts.isToday(level, v));
+            boolean open = !Pillagers.occupied(v) && !Firefighters.burnsIn(v, v.town::isTavern) && (forced || hour >= FROM && hour < UNTIL && !Feasts.isToday(level, v));
             if (!open) {
                 close(r);
                 r.lost.clear();
@@ -316,7 +316,7 @@ public final class TavernLife {
     private static boolean stays(Room r, Regular x, int hour) {
         if (!(r.level.getEntity(x.id) instanceof Villager mc) || !mc.isAlive() || mc.isSleeping() || hour >= x.leaves) return false;
         var brain = mc.getBrain();
-        if (brain.isActive(Activity.PANIC) || brain.isActive(Activity.HIDE) || brain.isActive(Activity.RAID)) return false;
+        if (Hazards.isFleeing(x.id) || brain.isActive(Activity.PANIC) || brain.isActive(Activity.HIDE) || brain.isActive(Activity.RAID)) return false;
         if (x.place.stool && !isStool(r.level, x.place.at)) return false; // broken
         BlockPos table = x.place.at.relative(x.place.looks);
         if (mc.isPassenger()) {

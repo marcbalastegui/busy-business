@@ -871,6 +871,7 @@ public final class ShopService {
         HorseRace.steer(level, ShopWorld.get(level));
         Rites.steer(level, ShopWorld.get(level)); // a burial, a procession, a sermon
         Temple.steer(level, ShopWorld.get(level)); // where they are devout, the evening prayer
+        Elbows.steer(level); // nobody walks into anybody
         Gestures.steer(level); // whoever hammers stands before the anvil
         Labels.tick(level);
         if (level.getGameTime() % CHECK_EVERY_TICKS != 0) return;

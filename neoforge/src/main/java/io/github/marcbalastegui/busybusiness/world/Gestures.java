@@ -210,7 +210,10 @@ public final class Gestures {
             return;
         }
         if (data.contains(Tavern.BEERMAN)) {
-            if (random.nextInt(15) == 0) play(level, mc, random.nextInt(3) == 0 ? Gesture.SWEEP : Gesture.DRINK);
+            if (random.nextInt(15) == 0 && !Barkeep.isServing(BlockPos.of(data.getLong(Tavern.BEERMAN)))) {
+                if (random.nextInt(3) == 0) play(level, mc, Gesture.DRINK);
+                else play(level, mc, Gesture.WORK, 100, Items.GLASS_BOTTLE); // the mugs are not going to wash themselves
+            }
             return;
         }
         if (mc.isBaby() || mc.isNoAi() || mc.isPassenger() || OfficeLife.isGoing(mc.getUUID())) return;

@@ -84,6 +84,8 @@ public final class Rounds {
         boolean market;
         /** What they take home from there, if anything. */
         Item bought;
+        /** The chest of their house, to put it away in. */
+        BlockPos chest;
         /** The nearest they have got, and since when. */
         double nearest = Double.MAX_VALUE;
         long since;
@@ -312,12 +314,30 @@ public final class Rounds {
         ROUNDS.add(new Round(Kind.SACK, level, v.bell, mc.getUUID(), null, counter, Items.AIR, Math.sqrt(counter.distSqr(mc.blockPosition()))));
     }
 
-    /** From the counter home, with what they bought. */
-    static void takeHome(ServerLevel level, BlockPos bell, Villager mc, Item what) {
+    /** From the counter home, with what they bought: into the chest of the house. Public for the tests. */
+    public static void takeHome(ServerLevel level, BlockPos bell, Villager mc, Item what) {
         BlockPos home = mc.getBrain().getMemory(MemoryModuleType.HOME).filter(g -> g.dimension() == level.dimension())
                 .map(GlobalPos::pos).orElse(null);
         if (!enabled || bell == null || home == null || holdsOffice(mc.getVillagerData().getProfession()) || isBusy(mc.getUUID()) || !home.closerThan(mc.blockPosition(), REACH)) return;
-        ROUNDS.add(new Round(Kind.HOME, level, bell, mc.getUUID(), null, home, what, Math.sqrt(home.distSqr(mc.blockPosition()))));
+        ShopWorld.VillageEntry v = ShopWorld.get(level).villages.get(bell);
+        BlockPos chest = v == null ? null : HouseChests.of(level, v, home);
+        Round r = new Round(Kind.HOME, level, bell, mc.getUUID(), null, chest == null ? home : chest, what, Math.sqrt(home.distSqr(mc.blockPosition())));
+        if (chest != null) {
+            r.chest = chest;
+            r.stand = HouseChests.standBefore(level, chest);
+        }
+        ROUNDS.add(r);
+    }
+
+    /** The neighbour nearest to there who can take a carrot home does so now. For the debug command. */
+    public static Optional<Villager> sendHome(ServerLevel level, ShopWorld.VillageEntry v, net.minecraft.world.phys.Vec3 from) {
+        List<Villager> free = new java.util.ArrayList<>(free(level, v));
+        free.sort(java.util.Comparator.comparingDouble(x -> x.distanceToSqr(from)));
+        for (Villager mc : free) {
+            takeHome(level, v.bell, mc, Items.CARROT);
+            if (ROUNDS.stream().anyMatch(r -> r.kind == Kind.HOME && r.chest != null && r.who.equals(mc.getUUID()))) return Optional.of(mc);
+        }
+        return Optional.empty();
     }
 
     private static void chat(ServerLevel level, ShopWorld.VillageEntry v, Villager mc, List<Villager> free) {
@@ -349,7 +369,8 @@ public final class Rounds {
                 if (go(r, mc, other)) {
                     r.met = now;
                     r.until = now + switch (r.kind) {
-                        case SACK, HOME -> 50;
+                        case SACK -> 50;
+                        case HOME -> r.chest == null ? 50 : 64;
                         case VISIT -> 60 + TURN * (2 + level.random.nextInt(3));
                         case CHAT -> TURN * (3 + level.random.nextInt(4));
                         case BROWSE -> 140 + level.random.nextInt(120);
@@ -396,6 +417,12 @@ public final class Rounds {
             walk(mc, other.blockPosition(), 1);
             return false;
         }
+        if (r.chest != null && r.stand != null) { // before the chest, and not at the other side of the wall
+            if (mc.position().closerThan(Vec3.atBottomCenterOf(r.stand), 1)) return true;
+            Lives.openDoors(r.level, mc);
+            walk(mc, r.stand, 0);
+            return false;
+        }
         int near = r.kind == Kind.SACK ? 3 : 2;
         if (r.to.closerToCenterThan(mc.position(), near)) return true;
         if (r.kind == Kind.SACK && r.level.getGameTime() - r.since > BLOCKED && r.level.getGameTime() % 20 == 0) {
@@ -431,6 +458,10 @@ public final class Rounds {
                 Gestures.play(r.level, mc, Gesture.GIVE, 40, Items.EMERALD);
                 r.level.playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.6f, mc.getVoicePitch());
             }
+            return;
+        }
+        if (r.chest != null && r.stand != null) {
+            putAway(r, mc, t);
             return;
         }
         if (other == null) {
@@ -471,6 +502,26 @@ public final class Rounds {
         if (answer < 2 && Gestures.of(listens).isEmpty()) Gestures.play(r.level, listens, answer == 0 ? Gesture.LAUGH : Gesture.SHRUG);
     }
 
+    /** They open the chest, put it in and shut it. */
+    private static void putAway(Round r, Villager mc, long t) {
+        CustomerVisits.hold(mc, r.stand, r.chest);
+        if (r.turn < 1) Gestures.hold(r.level, mc, Gesture.HOLD, r.with);
+        if (r.turn < 0 && t >= 10) {
+            r.turn = 0;
+            HouseChests.open(r.level, r.chest, true);
+        } else if (r.turn == 0 && t >= 26) {
+            r.turn = 1;
+            Gestures.play(r.level, mc, Gesture.GIVE, 24, r.with);
+        } else if (r.turn == 1 && t >= 40) {
+            r.turn = 2;
+            HouseChests.put(r.level, mc, r.chest, r.with);
+            Gestures.stop(r.level, mc); // it is in the chest now, and not in their hand
+        } else if (r.turn == 2 && t >= 54) {
+            r.turn = 3;
+            HouseChests.open(r.level, r.chest, false);
+        }
+    }
+
     private static Optional<Villager> keeperAt(Round r) {
         return r.level.getEntitiesOfClass(Villager.class, new AABB(r.to).inflate(3), Neighbours::isIdleAtStall).stream().findFirst();
     }
@@ -497,6 +548,7 @@ public final class Rounds {
 
     private static void end(Round r, Villager mc, Villager other, boolean done) {
         ROUNDS.remove(r);
+        if (r.chest != null && r.turn >= 0 && r.turn < 3) HouseChests.open(r.level, r.chest, false); // called away halfway
         COUNT.computeIfAbsent(r.kind, k -> new int[2])[done ? 0 : 1]++;
         long rest = r.level.getGameTime() + (r.market && done ? MARKET_REST : REST);
         for (Villager x : new Villager[] {mc, other}) {

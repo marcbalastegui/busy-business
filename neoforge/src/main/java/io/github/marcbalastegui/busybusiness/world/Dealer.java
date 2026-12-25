@@ -64,6 +64,14 @@ public final class Dealer {
     /** A golem this near that sees him goes for him; he is gone this many ticks after he starts to run. */
     private static final double GOLEM_SEES = 10;
     private static final int RUNS = 20 * 8;
+    /** With the sun he makes off, for this long at most; brought in broad day, he dares to stay this long. */
+    private static final int MAKES_OFF = 20 * 25, BY_DAY = 20 * 60;
+    /**
+     * A golem on its rounds comes by his corner one night in so many, some while after he has settled; brought by
+     * command, always. How near one has to be to be sent, and for how long it looks for him. The figures are a proposal.
+     */
+    private static final int ROUND_ONE_IN = 2, ROUND_FROM = 20 * 90, ROUND_OVER = 20 * 180, BROUGHT_ROUND = 20 * 200, LOOKS_FOR = 20 * 60;
+    private static final double SENT_FROM = 72;
     /** Things he has on him each night. */
     private static final int STOCK = 5;
 
@@ -94,6 +102,23 @@ public final class Dealer {
     /** Running from a golem, and until when. */
     private static final Map<UUID, Long> RUNNING = new HashMap<>();
 
+    /** One of him, from when he settles in his corner. */
+    private static final class Night {
+        final long since, round;
+        /** Brought by command while the sun was up. */
+        final boolean byDay;
+        UUID golem;
+        long sent;
+
+        Night(long since, long round, boolean byDay) {
+            this.since = since;
+            this.round = round;
+            this.byDay = byDay;
+        }
+    }
+
+    private static final Map<UUID, Night> NIGHTS = new HashMap<>();
+
     static void tick(ServerLevel level, ShopWorld world) {
         if (level.getGameTime() % EVERY != 0) return;
         long night = level.getDayTime() / 24000L;
@@ -101,20 +126,24 @@ public final class Dealer {
             if (v.life == null || !Presence.ready(level, v.bell, 3)) continue;
             Optional<Villager> him = Presence.only(dealers(level, v), v.bell);
             if (him.isPresent() && !RUNNING.containsKey(him.get().getUUID())) somebodyComes(level, v, him.get(), night);
-            boolean brought = BROUGHT.getOrDefault(v.bell, 0L) > level.getGameTime();
+            long now = level.getGameTime();
+            Night his = him.map(x -> NIGHTS.computeIfAbsent(x.getUUID(), k -> settles(level, v, night))).orElse(null);
+            // Brought at night, he goes with the sun like any other night.
+            boolean brought = BROUGHT.getOrDefault(v.bell, 0L) > now && (his == null || his.byDay || Keys.isNight(level));
             boolean time = brought || Keys.isNight(level) && (Town.anySize || v.life.size() != VillageLife.Size.VILLAGE)
                     && !Long.valueOf(night).equals(CHASED.get(v.bell)) && !Pillagers.occupied(v);
             if (him.isPresent()) {
                 Villager mc = him.get();
-                if (RUNNING.containsKey(mc.getUUID())) run(level, mc);
-                else if (!time) vanish(level, mc);
+                if (now >= his.round || his.byDay && now - his.since > BY_DAY || !time && !Keys.isNight(level)) hunt(level, his, mc);
+                if (RUNNING.containsKey(mc.getUUID())) run(level, v, mc);
+                else if (!time) makeOff(level, v, mc);
                 else if (golemNear(level, mc).isPresent()) {
                     CHASED.put(v.bell, night);
                     BROUGHT.remove(v.bell);
                     RUNNING.put(mc.getUUID(), level.getGameTime() + RUNS);
                     mc.setNoAi(false);
                     level.playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_HURT, SoundSource.NEUTRAL, 1f, 0.7f);
-                    run(level, mc);
+                    run(level, v, mc);
                 }
                 continue;
             }
@@ -124,19 +153,90 @@ public final class Dealer {
         }
     }
 
+    private static Night settles(ServerLevel level, ShopWorld.VillageEntry v, long night) {
+        long now = level.getGameTime();
+        Random random = new Random(v.bell.asLong() * 131 + night);
+        long round = BROUGHT.getOrDefault(v.bell, 0L) > now ? BROUGHT_ROUND : random.nextInt(ROUND_ONE_IN) == 0 ? ROUND_FROM + random.nextInt(ROUND_OVER) : -1;
+        return new Night(now, round < 0 ? Long.MAX_VALUE : now + round, !Keys.isNight(level));
+    }
+
+    /** The nearest golem goes to look for him. When it sees him it is {@link #golemNear}'s. */
+    private static void hunt(ServerLevel level, Night his, Villager mc) {
+        long now = level.getGameTime();
+        IronGolem g = his.golem != null && level.getEntity(his.golem) instanceof IronGolem x && Custody.fit(x) ? x : null;
+        if (g == null) {
+            if (his.sent != 0 && now - his.sent > LOOKS_FOR) return;
+            g = level.getEntitiesOfClass(IronGolem.class, mc.getBoundingBox().inflate(SENT_FROM, 32, SENT_FROM), x -> Custody.fit(x) && x.getTarget() == null)
+                    .stream().min(java.util.Comparator.comparingDouble(x -> x.distanceToSqr(mc))).orElse(null);
+            if (g == null) return;
+            his.golem = g.getUUID();
+            if (his.sent == 0) his.sent = now;
+        }
+        if (g.getTarget() != null || now - his.sent > LOOKS_FOR) { // something worse, or it has not found the way
+            letGo(level, his);
+            return;
+        }
+        Custody.farSighted(g);
+        g.getNavigation().moveTo(mc, 1.0);
+    }
+
+    private static void letGo(ServerLevel level, Night his) {
+        if (his == null || his.golem == null) return;
+        if (level.getEntity(his.golem) instanceof IronGolem g) Custody.shortSighted(g);
+        his.golem = null;
+    }
+
+    /** Whether a golem has been sent for him (for the game tests). */
+    public static boolean isHunted(UUID dealer) { return NIGHTS.get(dealer) instanceof Night n && n.golem != null; }
+
+    /** The sun is up: he hurries out of the village, or into thin air if nobody looks. */
+    private static void makeOff(ServerLevel level, ShopWorld.VillageEntry v, Villager mc) {
+        if (level.getNearestPlayer(mc, NEAR) == null) {
+            vanish(level, mc);
+            return;
+        }
+        BROUGHT.remove(v.bell);
+        RUNNING.put(mc.getUUID(), level.getGameTime() + MAKES_OFF);
+        mc.setNoAi(false);
+        run(level, v, mc);
+    }
+
     // ---------------------------------------------------------------- the neighbours who buy (Marc, 25 Dec)
 
     /**
-     * Some neighbours buy from him too: they come out at night, take what he gives them there and then, stagger off
-     * and end on the ground, on their back or face down, until they come round. Only for the eyes: no money moves. So
-     * many a night, one at a time, each second with this chance; how long they lie there. The figures are a proposal.
+     * Some neighbours buy from him too: they come out at night and take what he gives them there and then. What it does
+     * to them depends on who they are and on what it is ({@link #effectOf}): nothing, laughter, a bad stomach, a walk
+     * that is not straight, or the ground, on their back or face down, until they come round. Only for the eyes: no
+     * money moves. So many a night, one at a time, each second with this chance; how long it lasts. The figures are a
+     * proposal.
      */
     private static final int A_NIGHT = 3, TOO_LONG = 20 * 60, SELLING = 90, STAGGERS = 20 * 9, LIES = 20 * 70, LIES_OVER = 20 * 50;
     private static final double LIVES_NEAR = 56;
     /** Chance each second that somebody sets out, if he is alone (the tests raise it). */
     public static double comes = 0.06;
 
-    private enum Stage { GOING, BUYING, STAGGERING, DOWN }
+    /** How somebody takes a substance. */
+    public enum Effect { NOTHING, MERRY, SICK, DIZZY, DOWN }
+
+    /** For each of the three substances, how many in a hundred take it each way. */
+    private static final int[][] TAKES = {{30, 40, 5, 17, 8}, {8, 38, 10, 24, 20}, {12, 3, 42, 18, 25}};
+    /** How long each lasts for whoever takes it best, and how much longer for whoever takes it worst (ticks). */
+    private static final int MERRY = 20 * 12, SICK = 20 * 14, DIZZY = 20 * 12, OVER = 20 * 18;
+    /** The tests have everybody take it the same way. */
+    public static Effect always;
+
+    /** Always the same for the same neighbour and the same thing. */
+    public static Effect effectOf(UUID who, Good good) {
+        int[] takes = TAKES[Math.min(good.ordinal(), TAKES.length - 1)];
+        int n = new Random(who.getLeastSignificantBits() * 31 + who.getMostSignificantBits() + good.ordinal() * 7919L).nextInt(100);
+        for (Effect e : Effect.values()) if ((n -= takes[e.ordinal()]) < 0) return e;
+        return Effect.NOTHING;
+    }
+
+    /** How badly they take anything, from 0 to 1. */
+    private static double weakness(UUID who) { return new Random(who.getMostSignificantBits() * 17 + 5).nextDouble(); }
+
+    private enum Stage { GOING, BUYING, MERRY, SICK, STAGGERING, DOWN }
 
     private static final class Buyer {
         final ServerLevel level;
@@ -144,9 +244,13 @@ public final class Dealer {
         final UUID who;
         final Good good;
         final boolean faceDown;
+        final Effect effect;
+        /** Bought by night: with the sun they come round. */
+        final boolean night;
         Stage stage = Stage.GOING;
         long since;
         int done;
+        /** How long what they are at lasts. */
         long lies;
         BlockPos to;
 
@@ -156,6 +260,8 @@ public final class Dealer {
             this.who = who;
             this.good = good;
             this.faceDown = faceDown;
+            this.effect = always != null ? always : effectOf(who, good);
+            this.night = Keys.isNight(level);
             this.since = level.getGameTime();
         }
 
@@ -163,7 +269,16 @@ public final class Dealer {
             stage = s;
             since = level.getGameTime();
             done = 0;
+            lies = switch (s) {
+                case MERRY -> lasts(MERRY);
+                case SICK -> lasts(SICK);
+                case STAGGERING -> effect == Effect.DIZZY ? lasts(DIZZY) : STAGGERS;
+                case DOWN -> LIES + (long) (weakness(who) * LIES_OVER);
+                default -> 0;
+            };
         }
+
+        private long lasts(int least) { return least + (long) (weakness(who) * OVER); }
     }
 
     private static final List<Buyer> BUYERS = new ArrayList<>();
@@ -222,6 +337,7 @@ public final class Dealer {
     private static boolean goesOn(ServerLevel level, ShopWorld.VillageEntry v, Buyer b, Villager mc) {
         long t = level.getGameTime() - b.since;
         Villager him = b.stage == Stage.GOING || b.stage == Stage.BUYING ? dealerOf(level, v).orElse(null) : null;
+        if (b.night && !Keys.isNight(level) && b.stage.ordinal() > Stage.BUYING.ordinal()) return comesRound(level, mc);
         switch (b.stage) {
             case GOING -> {
                 if (him == null || RUNNING.containsKey(him.getUUID()) || t > TOO_LONG) return false;
@@ -249,13 +365,44 @@ public final class Dealer {
                     level.playSound(null, mc.blockPosition(), SoundEvents.GENERIC_EAT, SoundSource.NEUTRAL, 0.5f, 0.9f);
                 } else if (t >= SELLING) {
                     b.to = downAt(level, him.blockPosition());
-                    b.stage(Stage.STAGGERING);
+                    switch (b.effect) {
+                        case NOTHING -> {
+                            return comesRound(level, mc); // a shrug, and home
+                        }
+                        case MERRY -> b.stage(Stage.MERRY);
+                        case SICK -> b.stage(Stage.SICK);
+                        case DIZZY, DOWN -> b.stage(Stage.STAGGERING);
+                    }
                 }
             }
+            case MERRY -> {
+                if (t > b.lies || mc.hurtTime > 0) return comesRound(level, mc);
+                stroll(mc, b, t, 60);
+                if (t % 60 == 10) Gestures.play(level, mc, Gesture.LAUGH);
+                else if (t % 180 == 70) Gestures.play(level, mc, Gesture.DANCE, 90);
+                if (t % 15 == 0) level.sendParticles(ParticleTypes.NOTE, mc.getX(), mc.getEyeY() + 0.6, mc.getZ(), 0, level.random.nextDouble(), 0, 0, 1);
+            }
+            case SICK -> {
+                if (t > b.lies || mc.hurtTime > 0) return comesRound(level, mc);
+                stroll(mc, b, t, 70);
+                // Looking at their feet, and now and then worse.
+                CustomerVisits.look(mc, mc.blockPosition().relative(mc.getDirection()).below());
+                if (t % 80 == 40) {
+                    Vec3 mouth = mc.getEyePosition().add(mc.getViewVector(1).scale(0.35));
+                    level.sendParticles(new net.minecraft.core.particles.ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Items.SLIME_BALL)),
+                            mouth.x, mouth.y - 0.2, mouth.z, 12, 0.05, 0.05, 0.05, 0.06);
+                    level.playSound(null, mc.blockPosition(), SoundEvents.PLAYER_BURP, SoundSource.NEUTRAL, 0.8f, 0.55f);
+                }
+                if (t % 50 == 15) level.playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_HURT, SoundSource.NEUTRAL, 0.35f, 0.6f);
+            }
             case STAGGERING -> {
-                if (t > STAGGERS || b.to == null || mc.position().closerThan(Vec3.atBottomCenterOf(b.to), 1.2)) {
+                boolean there = b.to == null || mc.position().closerThan(Vec3.atBottomCenterOf(b.to), 1.2);
+                if (b.effect == Effect.DIZZY) {
+                    if (t > b.lies || mc.hurtTime > 0) return comesRound(level, mc);
+                    if (there) b.to = downAt(level, mc.blockPosition());
+                    if (b.to == null) return true;
+                } else if (t > b.lies || there) {
                     b.stage(Stage.DOWN);
-                    b.lies = LIES + level.random.nextInt(LIES_OVER);
                     level.playSound(null, mc.blockPosition(), SoundEvents.PLAYER_SMALL_FALL, SoundSource.NEUTRAL, 1f, 0.8f);
                     return true;
                 }
@@ -269,11 +416,7 @@ public final class Dealer {
             }
             case DOWN -> {
                 // They come round by themselves, with the sun, or if somebody hits them.
-                if (t > b.lies || mc.hurtTime > 0 || t > 200 && level.getDayTime() % 24000L > 23000) {
-                    Gestures.stop(level, mc);
-                    Gestures.play(level, mc, Gesture.SHRUG);
-                    return false;
-                }
+                if (t > b.lies || mc.hurtTime > 0) return comesRound(level, mc);
                 CustomerVisits.stay(mc);
                 mc.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);
                 mc.setDeltaMovement(0, mc.getDeltaMovement().y, 0);
@@ -282,6 +425,19 @@ public final class Dealer {
             }
         }
         return true;
+    }
+
+    /** A few steps, and a stop: {@code stand} ticks of each hundred they do not walk. */
+    private static void stroll(Villager mc, Buyer b, long t, int stand) {
+        if (b.to == null || t % 100 < stand || mc.position().closerThan(Vec3.atBottomCenterOf(b.to), 1.2)) CustomerVisits.stay(mc);
+        else mc.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(b.to, 0.35f, 0));
+    }
+
+    /** It is over: they shake themselves and go. Always false. */
+    private static boolean comesRound(ServerLevel level, Villager mc) {
+        Gestures.stop(level, mc);
+        Ambience.later(level, 2, () -> Gestures.play(level, mc, Gesture.SHRUG));
+        return false;
     }
 
     /** Where they end up: open ground some steps from him, or null. */
@@ -311,24 +467,36 @@ public final class Dealer {
                 g -> !Firefighters.is(g) && !Contraband.isAsleep(g) && g.distanceTo(mc) <= GOLEM_SEES && g.hasLineOfSight(mc)).stream().findFirst();
     }
 
-    /** He runs from the nearest golem, which goes after him, and is lost to sight. */
-    private static void run(ServerLevel level, Villager mc) {
+    /** He runs from the nearest golem, which goes after him, or else out of the village, and is lost to sight. */
+    private static void run(ServerLevel level, ShopWorld.VillageEntry v, Villager mc) {
         if (level.getGameTime() >= RUNNING.get(mc.getUUID())) {
             vanish(level, mc);
             return;
         }
-        golemNear(level, mc).ifPresent(g -> {
+        Optional<IronGolem> golem = golemNear(level, mc);
+        if (golem.isEmpty()) flee(level, mc, mc.position().subtract(Vec3.atCenterOf(v.bell)));
+        golem.ifPresent(g -> {
             g.getNavigation().moveTo(mc, 1.0);
-            Vec3 away = mc.position().subtract(g.position()).multiply(1, 0, 1);
-            if (away.lengthSqr() < 0.01) away = new Vec3(1, 0, 0);
-            Vec3 to = mc.position().add(away.normalize().scale(12));
-            mc.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(
-                    level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, BlockPos.containing(to)), 0.9f, 1));
+            flee(level, mc, mc.position().subtract(g.position()));
         });
+    }
+
+    /** That way, or as near to it as there is ground to run on: not over a roof. */
+    private static void flee(ServerLevel level, Villager mc, Vec3 away) {
+        if (away.horizontalDistanceSqr() < 0.01) away = new Vec3(1, 0, 0);
+        double way = Math.atan2(away.z, away.x);
+        for (int i = 0; i < 9; i++) {
+            double a = way + (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * Math.PI / 8;
+            BlockPos p = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, mc.blockPosition().offset((int) (Math.cos(a) * 12), 0, (int) (Math.sin(a) * 12)));
+            if (Math.abs(p.getY() - mc.getY()) > 5 || !level.getFluidState(p.below()).isEmpty()) continue;
+            mc.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(p, 0.9f, 1));
+            return;
+        }
     }
 
     private static void vanish(ServerLevel level, Villager mc) {
         RUNNING.remove(mc.getUUID());
+        letGo(level, NIGHTS.remove(mc.getUUID()));
         level.sendParticles(ParticleTypes.LARGE_SMOKE, mc.getX(), mc.getY() + 1, mc.getZ(), 20, 0.3, 0.6, 0.3, 0.01);
         mc.discard();
     }

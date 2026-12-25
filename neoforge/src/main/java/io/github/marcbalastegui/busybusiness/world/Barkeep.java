@@ -2,28 +2,31 @@ package io.github.marcbalastegui.busybusiness.world;
 
 import io.github.marcbalastegui.busybusiness.ModContent;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * The beerman waits on his customers (Marc, 25 Dec; before, he never left his table): whoever has just sat down, those
- * from outside first, is brought a mug, and another one later on. A player who wants to play with him has him back at
- * his table at once. Only for the eyes: the drinks of the neighbours are not paid for. The figures are a proposal.
+ * The beerman waits on his customers from behind the bar: whoever has just sat down, those from outside first, is
+ * brought a mug that he fills there, and another one later on. With a player who wants to play he goes to his table;
+ * from a fire or lava in the tavern he runs out, and comes back when it is over. Only for the eyes: the drinks of the
+ * neighbours are not paid for. The figures are a proposal.
  */
 public final class Barkeep {
     private Barkeep() {}
 
     /** Another one after this long; this near he can hand it over; and he has this long to get there. */
-    private static final int ANOTHER = 20 * 150, HANDS_OVER = 45, TOO_LONG = 20 * 40;
+    private static final int ANOTHER = 20 * 150, HANDS_OVER = 45, FILLS = 36, TOO_LONG = 20 * 40;
 
     private static final class Job {
         final ServerLevel level;
@@ -46,6 +49,8 @@ public final class Barkeep {
     /** What he is at, by the village's bell; and when each was last served. */
     private static final Map<BlockPos, Job> JOBS = new HashMap<>();
     private static final Map<UUID, Long> SERVED = new HashMap<>();
+    /** The villages whose beerman is out in the street until his tavern can be gone into. */
+    private static final Set<BlockPos> OUT = new HashSet<>();
 
     /** Whether they have something in their mug: until he has come nobody drinks. */
     static boolean hasDrink(ServerLevel level, UUID id) {
@@ -62,13 +67,50 @@ public final class Barkeep {
     static void clear() {
         JOBS.clear();
         SERVED.clear();
+        OUT.clear();
+    }
+
+    /** Whether he has run out of the tavern (for the game tests too). */
+    public static boolean isOut(BlockPos bell) { return OUT.contains(bell); }
+
+    /** Every second: he keeps to the bar, unless it burns. */
+    static void mind(ServerLevel level, ShopWorld.VillageEntry v, Villager him) {
+        if (TavernGames.isPlaying(v.bell)) return;
+        if (Firefighters.burnsIn(v, v.town::isTavern)) {
+            if (OUT.contains(v.bell)) return;
+            JOBS.remove(v.bell);
+            Gestures.stop(level, him);
+            BlockPos street = street(level, v);
+            if (street == null || !TavernGames.walk(level, v, him, street, TavernGames.RUNS,
+                    () -> Oddfolk.turn(him, (float) Math.toDegrees(Math.atan2(v.town.tavernDoor().getZ() + 0.5 - him.getZ(), v.town.tavernDoor().getX() + 0.5 - him.getX())) - 90))) return;
+            OUT.add(v.bell);
+            level.playSound(null, him.blockPosition(), SoundEvents.VILLAGER_HURT, SoundSource.NEUTRAL, 1f, 0.8f);
+        } else if (OUT.remove(v.bell) || !JOBS.containsKey(v.bell) && !TavernGames.isWalking(v.bell) && !isAtTheBar(v, him)) {
+            TavernGames.goBack(level, v, him);
+        }
+    }
+
+    /** Out of the door and some steps from it. */
+    private static BlockPos street(ServerLevel level, ShopWorld.VillageEntry v) {
+        BlockPos door = v.town.tavernDoor();
+        for (int far = 7; far >= 2; far--) {
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos p = CustomerVisits.standable(level, door.relative(d, far));
+                if (p != null && !v.town.isTavern(p) && level.canSeeSky(p) && level.getFluidState(p).isEmpty()) return p;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isAtTheBar(ShopWorld.VillageEntry v, Villager him) {
+        return him.position().distanceTo(Vec3.atBottomCenterOf(v.town.barSpot())) < 1;
     }
 
     /** Once a second while the tavern is open. @param inside who is in their place, and where */
     static void tick(ServerLevel level, ShopWorld.VillageEntry v, Map<UUID, TavernLife.Place> inside) {
-        if (JOBS.containsKey(v.bell) || TavernGames.isBusy(v.bell)) return;
+        if (JOBS.containsKey(v.bell) || TavernGames.isBusy(v.bell) || OUT.contains(v.bell)) return;
         Villager him = Tavern.beermanOf(level, v).orElse(null);
-        if (him == null || him.position().distanceTo(Vec3.atBottomCenterOf(v.town.beermanSpot())) > 1.6) return;
+        if (him == null || !isAtTheBar(v, him)) return;
         long now = level.getGameTime();
         SERVED.values().removeIf(t -> t > now || now - t > 4 * ANOTHER);
         // The first is whoever has waited longest; the map has those from outside before the regulars.
@@ -82,42 +124,28 @@ public final class Barkeep {
             }
         }
         if (whom == null || !(level.getEntity(whom) instanceof Villager guest)) return;
-        BlockPos from = him.blockPosition();
-        boolean sat = him.isPassenger();
-        if (sat) {
-            Town.getUp(him);
-            from = TavernLife.beside(level, new TavernLife.Place(v.town.beermanSpot(), v.town.beermanLooks(), true, -1));
-            him.moveTo(Vec3.atBottomCenterOf(from));
-        }
-        List<BlockPos> way = way(level, v, him, from, inside.get(whom), inside);
+        List<BlockPos> way = way(level, v, him, inside.get(whom), inside);
         if (way.isEmpty()) { // nobody can get there: not tried again for a while
             SERVED.put(whom, now);
-            seat(level, v, him);
             return;
         }
         JOBS.put(v.bell, new Job(level, guest.getUUID(), way));
     }
 
     /** The blocks he goes through to somebody's side, or none. */
-    private static List<BlockPos> way(ServerLevel level, ShopWorld.VillageEntry v, Villager him, BlockPos from, TavernLife.Place place,
+    private static List<BlockPos> way(ServerLevel level, ShopWorld.VillageEntry v, Villager him, TavernLife.Place place,
             Map<UUID, TavernLife.Place> inside) {
-        him.setOnGround(true); // the path finder only plans for somebody standing, and he has no legs of his own
         List<BlockPos> best = List.of();
         for (int x = -1; x <= 1; x++) {
             for (int z = -1; z <= 1; z++) {
                 BlockPos p = place.at().offset(x, 0, z);
                 if (x == 0 && z == 0 || !v.town.isTavern(p) || TavernLife.isStool(level, p)
                         || inside.values().stream().anyMatch(o -> o.at().equals(p)) || !p.equals(CustomerVisits.standable(level, p))) continue;
-                List<BlockPos> way = new ArrayList<>();
-                if (!p.equals(from)) {
-                    var path = him.getNavigation().createPath(p, 0);
-                    if (path == null || !path.canReach()) continue;
-                    for (int i = 0; i < path.getNodeCount(); i++) way.add(path.getNodePos(i));
-                } else way.add(p);
+                List<BlockPos> way = TavernGames.way(level, him, p);
+                if (way.isEmpty()) continue;
                 if (best.isEmpty() || way.size() < best.size()) best = way;
             }
         }
-        him.getNavigation().stop();
         return best;
     }
 
@@ -145,6 +173,13 @@ public final class Barkeep {
             if (j.at >= 0) {
                 if (TavernGames.glide(him, j.way.get(j.at))) j.at--;
             } else recall(level, v, him);
+            return;
+        }
+        long filling = level.getGameTime() - j.since;
+        if (filling < FILLS) { // from the barrels at his back
+            Oddfolk.turn(him, v.town.barLooks().getOpposite().toYRot());
+            Gestures.hold(level, him, Gesture.HOLD, ModContent.BEER.get());
+            if (filling == 8) level.playSound(null, him.blockPosition(), SoundEvents.BOTTLE_FILL, SoundSource.NEUTRAL, 0.7f, 0.7f);
             return;
         }
         if (j.at < j.way.size()) {
@@ -175,16 +210,10 @@ public final class Barkeep {
         }
     }
 
-    /** Back at his table now, whatever he was at: a player wants him there. */
+    /** He leaves what he was at, and goes back to the bar unless a game calls him. */
     static void recall(ServerLevel level, ShopWorld.VillageEntry v, Villager him) {
         JOBS.remove(v.bell);
         Gestures.stop(level, him);
-        if (!TavernGames.isBusy(v.bell)) seat(level, v, him);
-    }
-
-    private static void seat(ServerLevel level, ShopWorld.VillageEntry v, Villager him) {
-        him.moveTo(Vec3.atBottomCenterOf(v.town.beermanSpot()));
-        Oddfolk.turn(him, v.town.beermanLooks().toYRot());
-        Tavern.sitDown(level, v, him);
+        if (!TavernGames.isBusy(v.bell)) TavernGames.goBack(level, v, him);
     }
 }

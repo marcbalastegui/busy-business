@@ -95,7 +95,7 @@ public final class Custody {
         if (BESIDE.merge(player.getUUID(), 1, Integer::sum) >= HOLD) take(level, player, v, beside);
     }
 
-    private static boolean fit(IronGolem g) {
+    static boolean fit(IronGolem g) {
         return g.isAlive() && !Firefighters.is(g) && !g.isVehicle() && !g.isNoAi() && !Contraband.isAsleep(g);
     }
 

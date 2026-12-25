@@ -11,6 +11,7 @@
     "StandFirmMixin",
     "StructureMixin",
     "TemplatePoolAccess",
+    "VillagerPathMixin",
     "VillagerStepsMixin"
   ],
   "client": [

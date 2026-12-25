@@ -202,7 +202,7 @@ public final class Travellers {
                 continue;
             }
             if (p != null) {
-                if (Pillagers.occupied(v)) p.guests.forEach(g -> leave(p, g));
+                if (Pillagers.occupied(v) || Firefighters.burnsIn(v, v.town::isTavern)) p.guests.forEach(g -> leave(p, g));
                 continue;
             }
             int hour = hour(level), day = hour < LEAVES ? day(level) - 1 : day(level);

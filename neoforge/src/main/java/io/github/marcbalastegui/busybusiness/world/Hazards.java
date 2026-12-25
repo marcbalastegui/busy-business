@@ -44,7 +44,7 @@ public final class Hazards {
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null || !level.isLoaded(v.bell)) continue;
             for (Villager mc : level.getEntitiesOfClass(Villager.class, new AABB(v.bell).inflate(ShopService.radius(v), 48, ShopService.radius(v)))) {
-                if ((now / 20 + mc.getId()) % 2 != 0 || !mc.isAlive() || mc.isNoAi() || mc.isPassenger() || FLEEING.containsKey(mc.getUUID())
+                if ((now / 20 + mc.getId()) % 2 != 0 || !mc.isAlive() || mc.isNoAi() || mc.isPassenger() && !TavernLife.isHere(mc.getUUID()) && !OfficeLife.isIn(mc.getUUID()) || FLEEING.containsKey(mc.getUUID())
                         || CALMS.containsKey(mc.getUUID())) continue;
                 BlockPos lava = lavaBy(level, v, mc.blockPosition());
                 if (lava != null) flee(level, v, mc, lava);
@@ -52,12 +52,12 @@ public final class Hazards {
         }
     }
 
-    /** The nearest lava under the open sky that is not the forge's, or null. */
+    /** The nearest lava under the open sky that is not the forge's, or that runs about a house; or null. */
     static BlockPos lavaBy(ServerLevel level, ShopWorld.VillageEntry v, BlockPos at) {
         BlockPos best = null;
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-SEES, -3, -SEES), at.offset(SEES, 2, SEES))) {
-            if (!level.isLoaded(p) || !level.getFluidState(p).is(FluidTags.LAVA) || !level.canSeeSky(p.above())
-                    || Firefighters.isHearth(level, v, p)) continue;
+            if (!level.isLoaded(p) || !level.getFluidState(p).is(FluidTags.LAVA) || Firefighters.isHearth(level, v, p)
+                    || !level.canSeeSky(p.above()) && !Firefighters.loose(level, v, p)) continue;
             if (best == null || p.distSqr(at) < best.distSqr(at)) best = p.immutable();
         }
         return best;
@@ -82,6 +82,7 @@ public final class Hazards {
             return;
         }
         if (mc.isSleeping()) mc.stopSleeping();
+        Town.getUp(mc);
         Gestures.stop(level, mc);
         FLEEING.put(mc.getUUID(), new Flight(level, to, now + FLIGHT));
         level.playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_HURT, SoundSource.NEUTRAL, 0.8f, mc.getVoicePitch());

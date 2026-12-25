@@ -1,6 +1,6 @@
 # Pruebas en el juego
 
-Actualizado el 25 dic 2026. Solo está lo que falta por mirar a mano, en el orden más cómodo para hacerlo de una sentada.
+Actualizado el 26 dic 2026. Solo está lo que falta por mirar a mano, en el orden más cómodo para hacerlo de una sentada.
 
 **Cómo usarlo**: `[x]` si va bien. Si falla, déjala sin marcar y escribe debajo `FALLO:` con lo que has visto.
 
@@ -11,27 +11,29 @@ Actualizado el 25 dic 2026. Solo está lo que falta por mirar a mano, en el orde
 3. Para que no molesten los monstruos: `/gamerule doMobSpawning false`
 4. Para poner la mañana: `/time set day`
 
-## A. Pasear por el centro (de día)
+## A. Repetir lo arreglado (de día)
 
-- [ ] **1. Puesto del mercado.** Mira a alguien llegar a un mostrador a comprar.
-  Debes ver: llega, se para y compra. Sin rebotar contra el mostrador.
-- [ ] **2. Paseos.** Sigue a dos o tres vecinos.
-  Debes ver: van a algo (mirar un puesto, leer el tablón, rezar), se paran un rato y se van.
-- [ ] **3. Escoba.** Quédate junto a una tienda hasta que alguien barra.
-  Debes ver: la escoba barre hacia el lado libre, sin atravesar el mostrador.
-- [ ] **4. Martillo.** Mira a los que trabajan con martillo.
-  Debes ver: golpean parados y delante de su bloque. Nunca encima ni andando.
-- [ ] **5. Balcones.** Mira un rato una casa con balcón.
-  Debes ver: salen al balcón y nadie salta la valla.
-- [ ] **6. Lava.** Pon un cubo de lava en la plaza.
-  Debes ver: los de cerca huyen, suena la campana y sale un aviso. Uno o dos golems con casco y cubo la apagan en menos de un minuto y vuelven junto a la campana.
+Ya pasadas y quitadas de la lista: escoba, golpes de martillo, balcones, lava en la plaza y pulso ganado.
 
-## B. Taberna y noche
+- [ ] **1. Puesto del mercado.** Mira a varios comprar en el mismo puesto.
+  Debes ver: cada uno se pone en su hueco del mostrador. Nadie se mete dentro de otro.
+- [ ] **2. Cruces.** Mira a los vecinos cruzarse por la calle.
+  Debes ver: se esquivan. Pueden rozarse un momento en una puerta estrecha, pero no atravesarse.
+- [ ] **3. Guardar la compra.** Escribe `/busybusiness shopping` y sigue a quien diga el chat.
+  Debes ver: va a su casa, abre el cofre, mete la zanahoria y lo cierra. Si abres tú el cofre, la zanahoria está dentro.
+- [ ] **4. Encima de los bloques.** Mira a los herreros y al resto de oficios.
+  Debes ver: trabajan de pie en el suelo, al lado del bloque. Si alguno se sube, baja en un par de segundos.
 
-- [ ] **7. Pulso ganado.** Échale un pulso al beerman y gánale.
-  Debes ver: los brazos juntos y, al acabar, desaparecen antes de que se levante.
-- [ ] **8. Camello.** De noche (`/time set night`), escribe `/busybusiness dealer`, acércate a donde te diga y espera uno o dos minutos.
-  Debes ver: algún vecino le compra, se va tambaleándose y acaba tirado en el suelo.
+## B. Repetir lo arreglado (taberna y noche)
+
+- [ ] **5. Beerman.** De noche escribe `/busybusiness tavern`, entra y pide una cerveza.
+  Debes ver: está de pie detrás de la barra, llena la jarra de espaldas y te la pone. Para jugar a los dados o echar un pulso va andando a su mesa, y al acabar vuelve a la barra.
+- [ ] **6. Lava en la taberna.** Pon un cubo de lava dentro.
+  Debes ver: el beerman y los clientes salen a la calle. Un golem abre la puerta y la apaga desde fuera. Después el beerman vuelve a la barra. La madera que se haya quemado no se repone.
+- [ ] **7. Camello, los efectos.** De noche (`/time set night`), escribe `/busybusiness dealer` y quédate cerca unos minutos.
+  Debes ver: a unos no les hace nada y otros se ríen, vomitan, se marean o caen al suelo. A cada vecino la misma sustancia le sienta siempre igual.
+- [ ] **8. Camello, se hace de día.** Con el camello allí, escribe `/time set day`.
+  Debes ver: echa a correr, un golem va a por él y desaparece en menos de medio minuto. Los que estaban en el suelo se levantan.
 
 ## C. Día de mercado
 
@@ -62,6 +64,7 @@ Necesitas una empresa del sector de **herramientas** y del de **comida**, cuenta
 - **D1. Cuenta de agresiones.** Ahora es por aldea, no caduca, y cada quinta vuelve a ser calabozo (5, 10, 15...).
 - **D2. Adultos sin oficio.** Unos 30 de cada 100. Son los que se pueden contratar. ¿Menos?
 - **D3. Cifras de los temporales.** Provisionales: frecuencia, 35 % de género perdido y 3 esmeraldas del mozo. Ver `docs/CRISIS.md`.
+- **D4. Cifras del camello.** Provisionales: a cuántos les sienta mal cada sustancia, la ronda nocturna del golem (una de cada dos noches) y los 25 segundos que tarda en huir.
 
 ## Sin repasar
 

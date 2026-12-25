@@ -1,0 +1,138 @@
+package io.github.marcbalastegui.busybusiness.world;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.PoiTypeTags;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * The villagers do not walk into each other: whoever has somebody in the way goes round them, each to their right if
+ * both come, and nobody is left standing inside another. Nor do they stand on a work block: it is worked at from the
+ * floor beside it. Only near the players, where it is seen. The figures are a proposal.
+ */
+public final class Elbows {
+    private Elbows() {}
+
+    /** How near a player this is looked after; how far ahead they look, and how much room to each side they want. */
+    private static final double AROUND = 40, AHEAD = 1.9, ROOM = 0.7;
+    /** Nearer than this, one is inside the other. */
+    public static final double TOUCH = 0.55;
+    private static final double ASIDE = 0.05, APART = 0.06;
+
+    /** Every tick. */
+    static void steer(ServerLevel level) {
+        if (level.players().isEmpty()) return;
+        Set<Villager> seen = new LinkedHashSet<>();
+        for (var p : level.players()) {
+            seen.addAll(level.getEntitiesOfClass(Villager.class, p.getBoundingBox().inflate(AROUND, 16, AROUND),
+                    x -> x.isAlive() && !x.isSleeping() && !x.isPassenger()));
+        }
+        List<Villager> all = new ArrayList<>(seen);
+        for (Villager a : all) {
+            if (!yields(a)) continue;
+            Vec3 way = heading(a);
+            Villager inTheWay = null;
+            double nearest = AHEAD;
+            for (Villager b : all) {
+                if (a == b || Math.abs(a.getY() - b.getY()) > 1.2) continue;
+                double dx = b.getX() - a.getX(), dz = b.getZ() - a.getZ();
+                if (Math.abs(dx) > AHEAD || Math.abs(dz) > AHEAD) continue;
+                double far = Math.hypot(dx, dz);
+                if (far < TOUCH) apart(a, b, dx, dz, far);
+                if (way == null || far >= nearest || dx * way.x + dz * way.z <= 0 || Math.abs(dx * way.z - dz * way.x) > ROOM) continue;
+                Vec3 theirs = heading(b);
+                if (theirs != null && theirs.dot(way) > 0.5) continue; // the same way: one behind the other
+                nearest = far;
+                inTheWay = b;
+            }
+            if (inTheWay != null) goRound(level, a, way, inTheWay, nearest);
+        }
+        if (level.getGameTime() % 20 == 0) for (Villager a : all) getDown(level, a);
+    }
+
+    /** Whether they may be moved a little: not whoever keeps to a place, nor who is in a procession. */
+    private static boolean yields(Villager mc) {
+        return !mc.isNoAi() && !CustomerVisits.standsFirm(mc.getUUID()) && !Parade.isIn(mc.getUUID()) && !Rites.isIn(mc.getUUID());
+    }
+
+    /** Which way they walk now, or null if they stand. */
+    private static Vec3 heading(Villager mc) {
+        var path = mc.getNavigation().getPath();
+        if (path == null || path.isDone()) return null;
+        Vec3 to = path.getNextEntityPos(mc).subtract(mc.position()).multiply(1, 0, 1);
+        return to.lengthSqr() < 0.01 ? null : to.normalize();
+    }
+
+    /** A step out of the other; each does their part. */
+    private static void apart(Villager a, Villager b, double dx, double dz, double far) {
+        double angle = a.getId() * 2.4;
+        double x = far < 0.02 ? Math.cos(angle) : -dx / far, z = far < 0.02 ? Math.sin(angle) : -dz / far;
+        a.setDeltaMovement(a.getDeltaMovement().add(x * APART, 0, z * APART));
+    }
+
+    private static void goRound(ServerLevel level, Villager a, Vec3 way, Villager b, double far) {
+        Vec3 right = new Vec3(-way.z, 0, way.x);
+        // Of somebody who stands, by the side they are nearer to; of somebody who comes, always by the right.
+        double side = heading(b) != null || (a.position().subtract(b.position())).dot(right) >= 0 ? 1 : -1;
+        if (!isClear(level, a, right.scale(side))) side = -side;
+        if (!isClear(level, a, right.scale(side))) return; // a doorway: they squeeze past
+        double push = ASIDE * (1.3 - far / AHEAD * 0.6);
+        a.setDeltaMovement(a.getDeltaMovement().add(right.x * side * push, 0, right.z * side * push));
+    }
+
+    /** Whether there is floor to step on to that side, neither up nor down. */
+    private static boolean isClear(ServerLevel level, Villager a, Vec3 side) {
+        BlockPos at = BlockPos.containing(a.position().add(side.scale(0.8)).add(0, 0.1, 0));
+        return at.equals(a.blockPosition()) || at.equals(CustomerVisits.standable(level, at));
+    }
+
+    // ---------------------------------------------------------------- off the work blocks
+
+    /** Whether one can stand on this block, and works at it. */
+    public static boolean isBench(ServerLevel level, BlockPos pos) {
+        BlockState s = level.getBlockState(pos);
+        return !s.isAir() && !s.getCollisionShape(level, pos).isEmpty()
+                && PoiTypes.forState(s).filter(t -> t.is(PoiTypeTags.ACQUIRABLE_JOB_SITE)).isPresent();
+    }
+
+    /**
+     * Where to stand to work at what is there, if that is a work block or the top of one: the path finder takes a solid
+     * block for the place on top of it, and up they went. Null if it is neither, or has no floor beside it.
+     */
+    public static BlockPos floorBeside(ServerLevel level, BlockPos to, Vec3 from) {
+        BlockPos bench = isBench(level, to) ? to : isBench(level, to.below()) ? to.below() : null;
+        if (bench == null) return null;
+        BlockPos best = null;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos p = CustomerVisits.standable(level, bench.relative(d));
+            if (p == null || p.getY() > bench.getY() || isBench(level, p) || isBench(level, p.below())) continue;
+            if (best == null || p.distToCenterSqr(from) < best.distToCenterSqr(from)) best = p;
+        }
+        return best;
+    }
+
+    /** Whether they are on top of a work block. */
+    public static boolean isOnBench(ServerLevel level, AbstractVillager mc) {
+        BlockPos under = BlockPos.containing(mc.getX(), mc.getY() - 0.1, mc.getZ());
+        return mc.onGround() && isBench(level, under);
+    }
+
+    private static void getDown(ServerLevel level, Villager mc) {
+        if (mc.isNoAi() || !isOnBench(level, mc)) return;
+        BlockPos floor = floorBeside(level, BlockPos.containing(mc.getX(), mc.getY() - 0.1, mc.getZ()), mc.position());
+        if (floor == null) return;
+        mc.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(floor, 0.5f, 0));
+    }
+}

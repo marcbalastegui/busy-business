@@ -191,6 +191,7 @@ public final class DebugCommands {
                                 .executes(ctx -> creepy(ctx.getSource(),
                                         com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "secret")))))
                 .then(Commands.literal("errands").executes(ctx -> errands(ctx.getSource())))
+                .then(Commands.literal("shopping").executes(ctx -> shopping(ctx.getSource())))
                 .then(Commands.literal("gesture").then(Commands.argument("which",
                                 com.mojang.brigadier.arguments.StringArgumentType.word())
                         .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
@@ -441,6 +442,19 @@ public final class DebugCommands {
         int n = io.github.marcbalastegui.busybusiness.world.Rounds.startSome(source.getLevel(), v.get());
         source.sendSuccess(() -> Component.translatable("commands.busybusiness.errands", n), false);
         return n;
+    }
+
+    /** The nearest neighbour takes a carrot home and puts it away in the chest. */
+    private static int shopping(CommandSourceStack source) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        var who = io.github.marcbalastegui.busybusiness.world.Rounds.sendHome(source.getLevel(), v.get(), source.getPosition());
+        if (who.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.shopping.nobody"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.shopping", who.get().getDisplayName()), false);
+        return 1;
     }
 
     /** Every villager within 16 blocks makes this gesture now. */
