@@ -25,6 +25,8 @@ public final class TownPlan {
     int[] bell;
     /** How far from the bell the village reaches. */
     int radius = ShopService.VILLAGE_RADIUS;
+    /** The kind of village it is by the biome it was made for, with whose materials it is built; null if nobody says. */
+    String culture;
     List<Piece> pieces = List.of();
     /** Its houses, x, y, z of both corners; and its land, x and z of both corners, where the village builds nothing. */
     List<int[]> houses = List.of(), land = List.of();
@@ -47,12 +49,21 @@ public final class TownPlan {
     public static void onReload(net.neoforged.neoforge.event.AddReloadListenerEvent event) {
         TownDesign.onReload(event);
         TownLayout.onReload(event);
+        TownPalette.onReload(event);
     }
 
     /** Where the plan of the village of this bell has the building of this kind, if it has one. */
     static java.util.Optional<Town.Place> place(ServerLevel level, BlockPos bell, String kind) {
         return ShopWorld.get(level).plans.stream().filter(p -> p.bell().equals(bell)).flatMap(p -> p.pieces.stream())
                 .map(Piece::place).filter(p -> p.design() != null && p.design().kind().equals(kind)).findFirst();
+    }
+
+    /** The kind of the village one of whose buildings is drawn from here, if its plan says it. */
+    static String cultureAt(ServerLevel level, BlockPos origin) {
+        for (TownPlan p : ShopWorld.get(level).plans) {
+            for (Piece piece : p.pieces) if (piece.place().origin().equals(origin)) return p.culture;
+        }
+        return null;
     }
 
     BlockPos bell() { return new BlockPos(bell[0], bell[1], bell[2]); }

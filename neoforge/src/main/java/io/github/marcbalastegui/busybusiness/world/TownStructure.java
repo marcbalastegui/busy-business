@@ -9,6 +9,10 @@ import net.minecraft.core.QuartPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
@@ -63,8 +67,10 @@ public final class TownStructure extends Structure {
     @Override
     protected Optional<GenerationStub> findGenerationPoint(GenerationContext c) {
         int x = c.chunkPos().getMiddleBlockX(), z = c.chunkPos().getMiddleBlockZ(), sea = c.chunkGenerator().getSeaLevel();
-        if (!c.validBiome().test(c.biomeSource().getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(sea + 8),
-                QuartPos.fromBlock(z), c.randomState().sampler()))) return Optional.empty();
+        var biome = c.biomeSource().getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(sea + 8),
+                QuartPos.fromBlock(z), c.randomState().sampler());
+        if (!c.validBiome().test(biome)) return Optional.empty();
+        String culture = Neighbours.culture(biome);
         Map<Long, Integer> known = new HashMap<>();
         IntBinaryOperator exact = (a, b) -> known.computeIfAbsent(BlockPos.asLong(a, 0, b), k -> c.chunkGenerator()
                 .getBaseHeight(a, b, Heightmap.Types.WORLD_SURFACE_WG, c.heightAccessor(), c.randomState()));
@@ -89,7 +95,7 @@ public final class TownStructure extends Structure {
         for (ResourceLocation id : TownLayout.all()) {
             for (int turn = 0; turn < 4; turn++) {
                 for (int[] off : ASIDE) {
-                    TownGround g = TownGround.at(id, turn, x + off[0], z + off[1]);
+                    TownGround g = TownGround.at(id, culture, turn, x + off[0], z + off[1]);
                     if (g == null) continue;
                     double work = g.settle(ground, sea, roughness);
                     if (work < Double.POSITIVE_INFINITY) ways.add(new Way(g, work));
@@ -114,7 +120,7 @@ public final class TownStructure extends Structure {
         if (TownLayout.all().isEmpty()) out.add("no layouts");
         for (ResourceLocation id : TownLayout.all()) {
             for (int turn = 0; turn < 4; turn++) {
-                TownGround g = TownGround.at(id, turn, 1000, -1000);
+                TownGround g = TownGround.at(id, null, turn, 1000, -1000);
                 if (g == null) {
                     out.add(id + " has a block nobody knows");
                     break;
@@ -151,13 +157,30 @@ public final class TownStructure extends Structure {
         if (plan != null) FOUND.add(new Found(level, plan));
     }
 
-    /** In case the world was not saved after the village was made. */
+    /**
+     * In case the world was not saved after the village was made. And the ground that had been something else until the
+     * wild plants had grown ({@link TownPalette}) is itself again: once, as the chunk is finished.
+     */
     public static void onChunkLoad(ChunkEvent.Load event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !event.getChunk().hasAnyStructureReferences()) return;
         for (StructureStart start : event.getChunk().getAllStarts().values()) {
             if (!start.isValid() || !(start.getStructure() instanceof TownStructure)) continue;
             for (StructurePiece p : start.getPieces()) if (p instanceof TownPieces.Ground g && g.town != null) found(level, g.town);
         }
+        if (!event.isNewChunk() || !(event.getChunk() instanceof LevelChunk chunk)) return;
+        chunk.getAllReferences().forEach((structure, starts) -> {
+            if (!(structure instanceof TownStructure)) return;
+            for (long at : starts) {
+                // Made long before this chunk could be finished: it is there, and nothing is waited for.
+                ChunkAccess from = level.getChunkSource().getChunk(ChunkPos.getX(at), ChunkPos.getZ(at), ChunkStatus.STRUCTURE_STARTS, false);
+                StructureStart start = from == null ? null : from.getStartForStructure(structure);
+                if (start == null) {
+                    io.github.marcbalastegui.busybusiness.BusyBusiness.LOGGER.warn("The village begun at {} is not there for {}", new ChunkPos(at), chunk.getPos());
+                    continue;
+                }
+                for (StructurePiece p : start.getPieces()) if (p instanceof TownPieces.Ground g) g.release(chunk);
+            }
+        });
     }
 
     public static void onServerStopped(ServerStoppedEvent event) { FOUND.clear(); }

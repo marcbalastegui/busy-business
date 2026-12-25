@@ -5,6 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import io.github.marcbalastegui.busybusiness.BusyBusiness;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
@@ -43,8 +44,9 @@ record TownLayout(int radius, List<Spot> blocks, int x, int z, List<String> cell
      * @param designs the {@link TownDesign}s in it, all with their 0, 0, 0 in its corner
      * @param houses  the boxes of its houses (a, y, b, a, y, b)
      * @param bell    where the village's bell is, if it is in this one
+     * @param trees   which logs of its template are of trees and not of houses, in the template's own frame
      */
-    record Blk(int w, int d, List<String> designs, List<int[]> houses, int[] bell) {
+    record Blk(int w, int d, List<String> designs, List<int[]> houses, int[] bell, java.util.Set<BlockPos> trees) {
         int width(int turn) { return turn % 2 == 0 ? w : d; }
         int depth(int turn) { return turn % 2 == 0 ? d : w; }
     }
@@ -55,6 +57,7 @@ record TownLayout(int radius, List<Spot> blocks, int x, int z, List<String> cell
     static TownLayout of(ResourceLocation id) { return layouts.get(id); }
     /** All of them, always in the same order: the world's seed picks one. */
     static List<ResourceLocation> all() { return List.copyOf(layouts.keySet()); }
+    static java.util.Set<String> blockNames() { return blks.keySet(); }
     static Blk blk(String name) { return blks.get(name); }
 
     char cell(int cx, int cz) {
@@ -105,7 +108,12 @@ record TownLayout(int radius, List<Spot> blocks, int x, int z, List<String> cell
         j.getAsJsonArray("designs").forEach(e -> designs.add(e.getAsString()));
         List<int[]> houses = new ArrayList<>();
         j.getAsJsonArray("houses").forEach(e -> houses.add(ints(e.getAsJsonArray())));
-        return new Blk(size[0], size[1], designs, houses, j.has("bell") ? ints(j.getAsJsonArray("bell")) : null);
+        java.util.Set<BlockPos> trees = new java.util.HashSet<>();
+        GsonHelper.getAsJsonArray(j, "trees", new JsonArray()).forEach(e -> {
+            int[] at = ints(e.getAsJsonArray());
+            trees.add(new BlockPos(at[0], at[1], at[2]));
+        });
+        return new Blk(size[0], size[1], designs, houses, j.has("bell") ? ints(j.getAsJsonArray("bell")) : null, trees);
     }
 
     private static TownLayout readLayout(JsonObject j) {

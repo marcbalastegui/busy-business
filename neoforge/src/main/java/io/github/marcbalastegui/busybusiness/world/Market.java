@@ -154,10 +154,15 @@ public final class Market {
         return Math.min(MAX_PAIRS, pairs);
     }
 
+    private static String culture(ServerLevel level, BlockPos square) {
+        String planned = TownPlan.cultureAt(level, square);
+        return planned != null ? planned : Neighbours.culture(level, square);
+    }
+
     /** The wood of a market: the mod's own is of spruce; one on a square, of what the village is built with. */
     private record Wood(Block slab, Block wallSign, Block sign) {
         static Wood of(ServerLevel level, Site s) {
-            return switch (s.designId == null ? "taiga" : Neighbours.culture(level, s.origin)) {
+            return switch (s.designId == null ? "taiga" : culture(level, s.origin)) {
                 case "taiga", "snowy" -> new Wood(Blocks.SPRUCE_SLAB, Blocks.SPRUCE_WALL_SIGN, Blocks.SPRUCE_SIGN);
                 case "savanna" -> new Wood(Blocks.ACACIA_SLAB, Blocks.ACACIA_WALL_SIGN, Blocks.ACACIA_SIGN);
                 case "desert" -> new Wood(Blocks.SMOOTH_SANDSTONE_SLAB, Blocks.BIRCH_WALL_SIGN, Blocks.BIRCH_SIGN);

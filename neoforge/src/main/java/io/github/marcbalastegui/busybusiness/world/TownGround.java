@@ -12,11 +12,12 @@ import java.util.function.IntBinaryOperator;
  * A {@link TownLayout} standing somewhere in the world, turned, with the height of each of its blocks: every block is
  * level, at the height of its own ground, and the streets between them climb one step at a time.
  *
+ * @param culture the kind of village it is by its biome, which says what it is built with ({@link TownPalette}); null if none
  * @param x      where the middle of the square is
  * @param z      the same
  * @param levels the height of the first air over the ground, block by block
  */
-record TownGround(ResourceLocation id, TownLayout layout, int turn, int x, int z, int[] levels, List<Rect> rects) {
+record TownGround(ResourceLocation id, TownLayout layout, String culture, int turn, int x, int z, int[] levels, List<Rect> rects) {
     private static final int PAVEMENT = 3;
 
     /** The ground of a block: its corner, its size, and how much pavement it has round it. */
@@ -36,7 +37,7 @@ record TownGround(ResourceLocation id, TownLayout layout, int turn, int x, int z
     }
 
     /** The layout here, turned; its heights are still to be found. Null if a block of it is not known. */
-    static TownGround at(ResourceLocation id, int turn, int x, int z) {
+    static TownGround at(ResourceLocation id, String culture, int turn, int x, int z) {
         TownLayout l = TownLayout.of(id);
         if (l == null || l.blocks().isEmpty()) return null;
         List<Rect> rects = new ArrayList<>();
@@ -53,7 +54,7 @@ record TownGround(ResourceLocation id, TownLayout layout, int turn, int x, int z
             }
             rects.add(new Rect(x + rx, z + rz, w, d, s.name().equals("fields") ? 0 : PAVEMENT));
         }
-        return new TownGround(id, l, turn, x, z, new int[rects.size()], List.copyOf(rects));
+        return new TownGround(id, l, culture, turn, x, z, new int[rects.size()], List.copyOf(rects));
     }
 
     /** What the street map has here. */
@@ -66,6 +67,8 @@ record TownGround(ResourceLocation id, TownLayout layout, int turn, int x, int z
         }
         return layout.cell(a, b);
     }
+
+    TownPalette palette() { return TownPalette.of(culture); }
 
     int blockTurn(int i) { return (layout.blocks().get(i).turn() + turn) & 3; }
 
@@ -144,6 +147,7 @@ record TownGround(ResourceLocation id, TownLayout layout, int turn, int x, int z
     TownPlan plan() {
         TownPlan out = new TownPlan();
         out.radius = layout.radius();
+        out.culture = culture;
         out.pieces = new ArrayList<>();
         out.houses = new ArrayList<>();
         out.land = new ArrayList<>();

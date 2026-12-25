@@ -1,0 +1,80 @@
+{
+  "wood": "birch",
+  "trees": "acacia",
+  "blocks": {
+    "minecraft:calcite": "minecraft:smooth_sandstone",
+    "minecraft:stone_bricks": "minecraft:cut_sandstone",
+    "minecraft:mossy_stone_bricks": "minecraft:cut_sandstone",
+    "minecraft:chiseled_stone_bricks": "minecraft:chiseled_sandstone",
+    "minecraft:cobblestone": "minecraft:sandstone",
+    "minecraft:mossy_cobblestone": "minecraft:sandstone",
+    "minecraft:cobblestone_stairs": "minecraft:sandstone_stairs",
+    "minecraft:stone_brick_stairs": "minecraft:sandstone_stairs",
+    "minecraft:stone_brick_slab": "minecraft:cut_sandstone_slab",
+    "minecraft:stone_slab": "minecraft:sandstone_slab",
+    "minecraft:stone_brick_wall": "minecraft:sandstone_wall",
+    "minecraft:mossy_cobblestone_wall": "minecraft:sandstone_wall",
+    "minecraft:stone": "minecraft:smooth_sandstone",
+    "minecraft:andesite": "minecraft:sandstone",
+    "minecraft:polished_andesite": "minecraft:smooth_sandstone",
+    "minecraft:bricks": "minecraft:cut_red_sandstone",
+    "minecraft:brick_stairs": "minecraft:red_sandstone_stairs",
+    "minecraft:brick_slab": "minecraft:cut_red_sandstone_slab",
+    "minecraft:oak_log": "minecraft:chiseled_sandstone",
+    "minecraft:oak_wood": "minecraft:cut_sandstone",
+    "minecraft:oak_planks": "minecraft:birch_planks",
+    "minecraft:deepslate_tiles": "minecraft:mud_bricks",
+    "minecraft:deepslate_tile_stairs": "minecraft:mud_brick_stairs",
+    "minecraft:grass_block": "minecraft:sand",
+    "minecraft:dirt": "minecraft:sandstone",
+    "minecraft:coarse_dirt": "minecraft:sand",
+    "minecraft:podzol": "minecraft:sand",
+    "minecraft:rooted_dirt": "minecraft:sandstone",
+    "minecraft:flowering_azalea_leaves": "minecraft:acacia_leaves",
+    "minecraft:oak_leaves": "minecraft:acacia_leaves",
+    "minecraft:short_grass": [
+      "minecraft:air",
+      "minecraft:dead_bush"
+    ],
+    "minecraft:fern": "minecraft:dead_bush",
+    "minecraft:potted_azalea_bush": "minecraft:potted_cactus",
+    "minecraft:cornflower": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:dead_bush"
+    ],
+    "minecraft:pink_tulip": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:dead_bush"
+    ],
+    "minecraft:red_tulip": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:dead_bush"
+    ],
+    "minecraft:oxeye_daisy": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:dead_bush"
+    ],
+    "minecraft:azure_bluet": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:dead_bush"
+    ],
+    "minecraft:poppy": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:dead_bush"
+    ],
+    "minecraft:dandelion": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:dead_bush"
+    ]
+  },
+  "hold": {
+    "minecraft:sand": "minecraft:clay"
+  }
+}

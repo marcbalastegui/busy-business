@@ -1433,6 +1433,8 @@ public final class ShopGameTests {
         helper.assertTrue(faults.isEmpty(), "Layouts that are wrong: " + faults.stream().limit(5).toList());
         var steep = io.github.marcbalastegui.busybusiness.world.TownStructure.faults((x, z) -> 80 + x - 1000, 62);
         helper.assertTrue(steep.stream().allMatch(f -> f.contains("no place")) && !steep.isEmpty(), "A village on a mountainside: " + steep.size());
+        var materials = io.github.marcbalastegui.busybusiness.world.TownPalette.faults(helper.getLevel());
+        helper.assertTrue(materials.isEmpty(), materials.size() + " wrong materials: " + materials.stream().limit(5).toList());
         var town = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
                 net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "town"));
         var start = village(helper.getLevel(), town, new net.minecraft.world.level.ChunkPos(900, 900));

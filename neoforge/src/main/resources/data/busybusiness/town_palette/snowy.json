@@ -1,0 +1,61 @@
+{
+  "wood": "spruce",
+  "trees": "spruce",
+  "blocks": {
+    "minecraft:bricks": "minecraft:polished_diorite",
+    "minecraft:brick_stairs": "minecraft:deepslate_brick_stairs",
+    "minecraft:brick_slab": "minecraft:deepslate_brick_slab",
+    "minecraft:mud_bricks": "minecraft:light_gray_terracotta",
+    "minecraft:flowering_azalea_leaves": "minecraft:spruce_leaves",
+    "minecraft:short_grass": "minecraft:air",
+    "minecraft:cornflower": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:fern"
+    ],
+    "minecraft:pink_tulip": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:fern"
+    ],
+    "minecraft:red_tulip": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:fern"
+    ],
+    "minecraft:oxeye_daisy": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:fern"
+    ],
+    "minecraft:azure_bluet": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:fern"
+    ],
+    "minecraft:poppy": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:fern"
+    ],
+    "minecraft:dandelion": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:fern"
+    ]
+  },
+  "hold": {
+    "minecraft:grass_block": "minecraft:clay",
+    "minecraft:dirt": "minecraft:brown_terracotta",
+    "minecraft:coarse_dirt": "minecraft:packed_mud",
+    "minecraft:podzol": "minecraft:gray_terracotta",
+    "minecraft:rooted_dirt": "minecraft:packed_ice"
+  }
+}

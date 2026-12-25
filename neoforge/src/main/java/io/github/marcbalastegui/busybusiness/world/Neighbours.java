@@ -112,7 +112,7 @@ public final class Neighbours {
         Optional<TownPlan> plan = world.plans.stream().filter(p -> p.bell().equals(v.bell)).findFirst();
         plan.ifPresent(p -> v.town.radius = p.radius); // before counting who lives there
         ShopService.countVillagers(level, v);
-        v.life = newLife(v, culture(level, v.bell));
+        v.life = newLife(v, plan.map(p -> p.culture).orElseGet(() -> culture(level, v.bell)));
         plan.ifPresent(p -> {
             Town.adopt(level, v, p);
             ProducerBuildings.foundPlanned(level, v, ShopService.today(v), false);
@@ -123,8 +123,9 @@ public final class Neighbours {
         dawn(level, v);
     }
 
-    static String culture(ServerLevel level, BlockPos bell) {
-        var biome = level.getBiome(bell);
+    static String culture(ServerLevel level, BlockPos bell) { return culture(level.getBiome(bell)); }
+
+    static String culture(net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome) {
         if (biome.is(BiomeTags.HAS_VILLAGE_DESERT)) return "desert";
         if (biome.is(BiomeTags.HAS_VILLAGE_SAVANNA)) return "savanna";
         if (biome.is(BiomeTags.HAS_VILLAGE_SNOWY)) return "snowy";

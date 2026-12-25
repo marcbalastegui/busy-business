@@ -111,6 +111,7 @@ record TownDesign(String kind, int[] box, int[] inside, Map<String, int[]> spots
     /** Puts the mod's blocks in the building. Doing it again mends whatever was broken of them. */
     void furnish(ServerLevel level, Town.Place p) {
         var blocks = level.registryAccess().lookupOrThrow(Registries.BLOCK);
+        TownPalette palette = TownPalette.of(TownPlan.cultureAt(level, p.origin()));
         List<BlockPos> put = new ArrayList<>();
         for (Fill f : furnish) {
             BlockState state;
@@ -125,7 +126,7 @@ record TownDesign(String kind, int[] box, int[] inside, Map<String, int[]> spots
                 for (int y = b[1]; y <= b[4]; y++) {
                     for (int c = b[2]; c <= b[5]; c++) {
                         BlockPos at = p.at(a, y, c);
-                        BlockState turned = state.rotate(level, at, p.rotation());
+                        BlockState turned = palette.swap(state, at).rotate(level, at, p.rotation());
                         // As it is, without its neighbours having a say: half a door or half a bed would vanish.
                         if (!level.getBlockState(at).equals(turned)) {
                             level.setBlock(at, turned, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);

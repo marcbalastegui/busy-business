@@ -1,0 +1,38 @@
+{
+  "wood": "acacia",
+  "trees": "acacia",
+  "blocks": {
+    "minecraft:calcite": "minecraft:orange_terracotta",
+    "minecraft:mud_bricks": "minecraft:yellow_terracotta",
+    "minecraft:deepslate_tiles": "minecraft:mud_bricks",
+    "minecraft:deepslate_tile_stairs": "minecraft:mud_brick_stairs",
+    "minecraft:flowering_azalea_leaves": "minecraft:acacia_leaves",
+    "minecraft:cornflower": [
+      "minecraft:short_grass",
+      "minecraft:short_grass",
+      "minecraft:dandelion"
+    ],
+    "minecraft:pink_tulip": [
+      "minecraft:short_grass",
+      "minecraft:short_grass",
+      "minecraft:dandelion"
+    ],
+    "minecraft:red_tulip": [
+      "minecraft:short_grass",
+      "minecraft:short_grass",
+      "minecraft:dandelion"
+    ],
+    "minecraft:azure_bluet": [
+      "minecraft:short_grass",
+      "minecraft:short_grass",
+      "minecraft:dandelion"
+    ]
+  },
+  "hold": {
+    "minecraft:grass_block": "minecraft:clay",
+    "minecraft:dirt": "minecraft:brown_terracotta",
+    "minecraft:coarse_dirt": "minecraft:packed_mud",
+    "minecraft:podzol": "minecraft:gray_terracotta",
+    "minecraft:rooted_dirt": "minecraft:light_gray_terracotta"
+  }
+}
