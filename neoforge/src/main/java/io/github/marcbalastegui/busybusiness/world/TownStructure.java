@@ -5,15 +5,19 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.marcbalastegui.busybusiness.ModContent;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
@@ -67,8 +71,7 @@ public final class TownStructure extends Structure {
     @Override
     protected Optional<GenerationStub> findGenerationPoint(GenerationContext c) {
         int x = c.chunkPos().getMiddleBlockX(), z = c.chunkPos().getMiddleBlockZ(), sea = c.chunkGenerator().getSeaLevel();
-        var biome = c.biomeSource().getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(sea + 8),
-                QuartPos.fromBlock(z), c.randomState().sampler());
+        var biome = biome(c.chunkGenerator(), c.randomState(), c.chunkPos());
         if (!c.validBiome().test(biome)) return Optional.empty();
         String culture = Neighbours.culture(biome);
         Map<Long, Integer> known = new HashMap<>();
@@ -109,6 +112,33 @@ public final class TownStructure extends Structure {
             b.addPiece(new TownPieces.Ground(town));
             for (int i = 0; i < town.levels().length; i++) b.addPiece(new TownPieces.Block(c.structureTemplateManager(), town, i));
         }));
+    }
+
+    /** The biome that decides whether a village begins in this chunk, and what it is built with. */
+    private static Holder<Biome> biome(ChunkGenerator generator, RandomState random, ChunkPos chunk) {
+        return generator.getBiomeSource().getNoiseBiome(QuartPos.fromBlock(chunk.getMiddleBlockX()),
+                QuartPos.fromBlock(generator.getSeaLevel() + 8), QuartPos.fromBlock(chunk.getMiddleBlockZ()), random.sampler());
+    }
+
+    /** A village the world has, whether its land is made yet or not: where its square is, and its kind. */
+    public record Expected(BlockPos square, String culture) {}
+
+    /** The kind a village begun in this chunk would be; empty if its biome has none. Quick: the ground is not looked at. */
+    Optional<String> cultureAt(ServerLevel level, ChunkPos chunk) {
+        var biome = biome(level.getChunkSource().getGenerator(), level.getChunkSource().randomState(), chunk);
+        return biomes().contains(biome) ? Optional.of(Neighbours.culture(biome)) : Optional.empty();
+    }
+
+    /**
+     * The village the world puts in this chunk, if the ground there suits one. Nothing is loaded nor made, but it takes a
+     * good while: not on the game's own thread.
+     */
+    Optional<Expected> expected(ServerLevel level, ChunkPos chunk) {
+        var source = level.getChunkSource();
+        var generator = source.getGenerator();
+        return cultureAt(level, chunk).flatMap(culture -> findValidGenerationPoint(new GenerationContext(level.registryAccess(),
+                generator, generator.getBiomeSource(), source.randomState(), level.getStructureManager(), level.getSeed(), chunk, level,
+                biomes()::contains)).map(stub -> new Expected(stub.position(), culture)));
     }
 
     /**

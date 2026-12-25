@@ -195,6 +195,22 @@ class RegionTest {
         assertTrue(region.member("far:1").isEmpty());
     }
 
+    /** The mod's own villages are of eighty grown-ups or more. */
+    @Test
+    void aBigTownHeardOfHoldsOnItsOwn() {
+        for (long seed = 1; seed <= 3; seed++) {
+            FarVillage far = FarVillage.heardOf("far:town:" + seed, "Villagrande", 5000, 5000, Names.PLAINS, 90, seed, 1, catalog,
+                    Tuning.defaults(), LifeTuning.defaults());
+            region.join(far.id(), far.name(), far.x(), far.z(), far.life());
+            far.liveUntil(region, 120, 200);
+            assertEquals(120, far.date());
+            int left = far.village().villagers().size();
+            System.out.println("big town " + seed + ": " + left + ", hard times " + far.life().hardTimes());
+            assertTrue(left >= 60, "a big town does not empty by itself: " + left);
+            region.forget(far.id());
+        }
+    }
+
     @Test
     void aKeeperSendsSomeParcelsToANeighbourVillagePaidByTheDaysOnTheRoad() {
         int a = town(12, 0, 2), b = town(10, 1000, 2);

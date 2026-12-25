@@ -60,7 +60,7 @@ public final class Names {
         java.util.Random random = new java.util.Random(seed);
         String first = parts.get(0).get(random.nextInt(parts.get(0).size()));
         String second = parts.get(1).get(random.nextInt(parts.get(1).size()));
-        return first + second;
+        return (first + second).replace("lll", "ll"); // Vall and llano
     }
 
     public static String given(String culture, RandomGenerator random) {

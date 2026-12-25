@@ -103,6 +103,8 @@ public final class ShopWorld extends SavedData {
         public String placeName;
         /** Whether the villages around it were looked up (once; for worlds from before step 7 too). */
         public boolean lookedAround;
+        /** The same for the mod's own villages, which are looked for apart. */
+        public boolean lookedForTowns;
         /** Those the offices cannot do without: they do not age, leave or die yet ({@link Lives#noteSteady}). */
         public final java.util.Set<UUID> steady = new java.util.HashSet<>();
         /** Whether those who had land here before letters of a neighbour were needed have been noted. */
@@ -326,6 +328,7 @@ public final class ShopWorld extends SavedData {
             t.putInt("assaultPlannedOn", v.assaultPlannedOn);
             if (v.placeName != null) t.putString("placeName", v.placeName);
             t.putBoolean("lookedAround", v.lookedAround);
+            t.putBoolean("lookedForTowns", v.lookedForTowns);
             if (v.standingSettled) t.putBoolean("standingSettled", true);
             if (!v.steady.isEmpty()) {
                 ListTag steady = new ListTag();
@@ -474,6 +477,7 @@ public final class ShopWorld extends SavedData {
             v.assaultPlannedOn = t.contains("assaultPlannedOn") ? t.getInt("assaultPlannedOn") : -1;
             if (t.contains("placeName")) v.placeName = t.getString("placeName");
             v.lookedAround = t.getBoolean("lookedAround");
+            v.lookedForTowns = t.getBoolean("lookedForTowns");
             for (Tag id : t.getList("steady", Tag.TAG_INT_ARRAY)) v.steady.add(net.minecraft.nbt.NbtUtils.loadUUID(id));
             v.standingSettled = t.getBoolean("standingSettled");
             if (t.contains("supply")) savedSupply.put(bell, Nbt.getText(t, "supply"));

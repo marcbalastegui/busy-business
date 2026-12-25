@@ -1440,6 +1440,9 @@ public final class ShopGameTests {
         var start = village(helper.getLevel(), town, new net.minecraft.world.level.ChunkPos(900, 900));
         helper.assertTrue(start.isValid() && start.getPieces().size() > 12, "No village on level ground");
         for (var p : start.getPieces()) helper.assertTrue(p.getBoundingBox().getYSpan() > 5, "A block without its template");
+        // What is heard of the villages of the region is so, before anybody goes there.
+        var said = io.github.marcbalastegui.busybusiness.world.FarVillages.townFaults(helper.getLevel(), new BlockPos(14400, -60, 14400), 700);
+        helper.assertTrue(said.size() == 1 && !said.get(0).equals("0"), "Heard of, and what is wrong with it: " + said);
         helper.succeed();
     }
 

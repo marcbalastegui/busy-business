@@ -277,11 +277,19 @@ public final class Travellers {
                 }
             }
         }
+        // The nearest of the big villages nobody here has seen, and how to get there.
+        FarVillages.townToTellOf(ShopWorld.get(level), v.bell).ifPresent(t -> g.lines.add(Math.min(2, g.lines.size()), Component.translatable(k + "town", t.name(),
+                steps(t.z() - v.bell.getZ()), way(t.z() >= v.bell.getZ() ? "south" : "north"),
+                steps(t.x() - v.bell.getX()), way(t.x() >= v.bell.getX() ? "east" : "west"))));
         String trade = k + g.trade.name().toLowerCase(java.util.Locale.ROOT);
         g.lines.add(Component.translatable(trade + "." + (1 + random.nextInt(2))));
         g.lines.add(to == null ? Component.translatable(k + "goes.far") : Component.translatable(k + "goes", to.name()));
         g.lines.add(Component.translatable(k + "small." + (1 + random.nextInt(SMALL))));
     }
+
+    private static int steps(int blocks) { return Math.round(Math.abs(blocks) / 50f) * 50; }
+
+    private static Component way(String side) { return Component.translatable("busybusiness.gibberish.way." + side); }
 
     // ---------------------------------------------------------------- they come
 
