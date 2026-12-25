@@ -30,6 +30,15 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
     public void render(PoseStack pose, MultiBufferSource buffers, int light, Villager villager, float limbSwing,
                        float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
         Gesture gesture = GestureModel.of(villager);
+        if (gesture == null && villager.getMainHandItem().is(ModContent.UMBRELLA.get()) && !villager.isInvisible()) {
+            // Up over the head, its handle in the folded arms.
+            pose.pushPose();
+            pose.translate(0, -0.05f, -0.28f);
+            pose.mulPose(Axis.ZP.rotationDegrees(180));
+            items.renderItem(villager, villager.getMainHandItem(), ItemDisplayContext.NONE, false, pose, buffers, light);
+            pose.popPose();
+            return;
+        }
         if (gesture == null || !(getParentModel() instanceof GestureModel model)) {
             super.render(pose, buffers, light, villager, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch);
             return;

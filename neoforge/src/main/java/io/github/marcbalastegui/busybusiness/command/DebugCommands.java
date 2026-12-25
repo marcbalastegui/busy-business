@@ -111,11 +111,41 @@ public final class DebugCommands {
         return 1;
     }
 
+    /** A storm tomorrow, or today. */
+    private static int storm(CommandSourceStack source, boolean flood, int in) {
+        io.github.marcbalastegui.busybusiness.world.Downpours.force(source.getLevel(), (int) (source.getLevel().getDayTime() / 24000L) + in, flood);
+        return storm(source);
+    }
+
+    private static int storm(CommandSourceStack source) {
+        var v = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        if (v.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        String report = io.github.marcbalastegui.busybusiness.world.Downpours.report(source.getLevel(), v.get());
+        source.sendSuccess(() -> Component.literal(report), true);
+        return 1;
+    }
+
+    /** What burns in the village here, and what its firefighters are doing about it. */
+    private static int fire(CommandSourceStack source) {
+        var v = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        if (v.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        String report = io.github.marcbalastegui.busybusiness.world.Firefighters.report(source.getLevel(), v.get());
+        source.sendSuccess(() -> Component.literal(report), true);
+        return 1;
+    }
+
     public static void register(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         io.github.marcbalastegui.busybusiness.world.Hikers.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Estates.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Guardians.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Downpours.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Temple.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Tavern.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Dealer.register(dispatcher);
@@ -130,6 +160,12 @@ public final class DebugCommands {
                 .then(Commands.literal("day").executes(ctx -> day(ctx.getSource())))
                 .then(Commands.literal("village").executes(ctx -> village(ctx.getSource())))
                 .then(Commands.literal("camp").executes(ctx -> camp(ctx.getSource())))
+                .then(Commands.literal("storm").executes(ctx -> storm(ctx.getSource()))
+                        .then(Commands.literal("rain").executes(ctx -> storm(ctx.getSource(), false, 1))
+                                .then(Commands.literal("now").executes(ctx -> storm(ctx.getSource(), false, 0))))
+                        .then(Commands.literal("flood").executes(ctx -> storm(ctx.getSource(), true, 1))
+                                .then(Commands.literal("now").executes(ctx -> storm(ctx.getSource(), true, 0)))))
+                .then(Commands.literal("fire").executes(ctx -> fire(ctx.getSource())))
                 .then(Commands.literal("estates").executes(ctx -> estates(ctx.getSource())))
                 .then(Commands.literal("assault")
                         .then(Commands.literal("now").executes(ctx -> assault(ctx.getSource(), true)))

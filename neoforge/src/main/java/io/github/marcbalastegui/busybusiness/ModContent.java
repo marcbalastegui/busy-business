@@ -76,6 +76,11 @@ public final class ModContent {
 
     public static final DeferredBlock<ShopPartBlock> COUNTER = BLOCKS.register("counter",
             () -> new ShopPartBlock(ShopPartBlock.Part.COUNTER, BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS)));
+    /** The water of a flood. */
+    public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.FloodBlock> FLOOD = BLOCKS.register("flood",
+            () -> new io.github.marcbalastegui.busybusiness.block.FloodBlock(BlockBehaviour.Properties.of().replaceable().noCollission().noOcclusion()
+                    .instabreak().noLootTable().randomTicks().pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)
+                    .isSuffocating((s, l, p) -> false).isViewBlocking((s, l, p) -> false)));
     public static final DeferredBlock<StoreroomBlock> STOREROOM = BLOCKS.register("storeroom",
             () -> new StoreroomBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BARREL)));
     public static final DeferredBlock<ShopPartBlock> TILL = BLOCKS.register("till",
@@ -382,6 +387,9 @@ public final class ModContent {
             ITEMS.register("lined_sash", () -> new io.github.marcbalastegui.busybusiness.item.LinedSashItem(
                     new Item.Properties().stacksTo(1)));
 
+    /** Waxed cloth and wood: the neighbours buy one when a storm is coming. */
+    public static final DeferredItem<Item> UMBRELLA = ITEMS.register("umbrella", () -> new Item(new Item.Properties().stacksTo(16)));
+
     /** The nomad's backpack (DESIGN.md 6, paso 8). */
     public static final DeferredItem<io.github.marcbalastegui.busybusiness.item.BackpackItem> BACKPACK =
             ITEMS.register("backpack", () -> new io.github.marcbalastegui.busybusiness.item.BackpackItem(
@@ -443,6 +451,7 @@ public final class ModContent {
             event.accept(MAGNIFIER);
             event.accept(LINED_SASH);
             event.accept(BACKPACK);
+            event.accept(UMBRELLA);
             event.accept(EXCLUSIVE_MAGNIFIER);
             for (var x : java.util.List.of(HERB_SMOKE, MUSHROOM_POWDER, BITTER_ROOT, LOCKPICK, POISON, LOADED_DICE, FAKE_PASS,
                     SLEEPING_POWDER, THIEF_CLOAK, FAKE_EMERALD, FAKE_SEAL)) event.accept(x);

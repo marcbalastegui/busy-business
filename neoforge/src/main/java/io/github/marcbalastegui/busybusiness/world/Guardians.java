@@ -146,7 +146,7 @@ public final class Guardians {
         world.setDirty();
         int want = Math.max(1, v.village.villagers().size() / ADULTS_PER_GOLEM);
         long have = level.getEntitiesOfClass(IronGolem.class, new net.minecraft.world.phys.AABB(v.bell).inflate(ShopService.radius(v)),
-                x -> x.isAlive() && !x.getPersistentData().contains(COMMANDER)).size();
+                x -> x.isAlive() && !Firefighters.is(x) && !x.getPersistentData().contains(COMMANDER)).size();
         if (have >= want) return;
         IronGolem fresh = EntityType.IRON_GOLEM.create(level);
         if (fresh == null) return;

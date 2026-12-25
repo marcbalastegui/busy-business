@@ -38,6 +38,12 @@ public final class ClientSetup {
     public static void models(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(BackpackLayer.MODEL, BackpackLayer::model);
         event.registerLayerDefinition(GestureModel.LAYER, GestureModel::layer);
+        event.registerLayerDefinition(FirefighterLayer.MODEL, FirefighterLayer::model);
+    }
+
+    /** The water of a flood is muddy. */
+    public static void colours(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Block event) {
+        event.register((state, level, pos, tint) -> 0x8A7F5C, ModContent.FLOOD.get());
     }
 
     /** The broom, the hammer, the sack and the lute. */

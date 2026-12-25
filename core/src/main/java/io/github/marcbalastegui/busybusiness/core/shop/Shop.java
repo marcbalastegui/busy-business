@@ -232,6 +232,21 @@ public final class Shop {
         }
     }
 
+    /** Goods ruined by water: out of the storeroom, the oldest first, and into today's page. Returns how many. */
+    public int spoil(String goodId, int units) {
+        Deque<Batch> batches = storeroom.get(goodId);
+        int left = units;
+        while (batches != null && left > 0 && !batches.isEmpty()) {
+            Batch oldest = batches.peekFirst();
+            int take = Math.min(left, oldest.units);
+            oldest.units -= take;
+            left -= take;
+            if (oldest.units == 0) batches.pollFirst();
+        }
+        today.recordSpoiled(goodId, units - left);
+        return units - left;
+    }
+
     /** What the player wrote on the price board, in cents. */
     public void setPrice(String goodId, long cents) {
         if (cents <= 0) throw new IllegalArgumentException("price must be positive");

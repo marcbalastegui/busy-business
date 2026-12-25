@@ -96,7 +96,7 @@ public final class Custody {
     }
 
     private static boolean fit(IronGolem g) {
-        return g.isAlive() && !g.isVehicle() && !g.isNoAi() && !Contraband.isAsleep(g);
+        return g.isAlive() && !Firefighters.is(g) && !g.isVehicle() && !g.isNoAi() && !Contraband.isAsleep(g);
     }
 
     /** The golems near go for a wanted player; if there is none, the nearest of the village that wants them comes. */
@@ -166,7 +166,7 @@ public final class Custody {
         return path;
     }
 
-    private static void shortSighted(IronGolem golem) {
+    static void shortSighted(IronGolem golem) {
         golem.getNavigation().resetMaxVisitedNodesMultiplier();
         var range = golem.getAttribute(Attributes.FOLLOW_RANGE);
         if (range != null) range.removeModifier(FAR_PATH);
@@ -327,7 +327,7 @@ public final class Custody {
     }
 
     /** The whole way to the cells fits in one path (a golem thinks only sixteen blocks ahead). */
-    private static void farSighted(IronGolem golem) {
+    static void farSighted(IronGolem golem) {
         var range = golem.getAttribute(Attributes.FOLLOW_RANGE);
         if (range == null || range.hasModifier(FAR_PATH)) return;
         range.addTransientModifier(new AttributeModifier(FAR_PATH, 80, AttributeModifier.Operation.ADD_VALUE));

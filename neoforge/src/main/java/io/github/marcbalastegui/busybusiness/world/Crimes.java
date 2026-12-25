@@ -309,7 +309,7 @@ public final class Crimes {
     static List<IronGolem> golemsThatSaw(ServerLevel level, ServerPlayer player) {
         double sight = sight(level, player);
         return level.getEntitiesOfClass(IronGolem.class, player.getBoundingBox().inflate(sight)).stream()
-                .filter(g -> !Contraband.isAsleep(g) && g.distanceTo(player) <= sight && g.hasLineOfSight(player)).toList();
+                .filter(g -> !Firefighters.is(g) && !Contraband.isAsleep(g) && g.distanceTo(player) <= sight && g.hasLineOfSight(player)).toList();
     }
 
     /** Chance that a villager who saw it whistles. */
@@ -770,7 +770,7 @@ public final class Crimes {
      * took and a cheating supplier loses the contracts and returns what they charged for goods they kept.
      */
     public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
-        if (event.getHand() == InteractionHand.MAIN_HAND && event.getTarget() instanceof IronGolem golem
+        if (event.getHand() == InteractionHand.MAIN_HAND && event.getTarget() instanceof IronGolem golem && !Firefighters.is(golem)
                 && event.getLevel() instanceof ServerLevel golemLevel && event.getEntity() instanceof ServerPlayer payer) {
             if (payGolem(golemLevel, payer, golem)) {
                 event.setCanceled(true);

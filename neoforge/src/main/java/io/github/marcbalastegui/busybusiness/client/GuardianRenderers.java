@@ -70,7 +70,10 @@ public final class GuardianRenderers {
 
     /** The iron golems: the commander wears his sash and badge. */
     public static final class Golems extends IronGolemRenderer {
-        public Golems(EntityRendererProvider.Context context) { super(context); }
+        public Golems(EntityRendererProvider.Context context) {
+            super(context);
+            addLayer(new FirefighterLayer(this, context.bakeLayer(FirefighterLayer.MODEL)));
+        }
 
         @Override
         public ResourceLocation getTextureLocation(IronGolem golem) {

@@ -19,7 +19,7 @@ import java.util.UUID;
 
 /**
  * Lava in the open, in the village (Marc, 25 Dec): whoever sees it near runs from it, the bell rings and the players
- * about are told. The lava under a roof, that of the forge, is where it should be. Who puts it out is still to be done.
+ * about are told. The lava under a roof, that of the forge, is where it should be. {@link Firefighters} put it out.
  */
 public final class Hazards {
     private Hazards() {}
@@ -46,17 +46,18 @@ public final class Hazards {
             for (Villager mc : level.getEntitiesOfClass(Villager.class, new AABB(v.bell).inflate(ShopService.radius(v), 48, ShopService.radius(v)))) {
                 if ((now / 20 + mc.getId()) % 2 != 0 || !mc.isAlive() || mc.isNoAi() || mc.isPassenger() || FLEEING.containsKey(mc.getUUID())
                         || CALMS.containsKey(mc.getUUID())) continue;
-                BlockPos lava = lavaBy(level, mc.blockPosition());
+                BlockPos lava = lavaBy(level, v, mc.blockPosition());
                 if (lava != null) flee(level, v, mc, lava);
             }
         }
     }
 
-    /** The nearest lava under the open sky, or null. */
-    static BlockPos lavaBy(ServerLevel level, BlockPos at) {
+    /** The nearest lava under the open sky that is not the forge's, or null. */
+    static BlockPos lavaBy(ServerLevel level, ShopWorld.VillageEntry v, BlockPos at) {
         BlockPos best = null;
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-SEES, -3, -SEES), at.offset(SEES, 2, SEES))) {
-            if (!level.isLoaded(p) || !level.getFluidState(p).is(FluidTags.LAVA) || !level.canSeeSky(p.above())) continue;
+            if (!level.isLoaded(p) || !level.getFluidState(p).is(FluidTags.LAVA) || !level.canSeeSky(p.above())
+                    || Firefighters.isHearth(level, v, p)) continue;
             if (best == null || p.distSqr(at) < best.distSqr(at)) best = p.immutable();
         }
         return best;
@@ -71,7 +72,7 @@ public final class Hazards {
             if (!level.isLoaded(p)) continue;
             p = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p);
             if (Math.abs(p.getY() - mc.getY()) > 6 || !level.getFluidState(p.below()).isEmpty() || CustomerVisits.standable(level, p) == null
-                    || lavaBy(level, p) != null) continue;
+                    || lavaBy(level, v, p) != null) continue;
             var path = mc.getNavigation().createPath(p, 1);
             if (path != null && path.canReach()) to = p;
         }
@@ -84,6 +85,12 @@ public final class Hazards {
         Gestures.stop(level, mc);
         FLEEING.put(mc.getUUID(), new Flight(level, to, now + FLIGHT));
         level.playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_HURT, SoundSource.NEUTRAL, 0.8f, mc.getVoicePitch());
+        alarm(level, v, "busybusiness.hazard.lava");
+    }
+
+    /** The bell rings and the players about are told, if they have not been a moment ago. */
+    static void alarm(ServerLevel level, ShopWorld.VillageEntry v, String text) {
+        long now = level.getGameTime();
         Long rang = RANG.get(v.bell);
         if (rang != null && now >= rang && now - rang < RING_AGAIN) return;
         RANG.put(v.bell, now);
@@ -92,7 +99,7 @@ public final class Hazards {
         }
         for (ServerPlayer p : level.players()) {
             if (p.blockPosition().closerThan(v.bell, ShopService.radius(v) + 32)) {
-                p.displayClientMessage(Component.translatable("busybusiness.hazard.lava"), true);
+                p.displayClientMessage(Component.translatable(text), true);
             }
         }
     }

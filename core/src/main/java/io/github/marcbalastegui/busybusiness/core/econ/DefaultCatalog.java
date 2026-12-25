@@ -14,6 +14,7 @@ public final class DefaultCatalog {
     public static final String FOOD = "food";
     public static final String TOOLS = "tools";
     public static final String MATERIALS = "materials";
+    public static final String UMBRELLA = "busybusiness:umbrella";
 
     public static Catalog create() {
         Catalog c = new Catalog()
@@ -37,7 +38,9 @@ public final class DefaultCatalog {
                 .addGood(new Good("minecraft:wheat", MATERIALS, Money.emeralds(0.1)))
                 .addGood(new Good("minecraft:cobblestone", MATERIALS, Money.emeralds(0.05)))
                 // From the cattle estates (DESIGN.md 6, "Entre aldeas"; provisional figures): a meal, and it keeps 3 days.
-                .addGood(new Good("minecraft:beef", FOOD, Money.emeralds(0.6), 3, 1));
+                .addGood(new Good("minecraft:beef", FOOD, Money.emeralds(0.6), 3, 1))
+                // For the storms (Marc, 25 Dec; a provisional figure). The neighbours' stores do not carry it.
+                .addGood(new Good(UMBRELLA, TOOLS, Money.emeralds(2)));
 
         Need eat = new Need("minecraft:bread", 1.0, 3, 100);
 
@@ -114,6 +117,8 @@ public final class DefaultCatalog {
         c.addProduction(new Production("minecraft:toolsmith", "minecraft:shears", 0.5));
         // Hides from the butcher's work: the leatherworker's raw material, bought through your company.
         c.addProduction(new Production("minecraft:butcher", "minecraft:leather", 2));
+        // Waxed cloth on a frame, to order: who sells them in the village is the player.
+        c.addProduction(new Production("minecraft:leatherworker", UMBRELLA, 1));
 
         // The producer companies (DESIGN.md 5). Lots are sized so that every discount can be reached.
         c.addProducerType(new ProducerType("farm", "busybusiness:farm_hand", List.of(

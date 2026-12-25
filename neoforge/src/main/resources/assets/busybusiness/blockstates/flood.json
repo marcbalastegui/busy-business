@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "depth=1": {
+      "model": "busybusiness:block/flood1"
+    },
+    "depth=2": {
+      "model": "busybusiness:block/flood2"
+    },
+    "depth=3": {
+      "model": "busybusiness:block/flood3"
+    }
+  }
+}

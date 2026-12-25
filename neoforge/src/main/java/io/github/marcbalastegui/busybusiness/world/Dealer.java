@@ -308,7 +308,7 @@ public final class Dealer {
 
     private static Optional<IronGolem> golemNear(ServerLevel level, Villager mc) {
         return level.getEntitiesOfClass(IronGolem.class, mc.getBoundingBox().inflate(GOLEM_SEES),
-                g -> !Contraband.isAsleep(g) && g.distanceTo(mc) <= GOLEM_SEES && g.hasLineOfSight(mc)).stream().findFirst();
+                g -> !Firefighters.is(g) && !Contraband.isAsleep(g) && g.distanceTo(mc) <= GOLEM_SEES && g.hasLineOfSight(mc)).stream().findFirst();
     }
 
     /** He runs from the nearest golem, which goes after him, and is lost to sight. */

@@ -488,11 +488,11 @@ public final class ShopService {
         return out;
     }
 
-    private static String goodId(ItemStack stack) {
+    static String goodId(ItemStack stack) {
         return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
     }
 
-    private static boolean isGood(String id) {
+    static boolean isGood(String id) {
         return BusyBusiness.CATALOG.goods().stream().anyMatch(g -> g.id().equals(id));
     }
 
@@ -512,6 +512,8 @@ public final class ShopService {
                 out.add(s);
             }
         }
+        // The highest first: what goes off is kept off the floor, away from a flood ({@link Downpours}).
+        out.sort(java.util.Comparator.comparingInt((StoreroomBlockEntity x) -> -x.getBlockPos().getY()));
         return out;
     }
 
@@ -556,6 +558,8 @@ public final class ShopService {
         }
         entry.roomSlots = slots;
         entry.junkSlots = junk;
+        ShopWorld.VillageEntry v = entry.bell == null ? null : world.villages.get(entry.bell);
+        if (v != null) Downpours.measure(level, world, v, entry);
     }
 
     /**
@@ -847,6 +851,7 @@ public final class ShopService {
         OfficeLife.steer(level, ShopWorld.get(level)); // the clerk, the mayor and the banker, in their office
         Dealer.steer(level, ShopWorld.get(level)); // whoever buys from him at night
         Hazards.steer(level); // whoever runs from the lava
+        Downpours.steer(level, ShopWorld.get(level)); // or from the rain, and the water in the streets
         TavernLife.steer(level, ShopWorld.get(level)); // the regulars and the minstrel
         Children.steer(level, ShopWorld.get(level)); // tag, and the line behind somebody famous
         Travellers.steer(level, ShopWorld.get(level)); // whoever comes by the road and sleeps there
@@ -899,6 +904,8 @@ public final class ShopService {
         Rounds.tick(level, world);
         Rescue.tick(level, world);
         Hazards.tick(level, world);
+        Firefighters.tick(level, world);
+        Downpours.tick(level, world);
         OfficeLife.tick(level, world);
         Ambience.tick(level, world);
         Dealer.tick(level, world);
@@ -1069,6 +1076,7 @@ public final class ShopService {
                 Regions.morning(level, v, today);
                 v.life.morning(today, lifeLuck); // already lived, unless days were missed
             }
+            if (v.life != null) Downpours.live(level, world, v, shops, (int) v.lastDay + d, v.life.calendarDay(today));
             var report = v.village.simulateDay(new Random(level.getSeed() ^ v.bell.asLong() * 31 ^ v.village.day()));
             if (v.life != null) {
                 // Only the day lived now can have had the player there: the missed ones were lived without them.

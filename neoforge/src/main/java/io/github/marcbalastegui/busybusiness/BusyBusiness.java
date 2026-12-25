@@ -59,6 +59,7 @@ public final class BusyBusiness {
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::register);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.BackpackKey::register);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::models);
+            modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::colours);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::props);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.BackpackKey::onTick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::onTick);
@@ -94,6 +95,9 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Pillagers::onDeath);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Pillagers::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Guardians::onDeath);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Firefighters::onDeath);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Firefighters::onHurt);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Firefighters::onTarget);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Assaults::onDeath);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Temple::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Drinks::onExpired);

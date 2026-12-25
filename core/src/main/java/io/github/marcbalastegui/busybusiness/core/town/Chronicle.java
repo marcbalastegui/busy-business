@@ -40,6 +40,8 @@ public final class Chronicle {
         COMMANDER_FELL, COMMANDER_NEW,
         /** The good pillager comes to live ({@code name}), and is killed in a raid: his house is marked. */
         GOOD_PILLAGER_CAME, TRAITOR_MARKED,
+        /** A day of very heavy rain, and one that flooded the streets. */
+        STORM, FLOOD,
         /** The village empties; {@code extra} is the cause and how many left, "HUNGER:12". */
         EXODUS,
         /** A player: {@code who} is them and {@code name} is empty, for the Minecraft layer to fill in. */

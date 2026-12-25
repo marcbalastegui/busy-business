@@ -7,6 +7,7 @@ import io.github.marcbalastegui.busybusiness.core.market.Lonja;
 import io.github.marcbalastegui.busybusiness.core.shop.Shop;
 import io.github.marcbalastegui.busybusiness.core.shop.ShopDayLedger;
 
+import io.github.marcbalastegui.busybusiness.core.town.Storms;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -32,6 +33,12 @@ public final class Village {
     /** The profession of a villager without a trade (and of any trade the catalog does not know yet). */
     public static final String JOBLESS = "minecraft:none";
 
+    private static final String UMBRELLA = io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.UMBRELLA, ROOF = "minecraft:cobblestone";
+    /** What stays at home even if their trade has no need of it. */
+    static final List<String> KEPT = List.of(UMBRELLA);
+    /** Before a storm the larder is filled this much; chance of staying in; and of losing the umbrella (a proposal). */
+    private static final double STORM_LARDER = 1.5, STAY_IN = 0.6, UMBRELLA_BREAKS = 0.35;
+
     /** Prices up to this much above the cheapest are as good as the same (provisional). */
     private static final double SIMILAR_PRICE = 1.10;
 
@@ -53,6 +60,8 @@ public final class Village {
     /** How well each villager works today, 0..1 of their trade's income: hunger and bad nights lower it. */
     private java.util.function.ToDoubleFunction<Villager> workFactor = v -> 1;
     private boolean fieldsFeed = true;
+    /** Set each day by who knows the date: it is not saved. */
+    private Storms.Weather weather = Storms.Weather.FAIR;
     /** Today, larders are filled this many times as much (market day, DESIGN.md 6). Back to 1 after the day. */
     private double stockUp = 1;
     /** People from nearby villages who come to shop today, and what each brings (market day). */
@@ -140,6 +149,30 @@ public final class Village {
         v.pay(cents);
         return true;
     }
+
+    /**
+     * What today is like (Marc, 25 Dec). The day before a storm they fill the larder, and half of them want an umbrella
+     * if they have none; that day fewer go out to buy; the day after, some have a roof to mend.
+     */
+    public void setWeather(Storms.Weather weather) {
+        this.weather = weather;
+        for (Villager v : villagers) {
+            int kind = Math.floorMod(v.id().hashCode(), 6);
+            boolean umbrella = kind < 3 && (weather == Storms.Weather.WARNED || weather == Storms.Weather.STORM);
+            boolean roof = kind % 3 == 0 && weather == Storms.Weather.AFTER;
+            String good = umbrella ? UMBRELLA : roof ? ROOF : null;
+            if (weather == Storms.Weather.FAIR && !v.needsGood(ROOF)) v.useUp(ROOF); // it is on the roof
+            v.setExtras(good == null || !sold(good) || v.needsGood(good) ? List.of()
+                    : List.of(new Need(good, umbrella ? 1 : 8, 1, 40)));
+        }
+    }
+
+    public Storms.Weather weather() { return weather; }
+
+    /** Whether this neighbour has an umbrella. */
+    public boolean hasUmbrella(UUID id) { return villager(id).filter(v -> v.atHome(UMBRELLA) >= 1).isPresent(); }
+
+    private boolean sold(String good) { return catalog.goods().stream().anyMatch(g -> g.id().equals(good)); }
 
     /** Whether those who make food still get their own from the fields: not in a drought. */
     public void setFieldsFeed(boolean fieldsFeed) { this.fieldsFeed = fieldsFeed; }
@@ -330,7 +363,7 @@ public final class Village {
 
     /** The goods this villager is short of at home and has to buy, the most pressing first. */
     public List<String> lacks(UUID villagerId) {
-        return villager(villagerId).map(v -> v.needs().stream()
+        return villager(villagerId).map(v -> v.wants().stream()
                 .filter(n -> !selfSupplies(v, n.goodId()) && n.targetStock() - v.atHome(n.goodId()) >= 1)
                 .sorted(Comparator.comparingInt(Need::priority).reversed()).map(Need::goodId).toList()).orElse(List.of());
     }
@@ -366,7 +399,7 @@ public final class Village {
     private Map<String, Double> missingAtHome() {
         Map<String, Double> out = new LinkedHashMap<>();
         for (Villager v : villagers) {
-            for (Need n : v.needs()) {
+            for (Need n : v.wants()) {
                 double missing = Math.floor(n.targetStock() - v.atHome(n.goodId()));
                 if (!selfSupplies(v, n.goodId()) && missing >= 1) out.merge(n.goodId(), missing, Double::sum);
             }
@@ -433,8 +466,13 @@ public final class Village {
 
         List<Villager> order = new ArrayList<>(villagers);
         Collections.shuffle(order, new java.util.Random(random.nextLong()));
-        for (Villager v : order) goShopping(v, wanted, bought, unserved, random, null);
-        for (int i = 0; i < visitors; i++) visit(bought, random);
+        boolean storm = weather == Storms.Weather.STORM;
+        for (Villager v : order) {
+            // In the storm, whoever has no umbrella and still has something to eat may well stay in.
+            if (storm && v.atHome(UMBRELLA) < 1 && v.atHome(FOOD) >= 1 && random.nextDouble() < STAY_IN) continue;
+            goShopping(v, wanted, bought, unserved, random, null);
+        }
+        for (int i = 0; i < (storm ? visitors / 2 : visitors); i++) visit(bought, random);
         stockUp = 1;
         visitors = 0;
 
@@ -443,6 +481,11 @@ public final class Village {
             v.consumeDay(FOOD);
             if (v.daysWithoutFood() > 0) hungry++;
             spendOnLuxuries(v);
+        }
+
+        if (storm) {
+            // The wind takes some umbrellas: there will be somebody to sell the next one to.
+            for (Villager v : villagers) if (v.atHome(UMBRELLA) >= 1 && random.nextDouble() < UMBRELLA_BREAKS) v.useUp(UMBRELLA);
         }
 
         // Night: perishable goods past their shelf life go out of the shops' storerooms.
@@ -479,13 +522,14 @@ public final class Village {
                 : s -> s.attendance() >= 1
                 || openForMe.computeIfAbsent(s.id(), k -> random.nextDouble() < s.attendance());
         java.util.function.Predicate<Shop> isOpen = s -> reaches.test(s) && attended.test(s);
-        List<Need> needs = new ArrayList<>(v.needs());
+        List<Need> needs = new ArrayList<>(v.wants());
         needs.sort(Comparator.comparingInt(Need::priority).reversed());
         for (Need need : needs) {
             String good = need.goodId();
             double have = v.atHome(good);
             // On market day they fill the larder for the week; tools and materials are bought when they are needed.
-            double missing = need.targetStock() * (only == null && good.equals(FOOD) ? stockUp : 1) - have;
+            double missing = need.targetStock() * (only == null && good.equals(FOOD)
+                    ? Math.max(stockUp, weather == Storms.Weather.WARNED ? STORM_LARDER : 1) : 1) - have;
             if (only != null && (selfSupplies(v, good) || !only.covers(catalog.good(good).sector()))) continue;
             if (selfSupplies(v, good)) {
                 // Producers cover their own needs first (the farmer eats their own bread): no shop involved.

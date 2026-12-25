@@ -5188,4 +5188,278 @@ public final class ShopGameTests {
         helper.assertTrue(gone.values().stream().allMatch(n -> n > 0 && n < 6), "trees left out in each: " + gone);
         helper.succeed();
     }
+
+    /**
+     * The firefighter golem (Marc, 25 Dec): one in a small village; it puts out the lava and the fire that are loose,
+     * also on a roof, unhurt, and goes back. The hearth and the campfire it leaves. It is no police, and another
+     * comes the day after it is killed.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_firefighter", timeoutTicks = 2400)
+    public static void theFirefighterPutsOutWhatIsLoose(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos bell = meadow(level, 92600, 12600);
+        List<Villager> people = hamlet(helper, bell, 4, 6000);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        ShopWorld world = ShopWorld.get(level);
+        BlockPos lava = bell.offset(18, 0, 2), wood = bell.offset(-16, 0, -14), roof = bell.offset(2, 6, 20), hearth = bell.offset(12, 0, -16), camp = bell.offset(15, 0, -16);
+        var step = new Object() { int n; long at; net.minecraft.world.entity.animal.IronGolem golem; };
+        helper.succeedWhen(() -> {
+            if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            var v = world.villages().get(bell);
+            helper.assertTrue(v != null && v.village.villagers().size() >= 4, "the village is known");
+            var all = io.github.marcbalastegui.busybusiness.world.Firefighters.of(level, v);
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                step.n = 1;
+            }
+            if (step.n == 1) {
+                helper.assertTrue(all.size() == 1, "one comes: " + all.size());
+                step.golem = all.get(0);
+                people.forEach(net.minecraft.world.entity.Entity::discard); // out of the fire
+                level.setBlockAndUpdate(lava, Blocks.LAVA.defaultBlockState());
+                for (int x = 0; x < 4; x++) {
+                    level.setBlockAndUpdate(wood.offset(x, 0, 0), Blocks.OAK_PLANKS.defaultBlockState());
+                    level.setBlockAndUpdate(wood.offset(x, 1, 0), Blocks.FIRE.defaultBlockState());
+                }
+                level.setBlockAndUpdate(roof, Blocks.OAK_PLANKS.defaultBlockState());
+                level.setBlockAndUpdate(roof.above(), Blocks.FIRE.defaultBlockState());
+                level.setBlockAndUpdate(hearth, Blocks.NETHERRACK.defaultBlockState());
+                level.setBlockAndUpdate(hearth.above(), Blocks.FIRE.defaultBlockState());
+                level.setBlockAndUpdate(camp, Blocks.CAMPFIRE.defaultBlockState());
+                step.n = 2;
+                step.at = level.getGameTime();
+            }
+            if (step.n == 2) {
+                helper.assertTrue(level.getGameTime() > step.at + 100, "it looks about");
+                for (BlockPos p : BlockPos.betweenClosed(bell.offset(-24, -1, -24), bell.offset(24, 12, 24))) {
+                    var s = level.getBlockState(p);
+                    helper.assertTrue(s.getFluidState().isEmpty(), "lava left at " + p.subtract(bell) + ", it is at " + step.golem.blockPosition().subtract(bell));
+                    helper.assertTrue(!s.is(Blocks.FIRE) || p.equals(hearth.above()), "fire left at " + p.subtract(bell) + ", it is at " + step.golem.blockPosition().subtract(bell));
+                }
+                BusyBusiness.LOGGER.info("The firefighter was done after {} ticks", level.getGameTime() - step.at);
+                helper.assertTrue(level.getBlockState(hearth.above()).is(Blocks.FIRE), "the hearth goes on burning");
+                helper.assertTrue(level.getBlockState(camp).getValue(net.minecraft.world.level.block.CampfireBlock.LIT), "and the campfire");
+                helper.assertTrue(step.golem.isAlive() && step.golem.getHealth() == step.golem.getMaxHealth(), "it is not burnt");
+                step.golem.setTarget(player);
+                helper.assertTrue(step.golem.getTarget() == null, "it goes for nobody");
+                step.n = 3;
+            }
+            if (step.n == 3) {
+                helper.assertTrue(step.golem.blockPosition().closerThan(bell, 20), "back to its place");
+                step.golem.hurt(level.damageSources().genericKill(), 10000);
+                io.github.marcbalastegui.busybusiness.world.Firefighters.keep(level, world, v);
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Firefighters.of(level, v).isEmpty(), "none that day");
+                v.firefighterBack = 0;
+                io.github.marcbalastegui.busybusiness.world.Firefighters.keep(level, world, v);
+                step.n = 4;
+            }
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Firefighters.of(level, v).size() == 1, "and another afterwards");
+            for (BlockPos p : List.of(wood, wood.offset(1, 0, 0), wood.offset(2, 0, 0), wood.offset(3, 0, 0), roof, hearth.above(), hearth, camp)) level.removeBlock(p, false);
+            level.getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, around(bell)).forEach(net.minecraft.world.entity.Entity::discard);
+            raze(helper, bell);
+        });
+    }
+
+    /** What is loose and what is not: lava on somebody's plot is theirs; on a free one, or in the street, it is not. */
+    @GameTest(template = "floor", batch = "busybusiness_firefighter_plots", timeoutTicks = 600)
+    public static void theFirefighterLeavesThePlotsAlone(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos bell = meadow(level, 96600, 12600);
+        List<Villager> people = hamlet(helper, bell, 4, 6000);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        ShopWorld world = ShopWorld.get(level);
+        BlockPos mine = bell.offset(20, 0, 20), street = bell.offset(-18, 0, 20), far = bell.offset(56, 0, 0), deep = bell.offset(5, 30, 5),
+                forge = bell.offset(-40, 0, -40), pool = forge.offset(21, 0, 21);
+        world.plans.add(io.github.marcbalastegui.busybusiness.world.TownPlan.parse(String.format(
+                "{\"bell\":[%d,%d,%d],\"radius\":100,\"pieces\":[{\"design\":\"busybusiness:forge\",\"at\":[%d,%d,%d],\"turn\":0}]}",
+                bell.getX(), bell.getY(), bell.getZ(), forge.getX(), forge.getY(), forge.getZ())));
+        helper.succeedWhen(() -> {
+            io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            var v = world.villages().get(bell);
+            helper.assertTrue(v != null && v.village.villagers().size() >= 4, "the village is known");
+            var s = v.townHall.snapshot();
+            var plots = new java.util.ArrayList<>(s.plots());
+            plots.add(new io.github.marcbalastegui.busybusiness.core.save.TownHallState.PlotState("plot:test", "PLOT", mine.getX() - 3, mine.getZ() - 3,
+                    mine.getX() + 3, mine.getZ() + 3, player.getUUID(), 0, 0, -1, 0, null, false, List.of()));
+            v.townHall.restore(new io.github.marcbalastegui.busybusiness.core.save.TownHallState(s.otherBills(), s.collectedBills(), s.listed(), plots), id -> null);
+            List<BlockPos> all5 = List.of(mine, street, far, deep, pool);
+            for (BlockPos p : all5) level.setBlock(p, Blocks.LAVA.defaultBlockState(), 2 | 16);
+            boolean away = io.github.marcbalastegui.busybusiness.world.Firefighters.loose(level, v, far) || io.github.marcbalastegui.busybusiness.world.Firefighters.loose(level, v, deep),
+                    smithy = io.github.marcbalastegui.busybusiness.world.Firefighters.loose(level, v, pool);
+            level.setBlock(pool, Blocks.LAVA.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 3), 2 | 16);
+            boolean spilt = io.github.marcbalastegui.busybusiness.world.Firefighters.loose(level, v, pool);
+            boolean hers = io.github.marcbalastegui.busybusiness.world.Firefighters.loose(level, v, mine),
+                    all = io.github.marcbalastegui.busybusiness.world.Firefighters.loose(level, v, street);
+            for (BlockPos p : all5) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+            helper.assertTrue(!away, "neither that out of the village nor that far above or below it");
+            helper.assertTrue(!smithy && spilt, "the forge's is where it should be, until it runs: " + smithy + ", " + spilt);
+            helper.assertTrue(!hers, "on their plot it is theirs");
+            helper.assertTrue(all, "in the street it is not");
+            world.plans.removeIf(p -> p.bell().equals(bell));
+            raze(helper, bell);
+        });
+    }
+
+    /**
+     * A flood (Marc, 25 Dec): cried the day before, with rain from dawn; at midday the water stands in the streets, and
+     * part of what the shop has as low as that rots, not what is a block higher. It is gone the day after, and nothing
+     * it covered has changed. With a porter paid, nothing is lost.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_flood", timeoutTicks = 2400)
+    public static void theFloodSpoilsWhatIsOnTheFloor(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos bell = meadow(level, 108600, 12600);
+        List<Villager> people = hamlet(helper, bell, 9, 2000);
+        people.get(1).setVillagerData(people.get(1).getVillagerData().setProfession(ModContent.CLERK.get()));
+        people.get(2).setVillagerData(people.get(2).getVillagerData().setProfession(ModContent.BANKER.get()));
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 4.5);
+        BlockPos counter = bell.offset(9, 0, 9), low = counter.east(), high = low.above(), street = bell.offset(-9, 0, 12), step = bell.offset(-9, 0, 15);
+        level.setBlockAndUpdate(counter, ModContent.COUNTER.get().defaultBlockState());
+        for (BlockPos p : List.of(low, high)) {
+            level.setBlockAndUpdate(p, ModContent.STOREROOM.get().defaultBlockState());
+            ((StoreroomBlockEntity) level.getBlockEntity(p)).setItem(0, new ItemStack(Items.BREAD, 64));
+        }
+        level.setBlockAndUpdate(step, Blocks.STONE.defaultBlockState());
+        ShopService.registerCounter(level, counter, player.getUUID(), "Tester", null);
+        ShopWorld world = ShopWorld.get(level);
+        long first = level.getDayTime() / 24000L + 1;
+        var step2 = new Object() { int n; long at; int lowBefore, highBefore; };
+        java.util.function.ToIntFunction<BlockPos> in = p -> countBread((StoreroomBlockEntity) level.getBlockEntity(p));
+        java.util.function.BooleanSupplier waited = () -> level.getGameTime() > step2.at + 45;
+        helper.succeedWhen(() -> {
+            var v = world.villages().get(bell);
+            var shop = world.shops().get(counter);
+            if (step2.n == 0) {
+                helper.assertTrue(AgencyService.register(level, people.get(1), player.getUUID(), name("Riada"), "food").ok(), "company");
+                v = world.villages().get(bell);
+                io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                io.github.marcbalastegui.busybusiness.world.Downpours.force(level, (int) first, true);
+                step2.n = 1;
+            }
+            if (step2.n == 1) {
+                helper.assertTrue(v.village.weather() == io.github.marcbalastegui.busybusiness.core.town.Storms.Weather.WARNED, "it is known the day before");
+                helper.assertTrue(shop.lowShare == 0.5, "half of the bread is on the floor: " + shop.lowShare);
+                var crier = io.github.marcbalastegui.busybusiness.world.Downpours.crierOf(level, bell);
+                helper.assertTrue(crier.isPresent() && bell.closerToCenterThan(crier.get().position(), 5), "a neighbour cries it by the bell");
+                level.setDayTime(first * 24000L + 1000);
+                step2.at = level.getGameTime();
+                step2.n = 2;
+            }
+            if (step2.n == 2) {
+                helper.assertTrue(waited.getAsBoolean() && level.getLevelData().isRaining(), "it rains");
+                helper.assertTrue(shop.soakedDay != first && in.applyAsInt(high) > 64 && in.applyAsInt(low) == 0,
+                        "nothing spoilt yet, and what fits is kept off the floor: " + in.applyAsInt(low) + ", " + in.applyAsInt(high));
+                for (BlockPos p : List.of(low, high)) {
+                    var room = (StoreroomBlockEntity) level.getBlockEntity(p);
+                    for (int i = 0; i < room.getContainerSize(); i++) room.setItem(i, i == 0 ? new ItemStack(Items.BREAD, 64) : ItemStack.EMPTY);
+                }
+                step2.lowBefore = step2.highBefore = 64;
+                level.setDayTime(first * 24000L + 7700);
+                step2.at = level.getGameTime();
+                step2.n = 3;
+            }
+            if (step2.n == 3) {
+                helper.assertTrue(waited.getAsBoolean() && shop.soakedDay == first, "the water gets to the shop");
+                int lost = step2.lowBefore - in.applyAsInt(low);
+                helper.assertTrue(lost >= 20 && lost <= 26 && in.applyAsInt(high) == step2.highBefore, "a third of the lower one: " + lost + ", " + in.applyAsInt(high));
+                io.github.marcbalastegui.busybusiness.world.Downpours.sweepAll(level, v);
+                helper.assertTrue(level.getBlockState(street).is(ModContent.FLOOD.get()) && level.getBlockState(street)
+                        .getValue(io.github.marcbalastegui.busybusiness.block.FloodBlock.DEPTH) == 3, "water in the street: " + level.getBlockState(street));
+                helper.assertTrue(level.getBlockState(step).is(Blocks.STONE) && level.getBlockState(step.above()).isAir(), "and none on the step");
+                people.get(4).teleportTo(street.getX() + 0.5, street.getY(), street.getZ() + 0.5);
+                var path = people.get(4).getNavigation().createPath(street.offset(-6, 0, 0), 0);
+                helper.assertTrue(path != null && path.canReach(), "they walk through it");
+                level.setDayTime((first + 1) * 24000L + 7600);
+                step2.at = level.getGameTime();
+                step2.n = 4;
+            }
+            if (step2.n == 4) {
+                helper.assertTrue(waited.getAsBoolean() && !level.getLevelData().isRaining(), "the rain is over");
+                io.github.marcbalastegui.busybusiness.world.Downpours.sweepAll(level, v);
+                for (BlockPos p : BlockPos.betweenClosed(bell.offset(-56, 0, -56), bell.offset(56, 1, 56))) {
+                    helper.assertTrue(!level.getBlockState(p).is(ModContent.FLOOD.get()), "water left at " + p.subtract(bell));
+                }
+                helper.assertTrue(level.getBlockState(street.below()).is(Blocks.GRASS_BLOCK), "the ground as it was");
+                helper.assertTrue(v.life.chronicle().entries().stream().anyMatch(e -> e.kind() == io.github.marcbalastegui.busybusiness.core.town.Chronicle.Kind.FLOOD), "in the chronicle");
+                // Another, with a porter.
+                level.setDayTime((first + 4) * 24000L + 2000);
+                io.github.marcbalastegui.busybusiness.world.Downpours.force(level, (int) first + 5, true);
+                player.getInventory().add(new ItemStack(Items.EMERALD, 5));
+                step2.at = level.getGameTime();
+                step2.n = 5;
+            }
+            if (step2.n == 5) {
+                helper.assertTrue(waited.getAsBoolean(), "a moment");
+                long till = shop.shop.till();
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Downpours.hire(player, counter), "a porter is paid");
+                helper.assertTrue(shop.shop.till() == till - Money.emeralds(3) || player.getInventory().countItem(Items.EMERALD) == 2, "three emeralds");
+                helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Downpours.hire(player, counter), "only once");
+                level.setDayTime((first + 5) * 24000L + 1000);
+                step2.at = level.getGameTime();
+                step2.n = 6;
+            }
+            if (step2.n == 6) {
+                helper.assertTrue(waited.getAsBoolean(), "a moment");
+                ((StoreroomBlockEntity) level.getBlockEntity(low)).setItem(1, new ItemStack(Items.BREAD, 64));
+                step2.lowBefore = in.applyAsInt(low);
+                level.setDayTime((first + 5) * 24000L + 7700);
+                step2.at = level.getGameTime();
+                step2.n = 7;
+            }
+            helper.assertTrue(waited.getAsBoolean() && shop.soakedDay == first + 5 && in.applyAsInt(low) == step2.lowBefore, "nothing is lost: " + in.applyAsInt(low) + " of " + step2.lowBefore);
+            world.stormDay = -1;
+            level.setWeatherParameters(24000, 0, false, false);
+            for (BlockPos p : BlockPos.betweenClosed(bell.offset(-60, 0, -60), bell.offset(60, 1, 60))) {
+                if (level.getBlockState(p).is(ModContent.FLOOD.get())) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+            }
+            raze(helper, bell);
+        });
+    }
+
+    /** In the rain whoever has an umbrella puts it up, and who has none goes home. */
+    @GameTest(template = "floor", batch = "busybusiness_umbrellas", timeoutTicks = 1600)
+    public static void theyRunFromTheRainOrPutUpAnUmbrella(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos bell = meadow(level, 112600, 12600);
+        List<Villager> people = hamlet(helper, bell, 5, 3000);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 4.5);
+        ShopWorld world = ShopWorld.get(level);
+        Villager dry = people.get(1), wet = people.get(2);
+        // A roof with a bed under it.
+        BlockPos bed = bell.offset(14, 0, 0);
+        for (BlockPos p : BlockPos.betweenClosed(bed.offset(-2, 3, -2), bed.offset(2, 3, 2))) level.setBlockAndUpdate(p, Blocks.OAK_PLANKS.defaultBlockState());
+        var state = Blocks.WHITE_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.EAST);
+        level.setBlock(bed, state.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 2 | 16);
+        level.setBlock(bed.east(), state.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2 | 16);
+        var step = new Object() { int n; boolean up; };
+        helper.succeedWhen(() -> {
+            if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            var v = world.villages().get(bell);
+            helper.assertTrue(v != null && v.village.villagers().size() >= 5, "the village is known");
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                v.village.carryHome(dry.getUUID(), "busybusiness:umbrella", 1);
+                io.github.marcbalastegui.busybusiness.world.Downpours.force(level, (int) (level.getDayTime() / 24000L), false);
+                step.n = 1;
+            }
+            wet.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.HOME, net.minecraft.core.GlobalPos.of(level.dimension(), bed.east()));
+            if (dry.getMainHandItem().is(ModContent.UMBRELLA.get())) step.up = true;
+            helper.assertTrue(step.up, "one puts up the umbrella");
+            helper.assertTrue(wet.getMainHandItem().isEmpty() && !level.canSeeSky(wet.blockPosition().above()), "the other is under a roof: " + wet.blockPosition().subtract(bell));
+            helper.assertTrue(BlockPos.betweenClosedStream(bell.offset(-20, 0, -20), bell.offset(20, 0, 20)).noneMatch(p -> level.getBlockState(p).is(ModContent.FLOOD.get())), "only rain: no water in the streets");
+            if (step.n == 1) {
+                level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 1000);
+                step.n = 2;
+            }
+            helper.assertTrue(dry.getMainHandItem().isEmpty() && !level.getLevelData().isRaining(), "and it is put away when it stops");
+            world.stormDay = -1;
+            for (BlockPos p : BlockPos.betweenClosed(bed.offset(-2, 0, -2), bed.offset(2, 3, 2))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+            raze(helper, bell);
+        });
+    }
 }

@@ -99,7 +99,7 @@ public final class Assaults {
     private static boolean guarded(ServerLevel level, ShopWorld.VillageEntry v) {
         if (!level.isLoaded(v.bell)) return true;
         return !level.getEntitiesOfClass(IronGolem.class, new AABB(v.bell).inflate(ShopService.radius(v)),
-                IronGolem::isAlive).isEmpty();
+                g -> g.isAlive() && !Firefighters.is(g)).isEmpty();
     }
 
     /** The good pillager, if the village has one, says the day before that his own are coming, and by which road. */

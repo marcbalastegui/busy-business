@@ -66,7 +66,7 @@ public final class TownPlan {
         return null;
     }
 
-    BlockPos bell() { return new BlockPos(bell[0], bell[1], bell[2]); }
+    public BlockPos bell() { return new BlockPos(bell[0], bell[1], bell[2]); }
 
     List<BoundingBox> houseBoxes() {
         return houses.stream().map(h -> BoundingBox.fromCorners(new BlockPos(h[0], h[1], h[2]), new BlockPos(h[3], h[4], h[5]))).toList();

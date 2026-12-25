@@ -91,6 +91,8 @@ public final class ShopWorld extends SavedData {
         public int commanderBack;
         /** The last day the commander's golems were counted. */
         public int golemDay = -1;
+        /** From which day another firefighter may come, after one is killed. */
+        public int firefighterBack;
         /** The good pillager's name, "dead" once killed, or empty if none came. */
         public String goodPillager = "";
         /** The last day he warned of a raid. */
@@ -162,6 +164,9 @@ public final class ShopWorld extends SavedData {
          */
         public int roomSlots = -1;
         public int junkSlots;
+        /** Which part of its goods is as low as the street, as last seen; and the last flood it was in, and was saved from. */
+        public double lowShare;
+        public int soakedDay = -1, porterDay = -1;
         /**
          * The shop lived days with its counter unloaded: its books are ahead of its storerooms, which are brought
          * up to date (books into the storerooms, not the other way round) the next time it is loaded.
@@ -187,6 +192,9 @@ public final class ShopWorld extends SavedData {
         }
     }
 
+    /** A storm asked for with the debug command, or -1. */
+    public int stormDay = -1;
+    public boolean stormFlood;
     final Map<BlockPos, VillageEntry> villages = new LinkedHashMap<>();
     final Map<BlockPos, ShopEntry> shops = new LinkedHashMap<>();
     /** The villages as a region: who moves, food and news between them (DESIGN.md 6, "Entre aldeas"). */
@@ -282,6 +290,8 @@ public final class ShopWorld extends SavedData {
             plans.add(t);
         }
         if (!plans.isEmpty()) tag.put("towns", plans);
+        tag.putInt("stormDay", stormDay);
+        tag.putBoolean("stormFlood", stormFlood);
         ListTag vs = new ListTag();
         for (VillageEntry v : villages.values()) {
             CompoundTag t = new CompoundTag();
@@ -324,6 +334,7 @@ public final class ShopWorld extends SavedData {
             if (!v.moves.isEmpty()) t.put("moves", Lives.save(v.moves));
             if (v.columnDay >= 0) t.putInt("columnDay", v.columnDay);
             t.putInt("commanderBack", v.commanderBack);
+            t.putInt("firefighterBack", v.firefighterBack);
             t.putString("goodPillager", v.goodPillager);
             t.putInt("assaultPlannedOn", v.assaultPlannedOn);
             if (v.placeName != null) t.putString("placeName", v.placeName);
@@ -361,6 +372,9 @@ public final class ShopWorld extends SavedData {
             t.putInt("presence", s.presenceTicks);
             t.putInt("roomSlots", s.roomSlots);
             t.putInt("junkSlots", s.junkSlots);
+            t.putDouble("lowShare", s.lowShare);
+            t.putInt("soakedDay", s.soakedDay);
+            t.putInt("porterDay", s.porterDay);
             t.putBoolean("behind", s.storeroomsBehind);
             if (!s.onCart.isEmpty()) {
                 CompoundTag cart = new CompoundTag();
@@ -406,6 +420,8 @@ public final class ShopWorld extends SavedData {
     public static ShopWorld load(CompoundTag tag) {
         ShopWorld w = new ShopWorld();
         for (Tag t : tag.getList("towns", Tag.TAG_COMPOUND)) w.towns.add(TownPlan.parse(Nbt.getText((CompoundTag) t, "plan")));
+        w.stormDay = tag.contains("stormDay") ? tag.getInt("stormDay") : -1;
+        w.stormFlood = tag.getBoolean("stormFlood");
         if (tag.contains("registry")) w.registry = CompanyRegistry.restore(Nbt.registry(tag.getCompound("registry")));
         if (tag.contains("defaulters")) {
             w.defaulters.restore(Nbt.json(Nbt.getText(tag, "defaulters"), RegisterState.class));
@@ -473,6 +489,7 @@ public final class ShopWorld extends SavedData {
             if (t.contains("moves")) Lives.load(t.getCompound("moves"), v.moves);
             v.columnDay = t.contains("columnDay") ? t.getInt("columnDay") : -1;
             v.commanderBack = t.getInt("commanderBack");
+            v.firefighterBack = t.getInt("firefighterBack");
             v.goodPillager = t.getString("goodPillager");
             v.assaultPlannedOn = t.contains("assaultPlannedOn") ? t.getInt("assaultPlannedOn") : -1;
             if (t.contains("placeName")) v.placeName = t.getString("placeName");
@@ -502,6 +519,9 @@ public final class ShopWorld extends SavedData {
             s.presenceTicks = t.getInt("presence");
             s.roomSlots = t.contains("roomSlots") ? t.getInt("roomSlots") : -1;
             s.junkSlots = t.getInt("junkSlots");
+            s.lowShare = t.getDouble("lowShare");
+            s.soakedDay = t.contains("soakedDay") ? t.getInt("soakedDay") : -1;
+            s.porterDay = t.contains("porterDay") ? t.getInt("porterDay") : -1;
             s.storeroomsBehind = t.getBoolean("behind");
             CompoundTag cart = t.getCompound("cart");
             for (String g : cart.getAllKeys()) s.onCart.put(g, cart.getInt(g));

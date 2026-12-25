@@ -23,6 +23,7 @@ public final class Villager {
     private final Map<UUID, Double> opinions = new LinkedHashMap<>();
     private int daysWithoutFood;
     private double childrenMeals;
+    private java.util.List<Need> extras = java.util.List.of();
     private UUID employer;
     private boolean fullTime;
 
@@ -57,6 +58,7 @@ public final class Villager {
     public static Villager restore(io.github.marcbalastegui.busybusiness.core.save.VillagerState s, Profession profession) {
         Villager v = new Villager(s.id(), profession, s.purse());
         v.pantry.replaceAll((good, amount) -> s.pantry().getOrDefault(good, amount));
+        for (String kept : Village.KEPT) if (s.pantry().containsKey(kept)) v.pantry.put(kept, s.pantry().get(kept));
         v.opinions.putAll(s.opinions());
         v.daysWithoutFood = s.daysWithoutFood();
         v.setEmployer(s.employer(), s.fullTime());
@@ -73,6 +75,21 @@ public final class Villager {
         return profession.needs().stream().map(n -> n.goodId().equals(Village.FOOD)
                 ? new Need(n.goodId(), n.unitsPerDay() + childrenMeals, n.stockDays(), n.priority()) : n).toList();
     }
+
+    boolean needsGood(String goodId) { return profession.needs().stream().anyMatch(n -> n.goodId().equals(goodId)); }
+
+    /** Those, and what the weather makes them want. */
+    java.util.List<Need> wants() {
+        if (extras.isEmpty()) return needs();
+        java.util.List<Need> out = new java.util.ArrayList<>(needs());
+        out.addAll(extras);
+        return out;
+    }
+
+    void setExtras(java.util.List<Need> extras) { this.extras = extras; }
+
+    /** Takes all there is at home of a good. */
+    void useUp(String goodId) { pantry.remove(goodId); }
 
     void setChildrenMeals(double mealsPerDay) { this.childrenMeals = Math.max(0, mealsPerDay); }
     public int daysWithoutFood() { return daysWithoutFood; }

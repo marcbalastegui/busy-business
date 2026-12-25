@@ -108,7 +108,7 @@ public final class Rounds {
 
     /** Whether this villager is about something of their own. */
     public static boolean isBusy(UUID id) {
-        if (Dealer.isOut(id) || Hazards.isFleeing(id)) return true;
+        if (Dealer.isOut(id) || Hazards.isFleeing(id) || Downpours.isBusy(id)) return true;
         for (Round r : ROUNDS) if (r.who.equals(id) || id.equals(r.other)) return true;
         return false;
     }
@@ -305,6 +305,11 @@ public final class Rounds {
         Round r = new Round(Kind.SACK, level, v.bell, mc.getUUID(), null, c.pos(), Items.AIR, Math.sqrt(c.pos().distSqr(mc.blockPosition())));
         r.stand = besides(level, c);
         return ROUNDS.add(r);
+    }
+
+    /** To a shop, to lift what is on the floor. */
+    static void porter(ServerLevel level, ShopWorld.VillageEntry v, Villager mc, BlockPos counter) {
+        ROUNDS.add(new Round(Kind.SACK, level, v.bell, mc.getUUID(), null, counter, Items.AIR, Math.sqrt(counter.distSqr(mc.blockPosition()))));
     }
 
     /** From the counter home, with what they bought. */
