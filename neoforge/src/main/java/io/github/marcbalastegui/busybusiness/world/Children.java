@@ -171,6 +171,11 @@ public final class Children {
                 .sorted(Comparator.comparingDouble(x -> x.distanceToSqr(near))).toList();
     }
 
+    /** Whether the minstrels may take this child along: they leave a game for it, but not the player they follow. */
+    static boolean isFree(ShopWorld.VillageEntry v, Villager mc) {
+        return canPlay(v, mc) && FOLLOWERS.stream().noneMatch(l -> l.children.contains(mc.getUUID()));
+    }
+
     private static boolean canPlay(ShopWorld.VillageEntry v, Villager mc) {
         return mc.isBaby() && !mc.isNoAi() && v.life.person(mc.getUUID()).isPresent() && !Lives.walking(mc.getUUID())
                 && !Contraband.isAsleep(mc) && Rounds.canGoOn(v, mc);

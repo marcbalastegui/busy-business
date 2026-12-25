@@ -855,6 +855,7 @@ public final class ShopService {
         Neighbours.steer(level); // keepers stay behind their counters
         StaffService.steer(level); // and the assistants behind theirs
         Town.steer(level, ShopWorld.get(level)); // at dusk, the villagers round the fire
+        Parade.steer(level, ShopWorld.get(level)); // before it, the minstrels through the village
         Feasts.steer(level, ShopWorld.get(level)); // and on a feast, the dance and the music
         CreepyMan.steer(level, ShopWorld.get(level)); // which the creepy man cannot stand
         Nomads.steer(level, ShopWorld.get(level));
@@ -883,6 +884,7 @@ public final class ShopService {
         Assaults.tick(level, world);
         Temple.tick(level, world);
         Rites.tick(level, world);
+        Parade.tick(level, world);
         Tavern.tick(level, world);
         Travellers.tick(level, world);
         Children.tick(level, world);

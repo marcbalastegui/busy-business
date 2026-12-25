@@ -56,6 +56,10 @@ public final class Feasts {
     static final int FROM = 12000, UNTIL = 18000;
     /** How far the music is heard: a sound of volume 3 carries 48 blocks in Minecraft. */
     static final int HEARD = 48;
+    /** It waits this long for the minstrels if they are still on their way through the village ({@link Parade}). */
+    static final int WAITS = 600;
+    /** From the fire to the stage they take no longer than this. */
+    private static final int CLIMB = 300;
     private static final float VOLUME = HEARD / 16f;
     /** How far from the fire the dancers go round, and how many ticks they take from one place to the next. */
     private static final int RING = 5, STEP_TICKS = 25;
@@ -69,6 +73,8 @@ public final class Feasts {
         final List<BlockPos> ring;
         final List<UUID> dancers;
         final List<UUID> minstrels = new ArrayList<>();
+        /** Those on their way to their place on the stage. */
+        final Map<UUID, BlockPos> climbing = new HashMap<>();
         BlockPos stage;
         long since;
 
@@ -125,16 +131,18 @@ public final class Feasts {
                 continue;
             }
             if (p == null) {
+                if (Parade.stage(v.bell).orElse(null) == Parade.Stage.WALK && Math.floorMod(level.getDayTime(), 24000L) < FROM + WAITS) continue;
                 p = start(level, v, fire);
                 PARTIES.put(v.bell, p);
             }
             dance(level, p);
-            play(level, p, v.life.culture());
+            if (climb(level, p)) play(level, p, v.life.culture());
         }
     }
 
     private static Party start(ServerLevel level, ShopWorld.VillageEntry v, BlockPos fire) {
         clear(level, v);
+        List<Villager> here = Parade.handOver(level, v.bell);
         // The bonfire: four more fires round the village's, and its smoke seen from far off.
         level.setBlock(fire, level.getBlockState(fire).setValue(CampfireBlock.LIT, true)
                 .setValue(CampfireBlock.SIGNAL_FIRE, true), Block.UPDATE_ALL);
@@ -163,14 +171,44 @@ public final class Feasts {
         for (int i = 0; i < 2; i++) {
             BlockPos at = stage != null ? stage[i] : i < ring.size() ? ring.get(i * ring.size() / 2) : null;
             if (at == null) continue;
-            Villager m = minstrel(level, v, at, fire, i == 0 ? Items.GOAT_HORN : Items.NOTE_BLOCK);
+            Villager m = here.isEmpty() ? minstrel(level, v, at, fire, Items.AIR) : here.get(i);
+            if (m != null && !here.isEmpty()) p.climbing.put(m.getUUID(), at);
             if (m != null) p.minstrels.add(m.getUUID());
             p.stage = at;
         }
-        if (p.stage == null) p.stage = fire;
+        if (p.stage == null) {
+            p.stage = fire;
+            here.forEach(Villager::discard);
+        }
         tell(level, fire, Component.translatable("busybusiness.feast.starts", name(v)));
         ShopWorld.get(level).setDirty();
         return p;
+    }
+
+    /** Those who came through the village get up on the stage; whether both are there. */
+    private static boolean climb(ServerLevel level, Party p) {
+        for (UUID id : List.copyOf(p.climbing.keySet())) {
+            BlockPos to = p.climbing.get(id);
+            Vec3 at = Vec3.atBottomCenterOf(to);
+            if (!(level.getEntity(id) instanceof Villager x)) {
+                p.climbing.remove(id);
+            } else if (x.position().closerThan(at, 0.6) || level.getGameTime() - p.since > CLIMB) {
+                x.getNavigation().stop();
+                x.setNoAi(true);
+                x.setDeltaMovement(Vec3.ZERO);
+                x.moveTo(at.x, at.y, at.z);
+                Oddfolk.turn(x, (float) Math.toDegrees(Math.atan2(p.fire.getZ() - to.getZ(), p.fire.getX() - to.getX())) - 90f);
+                p.climbing.remove(id);
+            } else {
+                Rites.own(level, x);
+                Rites.go(level, x, at, 0.5, 20);
+            }
+        }
+        for (int i = 0; i < p.minstrels.size(); i++) {
+            if (p.climbing.containsKey(p.minstrels.get(i)) || !(level.getEntity(p.minstrels.get(i)) instanceof Villager x)) continue;
+            Gestures.hold(level, x, i == 0 ? Gesture.LUTE : Gesture.HOLD, i == 0 ? Items.AIR : Items.NOTE_BLOCK);
+        }
+        return p.climbing.isEmpty();
     }
 
     private static void end(ServerLevel level, ShopWorld.VillageEntry v, Party p) {
@@ -310,7 +348,7 @@ public final class Feasts {
         };
     }
 
-    private static SoundEvent lead(String culture) {
+    static SoundEvent lead(String culture) {
         return (switch (culture) {
             case "desert" -> SoundEvents.NOTE_BLOCK_GUITAR;
             case "savanna" -> SoundEvents.NOTE_BLOCK_XYLOPHONE;

@@ -2151,7 +2151,7 @@ public final class ShopGameTests {
             if (step.n == 0) {
                 io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
                 var built = io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
-                helper.assertTrue(built.contains("tavern"), "the tavern goes up: " + built);
+                helper.assertTrue(built.contains("hall") && built.contains("fire"), "the town hall and the fire go up: " + built);
                 var beerman = io.github.marcbalastegui.busybusiness.world.Tavern.stand(level, v);
                 player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
                 player.getInventory().clearContent();
@@ -2223,7 +2223,7 @@ public final class ShopGameTests {
             if (step.n == 0) {
                 io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
                 var built = io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
-                helper.assertTrue(built.contains("tavern"), "the tavern goes up: " + built);
+                helper.assertTrue(built.contains("hall") && built.contains("fire"), "the town hall and the fire go up: " + built);
                 io.github.marcbalastegui.busybusiness.world.Tavern.stand(level, v);
                 BlockPos in = v.town.beermanSpot();
                 player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
@@ -3223,6 +3223,101 @@ public final class ShopGameTests {
     }
 
     /**
+     * The minstrels' parade (DESIGN.md 6, "VIDA"): the evening of the feast they come from outside and go through the
+     * village with neighbours and children behind, dance round the fire, and get up on the stage when the feast begins.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_parade", timeoutTicks = 6000)
+    public static void theMinstrelsGoThroughTheVillageWithPeopleBehindAndPlayAtTheFeast(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(9300);
+        BlockPos bell = meadow(level, 103600, 12600);
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get() : VillagerProfession.NITWIT));
+            if (i > 14) x.setBaby(true);
+            x.moveTo(bell.getX() - 8 + i * 0.8, bell.getY(), bell.getZ() - 3);
+            level.addFreshEntity(x);
+            people.add(x);
+        }
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n, most, young, dancing; double off, spread; long since; };
+        helper.onEachTick(() -> {
+            if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            var v = world.villages().get(bell);
+            if (v == null) return;
+            var stage = io.github.marcbalastegui.busybusiness.world.Parade.stage(bell).orElse(null);
+            var in = io.github.marcbalastegui.busybusiness.world.Parade.people(bell);
+            var two = level.getEntitiesOfClass(Villager.class, around(bell), x -> x.getPersistentData()
+                    .contains(io.github.marcbalastegui.busybusiness.world.Feasts.MINSTREL));
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                var built = io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
+                helper.assertTrue(built.contains("hall") && built.contains("fire"), "the town hall and the fire go up: " + built);
+                step.n = 1;
+            } else if (step.n == 1) { // once those there are known, by itself
+                if (level.getDayTime() < 9400) return;
+                helper.assertTrue(stage == null, "not yet");
+                io.github.marcbalastegui.busybusiness.world.Feasts.force(level, v);
+                level.setDayTime(10600);
+                step.n = 2;
+                step.since = level.getGameTime();
+            } else if (step.n == 2) {
+                BlockPos fire = io.github.marcbalastegui.busybusiness.world.Town.fire(v).orElseThrow();
+                if (stage == null) {
+                    helper.assertTrue(level.getGameTime() - step.since < 100, "the parade begins");
+                    return;
+                }
+                helper.assertTrue(two.size() == 2, "two minstrels: " + two.size());
+                step.off = Math.max(step.off, Math.sqrt(two.get(0).blockPosition().distSqr(fire)));
+                step.most = Math.max(step.most, in.size());
+                step.young = Math.max(step.young, (int) people.stream().filter(x -> x.isBaby() && in.contains(x.getUUID())).count());
+                if (stage != io.github.marcbalastegui.busybusiness.world.Parade.Stage.DANCE) return;
+                helper.assertTrue(step.off > 20, "they came from outside: " + step.off);
+                helper.assertTrue(step.most >= 6 && step.young >= 1, "people behind them: " + step.most + ", children " + step.young);
+                helper.assertTrue(two.stream().allMatch(x -> x.blockPosition().closerThan(fire, 14)), "they are by the fire");
+                step.n = 3;
+                step.since = level.getGameTime();
+            } else if (step.n == 3) {
+                BlockPos fire = io.github.marcbalastegui.busybusiness.world.Town.fire(v).orElseThrow();
+                step.dancing = Math.max(step.dancing, (int) people.stream().filter(x -> in.contains(x.getUUID()) && x.blockPosition().closerThan(fire, 9)
+                        && io.github.marcbalastegui.busybusiness.world.Gestures.of(x).filter(g -> g == io.github.marcbalastegui.busybusiness.world.Gesture.DANCE).isPresent()).count());
+                if (level.getGameTime() - step.since < 300) return;
+                helper.assertTrue(step.dancing >= 6, "they dance round the fire: " + step.dancing);
+                level.setDayTime(11990);
+                step.n = 4;
+                step.since = level.getGameTime();
+            } else if (step.n == 4) {
+                if (level.getDayTime() < 12010) return;
+                helper.assertTrue(stage == null && in.isEmpty(), "the feast takes over: " + stage);
+                helper.assertTrue(two.size() == 2, "the same two and no more: " + two.size());
+                if (!two.stream().allMatch(Villager::isNoAi)) {
+                    helper.assertTrue(level.getDayTime() < 12400, "they get up on the stage");
+                    return;
+                }
+                var party = io.github.marcbalastegui.busybusiness.world.Feasts.partyOf(v);
+                helper.assertTrue(party[0] > 2 && party[1] == 2, "and the feast goes on: " + java.util.Arrays.toString(party));
+                helper.assertTrue(two.stream().allMatch(x -> !level.getBlockState(x.blockPosition().below()).isAir() && !x.isInWall()), "on the boards");
+                level.setDayTime(18000);
+                step.n = 5;
+            } else if (step.n == 5) {
+                if (level.getDayTime() < 18005) return;
+                helper.assertTrue(two.isEmpty(), "they have gone");
+                people.forEach(net.minecraft.world.entity.Entity::discard);
+                helper.succeed();
+            }
+        });
+    }
+
+    /**
      * The travellers (DESIGN.md 6, "VIDA"): they come from out of sight, sit at the tavern, tell true things of the village
      * they come from, sleep there (on straw where there are no beds) and leave in the morning with their cart.
      */
@@ -3262,7 +3357,7 @@ public final class ShopGameTests {
                 case 0 -> {
                     io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
                     var built = io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
-                    helper.assertTrue(built.contains("tavern"), "the tavern goes up: " + built);
+                    helper.assertTrue(built.contains("hall") && built.contains("fire"), "the town hall and the fire go up: " + built);
                     world.region.join(String.valueOf(bell.asLong()), "Prueba", bell.getX(), bell.getZ(), v.life); // regions are off in the tests
                     world.region.join(far.id(), far.name(), far.x(), far.z(), far.life());
                     step.n = 1;

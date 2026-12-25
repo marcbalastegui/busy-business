@@ -185,7 +185,8 @@ public final class DebugCommands {
                                 io.github.marcbalastegui.busybusiness.world.Ambience.DEMOS, b))
                         .executes(ctx -> sound(ctx.getSource(),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "which")))))
-                .then(Commands.literal("feast").executes(ctx -> feast(ctx.getSource())))
+                .then(Commands.literal("feast").executes(ctx -> feast(ctx.getSource()))
+                        .then(Commands.literal("parade").executes(ctx -> parade(ctx.getSource()))))
                 .then(Commands.literal("race").executes(ctx -> race(ctx.getSource())))
                 .then(Commands.literal("kiosk").executes(ctx -> kiosk(ctx.getSource())))
                 .then(Commands.literal("market").executes(ctx -> market(ctx.getSource())))
@@ -422,6 +423,18 @@ public final class DebugCommands {
     }
 
     /** Today is the great feast of the nearest village, whatever the date. */
+    private static int parade(CommandSourceStack source) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        if (!io.github.marcbalastegui.busybusiness.world.Parade.force(source.getLevel(), v.get())) {
+            source.sendFailure(Component.translatable("commands.busybusiness.parade.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.parade.yes",
+                io.github.marcbalastegui.busybusiness.world.Town.fire(v.get()).orElseThrow().toShortString()), false);
+        return 1;
+    }
+
     private static int feast(CommandSourceStack source) {
         var v = living(source);
         if (v.isEmpty()) return 0;

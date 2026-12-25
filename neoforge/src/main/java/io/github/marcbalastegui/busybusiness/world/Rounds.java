@@ -142,9 +142,13 @@ public final class Rounds {
     }
 
     static boolean isFree(ShopWorld.VillageEntry v, Villager mc) {
+        return !RESTING.containsKey(mc.getUUID()) && !Neighbours.isKeeper(v, mc.getUUID()) && canLeave(v, mc);
+    }
+
+    /** A grown neighbour who may leave what they are at: nobody waits for them at a desk. */
+    static boolean canLeave(ShopWorld.VillageEntry v, Villager mc) {
         UUID id = mc.getUUID();
-        return !mc.isBaby() && !mc.isNoAi() && !RESTING.containsKey(id) && !isBusy(id) && canGoOn(v, mc)
-                && !StaffService.hasTag(mc) && !Neighbours.isKeeper(v, id) && !holdsOffice(mc.getVillagerData().getProfession())
+        return !mc.isBaby() && !mc.isNoAi() && !isBusy(id) && canGoOn(v, mc) && !StaffService.hasTag(mc) && !holdsOffice(mc.getVillagerData().getProfession())
                 && v.life.person(id).filter(p -> !p.isChild()).isPresent();
     }
 

@@ -1493,7 +1493,7 @@ public final class Town {
         List<Villager> who = new ArrayList<>();
         for (Person p : v.life.people()) {
             if (p.isChild() || !(level.getEntity(p.id()) instanceof Villager mc) || !mc.isAlive() || mc.isSleeping()
-                    || mc.isPassenger() || StaffService.hasTag(mc) || TavernLife.isHere(p.id()) || !mc.blockPosition().closerThan(fire, 48)) continue;
+                    || mc.isPassenger() || StaffService.hasTag(mc) || TavernLife.isHere(p.id()) || Parade.isIn(p.id()) || !mc.blockPosition().closerThan(fire, 48)) continue;
             who.add(mc);
         }
         who.sort(java.util.Comparator.comparingDouble(mc -> mc.distanceToSqr(fire.getX(), fire.getY(), fire.getZ())));

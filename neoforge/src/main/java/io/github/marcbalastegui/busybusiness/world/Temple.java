@@ -112,7 +112,8 @@ public final class Temple {
             }
             if (p == null) PRAYERS.put(v.bell, p = pray(level, v));
             for (var e : p.places.entrySet()) {
-                if (!(level.getEntity(e.getKey()) instanceof Villager mc) || !mc.isAlive() || mc.isSleeping() || mc.isPassenger()) continue;
+                if (!(level.getEntity(e.getKey()) instanceof Villager mc) || !mc.isAlive() || mc.isSleeping() || mc.isPassenger()
+                        || Parade.isIn(e.getKey())) continue;
                 var brain = mc.getBrain();
                 if (brain.isActive(net.minecraft.world.entity.schedule.Activity.PANIC) || brain.isActive(net.minecraft.world.entity.schedule.Activity.HIDE)
                         || brain.isActive(net.minecraft.world.entity.schedule.Activity.RAID)) continue;

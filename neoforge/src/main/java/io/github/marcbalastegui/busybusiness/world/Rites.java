@@ -60,7 +60,7 @@ public final class Rites {
 
     /** The hours each may begin, in ticks of the day; whatever has not begun by then is not held. */
     private static final int BURIAL_FROM = 1500, BURIAL_UNTIL = 8000, SERMON_FROM = 9000, SERMON_UNTIL = 9600,
-            PROCESSION_FROM = 8600, PROCESSION_UNTIL = 9200, DUSK = 12000;
+            PROCESSION_FROM = 7600, PROCESSION_UNTIL = 9200, DUSK = 12000;
     /** The sermon is so many days after the market. */
     private static final int AFTER_MARKET = 3;
     /** With a player this near there is somebody to see it; people come from this near the temple. */
@@ -114,10 +114,10 @@ public final class Rites {
     /** The last day each village held each of them. */
     private static final Map<BlockPos, Map<Kind, Integer>> HELD = new HashMap<>();
 
-    /** Whether this villager is at one of these now. */
+    /** Whether this villager is at one of these now, or goes behind the minstrels. */
     public static boolean isIn(UUID id) {
         for (Rite r : RITES.values()) if (r.people.contains(id)) return true;
-        return false;
+        return Parade.isIn(id);
     }
 
     /** What goes on in this village now, and how far it is. */
@@ -169,7 +169,7 @@ public final class Rites {
         RITES.values().removeIf(r -> r.level.getServer() != level.getServer());
         int hour = hour(level);
         for (ShopWorld.VillageEntry v : world.villages.values()) {
-            if (v.life == null || !v.town.hasTemple() || RITES.containsKey(v.bell) || Pillagers.occupied(v)) continue;
+            if (v.life == null || !v.town.hasTemple() || RITES.containsKey(v.bell) || Parade.stage(v.bell).isPresent() || Pillagers.occupied(v)) continue;
             Kind kind;
             if (hour >= BURIAL_FROM && hour < BURIAL_UNTIL && v.town.buried >= 0 && v.life.graves().size() > v.town.buried) kind = Kind.BURIAL;
             else if (hour >= SERMON_FROM && hour < SERMON_UNTIL && isSermonDay(level, v)) kind = Kind.SERMON;
@@ -244,7 +244,7 @@ public final class Rites {
                 burialWords(r);
             }
             case PROCESSION -> {
-                r.way.addAll(route(level, v));
+                r.way.addAll(route(level, ground(level, v.town.templeDoor().relative(outwards(v), 3)), doors(v), v.town.fire, 130));
                 Ambience.strike(level, v.bell, 2);
                 tell(r, v, Component.translatable("busybusiness.rite.procession", Feasts.name(v)));
                 r.words.add(Component.translatable("busybusiness.priest.blessing", Feasts.name(v), Regions.name(v)));
@@ -259,12 +259,12 @@ public final class Rites {
     }
 
     /** Which way one leaves the temple. */
-    private static Direction outwards(ShopWorld.VillageEntry v) {
+    static Direction outwards(ShopWorld.VillageEntry v) {
         BlockPos d = v.town.templeDoor().subtract(v.town.priestSpot());
         return Direction.getNearest(d.getX(), 0, d.getZ());
     }
 
-    private static BlockPos ground(ServerLevel level, BlockPos at) {
+    static BlockPos ground(ServerLevel level, BlockPos at) {
         for (int dy : new int[] {0, -1, 1, -2, 2, -3, 3}) {
             BlockPos p = CustomerVisits.standable(level, at.above(dy));
             if (p != null) return p;
@@ -282,23 +282,27 @@ public final class Rites {
         r.way.add(plot.path());
     }
 
-    /** From the temple by the doors of the town hall and the tavern to the fire, the nearest first, if it is not too far. */
-    private static List<BlockPos> route(ServerLevel level, ShopWorld.VillageEntry v) {
-        List<BlockPos> out = new ArrayList<>(), by = new ArrayList<>();
-        BlockPos from = ground(level, v.town.templeDoor().relative(outwards(v), 3)), fire = v.town.fire;
-        out.add(from);
+    /** Before the doors of the town hall and the tavern. */
+    static List<BlockPos> doors(ShopWorld.VillageEntry v) {
+        List<BlockPos> by = new ArrayList<>();
         if (v.town.hasHall()) by.add(v.town.hallDoor());
         if (v.town.hasTavern()) {
             BlockPos door = v.town.tavernDoor(), middle = v.town.tavernMiddle();
             by.add(door.relative(Direction.getNearest(door.getX() - middle.getX(), 0, door.getZ() - middle.getZ()), 2));
         }
+        return by;
+    }
+
+    /** From there by these places to the fire, the nearest first, as many as fit in so many blocks. */
+    static List<BlockPos> route(ServerLevel level, BlockPos from, List<BlockPos> through, BlockPos fire, int most) {
+        List<BlockPos> out = new ArrayList<>(List.of(from)), by = new ArrayList<>(through);
         while (!by.isEmpty()) {
             BlockPos here = out.get(out.size() - 1);
             BlockPos next = by.stream().min(Comparator.comparingDouble(p -> p.distSqr(here))).orElseThrow();
             by.remove(next);
             out.add(ground(level, next));
         }
-        while (out.size() > 1 && length(out, fire) > 130) out.remove(out.size() - 1);
+        while (out.size() > 1 && length(out, fire) > most) out.remove(out.size() - 1);
         BlockPos last = out.get(out.size() - 1);
         Vec3 back = Vec3.atLowerCornerOf(last.subtract(fire)).multiply(1, 0, 1).normalize().scale(4);
         out.add(ground(level, fire.offset((int) Math.round(back.x), 0, (int) Math.round(back.z))));
@@ -453,7 +457,7 @@ public final class Rites {
     }
 
     /** Their own ways are put aside while it lasts, as those of who walks the roads. */
-    private static void own(ServerLevel level, Villager mc) {
+    static void own(ServerLevel level, Villager mc) {
         var brain = mc.getBrain();
         if (mc.isSleeping()) mc.stopSleeping();
         if (mc.isPassenger()) mc.stopRiding();
@@ -584,14 +588,14 @@ public final class Rites {
         return i % 3 == 0 ? Items.POPPY : i % 3 == 1 ? Items.OXEYE_DAISY : Items.CORNFLOWER;
     }
 
-    private static double length(List<Vec3> trail) {
+    static double length(List<Vec3> trail) {
         double n = 0;
         for (int i = 1; i < trail.size(); i++) n += trail.get(i).distanceTo(trail.get(i - 1));
         return n;
     }
 
     /** The point of his way this far behind him, and which way it goes there. */
-    private static Vec3[] along(List<Vec3> trail, double back) {
+    static Vec3[] along(List<Vec3> trail, double back) {
         for (int i = trail.size() - 1; i > 0; i--) {
             Vec3 a = trail.get(i), b = trail.get(i - 1);
             double d = a.distanceTo(b);
@@ -716,9 +720,14 @@ public final class Rites {
 
     private static void leave(Rite r, Villager mc) {
         r.people.remove(mc.getUUID());
+        free(r.level, mc);
+    }
+
+    /** To their own ways again. */
+    static void free(ServerLevel level, Villager mc) {
         mc.getNavigation().stop();
         mc.getNavigation().resetMaxVisitedNodesMultiplier();
-        if (mc.isAlive()) mc.refreshBrain(r.level);
+        if (mc.isAlive()) mc.refreshBrain(level);
     }
 
     private static void letGo(Rite r) {
