@@ -1,69 +1,68 @@
 # Pruebas en el juego
 
-Actualizado el 25 dic 2026, sobre la versión de GitHub (`3798166`) más los golems bomberos y los temporales. **Sustituye al PRUEBAS.md anterior**, que se hizo sobre una copia del 16 de diciembre.
+Actualizado el 25 dic 2026. Solo está lo que falta por mirar a mano, en el orden más cómodo para hacerlo de una sentada.
 
 **Cómo usarlo**: `[x]` si va bien. Si falla, déjala sin marcar y escribe debajo `FALLO:` con lo que has visto.
 
-**Usa un mundo nuevo.** Los bordes, los lagos, los árboles ante la iglesia, la cama partida y la ausencia de aldeas normales solo cambian en terreno que se genere ahora.
+## Preparar el mundo
 
-1. Abre el juego: `.\gradlew.bat :neoforge:runClient`
-2. Mundo nuevo, creativo y con trucos.
-3. Busca una aldea: `/locate structure busybusiness:town`
+1. Mundo nuevo, **creativo**, con **trucos** activados y **semilla `1`**.
+2. Ve a la aldea: `/tp @s -930 77 -608`. Si ahí no hubiera aldea: `/locate structure busybusiness:town`.
+3. Para que no molesten los monstruos: `/gamerule doMobSpawning false`
+4. Para poner la mañana: `/time set day`
 
-## 1. Te tocan a ti (no las he podido ver bien)
+## A. Pasear por el centro (de día)
 
 - [ ] **1. Puesto del mercado.** Mira a alguien llegar a un mostrador a comprar.
   Debes ver: llega, se para y compra. Sin rebotar contra el mostrador.
-- [ ] **2. Día de mercado.** Mira la fecha con `/busybusiness calendar` y ve a la plaza ese día por la mañana.
-  Debes ver: bastante más gente que un día normal, comprando y mirando puestos.
-- [ ] **3. Paseos.** Sigue a dos o tres vecinos por el centro.
+- [ ] **2. Paseos.** Sigue a dos o tres vecinos.
   Debes ver: van a algo (mirar un puesto, leer el tablón, rezar), se paran un rato y se van.
-- [ ] **4. Escoba.** Quédate junto a una tienda hasta que alguien barra.
+- [ ] **3. Escoba.** Quédate junto a una tienda hasta que alguien barra.
   Debes ver: la escoba barre hacia el lado libre, sin atravesar el mostrador.
-- [ ] **5. Martillo.** Mira a los que trabajan con martillo.
+- [ ] **4. Martillo.** Mira a los que trabajan con martillo.
   Debes ver: golpean parados y delante de su bloque. Nunca encima ni andando.
-- [ ] **6. Camello.** De noche, `/busybusiness dealer`, acércate a donde te diga y espera uno o dos minutos.
-  Debes ver: algún vecino le compra, se va tambaleándose y acaba tirado en el suelo.
-- [ ] **7. Farolillo.** Quédate en el mercado cuando se van los vendedores de fuera.
-  Debes ver: el farolillo desaparece con el puesto. No queda ninguno flotando ni en el suelo.
-- [ ] **8. Balcones.** Mira un rato una casa con balcón.
+- [ ] **5. Balcones.** Mira un rato una casa con balcón.
   Debes ver: salen al balcón y nadie salta la valla.
-- [ ] **9. Vendedor de fuera.** Sigue a uno cuando se marcha.
-  Debes ver: sale de la aldea sin quedarse atascado en la iglesia ni en otro edificio. **Esto no tiene prueba automática.**
-- [ ] **10. Lava.** Pon un cubo de lava en la plaza.
-  Debes ver: los de cerca huyen, suena la campana y sale un aviso encima del inventario. Uno o dos golems con casco y cubo van, la apagan y vuelven junto a la campana. A mí me tardaron unos 18 segundos.
-  Con `/busybusiness fire` ves qué arde y a dónde va cada bombero.
-- [ ] **11. Pulso ganado.** Échale un pulso al beerman y gánale.
-  Debes ver: los brazos juntos, y al acabar desaparecen antes de que se levante. (Yo solo he visto perderlo.)
-- [ ] **12. Aviso de inundación.** Con tu tienda abierta y un almacén a ras de calle, por la mañana escribe `/busybusiness storm flood` y quédate cerca de la campana.
-  Debes ver: un vecino va a la campana, la toca y grita el aviso. En el chat sale un botón dorado para pagar a un mozo. Si lo pulsas, un vecino va a tu tienda.
-- [ ] **13. El día de la inundación.** Al día siguiente, espera a media mañana en la calle.
-  Debes ver: cielo oscuro y lluvia, gente que corre a casa y el agua subiendo por las calles, sin entrar en las casas. Si no pagaste al mozo, un mensaje dice cuánto género has perdido. A mediodía del otro día no queda agua.
-- [ ] **14. Vender paraguas.** Pon paraguas a la venta en una tienda del sector de herramientas y repite el aviso con `/busybusiness storm rain`.
-  Debes ver: la víspera te compran, y el día de la lluvia los llevan abiertos. **La compra en tu tienda no la he visto en el juego.**
+- [ ] **6. Lava.** Pon un cubo de lava en la plaza.
+  Debes ver: los de cerca huyen, suena la campana y sale un aviso. Uno o dos golems con casco y cubo la apagan en menos de un minuto y vuelven junto a la campana.
 
-## 2. Ya las he visto yo en el juego
+## B. Taberna y noche
 
-- [x] Bordes de la aldea desde el aire: sin forma cuadrada.
-- [x] El beerman se levanta y sirve por las mesas.
-- [x] Pulso perdido: un brazo cada uno, manos juntas, nada flotando al acabar.
-- [x] Entierro: ataúd del tamaño de un aldeano, el de delante va de espaldas mirando la caja, camino al cementerio sin árboles.
-- [x] Multas: con 64 esmeraldas, cuatro agresiones cobradas (59, 54, 49, 44) y a la quinta viene el golem sin cobrar.
-- [x] Escondido dentro de la taberna, el golem me saca a los 30 segundos y me lleva en brazos hasta la puerta del calabozo.
-- [x] Bomberos: dos en una aldea de 100. Apagan la lava de la plaza y el puesto que ardía, vuelven a su sitio y la forja sigue encendida.
-- [x] Temporales: el pregonero en la campana, el cielo oscuro, el agua por la plaza y las calles, y seco al día siguiente.
-- [x] Paraguas: en la mano del jugador y abierto sobre la cabeza de un vecino.
-- [x] Gestor y banquero dentro de su edificio. Sentarse solo lo ha comprobado la prueba automática.
+- [ ] **7. Pulso ganado.** Échale un pulso al beerman y gánale.
+  Debes ver: los brazos juntos y, al acabar, desaparecen antes de que se levante.
+- [ ] **8. Camello.** De noche (`/time set night`), escribe `/busybusiness dealer`, acércate a donde te diga y espera uno o dos minutos.
+  Debes ver: algún vecino le compra, se va tambaleándose y acaba tirado en el suelo.
 
-## 3. Ya las probaste tú (versión anterior del archivo, 1 a 16)
+## C. Día de mercado
 
-- [x] Nombres, mercado, tenderos, género a la vista, comprar, agotar, compras entre vecinos, muerte de un tendero, etiquetas y guardado.
-- [x] Oficinas, alta, papeles y guía.
+Mira qué día es con `/busybusiness calendar`. Para adelantar un día: `/time add 1d`.
 
-Las 17 a 53 del archivo anterior (banco, puesto, personal, terreno, productoras, quiosco y lupa) siguen sin respuesta tuya. No las he revisado contra esta versión, así que las repaso antes de pasártelas.
+- [ ] **9. Día de mercado.** Ve a la plaza ese día por la mañana.
+  Debes ver: bastante más gente que un día normal, comprando y mirando puestos.
+- [ ] **10. Vendedor de fuera.** Sigue a uno cuando se marcha.
+  Debes ver: sale de la aldea sin quedarse atascado en la iglesia ni en otro edificio.
+- [ ] **11. Farolillo.** Quédate en el mercado cuando se van los vendedores.
+  Debes ver: el farolillo desaparece con el puesto. No queda ninguno flotando ni en el suelo.
 
-## 4. Decisiones pendientes
+## D. Temporales (hace falta una tienda tuya abierta)
 
-- **D1. La cuenta de agresiones.** Ahora es por aldea, no caduca, y cada quinta vuelve a ser calabozo (5, 10, 15...).
-- **D2. Adultos sin oficio.** En mi mundo nuevo: 72 de 100 al empezar, 30 a los pocos minutos y 29 de 102 al tercer día. Tus 35 de 101 entran en lo normal. Son los que puedes contratar. ¿Quieres menos?
-- **D3. Cifras de los temporales.** Son mías: frecuencia, 35 % de género perdido y 3 esmeraldas del mozo. Ver `docs/CRISIS.md`.
+Necesitas una empresa del sector de **herramientas** y del de **comida**, cuenta en el banco y un puesto alquilado. Pon un almacén a ras de calle con 64 panes y unos cuantos paraguas (`/give @s busybusiness:umbrella 16`), y ponlos a la venta.
+
+- [ ] **12. Aviso de inundación.** Por la mañana escribe `/busybusiness storm flood` y quédate cerca de la campana. **No pagues al mozo todavía.**
+  Debes ver: un vecino va a la campana, la toca y grita el aviso. En el chat sale un botón dorado para pagar a un mozo.
+- [ ] **13. Vender paraguas.** Ese mismo día, atiende tu mostrador.
+  Debes ver: algún vecino te compra paraguas.
+- [ ] **14. El día de la inundación.** Pasa al día siguiente con `/time add 1d` y ponte en la calle.
+  Debes ver: cielo oscuro y lluvia. Unos corren a casa y los que te compraron paraguas los llevan abiertos. A media mañana sube el agua por las calles, sin entrar en las casas, y un mensaje dice cuánto género has perdido. A mediodía del otro día no queda agua.
+- [ ] **15. Mozo.** Repite `/busybusiness storm flood` y ahora pulsa el botón.
+  Debes ver: cobra 3 esmeraldas y un vecino va a tu tienda. Al día siguiente, con el agua arriba, un mensaje dice que no se ha perdido nada.
+
+## Decisiones pendientes
+
+- **D1. Cuenta de agresiones.** Ahora es por aldea, no caduca, y cada quinta vuelve a ser calabozo (5, 10, 15...).
+- **D2. Adultos sin oficio.** Unos 30 de cada 100. Son los que se pueden contratar. ¿Menos?
+- **D3. Cifras de los temporales.** Provisionales: frecuencia, 35 % de género perdido y 3 esmeraldas del mozo. Ver `docs/CRISIS.md`.
+
+## Sin repasar
+
+Las pruebas 17 a 53 del archivo antiguo (banco, puesto, personal, terreno, productoras, quiosco y lupa) hay que revisarlas contra esta versión antes de hacerlas.

@@ -1,6 +1,6 @@
 # Crisis en la aldea
 
-Todo lo de este archivo está programado. Marc lo pidió el 25 dic 2026 y aceptó las propuestas de Claude. Las cifras son de Claude y se pueden cambiar.
+Todo lo de este archivo está programado (25 dic 2026). Las cifras son provisionales.
 
 ## Ya hecho
 
@@ -9,18 +9,14 @@ Todo lo de este archivo está programado. Marc lo pidió el 25 dic 2026 y acept�
 
 ## Golems bomberos (hecho)
 
-Marc aceptó la propuesta el 25 dic 2026.
-
 - **Aspecto**: golem nuevo, aparte de los policías, con casco de cuero y un cubo de madera.
-- **Cuántos**: uno por aldea y dos desde 80 adultos. El 80 es propuesta de Claude.
+- **Cuántos**: uno por aldea y dos desde 80 adultos. El 80 es provisional.
 - **Qué hacen**: van al fuego o a la lava más cercanos, los apagan a cubos y vuelven junto a la campana. Al fuego, cada cubo apaga también las llamas pegadas. Desde el suelo llegan a los tejados.
-- **Qué no tocan**: hogueras, fuego sobre netherrack, la lava quieta de la forja ni la lava de una parcela con dueño. El fuego sí lo apagan también en una parcela, lo haya puesto quien lo haya puesto (decidido por Marc). Tampoco van a lo que quede fuera de la aldea o muy por debajo.
+- **Qué no tocan**: hogueras, fuego sobre netherrack, la lava quieta de la forja ni la lava de una parcela con dueño. El fuego sí lo apagan también en una parcela, lo haya puesto quien lo haya puesto. Tampoco van a lo que quede fuera de la aldea o muy por debajo.
 - **No son policías**: no detienen, no ven delitos y no cobran multas. Sí se defienden de los monstruos.
-- **Si matan a uno**: viene otro al día siguiente. También es propuesta de Claude.
+- **Si matan a uno**: viene otro al día siguiente. También es provisional.
 
 ## Lluvia fuerte e inundaciones (hecho)
-
-Marc aceptó la propuesta el 25 dic 2026. **Cifras: todas de Claude.**
 
 - **Cuándo**: como mucho una por estación, y no en todas: 70 % en primavera, 30 % en verano, 80 % en otoño y 50 % en invierno. De ellas, 4 de cada 10 son inundación. Nunca en festivo ni la víspera. No hay donde no llueve (desierto, nieve) ni si se apaga la regla del tiempo del juego (`doWeatherCycle`).
 - **Aviso**: el día antes, por la mañana, un vecino libre hace de pregonero: toca la campana y lo anuncia en el chat a quien esté cerca. No es un oficio nuevo. Al dueño de una tienda le llega además un aviso propio, esté donde esté.
@@ -35,5 +31,5 @@ Marc aceptó la propuesta el 25 dic 2026. **Cifras: todas de Claude.**
 
 ## Lo que no hay
 
-- **Ropa**: la propuesta decía que subiría su venta, pero la ropa no existe como género en el mod. El paraguas ocupa su sitio.
+- **Ropa**: la idea era que subiera su venta, pero la ropa no existe como género en el mod. El paraguas ocupa su sitio.
 - **Tejados rotos**: los vecinos compran roca para arreglarlos, pero en el mundo no se ve ningún tejado dañado.
