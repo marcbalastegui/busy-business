@@ -225,14 +225,24 @@ public final class GestureModel extends VillagerModel<Villager> {
                 headX = 0.12f;
             }
             case ARM -> {
-                // The elbow on the table: the forearm is drawn there (ArmView). The other hand holds on to the edge.
-                rightArm.yScale = Mth.lerp(in, 1, 0.68f);
+                // From the shoulder to the clasped hands, wherever they are. The other hand holds on to the edge.
                 set(rightArm, -1.2f, -0.55f, 0);
+                reach(villager, ageInTicks - villager.tickCount, in);
                 set(leftArm, -1.0f, 0.35f, 0);
                 headX = 0.12f + 0.02f * Mth.sin(t * 1.7f);
             }
+            case LIE -> {
+                set(rightArm, 0, 0, 0.9f);
+                set(leftArm, -0.4f, -0.4f, 0);
+                headZ = 0.35f;
+            }
+            case SLUMP -> {
+                set(rightArm, 0, 0, 2.5f);
+                set(leftArm, 0, 0, -0.5f);
+                headZ = -0.3f;
+            }
             case GIVE -> set(rightArm, -1.3f, -0.15f, 0);
-            case HOLD -> {
+            case HOLD, BEAR -> {
                 set(rightArm, -0.95f, -0.3f, 0);
                 set(leftArm, -0.95f, 0.3f, 0);
             }
@@ -241,6 +251,21 @@ public final class GestureModel extends VillagerModel<Villager> {
         ease(leftArm, in, 1);
         head.xRot += headX * in;
         head.zRot += headZ * in;
+    }
+
+    /** His right arm to where his hand is on the table: the drawing of a villager, undone. */
+    private void reach(Villager villager, float part, float in) {
+        var hand = ArmView.handOf(villager, part);
+        if (hand == null) return;
+        var from = hand.subtract(villager.getPosition(part)).add(0, GuardianRenderers.onBench(villager) ? GuardianRenderers.SIT_LOWER : 0, 0);
+        var m = new org.joml.Vector3f((float) from.x, (float) from.y, (float) from.z)
+                .rotateY((float) Math.toRadians(Mth.rotLerp(part, villager.yBodyRotO, villager.yBodyRot) - 180)).mul(-1, -1, 1).div(0.9375f)
+                .add(5 / 16f, 1.501f - 2 / 16f, 0);
+        float length = m.length();
+        if (length < 0.1f || length > 2) return;
+        m.div(length);
+        rightArm.yScale = Mth.lerp(in, 1, Mth.clamp(length * 16 / 9.5f, 0.6f, 1.7f));
+        set(rightArm, -(float) Math.acos(m.y), (float) Math.atan2(-m.x, -m.z), 0);
     }
 
     private static void set(ModelPart arm, float x, float y, float z) { arm.setRotation(x, y, z); }

@@ -229,4 +229,60 @@ public final class TownStructure extends Structure {
 
     /** The beds grown-ups are born beside: some are left free, for who comes and for the children when they grow. */
     static boolean bornHere(RandomSource random) { return random.nextFloat() < 0.85f; }
+
+    /** Whether one of our villages stands in this chunk or the ones beside it, while the world is being made. */
+    public static boolean isAbout(net.minecraft.world.level.WorldGenLevel level, BlockPos at) {
+        int cx = at.getX() >> 4, cz = at.getZ() >> 4;
+        for (int x = cx - 1; x <= cx + 1; x++) {
+            for (int z = cz - 1; z <= cz + 1; z++) {
+                // A lake placed from a chunk's own corner reaches no further than the next one, which is always there.
+                if (!level.hasChunk(x, z)) continue;
+                var chunk = level.getChunk(x, z, net.minecraft.world.level.chunk.status.ChunkStatus.STRUCTURE_REFERENCES, false);
+                if (chunk == null) continue;
+                for (var e : chunk.getAllReferences().entrySet()) {
+                    if (e.getKey() instanceof TownStructure && !e.getValue().isEmpty()) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * For the game tests: the ground round a village on this country, as steep places ("x, z: down 5"). Between two
+     * blocks side by side outside it there may be no more of a step than there was, and three.
+     */
+    public static List<String> steps(java.util.function.IntBinaryOperator ground) {
+        List<String> out = new ArrayList<>();
+        for (ResourceLocation id : TownLayout.all()) {
+            TownGround town = TownGround.at(id, null, 0, 0, 0);
+            if (town == null || Double.isInfinite(town.settle(ground, 62, 3))) continue;
+            int reach = town.layout().radius() + 40;
+            for (int x = -reach; x < reach; x++) {
+                for (int z = -reach; z < reach; z++) {
+                    if (town.outside(x, z) <= 0 || town.cell(x, z) != '.' || town.cell(x + 1, z) != '.' || town.outside(x + 1, z) <= 0) continue;
+                    int here = ground.applyAsInt(x, z), there = ground.applyAsInt(x + 1, z);
+                    int step = Math.abs(town.blend(x, z, here) - town.blend(x + 1, z, there));
+                    if (step > Math.abs(here - there) + 3) out.add(id.getPath() + " " + x + ", " + z + ": " + step);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** For the game tests: how many trees of the streets of each layout are left out for being before the temple. */
+    public static Map<String, Integer> treesNotPlanted() {
+        Map<String, Integer> out = new java.util.TreeMap<>();
+        for (ResourceLocation id : TownLayout.all()) {
+            for (int turn = 0; turn < 4; turn++) {
+                TownGround town = TownGround.at(id, null, turn, 0, 0);
+                if (town == null) continue;
+                int reach = town.layout().radius() + 40, n = 0;
+                for (int x = -reach; x <= reach; x++) {
+                    for (int z = -reach; z <= reach; z++) if (town.cell(x, z) == 'T' && town.isBeforeTheTemple(x, z)) n++;
+                }
+                out.put(id.getPath() + "/" + turn, n);
+            }
+        }
+        return out;
+    }
 }

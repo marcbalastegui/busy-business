@@ -6,9 +6,12 @@
   "mixins": [
     "GolemArmsMixin",
     "JigsawPlacerMixin",
+    "LakeMixin",
     "NoiseHeightMixin",
+    "StandFirmMixin",
     "StructureMixin",
-    "TemplatePoolAccess"
+    "TemplatePoolAccess",
+    "VillagerStepsMixin"
   ],
   "client": [
     "GolemBothArmsMixin",

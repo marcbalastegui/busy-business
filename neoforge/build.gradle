@@ -45,12 +45,31 @@ neoForge {
             // Only some screens: "-Ppreview=supply.*,contract"
             systemProperty 'busybusiness.preview', project.findProperty('preview') ?: 'true'
         }
+        // Development only: opens a new world and does what is written in run-scene/steps.txt (see client/ScenePreview).
+        scenePreview {
+            client()
+            gameDirectory = project.file('run-scene')
+            programArguments.addAll('--width', '1280', '--height', '720')
+            systemProperty 'busybusiness.scene', (project.findProperty('seed') ?: '1').toString()
+        }
         // Headless server used to check that the mod loads.
         gameTestServer {
             type = "gameTestServer"
             gameDirectory = project.file('run-gametest')
             // Run this mod's game tests (ShopGameTests).
             systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+            // Only some of them: "-Ptests=theTavern.*"
+            if (project.hasProperty('tests')) systemProperty 'busybusiness.tests', project.findProperty('tests')
+        }
+        // The same tests in four parts, to run at once, each in its own world.
+        (1..4).each { n ->
+            create("gameTests${n}") {
+                type = "gameTestServer"
+                gameDirectory = project.file("run-gametest/part${n}")
+                systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
+                // With -Ptests=..., those same ones in all four: to see whether they ever fail.
+                systemProperty 'busybusiness.tests', (project.findProperty('tests') ?: "${n}/4").toString()
+            }
         }
         configureEach {
             logLevel = org.slf4j.event.Level.INFO

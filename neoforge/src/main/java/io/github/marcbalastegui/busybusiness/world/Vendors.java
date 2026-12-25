@@ -60,6 +60,39 @@ public final class Vendors {
     /** A seller on their way out, and since when. */
     private record Leaving(ServerLevel level, BlockPos bell, BlockPos to, long since) {}
 
+    /** The nearest each has got to where they are going, since when, and how many ways out have failed them. */
+    private static final class Way {
+        BlockPos to;
+        double nearest = Double.MAX_VALUE;
+        long since;
+        int failed;
+    }
+
+    private static final Map<UUID, Way> WAYS = new HashMap<>();
+    /** No nearer in this long: the way is blocked (a house or the temple in between), and they try another. */
+    private static final int STUCK_TICKS = 300, TRIES = 4;
+
+    /** On they go. False: they have not got any nearer for a good while. */
+    private static boolean goOn(ServerLevel level, WanderingTrader w, BlockPos to) {
+        Way way = WAYS.computeIfAbsent(w.getUUID(), k -> new Way());
+        long now = level.getGameTime();
+        if (!to.equals(way.to)) {
+            way.to = to;
+            way.nearest = Double.MAX_VALUE;
+        }
+        double left = Math.sqrt(to.distSqr(w.blockPosition()));
+        if (left < way.nearest - 1) {
+            way.nearest = left;
+            way.since = now;
+        }
+        // Far enough to see the way round a whole block of houses, not only the wall in front.
+        w.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE).setBaseValue(64);
+        w.getNavigation().setMaxVisitedNodesMultiplier(4);
+        w.setWanderTarget(to);
+        w.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 0.6);
+        return now - way.since <= STUCK_TICKS;
+    }
+
     private static final Map<UUID, Leaving> LEAVING = new HashMap<>();
     /**
      * Marc, 18 Dec: they come walking from outside and set up their stall. They start this far from their stall; if
@@ -108,11 +141,9 @@ public final class Vendors {
                 if (s != null && s.level == level && level.getEntity(s.entity) instanceof WanderingTrader w && w.isAlive()) {
                     if (w.isNoAi()) {
                         if (w.blockPosition().distSqr(at) > 2) place(w, v, s.stall);
-                    } else if (w.blockPosition().closerThan(at, 2.5) || level.getGameTime() - s.since > ARRIVE_TICKS) {
+                    } else if (w.blockPosition().closerThan(at, 2.5) || level.getGameTime() - s.since > ARRIVE_TICKS || !goOn(level, w, at)) {
+                        WAYS.remove(w.getUUID());
                         settle(level, v, w, s.stall, shop);
-                    } else {
-                        w.setWanderTarget(at);
-                        w.getNavigation().moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.6);
                     }
                     continue;
                 }
@@ -159,14 +190,31 @@ public final class Vendors {
         LEAVING.entrySet().removeIf(e -> {
             Leaving l = e.getValue();
             if (l.level != level) return false;
-            if (!(level.getEntity(e.getKey()) instanceof WanderingTrader w) || !w.isAlive()) return true;
+            if (!(level.getEntity(e.getKey()) instanceof WanderingTrader w) || !w.isAlive()) {
+                WAYS.remove(e.getKey());
+                return true;
+            }
             boolean away = w.blockPosition().closerThan(l.to, 4) || !w.blockPosition().closerThan(l.bell, COME_FROM);
             boolean seen = level.getNearestPlayer(w, WATCHED) != null;
             if (away && !seen || level.getGameTime() - l.since > GONE_TICKS) {
+                WAYS.remove(e.getKey());
                 w.discard();
                 return true;
             }
-            w.getNavigation().moveTo(l.to.getX() + 0.5, l.to.getY(), l.to.getZ() + 0.5, 0.6);
+            if (goOn(level, w, l.to)) return false;
+            Way way = WAYS.get(e.getKey());
+            way.failed++;
+            BlockPos other = wayOut(level, w, l.bell);
+            if (other == null || way.failed > TRIES) { // shut in somewhere: out on the street, and away from there
+                BlockPos street = CustomerVisits.standable(level, level.getHeightmapPos(
+                        net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, l.bell.offset(3, 0, 3)));
+                if (street != null) w.moveTo(street.getX() + 0.5, street.getY(), street.getZ() + 0.5);
+                way.failed = 0;
+                other = outskirts(level, w.blockPosition());
+            }
+            if (other != null) e.setValue(new Leaving(l.level, l.bell, other, l.since));
+            way.to = null; // counted anew
+            way.since = level.getGameTime();
             return false;
         });
     }
@@ -190,6 +238,20 @@ public final class Vendors {
         BlockPos at = from.offset((int) (Math.cos(a) * COME_FROM), 0, (int) (Math.sin(a) * COME_FROM));
         if (!level.isLoaded(at)) return null;
         return level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at);
+    }
+
+    /** Out of the village by any side they can really walk to, or null. */
+    private static BlockPos wayOut(ServerLevel level, WanderingTrader w, BlockPos bell) {
+        double from = level.random.nextDouble() * Math.PI * 2;
+        for (int i = 0; i < 8; i++) {
+            double a = from + i * Math.PI / 4;
+            BlockPos at = w.blockPosition().offset((int) (Math.cos(a) * COME_FROM), 0, (int) (Math.sin(a) * COME_FROM));
+            if (!level.isLoaded(at)) continue;
+            at = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at);
+            var path = w.getNavigation().createPath(at, 1);
+            if (path != null && path.canReach()) return at;
+        }
+        return null;
     }
 
     private static void place(WanderingTrader w, ShopWorld.VillageEntry v, int stall) {

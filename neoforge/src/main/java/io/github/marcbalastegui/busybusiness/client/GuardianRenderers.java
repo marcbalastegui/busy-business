@@ -61,7 +61,7 @@ public final class GuardianRenderers {
     }
 
     /** From a standing villager's feet to their seat, in blocks: the hips (12 pixels) less half a leg, as drawn. */
-    private static final double SIT_LOWER = 0.58;
+    static final double SIT_LOWER = 0.58;
 
     /** The benches by the fire (world/Town) are unseen armor stands; boats and carts stay as in Minecraft. */
     static boolean onBench(Entity e) {
@@ -107,6 +107,24 @@ public final class GuardianRenderers {
             }
             layers.clear();
             layers.addAll(wrapped);
+        }
+
+        /** Who lies in the street falls down, on their back or on their face, over the place where they stand. */
+        @Override
+        protected void setupRotations(Villager villager, PoseStack pose, float bob, float bodyYaw, float partialTick, float scale) {
+            super.setupRotations(villager, pose, bob, bodyYaw, partialTick, scale);
+            var gesture = GestureModel.of(villager);
+            if (gesture == io.github.marcbalastegui.busybusiness.world.Gesture.BEAR) {
+                pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180));
+                return;
+            }
+            boolean back = gesture == io.github.marcbalastegui.busybusiness.world.Gesture.LIE;
+            if (!back && gesture != io.github.marcbalastegui.busybusiness.world.Gesture.SLUMP) return;
+            float down = net.minecraft.util.Mth.clamp((GestureModel.since(villager) + partialTick) / 10, 0, 1);
+            down *= down;
+            pose.translate(0, 0.3f * down, 0);
+            pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees((back ? 90 : -90) * down));
+            pose.translate(0, -0.9f * down, 0);
         }
 
         /** On a bench they are drawn lower, so that they sit on the log their feet stand on for the server. */

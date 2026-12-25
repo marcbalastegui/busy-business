@@ -73,7 +73,9 @@ public final class Rites {
     /** How he walks, and those behind when they are in their place and when they fall behind. */
     private static final double PACE = 0.42, CATCH_UP = 0.6;
     /** The first behind him, and from one row to the next; how far to each side; and the coffin's place. */
-    private static final double FIRST = 2.2, ROW = 1.7, SIDE = 0.7, COFFIN = 3.3, BEARER = 1.35;
+    private static final double FIRST = 2.2, ROW = 1.7, SIDE = 0.7, COFFIN = 3.6, BEARER = 1.55;
+    /** The coffin is drawn this much bigger than its model: a grown-up fits in it (Marc, 25 Dec). */
+    private static final float COFFIN_SIZE = 1.35f;
     /** He waits for whoever is this far from their place, but not for ever; and they give up this far (blocks). */
     private static final double WAIT_FOR = 5, LOST = 28;
     private static final int PATIENCE = 160, STUCK = 160;
@@ -237,13 +239,14 @@ public final class Rites {
         r.dead.forEach(g -> family.add(g.name().substring(g.name().lastIndexOf(' ') + 1)));
         List<Villager> free = new ArrayList<>();
         for (Person p : v.life.people()) {
-            if (level.getEntity(p.id()) instanceof Villager mc && mc.blockPosition().closerThan(altar, LIVE_NEAR) && Rounds.isFree(v, mc)) free.add(mc);
+            if (level.getEntity(p.id()) instanceof Villager mc && mc.blockPosition().closerThan(altar, LIVE_NEAR) && Rounds.isAvailable(v, mc)) free.add(mc);
         }
         // Those of the same name first, then whoever lives nearest.
         free.sort(Comparator.<Villager>comparingInt(mc -> v.life.person(mc.getUUID()).filter(p -> family.contains(p.surname())).isPresent() ? 0 : 1)
                 .thenComparingDouble(mc -> mc.blockPosition().distSqr(altar)));
         if (free.size() < FEWEST) return false;
         for (Villager mc : free.subList(0, Math.min(most, free.size()))) {
+            Rounds.callAway(mc);
             r.spots.put(mc.getUUID(), pews.get(r.people.size()));
             r.people.add(mc.getUUID());
         }
@@ -576,7 +579,8 @@ public final class Rites {
             boolean burial = r.kind == Kind.BURIAL, bearer = burial && i < 2;
             int n = burial ? i - 2 : i;
             double back = bearer ? COFFIN + (i == 0 ? -BEARER : BEARER) : (burial ? COFFIN + BEARER + ROW : FIRST) + n / 2 * ROW;
-            Gestures.hold(r.level, mc, Gesture.HOLD, bearer ? Items.AIR : carries(r.kind, i));
+            // The one in front goes backwards, facing it: their hands are before them, not behind.
+            Gestures.hold(r.level, mc, bearer && i == 0 ? Gesture.BEAR : Gesture.HOLD, bearer ? Items.AIR : carries(r.kind, i));
             if (back > length) { // he has not gone that far yet
                 mc.getNavigation().stop();
                 mc.getLookControl().setLookAt(priest.x, priest.y + 1.6, priest.z);
@@ -788,8 +792,8 @@ public final class Rites {
         tag.put("item", new ItemStack(ModContent.COFFIN.get()).save(level.registryAccess()));
         t.put("left_rotation", floats(0, 0, 0, 1));
         t.put("right_rotation", floats(0, 0, 0, 1));
-        t.put("translation", floats(0, 0.25f, 0));
-        t.put("scale", floats(1, 1, 1));
+        t.put("translation", floats(0, 0.25f * COFFIN_SIZE, 0));
+        t.put("scale", floats(COFFIN_SIZE, COFFIN_SIZE, COFFIN_SIZE));
         tag.put("transformation", t);
         Entity e = EntityType.loadEntityRecursive(tag, level, x -> x);
         if (e == null) return null;

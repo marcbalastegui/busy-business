@@ -8,6 +8,7 @@ import io.github.marcbalastegui.busybusiness.world.ArmWrestle;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -16,7 +17,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -25,24 +25,25 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Arm wrestling as it is seen (DESIGN.md 6, "VIDA"): the two forearms on the table with their hands clasped, falling to
+ * Arm wrestling as it is seen (DESIGN.md 6, "VIDA"): the two arms on the table with their hands clasped, falling to
  * one side or the other, and for who wrestles, the bar that leans and the two marks that close on its middle at the beat.
  */
 public final class ArmView {
     private ArmView() {}
 
-    /** The marks set out this long before the beat; what has ended is still seen for so long (ticks). */
-    private static final int APPROACH = 22, STAYS = 24;
-    private static final float ELBOW = 0.27f, HANDS = 0.36f, FALLS = 1.35f;
+    /** The marks set out this long before the beat (ticks). */
+    private static final int APPROACH = 22;
+    private static final float HANDS = 0.36f, FALLS = 1.35f;
     private static final int WOOD = 0xFF6B4A2B, EDGE = 0xFF2E1D10, LIGHT = 0xFF9A7143, MARK = 0xFFF2E3BD, GOLD = 0xFFFFC83D, RED = 0xFFC8432E;
 
     private static ArmPayload now;
-    private static long endedAt, beaten;
+    private static long beaten;
     private static float shown, before;
 
     public static void show(ArmPayload p) {
@@ -50,14 +51,16 @@ public final class ArmView {
         if (level == null) return;
         if (now == null || now.him() != p.him()) shown = before = 0;
         if (now != null && now.beat() == ArmWrestle.Beat.PUSH && p.beat() == ArmWrestle.Beat.FEINT) sound(p, 1.5f, 0.35f);
-        now = p;
-        endedAt = p.over() ? level.getGameTime() : 0;
+        now = p.over() ? null : p; // he gets up: no arm is left on the table
     }
 
     private static boolean mine() {
         Minecraft mc = Minecraft.getInstance();
-        return now != null && !now.over() && mc.player != null && mc.player.getId() == now.player();
+        return now != null && mc.player != null && mc.player.getId() == now.player();
     }
+
+    /** Somebody's arm is on the table: it is won. */
+    private static boolean isDown() { return Math.abs(now.lean()) >= 1; }
 
     private static void sound(ArmPayload p, float pitch, float volume) {
         var level = Minecraft.getInstance().level;
@@ -68,14 +71,14 @@ public final class ArmView {
     public static void onTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (now == null) return;
-        if (mc.level == null || now.over() && mc.level.getGameTime() - endedAt > STAYS || mc.level.getEntity(now.him()) == null) {
+        if (mc.level == null || mc.level.getEntity(now.him()) == null) {
             now = null;
             return;
         }
         if (mc.isPaused()) return;
         before = shown;
-        shown += (now.lean() - shown) * (now.over() ? 0.4f : 0.25f);
-        if (now.over()) return;
+        shown += (now.lean() - shown) * (isDown() ? 0.4f : 0.25f);
+        if (isDown()) return;
         // The beat is also heard: a low knock on the table.
         if (mc.level.getGameTime() >= now.at() && beaten != now.at()) {
             beaten = now.at();
@@ -89,11 +92,11 @@ public final class ArmView {
     /** Their own hand is on the table. */
     public static void onHand(RenderHandEvent event) { if (mine()) event.setCanceled(true); }
 
-    // ---------------------------------------------------------------- the forearms
+    // ---------------------------------------------------------------- the arms
 
-    private static ModelPart villager, wide, slim;
+    private static ModelPart wide, slim;
 
-    public static void reload() { villager = wide = slim = null; }
+    public static void reload() { wide = slim = null; }
 
     private static ModelPart arm(net.minecraft.client.model.geom.ModelLayerLocation layer) {
         ModelPart part = Minecraft.getInstance().getEntityModels().bakeLayer(layer).getChild("right_arm");
@@ -102,55 +105,64 @@ public final class ArmView {
         return part;
     }
 
+    /** Where the clasped hands are, from the middle of the table's top; the player looks along +Z there, and their left is +X. */
+    private static Vector3f hands(ClientLevel level, float part) {
+        float lean = Mth.lerp(part, before, shown);
+        // He strains with every push, and nobody's arm is quite still.
+        if (!isDown()) {
+            float to = now.at() - (level.getGameTime() + part);
+            if (now.beat() != ArmWrestle.Beat.FEINT && to < 3 && to > -4) lean -= 0.07f * (1 - Math.abs(to + 0.5f) / 3.5f);
+            lean += 0.015f * Mth.sin((level.getGameTime() % 1000 + part) * 1.7f);
+        }
+        float a = Mth.clamp(lean, -1, 1) * FALLS;
+        return new Vector3f(Mth.sin(a) * HANDS, Mth.cos(a) * HANDS, 0);
+    }
+
+    private static Vec3 table() { return new Vec3(now.table().getX() + 0.5, now.table().getY() + 1.12, now.table().getZ() + 0.5); }
+
+    /** Where in the world his hand is, if he is the one who wrestles: his own arm reaches for it ({@link GestureModel}). */
+    static Vec3 handOf(Villager him, float part) {
+        if (now == null || now.him() != him.getId() || !(him.level() instanceof ClientLevel level)) return null;
+        Vector3f h = hands(level, part).rotateY((float) Math.toRadians(-now.looks().toYRot()));
+        return table().add(h.x, h.y, h.z);
+    }
+
+    /** Seen from outside, the player's arm is the one on the table and no other. */
+    public static void onPlayer(RenderPlayerEvent.Pre event) {
+        if (now == null || event.getEntity().getId() != now.player()) return;
+        event.getRenderer().getModel().rightArm.visible = event.getRenderer().getModel().rightSleeve.visible = false;
+    }
+
     public static void onRenderLevel(RenderLevelStageEvent event) {
         if (now == null || event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !(mc.level.getEntity(now.him()) instanceof Villager him)
-                || !(mc.level.getEntity(now.player()) instanceof AbstractClientPlayer player)) return;
-        if (villager == null) {
-            villager = arm(GestureModel.LAYER);
+        if (mc.level == null || !(mc.level.getEntity(now.player()) instanceof AbstractClientPlayer player)) return;
+        if (wide == null) {
             wide = arm(ModelLayers.PLAYER);
             slim = arm(ModelLayers.PLAYER_SLIM);
         }
         float part = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        float lean = Mth.lerp(part, before, shown);
-        // He strains with every push, and nobody's arm is quite still.
-        if (!now.over()) {
-            float to = now.at() - (mc.level.getGameTime() + part);
-            if (now.beat() != ArmWrestle.Beat.FEINT && to < 3 && to > -4) lean -= 0.07f * (1 - Math.abs(to + 0.5f) / 3.5f);
-            lean += 0.015f * Mth.sin((mc.level.getGameTime() % 1000 + part) * 1.7f);
-        }
-        Vec3 cam = event.getCamera().getPosition();
+        Vec3 at = table().subtract(event.getCamera().getPosition());
         PoseStack pose = event.getPoseStack();
         var buffers = mc.renderBuffers().bufferSource();
         int light = LevelRenderer.getLightColor(mc.level, now.table().above());
         pose.pushPose();
-        pose.translate(now.table().getX() + 0.5 - cam.x, now.table().getY() + 1.12 - cam.y, now.table().getZ() + 0.5 - cam.z);
-        // From here on, the player looks along +Z, and their left is +X.
+        pose.translate(at.x, at.y, at.z);
         pose.mulPose(Axis.YP.rotationDegrees(-now.looks().toYRot()));
-        float a = Mth.clamp(lean, -1, 1) * FALLS;
-        Vector3f hands = new Vector3f(Mth.sin(a) * HANDS, Mth.cos(a) * HANDS, 0);
         PlayerSkin skin = player.getSkin();
         boolean narrow = skin.model() == PlayerSkin.Model.SLIM;
-        forearm(pose, buffers, narrow ? slim : wide, skin.texture(), light, -ELBOW, hands, narrow ? 0.5f : 1);
-        forearm(pose, buffers, villager, mc.getEntityRenderDispatcher().getRenderer(him).getTextureLocation(him), light, ELBOW, hands, 1);
+        ModelPart arm = narrow ? slim : wide;
+        // All of it, from the shoulder: a bare forearm looked like somebody else's.
+        Vector3f shoulder = new Vector3f(-0.3f, 0.08f, -0.68f), way = hands(mc.level, part).sub(shoulder);
+        float length = way.length() + 0.06f;
+        pose.translate(shoulder.x, shoulder.y, shoulder.z);
+        pose.mulPose(new Quaternionf().rotationTo(new Vector3f(0, 1, 0), way.normalize()));
+        pose.scale(0.75f, length / 0.75f, 0.75f);
+        // The arm of the model goes from 2 above its pivot to 10 below it, and is a pixel off its middle.
+        pose.translate((narrow ? 0.5f : 1) / 16f, 2 / 16f, 0);
+        arm.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(skin.texture())), light, OverlayTexture.NO_OVERLAY);
         pose.popPose();
         buffers.endBatch();
-    }
-
-    private static void forearm(PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, ModelPart part, ResourceLocation skin,
-                                int light, float elbow, Vector3f hands, float middle) {
-        Vector3f way = new Vector3f(hands).sub(0, 0, elbow);
-        float length = way.length() + 0.06f;
-        pose.pushPose();
-        pose.translate(0, 0, elbow);
-        pose.mulPose(new Quaternionf().rotationTo(new Vector3f(0, 1, 0), way.normalize()));
-        if (elbow > 0) pose.mulPose(Axis.YP.rotationDegrees(180));
-        pose.scale(0.65f, length / 0.75f, 0.65f);
-        // The arm of the model goes from 2 above its pivot to 10 below it, and is a pixel off its middle.
-        pose.translate(middle / 16f, 2 / 16f, 0);
-        part.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(skin)), light, OverlayTexture.NO_OVERLAY);
-        pose.popPose();
     }
 
     // ---------------------------------------------------------------- the bar
@@ -189,6 +201,6 @@ public final class ArmView {
             case YOURS -> Component.translatable("busybusiness.arm.yours");
             case HIS -> Component.translatable("busybusiness.arm.his");
         };
-        g.drawCenteredString(mc.font, say, x, y - 32, feint ? 0xFFB9AEA4 : last ? now.beat() == ArmWrestle.Beat.YOURS ? GOLD : 0xFFFF6B52 : MARK);
+        if (!isDown()) g.drawCenteredString(mc.font, say, x, y - 32, feint ? 0xFFB9AEA4 : last ? now.beat() == ArmWrestle.Beat.YOURS ? GOLD : 0xFFFF6B52 : MARK);
     }
 }

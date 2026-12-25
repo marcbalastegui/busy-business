@@ -38,9 +38,10 @@ public final class Justice {
      *
      * @param fine       what is owed (for the cells too: it is what escaping doubles)
      * @param confiscate whether the player's pockets are emptied (a grave crime)
+     * @param firm       the cells, and no money mends it
      */
-    public record Verdict(Outcome outcome, long fine, boolean confiscate) {
-        static final Verdict UNSEEN = new Verdict(Outcome.UNSEEN, 0, false);
+    public record Verdict(Outcome outcome, long fine, boolean confiscate, boolean firm) {
+        static final Verdict UNSEEN = new Verdict(Outcome.UNSEEN, 0, false, false);
     }
 
     /**
@@ -90,7 +91,11 @@ public final class Justice {
     private final Function<UUID, String> storeName;
     private final IntUnaryOperator date;
 
+    /** Of the times a player has hurt somebody here, one in so many is the cells and not a fine. */
+    public static final int ASSAULTS_TO_JAIL = 5;
+
     private final Map<UUID, Integer> offences = new HashMap<>();
+    private final Map<UUID, Integer> assaults = new HashMap<>();
     private final Map<UUID, Long> wanted = new HashMap<>();
     private final List<Theft> thefts = new ArrayList<>();
     /** Villagers in the cells, and the last day they spend there. */
@@ -127,7 +132,8 @@ public final class Justice {
 
     /**
      * A player did something. Unseen, nothing happens. Seen, those who saw it think worse of them (and tell it), and
-     * it is a fine the first time; the cells if it happens again or is grave.
+     * it is a fine the first time; the cells if it happens again or is grave. Hurting villagers goes by itself: a fine
+     * each time, and the fifth the cells, pay or not (Marc, 25 Dec).
      *
      * @param stolen     the worth of what was taken, in cents (0 for what is not a theft)
      * @param witnesses  the villagers who saw it (the layer: awake grown-ups within sight)
@@ -137,18 +143,23 @@ public final class Justice {
         if (witnesses.isEmpty() && !golem) return Verdict.UNSEEN;
         if (crime.isMinor()) {
             standing.deed(day, player, witnesses, tuning.witnessOpinion() / 5);
-            return new Verdict(Outcome.FINE, tuning.fineBase() / 5, false);
+            return new Verdict(Outcome.FINE, tuning.fineBase() / 5, false, false);
         }
         standing.deed(day, player, witnesses, tuning.witnessOpinion());
         if (crime.isGrave()) standing.travelsWhole(player, tuning.witnessOpinion());
         caught.accept(day, player);
         int times = offences.merge(player, 1, Integer::sum);
         long fine = tuning.fine(stolen);
-        if (crime.isGrave() || times > 1) {
-            chronicle.player(date.applyAsInt(day), Chronicle.Kind.PLAYER_JAILED, player);
-            return new Verdict(Outcome.JAIL, fine, crime.isGrave());
+        boolean firm = crime.isGrave();
+        if (crime == Crime.ASSAULT) { // blows have their own count: each is fined, and one in so many is the cells
+            firm = assaults.merge(player, 1, Integer::sum) % ASSAULTS_TO_JAIL == 0;
+            if (!firm) return new Verdict(Outcome.FINE, fine, false, false);
         }
-        return new Verdict(Outcome.FINE, fine, false);
+        if (firm || times > 1) {
+            chronicle.player(date.applyAsInt(day), Chronicle.Kind.PLAYER_JAILED, player);
+            return new Verdict(Outcome.JAIL, fine, crime.isGrave(), firm);
+        }
+        return new Verdict(Outcome.FINE, fine, false, false);
     }
 
     /** How many times the player has been caught here. */
@@ -178,6 +189,7 @@ public final class Justice {
     public void pardon(UUID player) {
         wanted.remove(player);
         offences.remove(player);
+        assaults.remove(player);
     }
 
     /** The player broke out of the cells: wanted here until they pay the fine twice over. */
@@ -437,15 +449,18 @@ public final class Justice {
     public JusticeState snapshot() {
         Map<String, Integer> o = new HashMap<>();
         offences.forEach((k, v) -> o.put(k.toString(), v));
+        Map<String, Integer> a = new HashMap<>();
+        assaults.forEach((k, v) -> a.put(k.toString(), v));
         Map<String, Long> w = new HashMap<>();
         wanted.forEach((k, v) -> w.put(k.toString(), v));
         Map<String, Integer> j = new HashMap<>();
         jailed.forEach((k, v) -> j.put(k.toString(), v));
-        return new JusticeState(o, w, List.copyOf(thefts), j, List.copyOf(fakes), List.copyOf(forged), quietUntil);
+        return new JusticeState(o, w, List.copyOf(thefts), j, List.copyOf(fakes), List.copyOf(forged), quietUntil, a);
     }
 
     public void restore(JusticeState s) {
         offences.clear();
+        assaults.clear();
         wanted.clear();
         thefts.clear();
         jailed.clear();
@@ -456,6 +471,7 @@ public final class Justice {
         quietUntil = -1;
         if (s == null) return;
         if (s.offences() != null) s.offences().forEach((k, v) -> offences.put(UUID.fromString(k), v));
+        if (s.assaults() != null) s.assaults().forEach((k, v) -> assaults.put(UUID.fromString(k), v));
         if (s.wanted() != null) s.wanted().forEach((k, v) -> wanted.put(UUID.fromString(k), v));
         if (s.thefts() != null) thefts.addAll(s.thefts());
         if (s.fakes() != null) fakes.addAll(s.fakes());
@@ -467,5 +483,5 @@ public final class Justice {
     /** What is saved of a village's justice (a world from before has none). */
     public record JusticeState(Map<String, Integer> offences, Map<String, Long> wanted, List<Theft> thefts,
                                Map<String, Integer> jailed, List<Fakes> fakes, List<Forged> forged,
-                               Integer quietUntil) {}
+                               Integer quietUntil, Map<String, Integer> assaults) {}
 }

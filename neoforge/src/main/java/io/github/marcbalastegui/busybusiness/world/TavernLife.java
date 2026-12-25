@@ -151,6 +151,9 @@ public final class TavernLife {
                 continue;
             }
             fill(r, v, spot, hour, forced);
+            Map<UUID, Place> inside = new java.util.LinkedHashMap<>(Travellers.inside(v.bell));
+            r.regulars.stream().filter(x -> x.in).forEach(x -> inside.put(x.id, x.place));
+            Barkeep.tick(level, v, inside);
             r.regulars.stream().filter(x -> x.in).toList().forEach(x -> evening(r, x));
             boolean night = Math.floorMod(level.getDayTime() / 24000L * 7 + v.bell.asLong() * 31, MINSTREL_ONE_IN) == 0
                     && hour >= SINGS_FROM && hour < SINGS_UNTIL;
@@ -232,8 +235,9 @@ public final class TavernLife {
         int n = random.nextInt(100);
         Villager mate = mate(r, x);
         boolean music = r.stage == Stage.SINGING && r.level.getGameTime() >= r.songSince;
-        if (n < 9) Gestures.play(r.level, mc, Gesture.DRINK);
-        else if (n < 12) Gestures.play(r.level, mc, Gesture.LAUGH);
+        if (n < 9) {
+            if (Barkeep.hasDrink(r.level, x.id)) Gestures.play(r.level, mc, Gesture.DRINK);
+        } else if (n < 12) Gestures.play(r.level, mc, Gesture.LAUGH);
         else if (mate != null && n < 14) toast(r.level, List.of(mc, mate));
         else if (mate != null && !music && n < 28) { // they listen to a song
             Gestures.play(r.level, mc, Gesture.TALK, 60, ModContent.BEER.get());

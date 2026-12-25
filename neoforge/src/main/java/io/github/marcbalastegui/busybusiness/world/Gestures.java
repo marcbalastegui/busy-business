@@ -2,6 +2,7 @@ package io.github.marcbalastegui.busybusiness.world;
 
 import io.github.marcbalastegui.busybusiness.ModContent;
 import io.github.marcbalastegui.busybusiness.network.GesturePayload;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,6 +18,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -47,6 +49,11 @@ public final class Gestures {
     private static final Map<UUID, Doing> DOING = new HashMap<>();
     private static final Map<Pair, Long> GREETED = new HashMap<>();
 
+    /** Who is at their bench, and which it is: they keep to it while the gesture lasts, and it ends if they leave. */
+    private static final Map<UUID, BlockPos> BENCH = new HashMap<>();
+    /** At the bench is this near to its middle, at its side and not on it. */
+    private static final double BENCH_REACH = 1.7, BENCH_SIDE = 0.7;
+
     /** Starts a gesture, instead of whatever they were doing. */
     public static void play(ServerLevel level, Villager mc, Gesture gesture) { play(level, mc, gesture, gesture.ticks); }
 
@@ -56,7 +63,18 @@ public final class Gestures {
     static void play(ServerLevel level, Villager mc, Gesture gesture, int ticks, Item item) {
         if (!mc.isAlive() || mc.isSleeping()) return;
         DOING.put(mc.getUUID(), new Doing(level, gesture, level.getGameTime() + ticks));
-        GesturePayload payload = new GesturePayload(mc.getId(), gesture, ticks, item);
+        BENCH.remove(mc.getUUID());
+        send(level, mc, new GesturePayload(mc.getId(), gesture, ticks, item));
+    }
+
+    /** They leave it at once. */
+    static void stop(ServerLevel level, Villager mc) {
+        BENCH.remove(mc.getUUID());
+        Doing d = DOING.remove(mc.getUUID());
+        if (d != null) send(level, mc, new GesturePayload(mc.getId(), d.gesture, 0, Items.AIR));
+    }
+
+    private static void send(ServerLevel level, Villager mc, GesturePayload payload) {
         for (ServerPlayer p : level.players()) {
             if (p.distanceToSqr(mc) > SEEN * SEEN) continue;
             // Only to a real player whose game has the mod: a test player has no such channel.
@@ -85,6 +103,57 @@ public final class Gestures {
         play(level, mc, Gesture.POINT);
     }
 
+    // ---------------------------------------------------------------- at the bench
+
+    /** On the floor before their work block or beside it, standing still: not on top of it, nor on the way. */
+    public static boolean isBefore(Villager mc, BlockPos bench) {
+        double dx = Math.abs(mc.getX() - bench.getX() - 0.5), dz = Math.abs(mc.getZ() - bench.getZ() - 0.5), up = bench.getY() - mc.getY();
+        return mc.onGround() && up > -0.6 && up < 1.6 && Math.max(dx, dz) > BENCH_SIDE && Math.hypot(dx, dz) < BENCH_REACH;
+    }
+
+    /** Every tick: whoever hammers stands before the bench, facing it; if they have to go, they put the hammer down first. */
+    static void steer(ServerLevel level) {
+        long now = level.getGameTime();
+        for (var e : List.copyOf(BENCH.entrySet())) {
+            Doing d = DOING.get(e.getKey());
+            if (d == null || d.level != level) {
+                if (d == null) BENCH.remove(e.getKey());
+                continue;
+            }
+            if (!(level.getEntity(e.getKey()) instanceof Villager mc) || now >= d.until) {
+                BENCH.remove(e.getKey());
+                continue;
+            }
+            UUID id = mc.getUUID();
+            if (!isBefore(mc, e.getValue()) || isScared(mc) || mc.isSleeping() || mc.isTrading() || Rounds.isBusy(id) || OfficeLife.isGoing(id)
+                    || CustomerVisits.isCustomer(id) || TavernLife.isHere(id) || !mc.getBrain().isActive(Activity.WORK)) {
+                stop(level, mc);
+                continue;
+            }
+            CustomerVisits.stay(mc);
+            mc.setDeltaMovement(0, mc.getDeltaMovement().y, 0);
+            CustomerVisits.look(mc, d.gesture == Gesture.SWEEP ? openSide(level, mc, e.getValue()) : e.getValue());
+        }
+    }
+
+    /** Where there is floor to sweep: the broom goes a block before them, and into the counter it was not seen (Marc, 25 Dec). */
+    static BlockPos openSide(ServerLevel level, Villager mc, BlockPos from) {
+        BlockPos at = mc.blockPosition(), best = null;
+        double furthest = -1;
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            BlockPos p = at.relative(d);
+            if (!level.getBlockState(p).getCollisionShape(level, p).isEmpty() || p.distSqr(from) <= furthest) continue;
+            best = p;
+            furthest = p.distSqr(from);
+        }
+        return best == null ? from : best;
+    }
+
+    static boolean isSweeping(Villager mc) {
+        Doing d = DOING.get(mc.getUUID());
+        return d != null && d.gesture == Gesture.SWEEP && mc.level().getGameTime() < d.until;
+    }
+
     // ---------------------------------------------------------------- the everyday ones
 
     /** Once a second, the villagers around each player. */
@@ -96,7 +165,7 @@ public final class Gestures {
         for (ServerPlayer player : level.players()) {
             if (player.isSpectator()) continue;
             for (Villager mc : level.getEntitiesOfClass(Villager.class, player.getBoundingBox().inflate(AROUND, 16, AROUND))) {
-                if (!mc.isAlive() || mc.isSleeping() || isScared(mc)) continue;
+                if (!mc.isAlive() || mc.isSleeping() || isScared(mc) || Dealer.isOut(mc.getUUID()) || Hazards.isFleeing(mc.getUUID())) continue;
                 Doing d = DOING.get(mc.getUUID());
                 if (d != null) {
                     // Sparks, for whoever beats iron.
@@ -110,7 +179,7 @@ public final class Gestures {
         }
     }
 
-    private static boolean isScared(Villager mc) {
+    static boolean isScared(Villager mc) {
         var brain = mc.getBrain();
         return brain.isActive(Activity.PANIC) || brain.isActive(Activity.HIDE) || brain.isActive(Activity.RAID);
     }
@@ -144,7 +213,7 @@ public final class Gestures {
             if (random.nextInt(15) == 0) play(level, mc, random.nextInt(3) == 0 ? Gesture.SWEEP : Gesture.DRINK);
             return;
         }
-        if (mc.isBaby() || mc.isNoAi() || mc.isPassenger()) return;
+        if (mc.isBaby() || mc.isNoAi() || mc.isPassenger() || OfficeLife.isGoing(mc.getUUID())) return;
         if (Neighbours.isIdleAtStall(mc)) {
             if (random.nextInt(25) == 0) play(level, mc, Gesture.SWEEP);
             return;
@@ -153,10 +222,11 @@ public final class Gestures {
         VillagerProfession trade = mc.getVillagerData().getProfession();
         if (mc.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)) return;
         GlobalPos site = mc.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null);
-        if (site == null || site.dimension() != level.dimension() || !site.pos().closerToCenterThan(mc.position(), AT_WORK)) return;
+        if (site == null || site.dimension() != level.dimension() || !isBefore(mc, site.pos())
+                || !mc.getNavigation().isDone()) return;
         if (hammers(trade)) {
             if (random.nextInt(3) == 0) atBench(level, mc, site, Gesture.HAMMER, Items.AIR);
-        } else if (random.nextInt(25) == 0) play(level, mc, Gesture.SWEEP);
+        } else if (random.nextInt(25) == 0) atBench(level, mc, site, Gesture.SWEEP, Items.AIR);
         else if (random.nextInt(3) == 0) atBench(level, mc, site, Gesture.WORK, tool(trade));
     }
 
@@ -169,6 +239,7 @@ public final class Gestures {
     private static void atBench(ServerLevel level, Villager mc, GlobalPos site, Gesture gesture, Item tool) {
         CustomerVisits.look(mc, site.pos());
         play(level, mc, gesture, gesture.ticks, tool);
+        BENCH.put(mc.getUUID(), site.pos());
     }
 
     private static void sparks(ServerLevel level, Villager mc) {

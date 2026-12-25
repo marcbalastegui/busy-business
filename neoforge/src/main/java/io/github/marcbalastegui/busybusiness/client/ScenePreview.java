@@ -1,0 +1,87 @@
+package io.github.marcbalastegui.busybusiness.client;
+
+import io.github.marcbalastegui.busybusiness.BusyBusiness;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.StreamSupport;
+
+/**
+ * Development only (the scenePreview run): plays by itself. It makes a new world with the seed given and does, one after
+ * the other, the lines of steps.txt in its folder, also those added while it runs: "/command", "wait ticks",
+ * "shot name", "hit" and "use" (the nearest villager), "view first|back|front", "jump", "gui on|off" and "quit".
+ */
+public final class ScenePreview {
+    private ScenePreview() {}
+
+    private static boolean made;
+    private static int done, waits;
+
+    public static void onTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!made && mc.screen instanceof TitleScreen && mc.getOverlay() == null) {
+            made = true;
+            mc.options.pauseOnLostFocus = false;
+            mc.options.renderDistance().set(12);
+            mc.createWorldOpenFlows().createFreshLevel("scene-" + System.currentTimeMillis(),
+                    new LevelSettings("Scene", GameType.CREATIVE, false, Difficulty.EASY, true, new GameRules(), WorldDataConfiguration.DEFAULT),
+                    new WorldOptions(Long.parseLong(System.getProperty("busybusiness.scene")), true, false),
+                    WorldPresets::createNormalWorldDimensions, mc.screen);
+        }
+        if (mc.player == null || mc.level == null || mc.gameMode == null || waits-- > 0) return;
+        waits = 0;
+        try {
+            Path file = mc.gameDirectory.toPath().resolve("steps.txt");
+            List<String> steps = Files.exists(file) ? Files.readAllLines(file) : List.of();
+            if (done >= steps.size()) return;
+            String step = steps.get(done++).strip();
+            BusyBusiness.LOGGER.info("Scene {}: {}", done, step);
+            act(mc, step);
+        } catch (IOException e) {
+            BusyBusiness.LOGGER.error("The steps could not be read", e);
+        }
+    }
+
+    private static void act(Minecraft mc, String step) {
+        String[] w = step.split(" ", 2);
+        if (step.startsWith("/")) {
+            mc.player.connection.sendCommand(step.substring(1));
+            waits = 2;
+            return;
+        }
+        switch (w[0]) {
+            case "wait" -> waits = Integer.parseInt(w[1]);
+            case "shot" -> Screenshot.grab(mc.gameDirectory, w[1] + ".png", mc.getMainRenderTarget(), m -> {});
+            case "hit", "use" -> StreamSupport.stream(mc.level.entitiesForRendering().spliterator(), false)
+                    .filter(e -> e instanceof Villager).min(Comparator.comparingDouble((Entity e) -> e.distanceToSqr(mc.player))).ifPresent(e -> {
+                        if (w[0].equals("hit")) mc.gameMode.attack(mc.player, e);
+                        else mc.gameMode.interact(mc.player, e, InteractionHand.MAIN_HAND);
+                    });
+            case "view" -> mc.options.setCameraType(w[1].equals("back") ? CameraType.THIRD_PERSON_BACK : w[1].equals("front") ? CameraType.THIRD_PERSON_FRONT
+                    : CameraType.FIRST_PERSON);
+            case "jump" -> net.minecraft.client.KeyMapping.click(mc.options.keyJump.getKey());
+            case "gui" -> mc.options.hideGui = w[1].equals("off");
+            case "close" -> mc.setScreen(null);
+            case "quit" -> mc.stop();
+            default -> { }
+        }
+    }
+}

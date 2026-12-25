@@ -100,6 +100,7 @@ public final class Dealer {
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null || !Presence.ready(level, v.bell, 3)) continue;
             Optional<Villager> him = Presence.only(dealers(level, v), v.bell);
+            if (him.isPresent() && !RUNNING.containsKey(him.get().getUUID())) somebodyComes(level, v, him.get(), night);
             boolean brought = BROUGHT.getOrDefault(v.bell, 0L) > level.getGameTime();
             boolean time = brought || Keys.isNight(level) && (Town.anySize || v.life.size() != VillageLife.Size.VILLAGE)
                     && !Long.valueOf(night).equals(CHASED.get(v.bell)) && !Pillagers.occupied(v);
@@ -122,6 +123,178 @@ public final class Dealer {
             }
         }
     }
+
+    // ---------------------------------------------------------------- the neighbours who buy (Marc, 25 Dec)
+
+    /**
+     * Some neighbours buy from him too: they come out at night, take what he gives them there and then, stagger off
+     * and end on the ground, on their back or face down, until they come round. Only for the eyes: no money moves. So
+     * many a night, one at a time, each second with this chance; how long they lie there. The figures are a proposal.
+     */
+    private static final int A_NIGHT = 3, TOO_LONG = 20 * 60, SELLING = 90, STAGGERS = 20 * 9, LIES = 20 * 70, LIES_OVER = 20 * 50;
+    private static final double LIVES_NEAR = 56;
+    /** Chance each second that somebody sets out, if he is alone (the tests raise it). */
+    public static double comes = 0.06;
+
+    private enum Stage { GOING, BUYING, STAGGERING, DOWN }
+
+    private static final class Buyer {
+        final ServerLevel level;
+        final BlockPos bell;
+        final UUID who;
+        final Good good;
+        final boolean faceDown;
+        Stage stage = Stage.GOING;
+        long since;
+        int done;
+        long lies;
+        BlockPos to;
+
+        Buyer(ServerLevel level, BlockPos bell, UUID who, Good good, boolean faceDown) {
+            this.level = level;
+            this.bell = bell;
+            this.who = who;
+            this.good = good;
+            this.faceDown = faceDown;
+            this.since = level.getGameTime();
+        }
+
+        void stage(Stage s) {
+            stage = s;
+            since = level.getGameTime();
+            done = 0;
+        }
+    }
+
+    private static final List<Buyer> BUYERS = new ArrayList<>();
+    /** How many have come to him, by the village's bell: the night, and how many. */
+    private static final Map<BlockPos, long[]> CAME = new HashMap<>();
+
+    /** Whether this neighbour is buying from him, or is the worse for it. */
+    static boolean isOut(UUID id) {
+        for (Buyer b : BUYERS) if (b.who.equals(id)) return true;
+        return false;
+    }
+
+    /** Whether they are lying in the street (for the game tests). */
+    public static boolean isDown(UUID id) { return BUYERS.stream().anyMatch(b -> b.who.equals(id) && b.stage == Stage.DOWN); }
+
+    private static void somebodyComes(ServerLevel level, ShopWorld.VillageEntry v, Villager him, long night) {
+        long[] came = CAME.get(v.bell);
+        if (came == null || came[0] != night) CAME.put(v.bell, came = new long[] {night, 0});
+        if (came[1] >= A_NIGHT || level.random.nextDouble() >= comes
+                || BUYERS.stream().anyMatch(b -> b.bell.equals(v.bell) && (b.stage == Stage.GOING || b.stage == Stage.BUYING))) return;
+        List<Villager> up = new ArrayList<>(), abed = new ArrayList<>();
+        for (Villager mc : level.getEntitiesOfClass(Villager.class, him.getBoundingBox().inflate(LIVES_NEAR, 24, LIVES_NEAR))) {
+            if (mc == him || Contraband.isAsleep(mc) || TavernLife.isHere(mc.getUUID()) || Neighbours.isKeeper(v, mc.getUUID())) continue;
+            if (Rounds.canLeave(v, mc)) up.add(mc);
+            else if (mc.isSleeping() && !mc.isBaby() && !mc.isNoAi() && !StaffService.hasTag(mc)
+                    && v.life.person(mc.getUUID()).filter(p -> !p.isChild()).isPresent()) abed.add(mc);
+        }
+        List<Villager> who = up.isEmpty() ? abed : up;
+        if (who.isEmpty()) return;
+        Villager mc = who.get(level.random.nextInt(who.size()));
+        if (mc.isSleeping()) mc.stopSleeping();
+        Good good = stock(v.bell.asLong(), night).stream().filter(g -> g.ordinal() < 3).findFirst().orElse(Good.HERB_SMOKE);
+        BUYERS.add(new Buyer(level, v.bell, mc.getUUID(), good, level.random.nextBoolean()));
+        came[1]++;
+    }
+
+    /** Every tick. */
+    static void steer(ServerLevel level, ShopWorld world) {
+        for (Buyer b : List.copyOf(BUYERS)) {
+            if (b.level != level) {
+                if (b.level.getServer() != level.getServer()) BUYERS.remove(b); // of a world that was closed
+                continue;
+            }
+            ShopWorld.VillageEntry v = world.villages.get(b.bell);
+            Villager mc = level.getEntity(b.who) instanceof Villager x && x.isAlive() ? x : null;
+            if (v == null || mc == null || mc.isSleeping() || mc.isPassenger() || Hazards.isFleeing(b.who) || !goesOn(level, v, b, mc)) {
+                BUYERS.remove(b);
+                if (mc == null) continue;
+                Gestures.stop(level, mc);
+                if (!mc.isSleeping()) CustomerVisits.release(mc);
+            }
+        }
+    }
+
+    /** One tick of one of them. False: it is over. */
+    private static boolean goesOn(ServerLevel level, ShopWorld.VillageEntry v, Buyer b, Villager mc) {
+        long t = level.getGameTime() - b.since;
+        Villager him = b.stage == Stage.GOING || b.stage == Stage.BUYING ? dealerOf(level, v).orElse(null) : null;
+        switch (b.stage) {
+            case GOING -> {
+                if (him == null || RUNNING.containsKey(him.getUUID()) || t > TOO_LONG) return false;
+                if (mc.distanceTo(him) < 2.3) {
+                    b.stage(Stage.BUYING);
+                    return true;
+                }
+                Lives.openDoors(level, mc);
+                Rounds.walk(mc, him.blockPosition(), 1);
+            }
+            case BUYING -> {
+                if (him == null || RUNNING.containsKey(him.getUUID())) return false;
+                CustomerVisits.stay(mc);
+                CustomerVisits.look(mc, him.blockPosition().above());
+                if (b.done == 0) {
+                    b.done = 1;
+                    Gestures.play(level, mc, Gesture.GIVE, 30, Items.EMERALD);
+                } else if (b.done == 1 && t >= 30) {
+                    b.done = 2;
+                    Gestures.play(level, him, Gesture.GIVE, 30, b.good.item.get());
+                    level.playSound(null, him.blockPosition(), SoundEvents.BUNDLE_INSERT, SoundSource.NEUTRAL, 0.8f, 0.8f);
+                } else if (b.done == 2 && t >= 60) {
+                    b.done = 3;
+                    Gestures.play(level, mc, Gesture.HOLD, SELLING - 60, b.good.item.get());
+                    level.playSound(null, mc.blockPosition(), SoundEvents.GENERIC_EAT, SoundSource.NEUTRAL, 0.5f, 0.9f);
+                } else if (t >= SELLING) {
+                    b.to = downAt(level, him.blockPosition());
+                    b.stage(Stage.STAGGERING);
+                }
+            }
+            case STAGGERING -> {
+                if (t > STAGGERS || b.to == null || mc.position().closerThan(Vec3.atBottomCenterOf(b.to), 1.2)) {
+                    b.stage(Stage.DOWN);
+                    b.lies = LIES + level.random.nextInt(LIES_OVER);
+                    level.playSound(null, mc.blockPosition(), SoundEvents.PLAYER_SMALL_FALL, SoundSource.NEUTRAL, 1f, 0.8f);
+                    return true;
+                }
+                mc.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(b.to, 0.35f, 0));
+                // From one side to the other of where they are going.
+                Vec3 on = mc.getDeltaMovement(), ahead = Vec3.atBottomCenterOf(b.to).subtract(mc.position()).multiply(1, 0, 1).normalize();
+                double sway = Math.sin(t * 0.22) * 0.035;
+                mc.setDeltaMovement(on.x - ahead.z * sway, on.y, on.z + ahead.x * sway);
+                if (t % 60 == 20) Gestures.play(level, mc, Gesture.LAUGH);
+                if (t % 8 == 0) level.sendParticles(ParticleTypes.WITCH, mc.getX(), mc.getEyeY() + 0.3, mc.getZ(), 1, 0.2, 0.1, 0.2, 0);
+            }
+            case DOWN -> {
+                // They come round by themselves, with the sun, or if somebody hits them.
+                if (t > b.lies || mc.hurtTime > 0 || t > 200 && level.getDayTime() % 24000L > 23000) {
+                    Gestures.stop(level, mc);
+                    Gestures.play(level, mc, Gesture.SHRUG);
+                    return false;
+                }
+                CustomerVisits.stay(mc);
+                mc.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);
+                mc.setDeltaMovement(0, mc.getDeltaMovement().y, 0);
+                Gestures.hold(level, mc, b.faceDown ? Gesture.SLUMP : Gesture.LIE);
+                if (t % 50 == 30) level.playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_AMBIENT, SoundSource.NEUTRAL, 0.25f, 0.55f);
+            }
+        }
+        return true;
+    }
+
+    /** Where they end up: open ground some steps from him, or null. */
+    private static BlockPos downAt(ServerLevel level, BlockPos from) {
+        for (int i = 0; i < 20; i++) {
+            double a = level.random.nextDouble() * Math.PI * 2, r = 5 + level.random.nextDouble() * 6;
+            BlockPos p = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, from.offset((int) (Math.cos(a) * r), 0, (int) (Math.sin(a) * r)));
+            if (Math.abs(p.getY() - from.getY()) <= 2 && level.getFluidState(p.below()).isEmpty() && CustomerVisits.standable(level, p) != null) return p;
+        }
+        return null;
+    }
+
+    // ---------------------------------------------------------------- where he is
 
     public static Optional<Villager> dealerOf(ServerLevel level, ShopWorld.VillageEntry v) {
         return dealers(level, v).stream().findFirst();

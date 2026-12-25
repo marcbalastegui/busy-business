@@ -45,6 +45,9 @@ public final class TavernGames {
 
     static boolean isPlaying(BlockPos bell) { return PLAYING.containsKey(bell); }
 
+    /** Playing with a player, or on his way back from it. */
+    static boolean isBusy(BlockPos bell) { return isPlaying(bell) || BACK.containsKey(bell); }
+
     static boolean isPlaying(UUID player) { return PLAYING.containsValue(player); }
 
     static void begin(BlockPos bell, ServerPlayer player) {
@@ -64,6 +67,7 @@ public final class TavernGames {
         SHOWN.clear();
         BACK.clear();
         ArmWrestle.clear();
+        Barkeep.clear();
     }
 
     // ---------------------------------------------------------------- the dice

@@ -100,7 +100,7 @@ public final class Custody {
     }
 
     /** The golems near go for a wanted player; if there is none, the nearest of the village that wants them comes. */
-    static void chase(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v) {
+    static void chase(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, boolean firm) {
         if (carrier(player).isPresent() || BESIDE.containsKey(player.getUUID())) return;
         List<IronGolem> near = level.getEntitiesOfClass(IronGolem.class, player.getBoundingBox().inflate(NEAR), Custody::fit);
         if (near.isEmpty()) {
@@ -123,8 +123,14 @@ public final class Custody {
         long since = LOOKED_FOR.computeIfAbsent(player.getUUID(), k -> now);
         if (now - since < LATE) return;
         LOOKED_FOR.put(player.getUUID(), now);
-        near.stream().min(Comparator.comparingDouble(g -> g.distanceToSqr(player)))
-                .filter(g -> g.distanceTo(player) > 10).ifPresent(g -> comeAnotherWay(level, player, g));
+        IronGolem first = near.stream().min(Comparator.comparingDouble(g -> g.distanceToSqr(player))).orElse(null);
+        if (first == null) return;
+        boolean comes = first.distanceTo(player) > 10 && comeAnotherWay(level, player, first);
+        // To the cells whatever they do (Marc, 25 Dec): inside a house, where it does not fit, it drags them out.
+        if (firm && !comes && first.distanceTo(player) <= NEAR) {
+            var path = wholeWay(first, player);
+            if (path == null || !path.canReach()) take(level, player, v, first);
+        }
     }
 
     /** Since when the golems look for each wanted player, and how long they try before coming another way (ticks). */
@@ -132,7 +138,7 @@ public final class Custody {
     private static final int LATE = 600;
 
     /** The golem turns up behind the player, some way off, where there is a way to them. */
-    private static void comeAnotherWay(ServerLevel level, ServerPlayer player, IronGolem g) {
+    private static boolean comeAnotherWay(ServerLevel level, ServerPlayer player, IronGolem g) {
         Vec3 was = g.position(), look = player.getLookAngle().multiply(1, 0, 1).normalize();
         for (int i = 0; i < 24; i++) {
             double angle = level.random.nextDouble() * Math.PI * 2, far = 14 + level.random.nextInt(8);
@@ -145,9 +151,10 @@ public final class Custody {
             if (!level.noCollision(g)) continue;
             g.setOnGround(true);
             var path = wholeWay(g, player);
-            if (path != null && path.canReach()) return;
+            if (path != null && path.canReach()) return true;
         }
         g.teleportTo(was.x, was.y, was.z);
+        return false;
     }
 
     /** The whole way to the player, however far (a golem thinks only sixteen blocks ahead). */

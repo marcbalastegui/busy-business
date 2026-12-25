@@ -160,6 +160,24 @@ class CrimeTest {
     }
 
     @Test
+    void eachBlowIsFinedAndTheFifthIsTheCellsPayOrNot() {
+        village(8);
+        Justice j = life.justice();
+        for (int round = 0; round < 2; round++) {
+            for (int i = 1; i <= 4; i++) {
+                Justice.Verdict v = j.report(day, player, Crime.ASSAULT, 0, adults(1), false);
+                assertEquals(Justice.Outcome.FINE, v.outcome(), "blow " + i);
+                assertFalse(v.firm());
+                j.restore(j.snapshot()); // the count is saved
+            }
+            Justice.Verdict fifth = j.report(day, player, Crime.ASSAULT, 0, adults(1), false);
+            assertEquals(Justice.Outcome.JAIL, fifth.outcome());
+            assertTrue(fifth.firm(), "no money mends it");
+            assertFalse(fifth.confiscate(), "but their pockets are not emptied");
+        }
+    }
+
+    @Test
     void whoEscapesIsWantedUntilTheyPayTheFineTwice() {
         village(8);
         Justice j = life.justice();

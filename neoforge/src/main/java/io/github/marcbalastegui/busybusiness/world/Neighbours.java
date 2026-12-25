@@ -351,13 +351,20 @@ public final class Neighbours {
         DUTIES.forEach((id, d) -> {
             if (d.level != level || !(level.getEntity(id) instanceof Villager mc)) return;
             // Somebody on top of the counter (pushed or wandering) gets down on the customers' side.
-            for (Villager x : level.getEntitiesOfClass(Villager.class, d.top, x -> x != mc)) {
+            // On top, not beside it: a customer's chest is as high as that too.
+            for (Villager x : level.getEntitiesOfClass(Villager.class, d.top, x -> x != mc && x.getY() > d.top.minY - 0.1)) {
                 x.setDeltaMovement(d.down.x, Math.max(0, x.getDeltaMovement().y), d.down.z);
             }
             var brain = mc.getBrain();
-            if (brain.isActive(Activity.PANIC) || brain.isActive(Activity.HIDE) || brain.isActive(Activity.RAID)) return;
-            CustomerVisits.hold(mc, d.spot, d.look);
+            if (brain.isActive(Activity.PANIC) || brain.isActive(Activity.HIDE) || brain.isActive(Activity.RAID) || Hazards.isFleeing(id)) return;
+            CustomerVisits.hold(mc, d.spot, Gestures.isSweeping(mc) ? Gestures.openSide(level, mc, d.look) : d.look);
         });
+    }
+
+    /** Whether they are behind their counter now. */
+    static boolean isOnDuty(UUID id) {
+        Duty d = DUTIES.get(id);
+        return d != null && d.there;
     }
 
     /** Whether they are behind their counter with nobody to serve. */

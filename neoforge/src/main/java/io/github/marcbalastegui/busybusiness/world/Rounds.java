@@ -35,7 +35,7 @@ import java.util.UUID;
 public final class Rounds {
     private Rounds() {}
 
-    public enum Kind { VISIT, SACK, HOME, CHAT }
+    public enum Kind { VISIT, SACK, HOME, CHAT, BROWSE, READ, PRAY }
 
     /** Switched off to compare. */
     public static boolean enabled = true;
@@ -55,6 +55,13 @@ public final class Rounds {
     private static final int TURN = 50;
     /** Not getting any nearer for this long: behind a stall with its keeper in the way, or for good. */
     private static final int BLOCKED = 60, STUCK = 400;
+    /**
+     * Out for a walk with somewhere to go (Marc, 25 Dec: they wandered about with no purpose): to look at the stalls, to
+     * read the board of the town hall, to say a prayer. One neighbour in so many at a time, and no more than so many; on
+     * market day half the village is in the market, and they come from further. The figures are a proposal.
+     */
+    private static final int OUT_ONE_IN = 8, OUT_AT_MOST = 9, MARKET_ONE_IN = 2, MARKET_AT_MOST = 24, MARKET_REST = 20 * 12;
+    private static final double GO_OUT = 0.35, MARKET_NEAR = 64, BUYS = 0.6;
 
     private static final Item[] PRESENTS = {Items.BREAD, Items.COOKIE, Items.APPLE, Items.PUMPKIN_PIE, Items.POPPY, Items.OXEYE_DAISY};
 
@@ -73,6 +80,10 @@ public final class Rounds {
         BlockPos stand;
         long until;
         int turn = -1;
+        /** Looking round the market on its day: soon out again. */
+        boolean market;
+        /** What they take home from there, if anything. */
+        Item bought;
         /** The nearest they have got, and since when. */
         double nearest = Double.MAX_VALUE;
         long since;
@@ -97,6 +108,7 @@ public final class Rounds {
 
     /** Whether this villager is about something of their own. */
     public static boolean isBusy(UUID id) {
+        if (Dealer.isOut(id) || Hazards.isFleeing(id)) return true;
         for (Round r : ROUNDS) if (r.who.equals(id) || id.equals(r.other)) return true;
         return false;
     }
@@ -116,8 +128,13 @@ public final class Rounds {
             int room = Math.min(AT_MOST, 1 + v.life.people().size() / ONE_IN);
             boolean goes = level.random.nextDouble() < SET_OUT && under(level, v, false) < room;
             boolean stops = level.random.nextDouble() < STOP && under(level, v, true) < room;
-            if (!goes && !stops) continue;
-            List<Villager> free = free(level, v);
+            boolean market = v.life.isMarketDay(ShopService.today(v));
+            int people = v.life.people().size();
+            int most = market ? Math.min(MARKET_AT_MOST, 2 + people / MARKET_ONE_IN) : Math.min(OUT_AT_MOST, 1 + people / OUT_ONE_IN);
+            boolean out = outNow(level, v) < most && (market || level.random.nextDouble() < GO_OUT);
+            if (!goes && !stops && !out) continue;
+            List<Villager> free = free(level, v, market ? MARKET_NEAR : NEAR_PLAYER);
+            if (out && !free.isEmpty()) goOut(level, world, v, free.get(level.random.nextInt(free.size())), market);
             if (goes && level.random.nextInt(3) == 0 && sack(level, world, v, makers(level, v))) goes = false;
             if (free.isEmpty()) continue;
             if (goes) visit(level, v, free.get(level.random.nextInt(free.size())));
@@ -126,15 +143,83 @@ public final class Rounds {
     }
 
     private static long under(ServerLevel level, ShopWorld.VillageEntry v, boolean talking) {
-        return ROUNDS.stream().filter(r -> r.level == level && r.bell.equals(v.bell) && (r.kind == Kind.CHAT) == talking).count();
+        return ROUNDS.stream().filter(r -> r.level == level && r.bell.equals(v.bell) && !isOuting(r.kind)
+                && (r.kind == Kind.CHAT) == talking).count();
+    }
+
+    private static boolean isOuting(Kind k) { return k == Kind.BROWSE || k == Kind.READ || k == Kind.PRAY; }
+
+    /** How many of the village are out to look at something now. */
+    public static long outNow(ServerLevel level, ShopWorld.VillageEntry v) {
+        return ROUNDS.stream().filter(r -> r.level == level && r.bell.equals(v.bell) && isOuting(r.kind)).count();
+    }
+
+    /** A place to go: where to stand, what to look at, and what is sold there, if anything. */
+    private record Sight(Kind kind, BlockPos stand, BlockPos look, Item sold) {}
+
+    /** Sends them to look at something. Public for the tests. */
+    public static boolean goOut(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v, Villager mc, boolean market) {
+        if (isBusy(mc.getUUID())) return false;
+        List<Sight> stalls = stalls(level, world, v), all = new ArrayList<>(stalls);
+        if (!market || stalls.isEmpty()) {
+            if (v.town.hasHall()) {
+                for (BlockPos board : List.of(v.town.board(), v.town.calendar())) {
+                    if (!level.isLoaded(board)) continue;
+                    for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { // before it, in the street
+                        BlockPos stand = CustomerVisits.standable(level, board.relative(d).atY(v.town.hallDoor().getY()));
+                        if (stand == null || !level.canSeeSky(stand.above())) continue;
+                        all.add(new Sight(Kind.READ, stand, board, null));
+                        break;
+                    }
+                }
+            }
+            if (v.town.hasTemple()) {
+                for (BlockPos pew : v.town.pews()) {
+                    if (level.isLoaded(pew)) all.add(new Sight(Kind.PRAY, pew, v.town.priestSpot().above(), null));
+                }
+            }
+        }
+        all.removeIf(s -> !s.stand.closerThan(mc.blockPosition(), REACH) || s.stand.closerThan(mc.blockPosition(), 3)
+                || ROUNDS.stream().anyMatch(r -> r.level == level && s.stand.equals(r.stand)));
+        if (all.isEmpty()) return false;
+        // The kind first: a temple has more pews than the market stalls.
+        List<Kind> kinds = all.stream().map(Sight::kind).distinct().toList();
+        Kind kind = kinds.get(level.random.nextInt(kinds.size()));
+        List<Sight> of = all.stream().filter(s -> s.kind == kind).toList();
+        Sight s = of.get(level.random.nextInt(of.size()));
+        Round r = new Round(kind, level, v.bell, mc.getUUID(), null, s.look, Items.AIR, Math.sqrt(s.stand.distSqr(mc.blockPosition())));
+        r.stand = s.stand;
+        r.market = market;
+        if (s.sold != null && level.random.nextDouble() < BUYS) r.bought = s.sold;
+        return ROUNDS.add(r);
+    }
+
+    /** Before every stall that is open. At a neighbour's they only look on from the end: its customers queue in front. */
+    private static List<Sight> stalls(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {
+        List<Sight> out = new ArrayList<>();
+        if (v.market == null) return out;
+        for (CustomerVisits.Counter c : Neighbours.counters(level, world)) {
+            if (v.bell.equals(c.bell()) && c.queue().size() > 2) out.add(new Sight(Kind.BROWSE, c.queue().get(2), c.pos().above(), null));
+        }
+        v.market.vendors.forEach((stall, shop) -> {
+            var lots = StoreTrade.lots(shop);
+            for (BlockPos p : v.market.queue(stall)) {
+                BlockPos stand = CustomerVisits.standable(level, p);
+                if (stand != null) out.add(new Sight(Kind.BROWSE, stand, v.market.counter(stall, 1).above(),
+                        lots.isEmpty() ? null : ShopService.item(lots.get(level.random.nextInt(lots.size())).good())));
+            }
+        });
+        return out;
     }
 
     /** The neighbours a player can see who have nothing better to do. */
-    private static List<Villager> free(ServerLevel level, ShopWorld.VillageEntry v) {
+    private static List<Villager> free(ServerLevel level, ShopWorld.VillageEntry v) { return free(level, v, NEAR_PLAYER); }
+
+    private static List<Villager> free(ServerLevel level, ShopWorld.VillageEntry v, double near) {
         Map<UUID, Villager> out = new java.util.LinkedHashMap<>();
         for (var p : level.players()) {
             if (p.isSpectator() || !p.blockPosition().closerThan(v.bell, ShopService.radius(v) + NEAR_PLAYER)) continue;
-            for (Villager mc : level.getEntitiesOfClass(Villager.class, new AABB(p.blockPosition()).inflate(NEAR_PLAYER, 16, NEAR_PLAYER))) {
+            for (Villager mc : level.getEntitiesOfClass(Villager.class, new AABB(p.blockPosition()).inflate(near, 16, near))) {
                 if (isFree(v, mc)) out.put(mc.getUUID(), mc);
             }
         }
@@ -144,6 +229,15 @@ public final class Rounds {
     static boolean isFree(ShopWorld.VillageEntry v, Villager mc) {
         return !RESTING.containsKey(mc.getUUID()) && !Neighbours.isKeeper(v, mc.getUUID()) && canLeave(v, mc);
     }
+
+    /** For what the whole village goes to: whoever is only out for a walk, or back from one, can come too. */
+    static boolean isAvailable(ShopWorld.VillageEntry v, Villager mc) {
+        if (Neighbours.isKeeper(v, mc.getUUID())) return false;
+        return canLeave(v, mc) || !Dealer.isOut(mc.getUUID()) && canGoOn(v, mc)
+                && ROUNDS.stream().anyMatch(r -> r.who.equals(mc.getUUID()) && isOuting(r.kind));
+    }
+
+    static void callAway(Villager mc) { ROUNDS.removeIf(r -> r.who.equals(mc.getUUID()) && isOuting(r.kind)); }
 
     /** A grown neighbour who may leave what they are at: nobody waits for them at a desk. */
     static boolean canLeave(ShopWorld.VillageEntry v, Villager mc) {
@@ -157,7 +251,7 @@ public final class Rounds {
         var brain = mc.getBrain();
         return mc.isAlive() && !mc.isSleeping() && !mc.isPassenger() && !mc.isTrading() && !v.moves.containsKey(mc.getUUID())
                 && !brain.isActive(Activity.PANIC) && !brain.isActive(Activity.HIDE) && !brain.isActive(Activity.RAID)
-                && !Town.isGathered(v, mc.getUUID()) && !CustomerVisits.isCustomer(mc.getUUID()) && !HorseRace.isWatching(mc.getUUID());
+                && !Hazards.isFleeing(mc.getUUID()) && !Town.isGathered(v, mc.getUUID()) && !CustomerVisits.isCustomer(mc.getUUID()) && !HorseRace.isWatching(mc.getUUID());
     }
 
     /** Whoever the player has to find at their desk stays there. */
@@ -253,6 +347,9 @@ public final class Rounds {
                         case SACK, HOME -> 50;
                         case VISIT -> 60 + TURN * (2 + level.random.nextInt(3));
                         case CHAT -> TURN * (3 + level.random.nextInt(4));
+                        case BROWSE -> 140 + level.random.nextInt(120);
+                        case READ -> 100 + level.random.nextInt(80);
+                        case PRAY -> 180 + level.random.nextInt(160);
                     };
                 }
             } else if (now < r.until) {
@@ -278,7 +375,13 @@ public final class Rounds {
         switch (r.kind) {
             case SACK -> Gestures.hold(r.level, mc, Gesture.CARRY);
             case VISIT, HOME -> Gestures.hold(r.level, mc, Gesture.HOLD, r.with);
-            case CHAT -> { }
+            default -> { }
+        }
+        if (isOuting(r.kind)) {
+            if (mc.position().closerThan(Vec3.atBottomCenterOf(r.stand), 1.2)) return true;
+            Lives.openDoors(r.level, mc);
+            walk(mc, r.stand, 0);
+            return false;
         }
         if (other != null) {
             double left = mc.distanceTo(other);
@@ -311,6 +414,20 @@ public final class Rounds {
 
     private static void there(Round r, Villager mc, Villager other, long now) {
         long t = now - r.met;
+        if (isOuting(r.kind)) {
+            CustomerVisits.hold(mc, r.stand, r.to);
+            if (r.kind == Kind.PRAY) Gestures.hold(r.level, mc, Gesture.PRAY);
+            else if (r.turn < 0 && t >= 30) {
+                r.turn = 0;
+                Gestures.play(r.level, mc, Gesture.POINT);
+                if (r.level.random.nextBoolean()) voice(mc);
+            } else if (r.turn == 0 && r.until - now <= 50 && r.bought != null) {
+                r.turn = 1;
+                Gestures.play(r.level, mc, Gesture.GIVE, 40, Items.EMERALD);
+                r.level.playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.6f, mc.getVoicePitch());
+            }
+            return;
+        }
         if (other == null) {
             CustomerVisits.stay(mc);
             CustomerVisits.look(mc, r.to);
@@ -376,12 +493,13 @@ public final class Rounds {
     private static void end(Round r, Villager mc, Villager other, boolean done) {
         ROUNDS.remove(r);
         COUNT.computeIfAbsent(r.kind, k -> new int[2])[done ? 0 : 1]++;
-        long rest = r.level.getGameTime() + REST;
+        long rest = r.level.getGameTime() + (r.market && done ? MARKET_REST : REST);
         for (Villager x : new Villager[] {mc, other}) {
             if (x == null) continue;
             RESTING.put(x.getUUID(), rest);
             if (!x.isSleeping()) CustomerVisits.release(x);
         }
+        if (done && r.kind == Kind.BROWSE && r.bought != null && mc != null) takeHome(r.level, r.bell, mc, r.bought);
     }
 
     /** For the debug command: three of each that can be, now, whatever the hour's chance. */

@@ -84,6 +84,8 @@ public final class Crimes {
         public ListTag items = new ListTag();
         /** Their pockets are to be emptied when they get to the cells (a grave crime). */
         public boolean confiscate;
+        /** It is the cells, whatever they carry: neither the golem nor the mayor takes their money. */
+        public boolean firm;
         /** They have broken out once: what they owe is already the fine twice over. */
         public boolean fled;
         /** They died owing: their things come back for the price of the bail. */
@@ -97,6 +99,7 @@ public final class Crimes {
             t.putLong("fine", fine);
             t.put("items", items);
             t.putBoolean("confiscate", confiscate);
+            t.putBoolean("firm", firm);
             t.putBoolean("fled", fled);
             t.putBoolean("unpaid", unpaid);
             return t;
@@ -110,6 +113,7 @@ public final class Crimes {
             r.fine = t.getLong("fine");
             r.items = t.getList("items", Tag.TAG_COMPOUND);
             r.confiscate = t.getBoolean("confiscate");
+            r.firm = t.getBoolean("firm");
             r.fled = t.getBoolean("fled");
             r.unpaid = t.getBoolean("unpaid");
             return r;
@@ -284,7 +288,7 @@ public final class Crimes {
             // A small thing: without money for it, a scolding, never the cells.
             player.sendSystemMessage(Component.translatable("busybusiness.crime.let_off"));
         } else {
-            wanted(level, player, v, verdict.fine(), verdict.confiscate());
+            wanted(level, player, v, verdict.fine(), verdict.confiscate(), verdict.firm(), called || verdict.outcome() == Justice.Outcome.JAIL);
         }
         ShopWorld.get(level).setDirty();
         update(level, player);
@@ -389,10 +393,11 @@ public final class Crimes {
      * if it is not grave, pay. Without cells there, they stay wanted until they pay.
      */
     private static void wanted(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, long fine,
-                               boolean confiscate) {
+                               boolean confiscate, boolean firm, boolean again) {
         Record r = recordIn(level, player, v);
         r.unpaid = false;
         r.confiscate |= confiscate;
+        r.firm |= firm;
         if (r.jailed) {
             // At it again in the cells: the time starts over.
             r.fine = Math.min(Justice.MOST_OWED, r.fine + fine);
@@ -409,8 +414,8 @@ public final class Crimes {
         }
         v.life.justice().charge(player.getUUID(), fine);
         player.sendSystemMessage(Component.translatable(r.confiscate ? "busybusiness.crime.golem_grave"
-                : "busybusiness.crime.golem_coming", Money.format(v.life.justice().owed(player.getUUID()).orElse(fine))));
-        Custody.chase(level, player, v);
+                : r.firm ? "busybusiness.crime.golem_fifth" : again ? "busybusiness.crime.golem_again" : "busybusiness.crime.golem_coming", Money.format(v.life.justice().owed(player.getUUID()).orElse(fine))));
+        Custody.chase(level, player, v, r.firm);
     }
 
     private static Record recordIn(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v) {
@@ -423,6 +428,7 @@ public final class Crimes {
     /** They are searched: nothing illegal is given back and, if it was grave, the village keeps all they carry. */
     private static void empty(ServerLevel level, ServerPlayer player, Record r) {
         Contraband.seize(player);
+        r.firm = false;
         if (r.confiscate) {
             r.confiscate = false;
             var inv = player.getInventory();
@@ -497,7 +503,7 @@ public final class Crimes {
         Custody.letGo(player);
         boolean waiting = r != null && !r.items.isEmpty();
         if (waiting) {
-            r.jailed = r.confiscate = r.fled = false;
+            r.jailed = r.confiscate = r.firm = r.fled = false;
             r.unpaid = true;
         } else {
             world.crimes.remove(player.getUUID());
@@ -651,7 +657,7 @@ public final class Crimes {
      * by Marc on 17 Dec), or comes straight back where there is none.
      */
     private static void handOver(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, Record r) {
-        r.jailed = r.confiscate = r.fled = false;
+        r.jailed = r.confiscate = r.firm = r.fled = false;
         if (r.items.isEmpty()) {
             ShopWorld.get(level).crimes.remove(player.getUUID());
         } else if (v.town.hasHall()) {
@@ -740,7 +746,8 @@ public final class Crimes {
             for (ShopWorld.VillageEntry v : world.villages.values()) {
                 if (v.life == null || !v.life.justice().isWanted(player.getUUID())
                         || !player.blockPosition().closerThan(v.bell, ShopService.radius(v))) continue;
-                Custody.chase(level, player, v);
+                Record of = world.crimes.get(player.getUUID());
+                Custody.chase(level, player, v, of != null && of.firm && v.bell.equals(of.bell));
             }
         }
         update(level, player);
@@ -824,7 +831,7 @@ public final class Crimes {
     private static boolean settle(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v) {
         long owed = v.life.justice().owed(player.getUUID()).orElse(0L);
         Record grave = ShopWorld.get(level).crimes.get(player.getUUID());
-        if (grave != null && grave.confiscate && v.bell.equals(grave.bell) && v.town.hasCell()) {
+        if (grave != null && (grave.confiscate || grave.firm) && v.bell.equals(grave.bell) && v.town.hasCell()) {
             player.sendSystemMessage(Component.translatable("busybusiness.crime.grave_no_pay"));
             return true;
         }

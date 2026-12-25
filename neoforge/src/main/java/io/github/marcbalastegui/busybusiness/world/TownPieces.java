@@ -48,7 +48,7 @@ public final class TownPieces {
     /** Fences, eaves and steps go this far over the pavement; the templates begin that much before, and this deep. */
     private static final int OVER = 3, DEEP = 3;
     /** The slopes at the edge of the village come no further than this. */
-    private static final int SKIRT = 10;
+    private static final int SKIRT = TownGround.MOST_SLOPE;
     /** How deep a gap under the village is filled. */
     private static final int FILL = 40;
     /** The highest a building may have a garden over the ground. */
@@ -114,7 +114,7 @@ public final class TownPieces {
             for (int x = x0 - 2; x <= x1 + 2; x++) {
                 for (int z = z0 - 2; z <= z1 + 2; z++) {
                     char c = town.cell(x, z);
-                    if (c == 'T') tree(level, box, new BlockPos(x, town.height(x, z), z));
+                    if (c == 'T' && !town.isBeforeTheTemple(x, z)) tree(level, box, new BlockPos(x, town.height(x, z), z));
                     else if (c == 'L' && box.isInside(x, box.minY(), z)) lamp(level, new BlockPos(x, town.height(x, z), z));
                 }
             }
@@ -124,11 +124,11 @@ public final class TownPieces {
             char c = town.cell(x, z);
             int out = town.outside(x, z), natural = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
             boolean street = c == 's' || c == 'w' || c == 'L' || c == 'T', built = out <= 0 || street;
-            if (!built && out > SKIRT) {
+            if (!built && town.far(x, z) >= town.slope(x, z)) {
                 if (c == 'p') path(level, new BlockPos(x, natural - 1, z));
                 return;
             }
-            int height = town.height(x, z), want = built ? height : Math.clamp(natural, height - out, height + out);
+            int height = town.height(x, z), want = built ? height : town.blend(x, z, natural);
             BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos(x, natural - 1, z);
             BlockState top = level.getBlockState(at);
             if (!built && natural >= want && !top.getFluidState().isEmpty()) return; // a pond by the village stays
@@ -145,10 +145,11 @@ public final class TownPieces {
             if (c == 'p') path(level, at.setY(want - 1));
             if (!street) return;
             RandomSource r = RandomSource.create(net.minecraft.util.Mth.getSeed(x, 0, z));
-            BlockState floor = c == 's' ? (r.nextInt(5) == 0 ? Blocks.GRAVEL : Blocks.DIRT_PATH).defaultBlockState()
+            boolean worn = town.isWorn(x, z);
+            BlockState floor = worn ? lawn(at) : c == 's' ? (r.nextInt(5) == 0 ? Blocks.GRAVEL : Blocks.DIRT_PATH).defaultBlockState()
                     : c == 'T' ? lawn(at) : (out == 3 ? Blocks.STONE_BRICKS : Blocks.STONE).defaultBlockState();
             level.setBlock(at.setY(want - 1), town.palette().swap(floor, at), QUIET);
-            if (c == 'L' || c == 'T') return;
+            if (c == 'L' || c == 'T' || worn) return;
             for (Direction d : Direction.Plane.HORIZONTAL) { // up to the next level, a stair
                 int nx = x + d.getStepX(), nz = z + d.getStepZ();
                 if (town.cell(nx, nz) == '.' || town.outside(nx, nz) <= 0 || town.height(nx, nz) <= want) continue;

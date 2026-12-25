@@ -44,6 +44,8 @@ public final class CustomerVisits {
     static final int WATCH_RADIUS = 48;
     /** Customers come from this close to the counter. */
     static final int CUSTOMER_RADIUS = 32;
+    /** On market day they come from further, and so many times as often. */
+    private static final int MARKET_RADIUS = 48, MARKET_RUSH = 4;
     /** Places in the queue, the first at the counter. */
     static final int QUEUE = 3;
     /** Chance each second that a new customer sets off, while there is room in the queue (the tests raise it). */
@@ -51,7 +53,7 @@ public final class CustomerVisits {
     /** Seconds a customer spends at the counter. */
     static final int AT_COUNTER_SECONDS = 4;
     /** Seconds before giving up a walk that does not get there. */
-    static final int GIVE_UP_SECONDS = 40;
+    static final int GIVE_UP_SECONDS = 60;
     /** Seconds a customer walks away for before going back to their routine. */
     static final int LEAVE_SECONDS = 6;
     /** A villager does not come back to the same shop for this many ticks (about 3 minutes). */
@@ -105,7 +107,7 @@ public final class CustomerVisits {
             if (villager == null || !villager.isAlive() || villager.isSleeping()) {
                 if (villager != null) release(villager);
                 it.remove();
-            } else if (!lively.containsKey(v.counter) && v.phase != Phase.LEAVING) {
+            } else if (Hazards.isFleeing(v.villager) || !lively.containsKey(v.counter) && v.phase != Phase.LEAVING) {
                 release(villager);
                 it.remove();
             }
@@ -115,7 +117,8 @@ public final class CustomerVisits {
             step(level, world, s);
             long waiting = VISITS.stream().filter(v -> v.dimension == level.dimension() && v.counter.equals(s.pos())
                     && v.phase != Phase.LEAVING).count();
-            if (waiting < s.queue().size() && level.random.nextDouble() < arrivalChance) send(level, world, s);
+            boolean market = isMarketDay(world, s);
+            if (waiting < s.queue().size() && level.random.nextDouble() < arrivalChance * (market ? MARKET_RUSH : 1)) send(level, world, s, market);
         }
     }
 
@@ -185,6 +188,8 @@ public final class CustomerVisits {
                     if (v.bought != null) Rounds.takeHome(level, s.bell(), villager, v.bought);
                 } else {
                     walk(villager, v.away, 2);
+                    // Until they are out of the way nobody takes their place: the next one would only push them.
+                    if (place == 0 && villager.position().closerThan(Vec3.atBottomCenterOf(queue.get(0)), 1)) place++;
                 }
                 continue;
             }
@@ -195,7 +200,7 @@ public final class CustomerVisits {
             }
             BlockPos spot = queue.get(place);
             v.spot = spot;
-            walk(villager, spot, 0);
+            if (!isBeside(villager, spot)) walk(villager, spot, 0);
             look(villager, s.pos());
             Vec3 at = villager.position(), centre = Vec3.atBottomCenterOf(spot);
             boolean there = Math.abs(at.x - centre.x) < 0.7 && Math.abs(at.z - centre.z) < 0.7
@@ -265,20 +270,26 @@ public final class CustomerVisits {
     }
 
     /** Sends a villager of the village nearby to the shop, if there is one free. */
-    private static void send(ServerLevel level, ShopWorld world, Counter s) {
+    private static boolean isMarketDay(ShopWorld world, Counter s) {
+        ShopWorld.VillageEntry v = s.bell() == null ? null : world.villages.get(s.bell());
+        return v != null && v.life != null && v.life.isMarketDay(ShopService.today(v));
+    }
+
+    private static void send(ServerLevel level, ShopWorld world, Counter s, boolean market) {
+        int reach = market ? MARKET_RADIUS : CUSTOMER_RADIUS;
         Set<UUID> busy = new HashSet<>();
         VISITS.forEach(v -> busy.add(v.villager));
         ShopWorld.VillageEntry village = s.bell() == null ? null : world.villages().get(s.bell());
         if (village != null) village.staff.employees().forEach(e -> busy.add(e.villager()));
         long now = level.getGameTime();
         if (village != null) {
-            for (Villager x : level.getEntitiesOfClass(Villager.class, new AABB(s.pos()).inflate(CUSTOMER_RADIUS))) {
+            for (Villager x : level.getEntitiesOfClass(Villager.class, new AABB(s.pos()).inflate(reach))) {
                 ShopService.meetVillager(level, village, x);
             }
         }
         List<Villager> free = level.getEntitiesOfClass(Villager.class,
-                new AABB(s.pos()).inflate(CUSTOMER_RADIUS), x -> x.isAlive() && !x.isBaby() && !x.isSleeping()
-                        && !x.isPassenger() && !busy.contains(x.getUUID()) && !Rounds.isBusy(x.getUUID()) && !TavernLife.isHere(x.getUUID()) && !Rites.isIn(x.getUUID())
+                new AABB(s.pos()).inflate(reach), x -> x.isAlive() && !x.isBaby() && !x.isSleeping()
+                        && !x.isPassenger() && !busy.contains(x.getUUID()) && !OfficeLife.isIn(x.getUUID()) && !Rounds.isBusy(x.getUUID()) && !TavernLife.isHere(x.getUUID()) && !Rites.isIn(x.getUUID())
                         && !Neighbours.isKeeper(village, x.getUUID())
                         && now - LAST_VISIT.getOrDefault(x.getUUID(), -COOLDOWN_TICKS) >= COOLDOWN_TICKS
                         && (s.bell() == null || x.blockPosition().closerThan(s.bell(), ShopService.radius(level, s.bell())))
@@ -302,16 +313,26 @@ public final class CustomerVisits {
         }
     }
 
-    /** Walks to the spot and, once there, stays facing the counter: no wandering off. */
+    /** This near to their place they do not walk any more: they are eased into it, this fast, until this near its middle. */
+    private static final double BESIDE = 0.95, EASE = 0.09, SETTLED = 0.12;
+
+    private static boolean isBeside(Villager villager, BlockPos spot) {
+        Vec3 left = Vec3.atBottomCenterOf(spot).subtract(villager.position());
+        return left.horizontalDistance() < BESIDE && Math.abs(left.y) < 0.7;
+    }
+
+    /**
+     * Walks to the spot and, once there, stays facing the counter: no wandering off. The path finder gives a walk for
+     * done anywhere in the block, up to 0.7 from its middle. Asked to walk again from there they set off, stopped and
+     * set off, to and fro against the counter: the last step is not a walk.
+     */
     static void hold(Villager villager, BlockPos spot, BlockPos counter) {
-        Vec3 at = villager.position(), centre = Vec3.atBottomCenterOf(spot);
-        boolean there = Math.abs(at.x - centre.x) < 0.45 && Math.abs(at.z - centre.z) < 0.45
-                && Math.abs(at.y - centre.y) < 0.7;
-        if (there) {
-            villager.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
-            villager.getNavigation().stop();
-            Vec3 m = villager.getDeltaMovement();
-            villager.setDeltaMovement(0, m.y, 0);
+        if (isBeside(villager, spot)) {
+            stay(villager);
+            Vec3 left = Vec3.atBottomCenterOf(spot).subtract(villager.position()).multiply(1, 0, 1);
+            double far = left.length();
+            Vec3 step = far <= SETTLED ? Vec3.ZERO : left.scale(Math.min(EASE, far / 2) / far);
+            villager.setDeltaMovement(step.x, villager.getDeltaMovement().y, step.z);
         } else {
             var target = villager.getBrain().getMemory(MemoryModuleType.WALK_TARGET);
             if (target.isEmpty() || !target.get().getTarget().currentBlockPosition().equals(spot)) walk(villager, spot, 0);
@@ -359,6 +380,15 @@ public final class CustomerVisits {
 
     static boolean isCustomer(UUID id) {
         for (Visit v : VISITS) if (v.villager.equals(id)) return true;
+        return false;
+    }
+
+    /** Customers and keepers are not pushed about by others, nor push each other. */
+    public static boolean standsFirm(UUID id) { return isCustomer(id) || Neighbours.isOnDuty(id); }
+
+    /** Whether they are on their way to a counter or in the queue, and not leaving (for the game tests). */
+    public static boolean isWaiting(UUID id) {
+        for (Visit v : VISITS) if (v.villager.equals(id)) return v.phase != Phase.LEAVING;
         return false;
     }
 

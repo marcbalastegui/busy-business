@@ -191,6 +191,7 @@ public final class Tavern {
             say(player, Component.translatable("busybusiness.beerman.busy"));
             return 0;
         }
+        if (java.util.Set.of("arm", "drink", "dice", "darts").contains(what) && Barkeep.isServing(v.bell)) Barkeep.recall(level, v, him.get());
         switch (what) {
             case "wine", "beer", "cider" -> {
                 int price = what.equals("wine") ? WINE : what.equals("beer") ? BEER : CIDER;

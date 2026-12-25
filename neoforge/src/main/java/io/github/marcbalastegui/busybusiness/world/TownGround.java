@@ -79,6 +79,68 @@ record TownGround(ResourceLocation id, TownLayout layout, String culture, int tu
         return best;
     }
 
+    /** Blocks in a straight line to the nearest pavement, round the corners too; 0 on it. */
+    double far(int px, int pz) {
+        double best = Double.MAX_VALUE;
+        for (Rect r : rects) best = Math.min(best, Math.hypot(Math.max(0, r.dx(px)), Math.max(0, r.dz(pz))));
+        return best;
+    }
+
+    private static final net.minecraft.world.level.levelgen.synth.SimplexNoise WAVES =
+            new net.minecraft.world.level.levelgen.synth.SimplexNoise(net.minecraft.util.RandomSource.create(4711));
+
+    /** From -1 to 1, changing little from one block to the next, as wide as {@code size}: what no ruler has drawn. */
+    static double wave(int px, int pz, double size) { return WAVES.getValue(px / size, pz / size); }
+
+    /** How far from the pavement the ground of the village goes before it is that of the country. */
+    static final int LEAST_SLOPE = 7, MOST_SLOPE = 17;
+    double slope(int px, int pz) { return (LEAST_SLOPE + MOST_SLOPE) / 2.0 + (MOST_SLOPE - LEAST_SLOPE) / 2.0 * wave(px, pz, 19); }
+
+    /**
+     * Outside the village, the first air between its height and that of the country, {@code natural}: little by little,
+     * as wide here as narrow there, and round at the corners. It was a step all round, as square as the blocks.
+     */
+    int blend(int px, int pz, int natural) {
+        double t = far(px, pz) / slope(px, pz);
+        return t >= 1 ? natural : (int) Math.round(height(px, pz) + (natural - height(px, pz)) * t * t * (3 - 2 * t));
+    }
+
+    /**
+     * Whether a tree of the street would stand before the temple: from its door to the gate of the churchyard people
+     * walk in a procession, and there was one before each (Marc, 25 Dec).
+     */
+    boolean isBeforeTheTemple(int px, int pz) {
+        for (int i = 0; i < rects.size(); i++) {
+            TownDesign temple = TownDesign.of("busybusiness:temple"), yard = TownDesign.of("busybusiness:churchyard");
+            if (temple == null || yard == null || !layout.blocks().get(i).name().equals("temple")) continue;
+            Town.Place place = place(i, null);
+            int[] d = temple.spots().get("door"), g = yard.spots().get("gate");
+            if (d == null || g == null) continue;
+            BlockPos door = place.at(d[0], 0, d[2]), gate = place.at(g[0], 0, g[2]);
+            double ax = gate.getX() - door.getX(), az = gate.getZ() - door.getZ();
+            double t = Math.clamp(((px - door.getX()) * ax + (pz - door.getZ()) * az) / Math.max(1, ax * ax + az * az), 0, 1);
+            if (Math.hypot(px - door.getX() - ax * t, pz - door.getZ() - az * t) < CLEAR) return true;
+        }
+        return false;
+    }
+
+    private static final double CLEAR = 6;
+
+    /** Whether the pavement here has gone to grass: at the edge of the village, towards the country, in patches. */
+    boolean isWorn(int px, int pz) {
+        if (cell(px, pz) != 'w' || outside(px, pz) < 2) return false;
+        double wave = wave(px, pz, 6);
+        return country(px, pz, 1) ? wave > -0.25 : country(px, pz, 2) && wave > 0.35;
+    }
+
+    private boolean country(int px, int pz, int step) {
+        for (int[] d : new int[][] {{step, 0}, {-step, 0}, {0, step}, {0, -step}}) {
+            char c = cell(px + d[0], pz + d[1]);
+            if (c != 's' && c != 'w' && c != 'L' && c != 'T' && outside(px + d[0], pz + d[1]) > PAVEMENT) return true;
+        }
+        return false;
+    }
+
     /**
      * The first air over the ground here: a block's own height in it and on its pavement, and between two of them,
      * half way between the highest and the lowest one can get to climbing a step at a time. So it never jumps two.

@@ -126,6 +126,14 @@ public final class Travellers {
     public static boolean is(Entity e) { return e.getPersistentData().contains(TAG); }
 
     /** Whether one of them has this place at the tavern. */
+    /** Those from outside who have sat down in this village's tavern, and where. */
+    static Map<UUID, TavernLife.Place> inside(BlockPos bell) {
+        Map<UUID, TavernLife.Place> out = new java.util.LinkedHashMap<>();
+        Party p = PARTIES.get(bell);
+        if (p != null) for (Guest g : p.guests) if (g.stage == Stage.EVENING && g.place != null) out.put(g.id, g.place);
+        return out;
+    }
+
     static boolean has(BlockPos at) {
         return PARTIES.values().stream().flatMap(p -> p.guests.stream()).anyMatch(g -> g.place != null && g.place.at().equals(at));
     }
@@ -662,8 +670,9 @@ public final class Travellers {
             return;
         }
         int n = level.random.nextInt(100);
-        if (n < 9) Gestures.play(level, mc, Gesture.DRINK);
-        else if (n < 16) {
+        if (n < 9) {
+            if (Barkeep.hasDrink(level, g.id)) Gestures.play(level, mc, Gesture.DRINK);
+        } else if (n < 16) {
             Gestures.play(level, mc, Gesture.TALK, 60, ModContent.BEER.get());
             Ambience.say(level, mc, 0.4f);
         }

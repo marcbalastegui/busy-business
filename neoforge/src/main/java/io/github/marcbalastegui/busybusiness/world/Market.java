@@ -429,6 +429,9 @@ public final class Market {
             return;
         }
         int pair = stall / 2, side = stall % 2;
+        // The lamp first: with nothing over it, it would fall to the ground as an item (Marc, 25 Dec).
+        BlockPos hung = s.at(side == 0 ? 2 : WIDTH - 3, 3, STEP * pair + 2);
+        if (!s.dressed.contains(stall) && level.getBlockState(hung).is(Blocks.LANTERN)) level.setBlock(hung, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         for (int k = 0; k <= STEP; k++) {
             int b = STEP * pair + k;
             // The end column is shared with the stall next to it.
@@ -447,8 +450,6 @@ public final class Market {
         BlockState lamp = level.getBlockState(s.at(a, 3, b));
         if (s.dressed.contains(stall) && lamp.isAir()) {
             set(level, s, a, 3, b, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
-        } else if (!s.dressed.contains(stall) && lamp.is(Blocks.LANTERN)) {
-            set(level, s, a, 3, b, Blocks.AIR);
         }
     }
 
@@ -456,21 +457,19 @@ public final class Market {
     private static void awningOnTheSquare(ServerLevel level, Site s, int stall) {
         boolean up = s.dressed.contains(stall);
         Block beam = Wood.of(level, s).slab;
+        BlockPos at = s.of(stall, 0, 2, 0);
+        if (!up && level.getBlockState(at).is(Blocks.LANTERN)) level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL); // before its roof
         for (int side = -2; side <= 2; side++) {
             for (int out = -1; out <= 1; out++) {
-                BlockPos at = s.of(stall, side, 3, out);
-                BlockState there = level.getBlockState(at);
+                BlockPos roof = s.of(stall, side, 3, out);
+                BlockState there = level.getBlockState(roof);
                 if (!there.isAir() && !there.is(Blocks.RED_WOOL) && !there.is(Blocks.WHITE_WOOL) && !there.is(beam)) continue;
                 Block block = up ? side % 2 == 0 ? Blocks.RED_WOOL : Blocks.WHITE_WOOL : out == 1 ? beam : Blocks.AIR;
-                level.setBlock(at, block.defaultBlockState(), Block.UPDATE_ALL);
+                level.setBlock(roof, block.defaultBlockState(), Block.UPDATE_ALL);
             }
         }
-        BlockPos at = s.of(stall, 0, 2, 0);
-        BlockState lamp = level.getBlockState(at);
-        if (up && lamp.isAir()) {
+        if (up && level.getBlockState(at).isAir()) {
             level.setBlock(at, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), Block.UPDATE_ALL);
-        } else if (!up && lamp.is(Blocks.LANTERN)) {
-            level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         }
     }
 

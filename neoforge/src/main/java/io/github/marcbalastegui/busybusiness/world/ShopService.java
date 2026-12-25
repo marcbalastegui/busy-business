@@ -844,9 +844,13 @@ public final class ShopService {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
         Rounds.steer(level, ShopWorld.get(level)); // whoever is about their own errands
         Ambience.steer(level); // the voices of the square
+        OfficeLife.steer(level, ShopWorld.get(level)); // the clerk, the mayor and the banker, in their office
+        Dealer.steer(level, ShopWorld.get(level)); // whoever buys from him at night
+        Hazards.steer(level); // whoever runs from the lava
         TavernLife.steer(level, ShopWorld.get(level)); // the regulars and the minstrel
         Children.steer(level, ShopWorld.get(level)); // tag, and the line behind somebody famous
         Travellers.steer(level, ShopWorld.get(level)); // whoever comes by the road and sleeps there
+        Barkeep.steer(level, ShopWorld.get(level)); // the beerman, up to serve
         TavernGames.steer(level, ShopWorld.get(level));
         ArmWrestle.steer(level, ShopWorld.get(level));
         CustomerVisits.steer(level); // every tick: customers keep to their place in the queue
@@ -862,6 +866,7 @@ public final class ShopService {
         HorseRace.steer(level, ShopWorld.get(level));
         Rites.steer(level, ShopWorld.get(level)); // a burial, a procession, a sermon
         Temple.steer(level, ShopWorld.get(level)); // where they are devout, the evening prayer
+        Gestures.steer(level); // whoever hammers stands before the anvil
         Labels.tick(level);
         if (level.getGameTime() % CHECK_EVERY_TICKS != 0) return;
         ShopWorld world = ShopWorld.get(level);
@@ -893,6 +898,8 @@ public final class ShopService {
         Gestures.tick(level, world);
         Rounds.tick(level, world);
         Rescue.tick(level, world);
+        Hazards.tick(level, world);
+        OfficeLife.tick(level, world);
         Ambience.tick(level, world);
         Dealer.tick(level, world);
         Oddfolk.tick(level, world);

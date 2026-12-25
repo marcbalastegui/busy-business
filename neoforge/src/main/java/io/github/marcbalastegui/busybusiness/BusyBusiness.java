@@ -28,6 +28,7 @@ public final class BusyBusiness {
     public BusyBusiness(IEventBus modEventBus, ModContainer modContainer) {
         // Game events (commands, ticks, players) go through NeoForge.EVENT_BUS.
         NeoForge.EVENT_BUS.addListener(DebugCommands::register);
+        if (System.getProperty("busybusiness.tests") != null) NeoForge.EVENT_BUS.addListener(ShopGameTests::choose);
         // Development only: screenshots of the office screens (run "guiPreview").
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()
                 && io.github.marcbalastegui.busybusiness.client.GuiPreview.enabled()) {
@@ -47,8 +48,10 @@ public final class BusyBusiness {
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Drunkenness::eyes);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Visions::tick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.GestureSounds::tick);
+            if (System.getProperty("busybusiness.scene") != null) NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ScenePreview::onTick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onTick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onHand);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onPlayer);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onRenderLevel);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ChildInBed::onRender);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Trip::angles);

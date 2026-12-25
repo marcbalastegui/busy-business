@@ -133,6 +133,8 @@ public final class ArmWrestle {
         final Seats seats;
         final long since;
         Bout bout;
+        /** When it was won or lost: the arm stays down a moment before he gets up. */
+        long pinned = -1;
 
         Match(ServerLevel level, BlockPos bell, UUID player, Seats seats) {
             this.level = level;
@@ -146,7 +148,7 @@ public final class ArmWrestle {
     private static final Map<BlockPos, Match> MATCHES = new HashMap<>();
     /** They sit this much nearer the table than who only drinks. */
     static final double LEAN_IN = 0.3;
-    private static final int MOST_LAG = 8, GIVES_UP = 20 * 10;
+    private static final int MOST_LAG = 8, GIVES_UP = 20 * 10, PINNED = 16;
 
     static void clear() { MATCHES.clear(); }
 
@@ -215,6 +217,11 @@ public final class ArmWrestle {
             Gestures.hold(level, him, Gesture.ARM);
             boolean changed = m.bout.tick(level.getGameTime(), lag(player));
             if (m.bout.end() != End.NONE) {
+                if (m.pinned < 0) {
+                    m.pinned = level.getGameTime();
+                    send(m, player);
+                }
+                if (level.getGameTime() - m.pinned < PINNED) continue;
                 boolean won = m.bout.end() == End.WON;
                 over(m, him, player);
                 Tavern.armOver(level, v, player, won, false);

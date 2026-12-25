@@ -1133,6 +1133,22 @@ public final class Town {
 
     // ---------------------------------------------------------------- the mayor moves
 
+    /** The mayor who has lost their desk (Minecraft forgets it if they look before it is noted) has it back. */
+    private static void keepTheDesk(ServerLevel level, ShopWorld.VillageEntry v) {
+        BlockPos desk = deskOf(v.town);
+        var poi = level.getPoiManager();
+        if (poi.getType(desk).filter(h -> h.is(ModContent.TOWN_HALL_DESK_POI.getKey())).isEmpty()) return;
+        List<Villager> mayors = level.getEntitiesOfClass(Villager.class, new AABB(v.bell).inflate(ShopService.radius(v)), TownHallService::isMayor);
+        if (mayors.size() != 1) return;
+        var brain = mayors.get(0).getBrain();
+        if (brain.hasMemoryValue(MemoryModuleType.JOB_SITE)) return;
+        // Minecraft made him forget it and left it taken: nobody could have it again, he neither.
+        if (poi.getFreeTickets(desk) == 0) poi.release(desk);
+        poi.take(h -> h.is(ModContent.TOWN_HALL_DESK_POI.getKey()), (h, p) -> p.equals(desk), desk, 1);
+        brain.setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), desk));
+        brain.eraseMemory(MemoryModuleType.POTENTIAL_JOB_SITE);
+    }
+
     /**
      * The mayor leaves the office's desk for the town hall's (the office keeps the agency and the bank). A village
      * without a mayor gets one. Done after the desk is built: Minecraft notes a new job site a moment later.
@@ -1163,7 +1179,12 @@ public final class Town {
             v.town.mayorMoved = true;
             return;
         }
-        if (poi.getFreeTickets(desk) <= 0) return;
+        if (poi.getFreeTickets(desk) <= 0) {
+            // Spoken for by who was going to take it and never did (the mayor too): only somebody at work there keeps it.
+            if (level.getEntitiesOfClass(Villager.class, around, m -> m.getBrain().getMemory(MemoryModuleType.JOB_SITE)
+                    .filter(s -> s.pos().equals(desk)).isPresent()).isEmpty()) poi.release(desk);
+            else return;
+        }
         if (old.isPresent()) mayor.releasePoi(MemoryModuleType.JOB_SITE);
         poi.take(h -> h.is(ModContent.TOWN_HALL_DESK_POI.getKey()), (h, p) -> p.equals(desk), desk, 1);
         brain.setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), desk));
@@ -1180,6 +1201,7 @@ public final class Town {
     /** Moves the mayor and writes the signs now, without waiting for a player near (for the game tests). */
     public static boolean settle(ServerLevel level, ShopWorld.VillageEntry v) {
         if (v.town.hall != null && !v.town.mayorMoved) moveMayor(level, v);
+        else if (v.town.hall != null) keepTheDesk(level, v);
         if (v.town.hall != null && v.town.bigHall && v.town.mayorMoved && !v.town.mayorHomed) homeMayor(level, v);
         if (v.town.fire != null && !v.town.benches) putBenches(level, v);
         if (v.town.hall != null) putUpBoard(level, v.town);
@@ -1622,7 +1644,7 @@ public final class Town {
                     && level.getEntity(seat.getFirstPassenger().getId()) != seat.getFirstPassenger()) seat.ejectPassengers();
             if (seat.getFirstPassenger() instanceof Villager mc
                     && GATHERINGS.values().stream().noneMatch(g -> g.seats.containsKey(mc.getUUID()))
-                    && !TavernLife.isHere(mc.getUUID()) && !Travellers.is(mc) && !mc.getPersistentData().contains(Tavern.BEERMAN)) mc.stopRiding();
+                    && !TavernLife.isHere(mc.getUUID()) && !OfficeLife.isIn(mc.getUUID()) && !Travellers.is(mc) && !mc.getPersistentData().contains(Tavern.BEERMAN)) mc.stopRiding();
             // A player whose bench is broken is on their feet too.
             if (seat.getFirstPassenger() instanceof ServerPlayer player && seat.tickCount > 1) {
                 BlockPos under = BlockPos.containing(seat.getX(), seat.getY() - 0.5, seat.getZ());
