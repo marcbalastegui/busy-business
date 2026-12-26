@@ -250,6 +250,12 @@ public final class ProducerBuildings {
         return pieces;
     }
 
+    /** All of the building, its yard included. */
+    static BoundingBox box(Place p, String type) {
+        if (p.designId() != null) return new Town.Place(p.origin(), p.rotation(), p.designId()).box(1, 1, 1);
+        return BoundingBox.fromCorners(p.at(type, 0, -3, 0), p.at(type, 12, 6, 10));
+    }
+
     /** Open ground by the loading bay (the design: at the side, x 11 and 12), best first: on the street, then beside. */
     static List<BlockPos> outsideTheBay(Place place, String type) {
         List<BlockPos> out = new ArrayList<>();
@@ -274,7 +280,7 @@ public final class ProducerBuildings {
      */
     static void foundIfGrown(ServerLevel level, ShopWorld.VillageEntry v, int today) {
         Map<UUID, String> trades = ShopService.villagersInView(level, v.bell);
-        Predicate<UUID> canWork = canWork(trades);
+        Predicate<UUID> canWork = canWork(v, trades);
         foundPlanned(level, v, today, true);
         Random random = new Random(HashCommon.mix(level.getSeed() ^ v.bell.asLong() * 31 ^ today));
         v.producers.nextToFound(today, placesOf(level, v).keySet(), canWork, random).ifPresent(type -> {
@@ -293,7 +299,7 @@ public final class ProducerBuildings {
         for (ProducerType t : BusyBusiness.CATALOG.producerTypes()) {
             Optional<Town.Place> planned = TownPlan.place(level, v.bell, t.id());
             if (v.founded.containsKey(t.id()) || planned.isEmpty()) continue;
-            Predicate<UUID> canWork = nearest(level, v, canWork(ShopService.villagersInView(level, v.bell)), planned.get());
+            Predicate<UUID> canWork = nearest(level, v, canWork(v, ShopService.villagersInView(level, v.bell)), planned.get());
             if (!v.producers.canFound(t.id(), canWork) || build(level, v, t.id()).isEmpty()) continue;
             ProducerCompany c = v.producers.found(t.id(), today, canWork,
                     new Random(HashCommon.mix(level.getSeed() ^ v.bell.asLong() * 37 ^ t.id().hashCode())));
@@ -349,7 +355,7 @@ public final class ProducerBuildings {
         Optional<Place> place = build(level, v, type);
         if (place.isEmpty()) return place;
         String trade = BusyBusiness.CATALOG.producerType(type).orElseThrow().professionId();
-        Predicate<UUID> canWork = canWork(ShopService.villagersInView(level, v.bell));
+        Predicate<UUID> canWork = canWork(v, ShopService.villagersInView(level, v.bell));
         v.village.villagers().stream().filter(x -> canWork.test(x.id()) && x.employer() == null)
                 .limit(v.producers.tuning().maxWorkers()).map(x -> x.id()).toList()
                 .forEach(id -> v.village.changeTrade(id, trade));
@@ -362,8 +368,8 @@ public final class ProducerBuildings {
     }
 
     /** Villagers without a trade in the game too: the books also count as such the trades of other mods. */
-    private static Predicate<UUID> canWork(Map<UUID, String> trades) {
-        return id -> io.github.marcbalastegui.busybusiness.core.village.Village.JOBLESS.equals(trades.get(id));
+    private static Predicate<UUID> canWork(ShopWorld.VillageEntry v, Map<UUID, String> trades) {
+        return id -> !Neighbours.isTeen(v, id) && io.github.marcbalastegui.busybusiness.core.village.Village.JOBLESS.equals(trades.get(id));
     }
 
     /** Puts the building up on the free ground nearest to the bell, and writes it down. Empty if there is none. */

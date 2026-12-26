@@ -24,6 +24,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
+import io.github.marcbalastegui.busybusiness.core.producer.ProducerTuning;
+import io.github.marcbalastegui.busybusiness.core.producer.Producers;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 /** The village's own town hall (DESIGN.md 6, "El ayuntamiento propio"): calendar, market, campfire, cemetery, chronicle. */
@@ -235,6 +238,66 @@ class TownLifeTest {
         assertTrue(life.feastNight(feast, player, List.of(a)));
         assertEquals(town.campfire() * town.feastFire(), life.standing().opinion(player, a), 1e-9);
         assertFalse(life.campfire(feast, player, List.of(a)), "once a night");
+    }
+
+    // ---------------------------------------------------------------- the sack in the middle of the day
+
+    @Test
+    void aSackFillsAStoreThatWasEmptiedAsFarAsTheMakerHasSomeLeft() {
+        village(24);
+        live(3, false);
+        while (life.isHoliday(day + 1)) live(1, false);
+        day++;
+        life.morning(day, random);
+        LocalStore store = life.stores().all().stream().filter(s -> s.sector().equals(DefaultCatalog.FOOD)).findFirst().orElseThrow();
+        UUID farmer = village.villagers().stream().filter(v -> v.profession().id().equals("minecraft:farmer")
+                && life.stores().leftToday(v.id(), "minecraft:bread") > 0).findFirst().orElseThrow().id();
+        for (var g : catalog.foods()) store.shop().sell(g.id(), store.shop().stockOf(g.id()));
+        int left = life.stores().leftToday(farmer, "minecraft:bread");
+        long till = store.shop().till(), purse = village.villager(farmer).orElseThrow().purse();
+        assertTrue(life.stores().isShort(store, farmer) && life.stores().canRestock(store, farmer));
+        int brought = life.stores().restock(store, farmer, 2);
+        assertEquals(Math.min(2, left), brought, "no more than fits in the sack");
+        assertEquals(brought, store.shop().stockOf("minecraft:bread"));
+        assertTrue(store.shop().sells("minecraft:bread"), "with its price");
+        assertTrue(store.shop().till() < till && village.villager(farmer).orElseThrow().purse() > purse, "and paid for");
+        assertEquals(left - brought, life.stores().leftToday(farmer, "minecraft:bread"));
+        while (life.stores().restock(store, farmer, 16) > 0) { }
+        assertTrue(store.shop().stockOf("minecraft:bread") <= left, "never more than was made");
+        assertFalse(life.stores().canRestock(store, farmer), "nothing left, or nothing missing");
+    }
+
+    /** A morning in a village with its producers, and how much there is on sale and in the tills then. */
+    private long[] onSaleWithProducers(boolean byCarrier, boolean theRestToo) {
+        random.setSeed(11);
+        day = 0;
+        village(40);
+        for (int i = 0; i < 20; i++) {
+            village.addVillager(new Villager(new UUID(random.nextLong(), random.nextLong()), catalog.profession(Village.JOBLESS).orElseThrow(), Money.emeralds(5), random));
+        }
+        Producers producers = new Producers(village, catalog, ProducerTuning.defaults());
+        for (var type : catalog.producerTypes()) producers.found(type.id(), 0, random);
+        life = new VillageLife(village, catalog, tuning, Names.PLAINS, producers, (id, good) -> 0);
+        life.setBeds(64);
+        life.setMarketSeed(7);
+        live(3, false);
+        while (life.isHoliday(day + 1)) live(1, false);
+        life.stores().setByCarrier(byCarrier);
+        life.morning(++day, random);
+        assertEquals(byCarrier, life.stores().isWaiting());
+        if (theRestToo) life.stores().bringTheRest();
+        long left = producers.companies().stream().flatMap(c -> c.type().outputs().stream().map(o -> life.stores().leftToday(c.id(), o.goodId())))
+                .mapToLong(n -> n).sum();
+        return new long[] {life.stores().all().stream().mapToLong(s -> s.shop().storedGoods().stream().mapToInt(s.shop()::stockOf).sum()).sum(),
+                life.stores().all().stream().mapToLong(s -> s.shop().till()).sum(), left};
+    }
+
+    @Test
+    void halfOfWhatTheProducersSellComesDuringTheDayAndItAllAddsUpTheSame() {
+        long[] atOnce = onSaleWithProducers(false, false), atDawn = onSaleWithProducers(true, false), atNight = onSaleWithProducers(true, true);
+        assertTrue(atDawn[0] < atOnce[0] && atDawn[1] > atOnce[1] && atDawn[2] > atOnce[2], "part of it is still to be brought, and to be paid");
+        for (int i = 0; i < 3; i++) assertEquals(atOnce[i], atNight[i], 1 + atOnce[i] * 0.01, "and with the rest it is as if it had all come at dawn: " + java.util.Arrays.toString(atOnce)
+                + " " + java.util.Arrays.toString(atNight));
     }
 
     // ---------------------------------------------------------------- holidays

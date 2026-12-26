@@ -187,7 +187,7 @@ public final class TavernLife {
             if (p.isChild() || r.lost.contains(p.id()) || !(r.level.getEntity(p.id()) instanceof Villager mc)
                     || !mc.blockPosition().closerThan(spot, LIVE_NEAR)) continue;
             boolean asleep = unseen && mc.isSleeping() && !near(r.level, mc.blockPosition(), UNSEEN);
-            if (!asleep && !Rounds.isFree(v, mc)) continue;
+            if (!asleep && !Rounds.isFree(v, mc) || Neighbours.isTeen(v, mc.getUUID())) continue;
             double score = Math.floorMod(p.id().hashCode() * 31, 64) + Math.sqrt(mc.blockPosition().distSqr(spot)) / 2;
             if (score < best) {
                 best = score;

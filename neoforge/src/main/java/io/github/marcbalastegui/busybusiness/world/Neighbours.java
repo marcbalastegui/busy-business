@@ -183,6 +183,7 @@ public final class Neighbours {
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null || !level.isLoaded(v.bell)) continue;
             if (look) refresh(level, v);
+            teens(level, v);
             for (LocalStore s : v.life.stores().all()) {
                 // A keeper without a trade does not take one: they have the store.
                 if (s.keeper() != null && level.getEntity(s.keeper()) instanceof Villager mc
@@ -259,6 +260,44 @@ public final class Neighbours {
         }
     }
 
+    /** A teenager of this village: for them there is no work yet, no tavern and no dealer. */
+    static boolean isTeen(ShopWorld.VillageEntry v, UUID id) {
+        return v != null && v.life != null && v.life.person(id).filter(v.life::isTeen).isPresent();
+    }
+
+    /** Who has the whole day for themselves: the elders, the teenagers and those without a trade. */
+    static boolean hasTime(ShopWorld.VillageEntry v, Villager mc) {
+        var trade = mc.getVillagerData().getProfession();
+        return trade == VillagerProfession.NONE || trade == VillagerProfession.NITWIT
+                || v != null && v.life != null && v.life.person(mc.getUUID()).filter(p -> v.life.isElder(p) || v.life.isTeen(p)).isPresent();
+    }
+
+    /** One of these, and so many times rather one who has the day for themselves (Marc, 26 Dec; the figure is a proposal). */
+    private static final int RATHER = 6;
+
+    static Villager oneWithTime(ServerLevel level, ShopWorld.VillageEntry v, List<Villager> some) {
+        List<Villager> hat = new ArrayList<>(some);
+        for (Villager mc : some) if (hasTime(v, mc)) hat.addAll(java.util.Collections.nCopies(RATHER - 1, mc));
+        return hat.get(level.random.nextInt(hat.size()));
+    }
+
+    /** The teenagers take no trade; once they are past that, they look for one. */
+    private static final Set<UUID> TEENS_HELD = new HashSet<>();
+
+    private static void teens(ServerLevel level, ShopWorld.VillageEntry v) {
+        for (Person p : v.life.people()) {
+            boolean teen = v.life.isTeen(p);
+            if (!teen && !TEENS_HELD.contains(p.id()) || !(level.getEntity(p.id()) instanceof Villager mc)) continue;
+            if (teen) {
+                TEENS_HELD.add(p.id());
+                StaffService.keepWithoutTrade(mc);
+            } else {
+                TEENS_HELD.remove(p.id());
+                if (mc.getVillagerData().getProfession() == VillagerProfession.NONE && !isKeeper(v, p.id())) StaffService.lookForWork(mc);
+            }
+        }
+    }
+
     /** How near to the bell a player is told who the elders are, to see their grey hair. */
     private static final int ELDERS_SEEN = 128;
 
@@ -266,11 +305,12 @@ public final class Neighbours {
     private static void elders(ServerLevel level, ShopWorld.VillageEntry v) {
         List<ServerPlayer> near = level.players().stream().filter(p -> p.blockPosition().closerThan(v.bell, ELDERS_SEEN)).toList();
         if (near.isEmpty()) return;
-        List<Integer> ids = new ArrayList<>();
+        List<Integer> ids = new ArrayList<>(), teens = new ArrayList<>();
         for (Person p : v.life.people()) {
+            if (v.life.isTeen(p) && level.getEntity(p.id()) instanceof Villager mc) teens.add(mc.getId());
             if (v.life.isElder(p) && level.getEntity(p.id()) instanceof Villager mc) ids.add(mc.getId());
         }
-        var payload = new io.github.marcbalastegui.busybusiness.network.EldersPayload(v.bell.asLong(), ids);
+        var payload = new io.github.marcbalastegui.busybusiness.network.EldersPayload(v.bell.asLong(), ids, teens);
         for (ServerPlayer p : near) {
             // Only to a real player whose game has the mod: a test player has no such channel.
             if (p.connection != null && p.connection.hasChannel(payload.type())) {
@@ -359,6 +399,14 @@ public final class Neighbours {
             if (brain.isActive(Activity.PANIC) || brain.isActive(Activity.HIDE) || brain.isActive(Activity.RAID) || Hazards.isFleeing(id)) return;
             CustomerVisits.hold(mc, d.spot, Gestures.isSweeping(mc) ? Gestures.openSide(level, mc, d.look) : d.look);
         });
+    }
+
+    /** Whether they have a stall to be at now. */
+    static boolean hasStall(UUID id) { return DUTIES.containsKey(id); }
+
+    /** Whether somebody else stands here behind their counter. */
+    static boolean isKeptSpot(UUID but, BlockPos p) {
+        return DUTIES.entrySet().stream().anyMatch(e -> !e.getKey().equals(but) && e.getValue().there && p.equals(e.getValue().spot));
     }
 
     /** Whether they are behind their counter now. */

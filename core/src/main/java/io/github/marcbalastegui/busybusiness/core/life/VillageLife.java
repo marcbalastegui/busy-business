@@ -714,7 +714,7 @@ public final class VillageLife {
     public List<UUID> suitors(UUID player) {
         if (spouses.containsKey(player)) return List.of();
         return people.values().stream()
-                .filter(p -> !p.isChild() && p.partner == null && !isElder(p) && !marriedToAPlayer(p.id())
+                .filter(p -> !p.isChild() && !isTeen(p) && p.partner == null && !isElder(p) && !marriedToAPlayer(p.id())
                         && village.villager(p.id()).isPresent() && standing.opinion(player, p.id()) >= MARRY_AT)
                 .sorted(java.util.Comparator.comparingDouble((Person p) -> -standing.opinion(player, p.id())))
                 .map(Person::id).toList();
@@ -961,6 +961,8 @@ public final class VillageLife {
             p.lifespan = lifespan(random);
             // Of any age, but nobody about to die the day the player meets them.
             p.age = random.nextInt(Math.max(1, p.lifespan - tuning.greyDays()));
+            // One in three of those without a trade is a teenager.
+            if (v.profession().id().equals(Village.JOBLESS) && Math.floorMod(p.id().hashCode(), 3) == 0) p.age %= TEEN_DAYS;
             people.put(p.id(), p);
         }
         for (Person p : List.copyOf(people.values())) {
@@ -971,6 +973,18 @@ public final class VillageLife {
 
     private int lifespan(RandomGenerator random) {
         return random.nextInt(tuning.minLifespan(), tuning.maxLifespan() + 1);
+    }
+
+    /** Days after growing up in which one is still a teenager, if they have no trade (a proposal). */
+    public static final int TEEN_DAYS = 20;
+
+    /**
+     * A teenager (Marc, 26 Dec): grown up not long ago and still without a trade. They walk about, look and buy, but they
+     * do not marry, nor stand for mayor; and the Minecraft layer finds them no work, no beer and no dealer.
+     */
+    public boolean isTeen(Person p) {
+        return !p.isChild() && p.age < TEEN_DAYS
+                && village.villager(p.id()).filter(v -> v.employer() == null && v.profession().id().equals(Village.JOBLESS)).isPresent();
     }
 
     public boolean isElder(Person p) { return p.isElder(tuning.greyDays()); }
@@ -1140,7 +1154,7 @@ public final class VillageLife {
 
     private List<Person> singles(RandomGenerator random) {
         List<Person> out = new ArrayList<>(people.values().stream()
-                .filter(p -> !p.isChild() && p.partner == null && !marriedToAPlayer(p.id())).toList());
+                .filter(p -> !p.isChild() && !isTeen(p) && p.partner == null && !marriedToAPlayer(p.id())).toList());
         Collections.shuffle(out, new java.util.Random(random.nextLong()));
         return out;
     }

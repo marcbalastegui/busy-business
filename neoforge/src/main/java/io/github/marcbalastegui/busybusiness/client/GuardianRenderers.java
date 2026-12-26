@@ -61,23 +61,53 @@ public final class GuardianRenderers {
     }
 
     /** From a standing villager's feet to their seat, in blocks: the hips (12 pixels) less half a leg, as drawn. */
-    static final double SIT_LOWER = 0.58;
+    private static final double SIT_LOWER = 0.58, HIPS = 12 / 16.0 * 0.9375;
+
+    /** The same for this one, whose hips are higher or lower with the size of them. */
+    static double seat(Villager villager) { return SIT_LOWER + HIPS * (Bodies.of(villager).size - 1); }
 
     /** The benches by the fire (world/Town) are unseen armor stands; boats and carts stay as in Minecraft. */
     static boolean onBench(Entity e) {
         return e.getVehicle() instanceof net.minecraft.world.entity.decoration.ArmorStand seat && seat.isInvisible();
     }
 
-    /** The iron golems: the commander wears his sash and badge. */
+    /** The iron golems: the commander wears his sash and badge, and the firefighters are of another make. */
     public static final class Golems extends IronGolemRenderer {
+        private final net.minecraft.client.model.IronGolemModel<IronGolem> big, slim;
+
         public Golems(EntityRendererProvider.Context context) {
             super(context);
-            addLayer(new FirefighterLayer(this, context.bakeLayer(FirefighterLayer.MODEL)));
+            big = model;
+            slim = new net.minecraft.client.model.IronGolemModel<>(context.bakeLayer(FirefighterModel.LAYER));
+            // The cracks and the poppy are drawn for the big one.
+            List<RenderLayer<IronGolem, net.minecraft.client.model.IronGolemModel<IronGolem>>> wrapped = new ArrayList<>();
+            for (RenderLayer<IronGolem, net.minecraft.client.model.IronGolemModel<IronGolem>> layer : layers) {
+                wrapped.add(new RenderLayer<>(this) {
+                    @Override
+                    public void render(PoseStack pose, MultiBufferSource buffers, int light, IronGolem golem, float limbSwing,
+                                       float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
+                        if (!isFirefighter(golem)) layer.render(pose, buffers, light, golem, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch);
+                    }
+                });
+            }
+            layers.clear();
+            layers.addAll(wrapped);
+        }
+
+        private static boolean isFirefighter(IronGolem golem) { return io.github.marcbalastegui.busybusiness.world.Firefighters.isNamed(golem); }
+
+        @Override
+        public void render(IronGolem golem, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
+            model = isFirefighter(golem) ? slim : big;
+            super.render(golem, yaw, partialTick, pose, buffers, light);
         }
 
         @Override
+        protected float getShadowRadius(IronGolem golem) { return isFirefighter(golem) ? 0.45f : super.getShadowRadius(golem); }
+
+        @Override
         public ResourceLocation getTextureLocation(IronGolem golem) {
-            return named(golem, "busybusiness.commander.name") ? COMMANDER : super.getTextureLocation(golem);
+            return isFirefighter(golem) ? FirefighterModel.TEXTURE : named(golem, "busybusiness.commander.name") ? COMMANDER : super.getTextureLocation(golem);
         }
     }
 
@@ -134,12 +164,26 @@ public final class GuardianRenderers {
         @Override
         public net.minecraft.world.phys.Vec3 getRenderOffset(Villager villager, float partialTick) {
             var offset = super.getRenderOffset(villager, partialTick);
-            return onBench(villager) ? offset.add(0, -SIT_LOWER, 0) : offset;
+            return onBench(villager) ? offset.add(0, -seat(villager), 0) : offset;
+        }
+
+        @Override
+        protected void scale(Villager villager, PoseStack pose, float partialTick) {
+            super.scale(villager, pose, partialTick);
+            float size = Bodies.of(villager).size;
+            pose.scale(size, size, size);
+        }
+
+        @Override
+        protected float getShadowRadius(Villager villager) {
+            Bodies b = Bodies.of(villager);
+            return super.getShadowRadius(villager) * b.size * b.width;
         }
 
         @Override
         public ResourceLocation getTextureLocation(Villager villager) {
             ResourceLocation tex = own(villager);
+            if (tex == null) tex = SkinTones.of(villager);
             return tex != null ? tex : super.getTextureLocation(villager);
         }
     }

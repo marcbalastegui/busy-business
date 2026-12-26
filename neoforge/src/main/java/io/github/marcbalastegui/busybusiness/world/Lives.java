@@ -613,7 +613,7 @@ public final class Lives {
     /** The doors walkers opened, and when to shut them (game time). */
     private static final Map<BlockPos, Long> OPENED = new HashMap<>();
 
-    static void openDoors(ServerLevel level, Villager mc) {
+    static void openDoors(ServerLevel level, net.minecraft.world.entity.Mob mc) {
         var path = mc.getNavigation().getPath();
         BlockPos here = mc.blockPosition();
         openDoor(level, mc, here);

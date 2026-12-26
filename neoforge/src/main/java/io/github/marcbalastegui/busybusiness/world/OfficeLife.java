@@ -25,29 +25,36 @@ import java.util.UUID;
 
 /**
  * The clerk, the mayor and the banker spend the day in their office (Marc, 25 Dec: it was nearly always empty): at the
- * desk, sitting, or walking about the building. At noon they go out for a while. The figures are a proposal.
+ * desk, sitting, and now and then walking about the building. They do not go out until it shuts: a player who does not
+ * find them cannot start a business (Marc, 26 Dec). The figures are a proposal.
  */
 public final class OfficeLife {
     private OfficeLife() {}
 
-    private static final int OPENS = 500, NOON = 6000, BACK = 7000, SHUTS = 11500;
+    private static final int OPENS = 500, SHUTS = 11500;
     /** How far from the desk is still the office, and how many places of it are looked at. */
     private static final int REACH = 10, MOST = 160;
     private static final int TOO_LONG = 20 * 20;
-    private static final double SITS = 0.35, STROLLS = 0.3;
+    private static final double SITS = 0.75, STROLLS = 0.1;
+    /** Without getting any nearer to the office in this long, they are put there. */
+    private static final int LOST = 20 * 45;
     /** For the game tests: they change what they do this many times sooner. */
     public static int hurry = 1;
 
     private static final class Stay {
         final ServerLevel level;
-        final BlockPos desk;
+        final BlockPos bell, desk;
         BlockPos spot, look;
         /** The way they look sitting; null if they stand. */
         Direction seat;
         long since, until;
+        /** On the way in: the nearest they have got to the desk, and since when. */
+        double nearest = Double.MAX_VALUE;
+        long nearer;
 
-        Stay(ServerLevel level, BlockPos desk) {
+        Stay(ServerLevel level, BlockPos bell, BlockPos desk) {
             this.level = level;
+            this.bell = bell;
             this.desk = desk;
         }
     }
@@ -59,6 +66,19 @@ public final class OfficeLife {
     /** Whether they are in the office now, or on their way in. */
     public static boolean isIn(UUID id) { return STAYS.containsKey(id); }
 
+    /** For the game tests: how many officials the village has, how many are within reach of their desk, and how many sit. */
+    public static int[] count(ServerLevel level, ShopWorld.VillageEntry v) {
+        int[] n = new int[3];
+        int r = ShopService.radius(v);
+        for (Villager mc : level.getEntitiesOfClass(Villager.class, new AABB(v.bell).inflate(r, 48, r), x -> isOfficial(x.getVillagerData().getProfession()))) {
+            Stay s = STAYS.get(mc.getUUID());
+            n[0]++;
+            if (s != null && s.desk.closerThan(mc.blockPosition(), REACH + 1)) n[1]++;
+            if (s != null && mc.isPassenger()) n[2]++;
+        }
+        return n;
+    }
+
     /** Going to another place of the office: whatever their hands were at waits. */
     static boolean isGoing(UUID id) {
         Stay s = STAYS.get(id);
@@ -67,7 +87,7 @@ public final class OfficeLife {
 
     private static boolean isOpen(ServerLevel level) {
         long t = Math.floorMod(level.getDayTime(), 24000L);
-        return t >= OPENS && t < NOON || t >= BACK && t < SHUTS;
+        return t >= OPENS && t < SHUTS;
     }
 
     /** Once a second. */
@@ -78,12 +98,34 @@ public final class OfficeLife {
             int r = ShopService.radius(v);
             for (Villager mc : level.getEntitiesOfClass(Villager.class, new AABB(v.bell).inflate(r, 48, r), x -> isOfficial(x.getVillagerData().getProfession()))) {
                 if (STAYS.containsKey(mc.getUUID()) || mc.isBaby() || mc.isNoAi() || Rounds.isBusy(mc.getUUID()) || !Rounds.canGoOn(v, mc)) continue;
-                GlobalPos site = mc.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null);
-                if (site == null || site.dimension() != level.dimension() || !level.isLoaded(site.pos())) continue;
-                Stay s = new Stay(level, site.pos());
+                BlockPos desk = desk(level, v, mc);
+                if (desk == null || !level.isLoaded(desk)) continue;
+                Stay s = new Stay(level, v.bell, desk);
                 if (next(s, mc)) STAYS.put(mc.getUUID(), s);
             }
         }
+    }
+
+    /**
+     * Their desk. The game makes them forget it if it looks before it has taken note of it, the day the village is made,
+     * and leaves it taken: they had no office any more, and walked about all day. They have it back.
+     */
+    private static BlockPos desk(ServerLevel level, ShopWorld.VillageEntry v, Villager mc) {
+        var brain = mc.getBrain();
+        GlobalPos site = brain.getMemory(MemoryModuleType.JOB_SITE).orElse(null);
+        if (site != null) return site.dimension() == level.dimension() ? site.pos() : null;
+        VillagerProfession trade = mc.getVillagerData().getProfession();
+        var poi = level.getPoiManager();
+        int r = ShopService.radius(v);
+        List<BlockPos> theirs = level.getEntitiesOfClass(Villager.class, new AABB(v.bell).inflate(r, 48, r), x -> x != mc && x.getVillagerData().getProfession() == trade).stream()
+                .flatMap(x -> x.getBrain().getMemory(MemoryModuleType.JOB_SITE).stream()).map(GlobalPos::pos).toList();
+        BlockPos desk = poi.findClosest(trade.heldJobSite(), p -> !theirs.contains(p), v.bell, r, net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.ANY).orElse(null);
+        if (desk == null) return null;
+        if (poi.getFreeTickets(desk) == 0) poi.release(desk);
+        poi.take(trade.heldJobSite(), (h, p) -> p.equals(desk), desk, 1);
+        brain.setMemory(MemoryModuleType.JOB_SITE, GlobalPos.of(level.dimension(), desk));
+        brain.eraseMemory(MemoryModuleType.POTENTIAL_JOB_SITE);
+        return desk;
     }
 
     private static boolean isOfficial(VillagerProfession t) {
@@ -101,7 +143,8 @@ public final class OfficeLife {
         s.until = 0;
         List<Seat> seats = dice < SITS ? seats(level, room) : List.of();
         if (!seats.isEmpty()) {
-            Seat seat = seats.get(level.random.nextInt(seats.size()));
+            // Theirs is the one at the desk; the others are for who comes to see them.
+            Seat seat = seats.stream().min(java.util.Comparator.comparingDouble(x -> x.at.distSqr(s.desk))).orElseThrow();
             s.spot = seat.at;
             s.seat = seat.looks;
             s.look = seat.at.relative(seat.looks).above();
@@ -173,10 +216,20 @@ public final class OfficeLife {
 
     private static boolean goesOn(ServerLevel level, ShopWorld world, Stay s, Villager mc) {
         UUID id = mc.getUUID();
-        ShopWorld.VillageEntry v = world.villages.values().stream().filter(x -> x.life != null && x.life.person(id).isPresent()).findFirst().orElse(null);
-        if (v == null || !isOfficial(mc.getVillagerData().getProfession()) || mc.isNoAi() || mc.isSleeping() || Gestures.isScared(mc) || mc.hurtTime > 0
+        ShopWorld.VillageEntry v = world.villages.get(s.bell); // whoever has just come is not in its books yet
+        if (v == null || v.life == null || !isOfficial(mc.getVillagerData().getProfession()) || mc.isNoAi() || mc.isSleeping() || Gestures.isScared(mc) || mc.hurtTime > 0
                 || Rounds.isBusy(id) || Town.isGathered(v, id) || CustomerVisits.isCustomer(id) || HorseRace.isWatching(id) || v.moves.containsKey(id)) return false;
         long now = level.getGameTime();
+        double left = Math.sqrt(s.desk.distSqr(mc.blockPosition()));
+        if (left < s.nearest - 1 || left <= REACH || mc.isTrading()) {
+            s.nearest = left;
+            s.nearer = now;
+        } else if (now - s.nearer > LOST) {
+            List<BlockPos> room = room(level, s.desk);
+            if (!room.isEmpty()) mc.moveTo(room.get(0).getX() + 0.5, room.get(0).getY(), room.get(0).getZ() + 0.5);
+            mc.getNavigation().stop();
+            s.nearer = now;
+        }
         if (mc.isPassenger()) {
             if (s.seat == null) return false; // somebody else has sat them down
             if (now < s.until || mc.isTrading()) return true;

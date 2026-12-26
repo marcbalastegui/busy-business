@@ -7,6 +7,7 @@ import net.minecraft.client.model.VillagerModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
@@ -38,7 +39,7 @@ public final class GestureModel extends VillagerModel<Villager> {
     private static final Map<Integer, Doing> DOING = new HashMap<>();
 
     final ModelPart rightArm;
-    private final ModelPart leftArm, folded, head, rightLeg, leftLeg;
+    private final ModelPart leftArm, folded, head, rightLeg, leftLeg, body, belly;
 
     public GestureModel(ModelPart root) {
         super(root);
@@ -48,12 +49,17 @@ public final class GestureModel extends VillagerModel<Villager> {
         head = root.getChild("head");
         rightLeg = root.getChild("right_leg");
         leftLeg = root.getChild("left_leg");
+        body = root.getChild("body");
+        belly = body.getChild("belly");
     }
 
     public static LayerDefinition layer() {
         MeshDefinition mesh = VillagerModel.createBodyModel();
         mesh.getRoot().addOrReplaceChild("right_arm", arm(-3, false), PartPose.offset(-5, 2, 0));
         mesh.getRoot().addOrReplaceChild("left_arm", arm(-1, true), PartPose.offset(5, 2, 0));
+        // The same piece of the coat's drawing it goes over, so that any clothes go on over it.
+        mesh.getRoot().getChild("body").addOrReplaceChild("belly", CubeListBuilder.create()
+                .texOffs(0, 45).addBox(-4, -3, -3, 8, 8, 6, new CubeDeformation(0.6f)), PartPose.offset(0, 10, -0.7f));
         return LayerDefinition.create(mesh, 64, 64);
     }
 
@@ -116,6 +122,7 @@ public final class GestureModel extends VillagerModel<Villager> {
     public void setupAnim(Villager villager, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw,
                           float headPitch) {
         super.setupAnim(villager, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+        build(Bodies.of(villager));
         boolean sitting = GuardianRenderers.onBench(villager);
         if (sitting) {
             // As a sitting player.
@@ -253,14 +260,32 @@ public final class GestureModel extends VillagerModel<Villager> {
         head.zRot += headZ * in;
     }
 
+    /** The model is one for all of them: it takes the body of each as it draws them. */
+    private void build(Bodies b) {
+        body.xScale = b.width;
+        body.zScale = b.depth;
+        belly.visible = b.belly > 0;
+        belly.zScale = b.belly;
+        head.xScale = head.yScale = head.zScale = b.head;
+        folded.xScale = b.width;
+        folded.z = -1 - 3.5f * (b.depth - 1);
+        rightArm.x = -5 * b.width;
+        leftArm.x = 5 * b.width;
+        rightLeg.x = -2 * b.width;
+        leftLeg.x = 2 * b.width;
+        rightLeg.xScale = rightLeg.zScale = leftLeg.xScale = leftLeg.zScale = b.legs;
+        rightArm.xScale = rightArm.zScale = leftArm.xScale = leftArm.zScale = b.legs;
+    }
+
     /** His right arm to where his hand is on the table: the drawing of a villager, undone. */
     private void reach(Villager villager, float part, float in) {
         var hand = ArmView.handOf(villager, part);
         if (hand == null) return;
-        var from = hand.subtract(villager.getPosition(part)).add(0, GuardianRenderers.onBench(villager) ? GuardianRenderers.SIT_LOWER : 0, 0);
+        var from = hand.subtract(villager.getPosition(part)).add(0, GuardianRenderers.onBench(villager) ? GuardianRenderers.seat(villager) : 0, 0);
+        Bodies b = Bodies.of(villager);
         var m = new org.joml.Vector3f((float) from.x, (float) from.y, (float) from.z)
-                .rotateY((float) Math.toRadians(Mth.rotLerp(part, villager.yBodyRotO, villager.yBodyRot) - 180)).mul(-1, -1, 1).div(0.9375f)
-                .add(5 / 16f, 1.501f - 2 / 16f, 0);
+                .rotateY((float) Math.toRadians(Mth.rotLerp(part, villager.yBodyRotO, villager.yBodyRot) - 180)).mul(-1, -1, 1).div(0.9375f * b.size)
+                .add(5 * b.width / 16f, 1.501f - 2 / 16f, 0);
         float length = m.length();
         if (length < 0.1f || length > 2) return;
         m.div(length);

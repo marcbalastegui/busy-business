@@ -92,6 +92,22 @@ public final class TavernGames {
         return out;
     }
 
+    /** For the game tests: what is wrong with his way from behind the bar to the customers' side and to the tables; or null. */
+    public static String fault(ServerLevel level, ShopWorld.VillageEntry v) {
+        Villager him = v.town.hasTavern() ? Tavern.beermanOf(level, v).orElse(null) : null;
+        if (him == null) return "no beerman";
+        Vec3 before = him.position();
+        var looks = v.town.barLooks();
+        for (BlockPos to : List.of(v.town.barSpot().relative(looks, 2), byTheTable(level, v))) {
+            him.moveTo(Vec3.atBottomCenterOf(v.town.barSpot()));
+            List<BlockPos> way = way(level, him, to);
+            him.moveTo(before);
+            if (way.isEmpty()) return "no way from the bar to " + to.toShortString();
+            for (BlockPos p : way) if (Ways.isFurniture(level, p) || p.getY() > v.town.barSpot().getY()) return "over the furniture at " + p.toShortString();
+        }
+        return null;
+    }
+
     /** Off his stool, by its free side. */
     static void standUp(ServerLevel level, ShopWorld.VillageEntry v, Villager him) {
         if (!him.isPassenger()) return;

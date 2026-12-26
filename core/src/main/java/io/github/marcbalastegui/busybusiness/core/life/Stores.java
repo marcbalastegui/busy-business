@@ -49,6 +49,8 @@ public final class Stores {
         final ProducerCompany company;
         final int made;
         int left;
+        /** Already bought, but still to be brought. */
+        int aside;
 
         Source(String good, Villager villager, ProducerCompany company, int left) {
             this.good = good;
@@ -65,10 +67,23 @@ public final class Stores {
     private final Producers producers;
     private final ToDoubleBiFunction<UUID, String> promised;
     private final List<LocalStore> stores = new ArrayList<>();
-    /** Part of a unit each producer has under way ("villager|good"): half a hoe today, a whole one tomorrow. */
+    /**
+     * What each producer has under way ("villager|good"): half a hoe today, a whole one tomorrow. After the morning's
+     * purchases, also what each company has left to sell that day ("company|good").
+     */
     final Map<String, Double> underWay = new HashMap<>();
     /** Days in a row each line of goods has gone mostly unserved. */
     final Map<Integer, Integer> gaps = new HashMap<>();
+    /**
+     * Whether the carriers of the companies are about this morning (Marc, 26 Dec: hardly any were seen, as the stores had
+     * bought it all at dawn). Then they bring part of it during the day, and it is paid as it comes ({@link #restock}).
+     */
+    private boolean byCarrier;
+    /** Whether something may still have to be brought today; after loading it is not known, and it may. */
+    private boolean waiting = true;
+    /** Of what a store buys from a company, how much waits for the carrier; and what each store will have to pay for it. */
+    private static final double BY_CARRIER = 0.5;
+    private final Map<LocalStore, Long> owed = new HashMap<>();
     double roads = 1;
     private double foodFromOutside;
     // Trade with the neighbour villages (DESIGN.md 6, "Entre aldeas").
@@ -99,6 +114,18 @@ public final class Stores {
         this.tuning = tuning;
         this.producers = producers;
         this.promised = promised;
+    }
+
+    public void setByCarrier(boolean byCarrier) { this.byCarrier = byCarrier; }
+
+    /** Whether some of what was bought in the morning may still be at the companies. */
+    public boolean isWaiting() { return waiting; }
+
+    /** Nobody is going to bring what is left of the morning's purchases, or it is getting late: it comes by itself. */
+    public void bringTheRest() {
+        waiting = false;
+        if (producers == null) return;
+        for (LocalStore s : stores) for (ProducerCompany c : producers.companies()) restock(s, c.id(), Integer.MAX_VALUE);
     }
 
     public List<LocalStore> all() { return Collections.unmodifiableList(stores); }
@@ -169,6 +196,8 @@ public final class Stores {
     void morning(int day, double harvest, ToDoubleFunction<Villager> works, double stockFactor, double discount) {
         this.stockFactor = stockFactor;
         this.discount = discount;
+        waiting = byCarrier && producers != null && !producers.companies().isEmpty();
+        owed.clear();
         List<Source> sources = sources(harvest, works);
         foodFromOutside = (tuning.foodImport() + village.villagers().size() * tuning.foodImportPerHead()) * roads
                 * stockFactor * farShare;
@@ -184,6 +213,8 @@ public final class Stores {
             else buyGoods(s, sources, cart);
             setPrices(s);
         }
+        // What the companies have left for the rest of the day; the villagers' own is there already.
+        for (Source x : sources) if (x.company != null) underWay.put(key(x.company.id(), x.good), (double) x.left + x.aside);
         java.util.Map<String, Double> meals = new HashMap<>();
         for (Good f : catalog.foods()) meals.put(f.id(), f.meals());
         foodLeft = sources.stream().filter(x -> meals.containsKey(x.good)).mapToDouble(x -> x.left * meals.get(x.good)).sum();
@@ -200,7 +231,7 @@ public final class Stores {
                 if (daily <= 0) continue;
                 double free = Math.max(0, daily - promised.applyAsDouble(v.id(), g.id())) * works.applyAsDouble(v)
                         * (trade.equals(VillageLife.FARMER) ? harvest : 1);
-                String key = v.id() + "|" + g.id();
+                String key = key(v.id(), g.id());
                 // What nobody took yesterday does not pile up beyond a day's work.
                 double have = Math.min(Math.max(1, daily), underWay.getOrDefault(key, 0.0) + free);
                 next.put(key, have);
@@ -239,9 +270,7 @@ public final class Stores {
     }
 
     private void buyFood(LocalStore s, List<Source> sources) {
-        double use = dailyUse().getOrDefault(Village.FOOD, 0.0) * share(s);
-        double missing = use * tuning.foodDays() * stockFactor
-                - catalog.foods().stream().mapToDouble(f -> s.shop.stockOf(f.id()) * f.meals()).sum();
+        double missing = missingMeals(s);
         // Bread first, then other food for what is still missing, and at last what comes from outside.
         // Producers sell to every store alike: none can take it all and leave the others with the dear food.
         for (Good f : catalog.foods()) {
@@ -262,13 +291,21 @@ public final class Stores {
         foodFromOutside -= buyOutside(s, Village.FOOD, outside, tuning.foodImportFactor());
     }
 
+    private double missingMeals(LocalStore s) {
+        return dailyUse().getOrDefault(Village.FOOD, 0.0) * share(s) * tuning.foodDays() * stockFactor
+                - catalog.foods().stream().mapToDouble(f -> s.shop.stockOf(f.id()) * f.meals()).sum();
+    }
+
+    private int missingGoods(LocalStore s, String good, double aDay, double share) {
+        return (int) Math.ceil(aDay * share * (tuning.importEvery() + 1) * stockFactor) - s.shop.stockOf(good);
+    }
+
     private void buyGoods(LocalStore s, List<Source> sources, boolean cart) {
         double share = share(s);
         for (var use : dailyUse().entrySet()) {
             String good = use.getKey();
             if (!s.shop.covers(catalog.good(good).sector())) continue;
-            int target = (int) Math.ceil(use.getValue() * share * (tuning.importEvery() + 1) * stockFactor);
-            int missing = target - s.shop.stockOf(good);
+            int missing = missingGoods(s, good, use.getValue(), share);
             missing -= buyHere(s, sources, good, missing);
             // A store opens with its shelves filled, without waiting for the next cart.
             if (cart || !s.costs.containsKey(good)) buyOutside(s, good, missing, tuning.importFactor());
@@ -277,36 +314,122 @@ public final class Stores {
 
     /** Buys from the village's own producers, a little from each so that everybody sells. */
     private int buyHere(LocalStore s, List<Source> sources, String good, int units) {
-        long price = Math.max(1, Math.round(village.fairPrice(good) * tuning.wholesaleFactor()));
+        long price = wholesale(good);
         List<Source> from = new ArrayList<>(sources.stream().filter(x -> x.good.equals(good) && x.left > 0).toList());
         Map<Source, Integer> taken = new LinkedHashMap<>();
         int bought = 0;
-        while (bought < units && !from.isEmpty() && s.shop.till() >= price * (bought + 1)) {
+        while (bought < units && !from.isEmpty() && toSpend(s) >= price * (bought + 1)) {
             Source x = from.get(bought % from.size());
             taken.merge(x, 1, Integer::sum);
             bought++;
             if (--x.left == 0) from.remove(x);
         }
         if (bought == 0) return 0;
-        s.shop.takeFromTill(price * bought);
-        addCost(s, good, price, bought);
-        s.shop.stock(good, bought);
+        int later = 0;
+        if (waiting) {
+            for (var e : taken.entrySet()) {
+                int n = e.getKey().company == null ? 0 : (int) (e.getValue() * BY_CARRIER);
+                e.getKey().aside += n;
+                e.setValue(e.getValue() - n);
+                later += n;
+            }
+            owed.merge(s, price * later, Long::sum);
+        }
+        int now = bought - later;
+        s.shop.takeFromTill(price * now);
+        addCost(s, good, price, now);
+        s.shop.stock(good, now);
         taken.forEach((x, n) -> {
             if (x.company != null) {
                 producers.recordMade(x.company, n);
                 producers.receive(x.company, n * price);
             } else {
-                underWay.merge(x.villager.id() + "|" + good, (double) -n, Double::sum);
+                underWay.merge(key(x.villager.id(), good), (double) -n, Double::sum);
                 village.payVillager(x.villager.id(), n * price, Diary.Kind.DELIVERY);
             }
         });
         return bought;
     }
 
+    /** What is in the till and not promised for what is still to be brought. */
+    private long toSpend(LocalStore s) { return Math.max(0, s.shop.till() - owed.getOrDefault(s, 0L)); }
+
+    // ---------------------------------------------------------------- during the day
+
+    private static String key(UUID maker, String good) { return maker + "|" + good; }
+
+    private long wholesale(String good) { return Math.max(1, Math.round(village.fairPrice(good) * tuning.wholesaleFactor())); }
+
+    private boolean makes(UUID maker, String good) {
+        Optional<ProducerCompany> company = producers == null ? Optional.empty() : producers.company(maker);
+        if (company.isPresent()) return company.get().type().output(good).isPresent();
+        return village.villager(maker).filter(v -> catalog.production(v.profession().id(), good) > 0).isPresent();
+    }
+
+    /** Units of this good the store would take now to be as full as its keeper wants it in the morning. */
+    private int missing(LocalStore s, Good g) {
+        if (s.isForSale()) return 0;
+        if (s.sector().equals(DefaultCatalog.FOOD)) {
+            double meals = g.meals() > 0 ? missingMeals(s) : 0;
+            return meals < 0.5 ? 0 : (int) Math.ceil(meals / g.meals());
+        }
+        Double use = s.shop.covers(g.sector()) ? dailyUse().get(g.id()) : null;
+        return use == null ? 0 : Math.max(0, missingGoods(s, g.id(), use, share(s)));
+    }
+
+    /** Whether the store lacks something this maker (a villager or a company) makes, be there any left today or not. */
+    public boolean isShort(LocalStore s, UUID maker) {
+        return catalog.goods().stream().anyMatch(g -> makes(maker, g.id()) && missing(s, g) > 0);
+    }
+
+    /** Units of this good the maker still has to sell today. */
+    public int leftToday(UUID maker, String good) {
+        return makes(maker, good) ? (int) Math.floor(underWay.getOrDefault(key(maker, good), 0.0) + 1e-9) : 0;
+    }
+
+    private int canTake(LocalStore s, UUID maker, Good g) {
+        int left = leftToday(maker, g.id());
+        return left <= 0 ? 0 : (int) Math.min(Math.min(missing(s, g), left), s.shop.till() / wholesale(g.id()));
+    }
+
+    /** Whether a sack from this maker would leave something at the store now. */
+    public boolean canRestock(LocalStore s, UUID maker) {
+        return catalog.goods().stream().anyMatch(g -> canTake(s, maker, g) > 0);
+    }
+
+    /**
+     * A sack brought to the store in the middle of the day, when it has sold more than its keeper counted on: up to
+     * so many units of what it lacks and this maker still has, paid from the till as in the morning.
+     *
+     * @return the units left there
+     */
+    public int restock(LocalStore s, UUID maker, int most) {
+        int brought = 0;
+        for (Good g : catalog.goods()) {
+            int n = Math.min(most - brought, canTake(s, maker, g));
+            if (n <= 0) continue;
+            long price = wholesale(g.id());
+            s.shop.takeFromTill(price * n);
+            addCost(s, g.id(), price, n);
+            s.shop.stock(g.id(), n);
+            underWay.merge(key(maker, g.id()), (double) -n, Double::sum);
+            Optional<ProducerCompany> company = producers == null ? Optional.empty() : producers.company(maker);
+            if (company.isPresent()) {
+                producers.recordMade(company.get(), n);
+                producers.receive(company.get(), n * price);
+            } else {
+                village.payVillager(maker, n * price, Diary.Kind.DELIVERY);
+            }
+            brought += n;
+        }
+        if (brought > 0) setPrices(s);
+        return brought;
+    }
+
     /** Buys from the carts that come from outside: dearer, and that money leaves the village. */
     private int buyOutside(LocalStore s, String good, int units, double factor) {
         long price = Math.max(1, Math.round(catalog.good(good).baseValue() * factor));
-        int n = (int) Math.min(units, s.shop.till() / price);
+        int n = (int) Math.min(units, toSpend(s) / price);
         if (n <= 0) return 0;
         s.shop.takeFromTill(price * n);
         addCost(s, good, price, n);

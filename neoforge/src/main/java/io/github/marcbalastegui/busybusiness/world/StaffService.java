@@ -113,7 +113,7 @@ public final class StaffService {
         }
         List<StaffPayload.Candidate> candidates = new ArrayList<>();
         for (UUID id : d.v().staff.hirable()) {
-            if (isPendingHire(d, id)) continue;
+            if (isPendingHire(d, id) || Neighbours.isTeen(d.v(), id)) continue;
             var entity = level.getEntity(id);
             int distance = entity == null ? -1 : (int) Math.round(Math.sqrt(entity.distanceToSqr(player)));
             candidates.add(new StaffPayload.Candidate(id.toString(),

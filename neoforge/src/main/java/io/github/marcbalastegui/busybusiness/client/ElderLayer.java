@@ -23,7 +23,7 @@ public final class ElderLayer extends RenderLayer<Villager, VillagerModel<Villag
     private static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/villager/elder_overlay.png");
     /** The elders of each village the server told about, by bell. */
-    private static final Map<Long, Set<Integer>> ELDERS = new HashMap<>();
+    private static final Map<Long, Set<Integer>> ELDERS = new HashMap<>(), TEENS = new HashMap<>();
 
     public ElderLayer(RenderLayerParent<Villager, VillagerModel<Villager>> parent) {
         super(parent);
@@ -32,7 +32,11 @@ public final class ElderLayer extends RenderLayer<Villager, VillagerModel<Villag
     public static void show(EldersPayload p) {
         if (p.ids().isEmpty()) ELDERS.remove(p.bell());
         else ELDERS.put(p.bell(), new HashSet<>(p.ids()));
+        if (p.teens().isEmpty()) TEENS.remove(p.bell());
+        else TEENS.put(p.bell(), new HashSet<>(p.teens()));
     }
+
+    static boolean isTeen(int entityId) { return TEENS.values().stream().anyMatch(ids -> ids.contains(entityId)); }
 
     static boolean isElder(int entityId) {
         for (Set<Integer> ids : ELDERS.values()) {

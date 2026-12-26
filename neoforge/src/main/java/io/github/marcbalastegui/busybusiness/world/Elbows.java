@@ -43,7 +43,10 @@ public final class Elbows {
                     x -> x.isAlive() && !x.isSleeping() && !x.isPassenger()));
         }
         List<Villager> all = new ArrayList<>(seen);
-        for (Villager a : all) unstick(level, a);
+        for (Villager a : all) {
+            unstick(level, a);
+            standsStill(level, a);
+        }
         if (level.getGameTime() % 100 == 0) forget(level.getGameTime());
         for (Villager a : all) {
             if (!yields(a)) continue;
@@ -55,6 +58,7 @@ public final class Elbows {
                 double dx = b.getX() - a.getX(), dz = b.getZ() - a.getZ();
                 if (Math.abs(dx) > AHEAD || Math.abs(dz) > AHEAD) continue;
                 double far = Math.hypot(dx, dz);
+                if (way != null && far < 1.1 && dx * way.x + dz * way.z > 0 && CustomerVisits.standsFirm(b.getUUID())) facesFirm(level, a, b);
                 if (far < TOUCH) apart(a, b, dx, dz, far);
                 if (way == null || far >= nearest || dx * way.x + dz * way.z <= 0 || Math.abs(dx * way.z - dz * way.x) > ROOM) continue;
                 Vec3 theirs = heading(b);
@@ -117,7 +121,7 @@ public final class Elbows {
     }
 
     /** Whether this villager could not get up there a moment ago: the path finder leaves it out. */
-    public static boolean isNoWay(AbstractVillager mc, int x, int y, int z) {
+    public static boolean isNoWay(net.minecraft.world.entity.Mob mc, int x, int y, int z) {
         var mine = NO_WAY.get(mc.getUUID());
         if (mine == null) return false;
         Long until = mine.get(new BlockPos(x, y, z));
@@ -144,8 +148,52 @@ public final class Elbows {
         }
     }
 
+    /** On their way and not getting on, whatever it is that stops them: that step is no way for a while, longer for some than for others. */
+    private static final int NO_FARTHER = 80;
+    private static final Map<UUID, Hops> STILL = new HashMap<>();
+
+    static void standsStill(ServerLevel level, net.minecraft.world.entity.Mob mc) {
+        var path = mc.getNavigation().getPath();
+        if (path == null || path.isDone() || mc.isNoAi()) {
+            STILL.remove(mc.getUUID());
+            return;
+        }
+        long now = level.getGameTime();
+        Hops h = STILL.computeIfAbsent(mc.getUUID(), k -> new Hops());
+        if (h.at == null || now - h.last > 5 || h.at.distanceTo(mc.position()) > 0.6) {
+            h.at = mc.position();
+            h.n = 0;
+        }
+        h.last = now;
+        if (++h.n < NO_FARTHER) return;
+        STILL.remove(mc.getUUID());
+        NO_WAY.computeIfAbsent(mc.getUUID(), k -> new HashMap<>()).put(path.getNextNodePos(), now + 60 + Math.floorMod(mc.getUUID().hashCode(), 4) * 60L);
+        mc.getNavigation().stop();
+    }
+
+    /** Against somebody who does not step aside for this long, their place is no way for a while. */
+    private static final int FIRM = 30, ROUND_THEM = 200;
+    private static final Map<UUID, Hops> AGAINST = new HashMap<>();
+
+    private static void facesFirm(ServerLevel level, Villager a, Villager b) {
+        long now = level.getGameTime();
+        Hops h = AGAINST.computeIfAbsent(a.getUUID(), k -> new Hops());
+        if (h.at == null || now - h.last > 5 || h.at.distanceTo(a.position()) > 0.5) {
+            h.at = a.position();
+            h.n = 0;
+        }
+        if (h.last != now) h.n++;
+        h.last = now;
+        if (h.n < FIRM) return;
+        AGAINST.remove(a.getUUID());
+        NO_WAY.computeIfAbsent(a.getUUID(), k -> new HashMap<>()).put(b.blockPosition(), now + ROUND_THEM);
+        a.getNavigation().stop();
+    }
+
     private static void forget(long now) {
+        AGAINST.values().removeIf(h -> now - h.last > 200 || now < h.last);
         HOPS.values().removeIf(h -> now - h.last > 200 || now < h.last);
+        STILL.values().removeIf(h -> now - h.last > 200 || now < h.last);
         NO_WAY.values().forEach(m -> m.values().removeIf(until -> until < now || until > now + AVOID));
         NO_WAY.values().removeIf(Map::isEmpty);
     }

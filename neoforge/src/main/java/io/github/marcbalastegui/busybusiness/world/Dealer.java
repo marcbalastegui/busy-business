@@ -302,6 +302,7 @@ public final class Dealer {
         List<Villager> up = new ArrayList<>(), abed = new ArrayList<>();
         for (Villager mc : level.getEntitiesOfClass(Villager.class, him.getBoundingBox().inflate(LIVES_NEAR, 24, LIVES_NEAR))) {
             if (mc == him || Contraband.isAsleep(mc) || TavernLife.isHere(mc.getUUID()) || Neighbours.isKeeper(v, mc.getUUID())) continue;
+            if (Neighbours.isTeen(v, mc.getUUID())) continue;
             if (Rounds.canLeave(v, mc)) up.add(mc);
             else if (mc.isSleeping() && !mc.isBaby() && !mc.isNoAi() && !StaffService.hasTag(mc)
                     && v.life.person(mc.getUUID()).filter(p -> !p.isChild()).isPresent()) abed.add(mc);

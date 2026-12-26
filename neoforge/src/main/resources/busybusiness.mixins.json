@@ -12,6 +12,7 @@
     "StructureMixin",
     "TemplatePoolAccess",
     "VillagerPathMixin",
+    "VillagerReachMixin",
     "VillagerStepsMixin"
   ],
   "client": [

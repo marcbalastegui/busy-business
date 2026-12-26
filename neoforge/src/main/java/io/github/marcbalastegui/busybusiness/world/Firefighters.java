@@ -6,6 +6,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -13,10 +14,13 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
@@ -29,7 +33,9 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
@@ -44,36 +50,75 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /**
- * The firefighter golems (Marc, 25 Dec): one in each village, two in the big ones, with a leather helmet and a wooden
+ * The firefighter golems (Marc, 25 Dec): two in each village and up to four in the big ones, slim, with a red helmet and a wooden
  * bucket. They go to the fire or the lava that is loose, put it out and go back to their place. They are no police:
  * they arrest nobody and see no crime. What is where it should be (campfires, the fire of a hearth, the lava of a
- * forge) they leave alone, and so the lava on somebody's plot.
+ * forge) they leave alone, and so the lava on somebody's plot. Into the houses and the tavern they go by the door, up the stairs if it
+ * burns there (Marc, 26 Dec); from the street door they only throw when there is no getting in.
  */
 public final class Firefighters {
     private Firefighters() {}
 
     public static final String FIREFIGHTER = BusyBusiness.MOD_ID + ":firefighter";
-    /** From how many grown-ups a village has two (a proposal). */
-    public static final int TWO_FROM = 80;
+    /** From how many grown-ups a village has two, three and four of them (Marc, 26 Dec: one was not enough; the figures are a proposal). */
+    private static final int[] ONE_MORE_FROM = {12, 40, 80};
     /** Ticks between one look at the village and the next, and between one bucket and the next. */
     private static final int LOOKS_EVERY = 40, BUCKET_EVERY = 12;
-    /** How far a bucket goes; and how far if there is no getting nearer (a roof, a room too small for a golem). */
+    /** As big as a villager: a little wider, and it is caught on the leaf of the open doors. */
+    public static final EntityDimensions SIZE = EntityDimensions.scalable(0.6f, 1.95f).withEyeHeight(1.7f);
+    /** How far a bucket goes; and how far if there is no getting nearer (a roof, a room with no way in). */
     private static final double REACH = 4.5, FAR_REACH = 16;
-    /** No golem fits through a door: it throws from it. The door is looked for this near. */
+    /** With no way in it throws from the door, which is looked for this near. */
     private static final int DOOR_NEAR = 13;
     /** Ticks without getting nearer until it throws from where it is, and until one out of reach is tried again. */
     private static final int STUCK = 80, AGAIN = 600;
+    /** So long in the doorway with no room to step in: then from there. */
+    private static final int ON_THE_SILL = 40;
     /** How far it goes from its place before walking back. */
     private static final int BEAT = 12;
     /** Round the bell, all is village; farther, this near to its houses. That, too, above and below the bell. */
     private static final int MIDDLE = 48, OFF = 20;
+    /** Of what burns in a house, how much is looked at to see from where it can be put out. */
+    private static final int MOST_LOOKED_AT = 24;
     /** The most lava followed from one block to its spring. */
     private static final int MOST_LAVA = 600;
 
     /** What is burning in each village, as of the last look. */
     private static final Map<BlockPos, List<BlockPos>> BURNING = new HashMap<>();
+
+    /** Those that are about, whose way through the doors is seen to; and the buckets thrown indoors, for the tests. */
+    private static final Map<UUID, ServerLevel> ABOUT = new HashMap<>();
+    private static final Map<BlockPos, Integer> INDOORS = new HashMap<>();
+
+    /** The same for the client, which does not see the server's tags. */
+    public static boolean isNamed(Entity e) {
+        return e.getCustomName() != null && e.getCustomName().getContents() instanceof TranslatableContents t && t.getKey().equals("busybusiness.firefighter.name");
+    }
+
+    /** How many buckets they have thrown inside the buildings of this village. For the tests. */
+    public static int thrownIndoors(BlockPos bell) { return INDOORS.getOrDefault(bell, 0); }
+
+    /** Every tick: they open the doors on their way, and only while they have something to do inside or are to come out. */
+    static void steer(ServerLevel level, ShopWorld world) {
+        ABOUT.entrySet().removeIf(e -> {
+            if (e.getValue() != level) return e.getValue().getServer() != level.getServer();
+            if (!(level.getEntity(e.getKey()) instanceof IronGolem g) || !g.isAlive()) return true;
+            ShopWorld.VillageEntry v = world.villages.get(BlockPos.of(g.getPersistentData().getLong(FIREFIGHTER)));
+            if (v == null) return true;
+            boolean may = duty(g, v).target != null || isIndoors(level, v, g.blockPosition());
+            if (g.getNavigation() instanceof GroundPathNavigation n) n.setCanOpenDoors(may);
+            if (may) Lives.openDoors(level, g);
+            Elbows.standsStill(level, g);
+            return false;
+        });
+    }
+
+    private static boolean isIndoors(ServerLevel level, ShopWorld.VillageEntry v, BlockPos p) {
+        return !level.canSeeSky(p.above()) && (v.town.isBuilding(p) || v.town.isHouse(p));
+    }
 
     public static boolean is(Entity e) { return e instanceof IronGolem && e.getPersistentData().contains(FIREFIGHTER); }
 
@@ -90,10 +135,12 @@ public final class Firefighters {
                 Hazards.alarm(level, v, level.getFluidState(found.get(0)).is(FluidTags.LAVA) ? "busybusiness.hazard.lava" : "busybusiness.hazard.fire");
             }
             for (IronGolem g : of(level, v)) {
+                ABOUT.put(g.getUUID(), level);
+                if (!isNamed(g)) g.setCustomName(Component.translatable("busybusiness.firefighter.name")); // it is what it is by its name
                 Duty duty = duty(g, v);
                 if (!found.isEmpty() || duty.target != null || g.getTarget() != null || Contraband.isAsleep(g)) continue;
                 BlockPos post = post(v);
-                if (!g.blockPosition().closerThan(post, BEAT)) g.getNavigation().moveTo(post.getX() + 0.5, post.getY(), post.getZ() + 0.5, 0.6);
+                if (!g.blockPosition().closerThan(post, BEAT) || isIndoors(level, v, g.blockPosition())) g.getNavigation().moveTo(post.getX() + 0.5, post.getY(), post.getZ() + 0.5, 0.6);
             }
         }
     }
@@ -110,10 +157,11 @@ public final class Firefighters {
     public static void keep(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {
         if (!Presence.ready(level, v.bell, 4)) return; // they may be there and not be seen yet
         List<IronGolem> have = new ArrayList<>(of(level, v));
-        int want = v.village.villagers().size() >= TWO_FROM ? 2 : 1;
+        int want = 1;
+        for (int from : ONE_MORE_FROM) if (v.village.villagers().size() >= from) want++;
         have.sort(Comparator.comparingDouble(g -> g.blockPosition().distSqr(v.bell)));
-        // One too many (they were far, and not seen): only that, for a village does not lose its second for a death or two.
-        while (have.size() > 2) have.remove(have.size() - 1).discard();
+        // One too many (they were far, and not seen): only that, for a village does not lose one of them for a death or two.
+        while (have.size() > ONE_MORE_FROM.length + 1) have.remove(have.size() - 1).discard();
         if (have.size() >= want || ShopService.today(v) < v.firefighterBack) return;
         IronGolem g = EntityType.IRON_GOLEM.create(level);
         BlockPos at = Guardians.roomForAGolem(level, post(v));
@@ -123,6 +171,7 @@ public final class Firefighters {
         g.setPersistenceRequired();
         g.getPersistentData().putLong(FIREFIGHTER, v.bell.asLong());
         level.addFreshEntity(g);
+        ABOUT.put(g.getUUID(), level);
     }
 
     // ---------------------------------------------------------------- what burns
@@ -160,7 +209,7 @@ public final class Firefighters {
         List<BlockPos> burning = BURNING.getOrDefault(v.bell, List.of());
         return "burning " + burning.size() + " " + burning.stream().limit(4).map(BlockPos::toShortString).toList() + "; " + of(level, v).stream()
                 .map(g -> g.blockPosition().toShortString() + " -> " + (duty(g, v).target == null ? "-" : duty(g, v).target.toShortString())
-                        + " path to " + g.getNavigation().getTargetPos()).toList();
+                        + " from " + duty(g, v).places.size() + " places, path to " + g.getNavigation().getTargetPos()).toList();
     }
 
     /**
@@ -178,7 +227,7 @@ public final class Firefighters {
 
     /** The door of the building this is in and, in the street before it, where a golem has room; or null in the open. */
     private static BlockPos[] doorTo(ServerLevel level, ShopWorld.VillageEntry v, BlockPos p) {
-        if (level.canSeeSky(p.above()) || !v.town.isBuilding(p) && !v.town.isHouse(p)) return null;
+        if (!isIndoors(level, v, p)) return null;
         BlockPos[] best = null;
         for (BlockPos q : BlockPos.betweenClosed(p.offset(-DOOR_NEAR, -4, -DOOR_NEAR), p.offset(DOOR_NEAR, 3, DOOR_NEAR))) {
             if (best != null && q.distSqr(p) >= best[0].distSqr(p) || !level.isLoaded(q)) continue;
@@ -189,13 +238,35 @@ public final class Firefighters {
                 for (int far = 2; far <= 4; far++) {
                     BlockPos out = CustomerVisits.standable(level, q.relative(d, far));
                     if (out == null || v.town.isBuilding(out) || v.town.isHouse(out)) continue;
-                    if (!level.noCollision(EntityType.IRON_GOLEM.getDimensions().makeBoundingBox(Vec3.atBottomCenterOf(out)))) continue;
+                    if (!level.noCollision(SIZE.makeBoundingBox(Vec3.atBottomCenterOf(out)))) continue;
                     best = new BlockPos[] {q.immutable(), out};
                     break;
                 }
             }
         }
         return best;
+    }
+
+    /**
+     * The places indoors from which this can be put out: on dry floor or, if it has run all over, with their feet in it;
+     * and if there is none, those of the doorway.
+     */
+    private static List<BlockPos> placesFor(ServerLevel level, ShopWorld.VillageEntry v, Set<BlockPos> floor, BlockPos p) {
+        List<BlockPos> inside = new ArrayList<>(), wading = new ArrayList<>(), sill = new ArrayList<>();
+        for (BlockPos q : floor) {
+            if (q.equals(p) || q.distSqr(p) > REACH * REACH + 9 || !reaches(level, Vec3.atBottomCenterOf(q).add(0, SIZE.eyeHeight(), 0), p)) continue;
+            (!isIndoors(level, v, q) ? sill : hot(level.getBlockState(q)) ? wading : inside).add(q);
+        }
+        List<BlockPos> out = !inside.isEmpty() ? inside : !wading.isEmpty() ? wading : sill;
+        out.sort(Comparator.comparingDouble(q -> Math.abs(q.distSqr(p) - 4))); // not on top of it
+        return out;
+    }
+
+    /** Whether a bucket thrown from these eyes gets there. */
+    private static boolean reaches(ServerLevel level, Vec3 eyes, BlockPos p) {
+        if (eyes.distanceTo(Vec3.atCenterOf(p)) > REACH) return false;
+        var hit = level.clip(new ClipContext(eyes, Vec3.atCenterOf(p), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+        return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(p);
     }
 
     /** Whether this is in the village: round the bell, or by one of its buildings; not in the ravine at the end of it. */
@@ -260,10 +331,15 @@ public final class Firefighters {
         private final BlockPos bell;
         private final Map<BlockPos, Long> beyond = new HashMap<>();
         BlockPos target;
-        /** The door it throws through and where it stands for that, if what burns is in a house. */
+        /** Where it can stand indoors to put it out, if what burns is in a house; none left, and it throws from the door. */
+        private List<BlockPos> places = List.of();
+        /** The door it throws through and where it stands for that, if there is no getting in. */
         private BlockPos[] door;
+        /** Before the street door of that house, while it is not there yet. */
+        private BlockPos way;
         private double nearest;
         private int stuck, wait, ticks;
+        private boolean wasOutside;
 
         Duty(IronGolem golem, BlockPos bell) {
             this.golem = golem;
@@ -296,10 +372,34 @@ public final class Firefighters {
             target = burning.stream().filter(p -> level.isLoaded(p) && !beyond.containsKey(p) && loose(level, v, p))
                     .min(Comparator.comparingDouble((BlockPos p) -> golem.distanceToSqr(Vec3.atCenterOf(p))
                             + (others.stream().anyMatch(o -> o.closerThan(p, 4)) ? 10000 : 0))).orElse(null);
-            if (target != null && target.equals(before)) return;
-            door = target == null ? null : doorTo(level, v, target);
+            boolean same = target != null && target.equals(before);
+            places = List.of();
+            if (target != null && isIndoors(level, v, target)) indoors(level, v, burning);
+            if (same && target.equals(before)) return;
+            // Out in the open it goes round the lava, that may be deep; indoors it is only on the floor.
+            golem.setPathfindingMalus(PathType.LAVA, places.isEmpty() ? -1 : 2);
+            door = target == null || !places.isEmpty() ? null : doorTo(level, v, target);
             nearest = Double.MAX_VALUE;
             stuck = 0;
+        }
+
+        /** In a house the first is the nearest that can be got at. */
+        private void indoors(ServerLevel level, ShopWorld.VillageEntry v, List<BlockPos> burning) {
+            BlockPos from = isIndoors(level, v, golem.blockPosition()) ? golem.blockPosition() : null;
+            List<BlockPos> near = burning.stream().filter(p -> p.closerThan(target, DOOR_NEAR) && level.isLoaded(p) && loose(level, v, p) && isIndoors(level, v, p))
+                    .sorted(Comparator.comparingDouble(p -> p.distSqr(golem.blockPosition()))).toList();
+            // The way in is that of the floor beside it, for the lava may stand where nobody would.
+            BlockPos street = from != null ? null : near.stream().limit(MOST_LOOKED_AT).map(p -> Doorways.street(level, p)).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+            if (from == null && street == null) return;
+            Set<BlockPos> floor = Doorways.floor(level, from != null ? from : street, target, 2 * DOOR_NEAR);
+            for (BlockPos p : near.subList(0, Math.min(MOST_LOOKED_AT, near.size()))) {
+                List<BlockPos> some = placesFor(level, v, floor, p);
+                if (some.isEmpty() || !places.isEmpty() && !isIndoors(level, v, some.get(0))) continue;
+                places = some.stream().limit(12).toList();
+                target = p;
+                way = street;
+                if (isIndoors(level, v, some.get(0))) return;
+            }
         }
 
         @Override
@@ -321,14 +421,31 @@ public final class Firefighters {
             Vec3 at = Vec3.atCenterOf(target);
             golem.getLookControl().setLookAt(at.x, at.y, at.z, 30, 30);
             if (wait > 0) wait--;
-            double left = golem.position().distanceTo(door == null ? at : Vec3.atBottomCenterOf(door[1]));
+            // To the street door first, for who is not in.
+            if (way != null && (places.isEmpty() || way.distManhattan(golem.blockPosition()) <= 1 || isIndoors(level, v, golem.blockPosition()))) way = null;
+            double left = golem.position().distanceTo(way != null ? Vec3.atBottomCenterOf(way) : door == null ? at : Vec3.atBottomCenterOf(door[1]));
+            boolean outside = way != null;
+            if (outside != wasOutside) { // through the door: from here on it is another walk
+                wasOutside = outside;
+                nearest = Double.MAX_VALUE;
+            }
             if (left < nearest - 0.5) {
                 nearest = left;
                 stuck = 0;
             } else stuck++;
-            boolean here = left <= (door == null ? REACH : 1.6);
+            boolean here = !places.isEmpty() ? !outside && reaches(level, golem.getEyePosition(), target)
+                    && (isIndoors(level, v, golem.blockPosition()) || places.contains(golem.blockPosition()) || stuck > ON_THE_SILL) : left <= (door == null ? REACH : 1.6);
             // Round the houses it may walk a good while without getting nearer.
             if (!here && stuck > (golem.getNavigation().isDone() ? STUCK : 4 * STUCK)) {
+                if (!places.isEmpty()) { // no way in, or not to there: from the door, then
+                    places = List.of();
+                    golem.setPathfindingMalus(PathType.LAVA, -1);
+                    way = null;
+                    door = doorTo(level, v, target);
+                    nearest = Double.MAX_VALUE;
+                    stuck = 0;
+                    return;
+                }
                 if (at.subtract(golem.position()).horizontalDistance() > FAR_REACH) {
                     beyond.put(target, level.getGameTime() + AGAIN);
                     choose();
@@ -344,7 +461,11 @@ public final class Firefighters {
                     return;
                 }
                 if (ticks++ % 20 == 0 || golem.getNavigation().isDone() && ticks % 10 == 0) {
-                    golem.getNavigation().moveTo(golem.getNavigation().createPath(door == null ? target : door[1], door == null ? 2 : 1), 1.1);
+                    var nav = golem.getNavigation();
+                    nav.setMaxVisitedNodesMultiplier(2);
+                    if (nav instanceof GroundPathNavigation n) n.setCanOpenDoors(true);
+                    nav.moveTo(way != null ? nav.createPath(way, 0) : !places.isEmpty() ? nav.createPath(new HashSet<>(places), 0)
+                            : nav.createPath(door == null ? target : door[1], door == null ? 2 : 1), 1.1);
                 }
                 return;
             }
@@ -352,6 +473,7 @@ public final class Firefighters {
             if (door != null) Lives.openDoor(level, golem, door[0]);
             if (wait > 0) return;
             wait = BUCKET_EVERY;
+            if (isIndoors(level, v, golem.blockPosition())) INDOORS.merge(bell, 1, Integer::sum);
             throwAt(level, v, target);
         }
 
@@ -367,7 +489,7 @@ public final class Firefighters {
                     if (level.getBlockState(q).getBlock() instanceof BaseFireBlock && loose(level, v, q)) level.removeBlock(q, false);
                 }
             }
-            Vec3 from = golem.position().add(0, 2.2, 0), to = Vec3.atCenterOf(hit);
+            Vec3 from = golem.position().add(0, 1.4, 0), to = Vec3.atCenterOf(hit);
             for (int i = 1; i <= 8; i++) {
                 double t = i / 8.0;
                 Vec3 drop = from.lerp(to, t).add(0, Math.sin(t * Math.PI) * 0.8, 0);
@@ -383,6 +505,7 @@ public final class Firefighters {
         @Override
         public void stop() {
             target = null;
+            golem.setPathfindingMalus(PathType.LAVA, -1);
             golem.getNavigation().stop();
             Custody.shortSighted(golem);
         }

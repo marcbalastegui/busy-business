@@ -125,8 +125,8 @@ public final class Gestures {
                 continue;
             }
             UUID id = mc.getUUID();
-            if (!isBefore(mc, e.getValue()) || isScared(mc) || mc.isSleeping() || mc.isTrading() || Rounds.isBusy(id) || OfficeLife.isGoing(id)
-                    || CustomerVisits.isCustomer(id) || TavernLife.isHere(id) || !mc.getBrain().isActive(Activity.WORK)) {
+            if (!isBefore(mc, e.getValue()) || isScared(mc) || mc.isSleeping() || mc.isTrading() || Rounds.isBusy(id) || OfficeLife.isGoing(id) || Workers.isGoing(id)
+                    || CustomerVisits.isCustomer(id) || TavernLife.isHere(id) || !mc.getBrain().isActive(Activity.WORK) && !Workers.isKept(id)) {
                 stop(level, mc);
                 continue;
             }
@@ -216,12 +216,12 @@ public final class Gestures {
             }
             return;
         }
-        if (mc.isBaby() || mc.isNoAi() || mc.isPassenger() || OfficeLife.isGoing(mc.getUUID())) return;
+        if (mc.isBaby() || mc.isNoAi() || mc.isPassenger() || OfficeLife.isGoing(mc.getUUID()) || Workers.isGoing(mc.getUUID())) return;
         if (Neighbours.isIdleAtStall(mc)) {
             if (random.nextInt(25) == 0) play(level, mc, Gesture.SWEEP);
             return;
         }
-        if (!mc.getBrain().isActive(Activity.WORK)) return;
+        if (!mc.getBrain().isActive(Activity.WORK) && !Workers.isKept(mc.getUUID())) return;
         VillagerProfession trade = mc.getVillagerData().getProfession();
         if (mc.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)) return;
         GlobalPos site = mc.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null);

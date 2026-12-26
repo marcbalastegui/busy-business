@@ -45,7 +45,7 @@ public final class CustomerVisits {
     /** Customers come from this close to the counter. */
     static final int CUSTOMER_RADIUS = 32;
     /** On market day they come from further, and so many times as often. */
-    private static final int MARKET_RADIUS = 48, MARKET_RUSH = 4;
+    private static final int MARKET_RADIUS = 48, MARKET_RUSH = 5;
     /** Places in the queue, the first at the counter. */
     static final int QUEUE = 3;
     /** Chance each second that a new customer sets off, while there is room in the queue (the tests raise it). */
@@ -326,14 +326,14 @@ public final class CustomerVisits {
         }
         List<Villager> free = level.getEntitiesOfClass(Villager.class,
                 new AABB(s.pos()).inflate(reach), x -> x.isAlive() && !x.isBaby() && !x.isSleeping()
-                        && !x.isPassenger() && !busy.contains(x.getUUID()) && !OfficeLife.isIn(x.getUUID()) && !Rounds.isBusy(x.getUUID()) && !TavernLife.isHere(x.getUUID()) && !Rites.isIn(x.getUUID())
+                        && !x.isPassenger() && !busy.contains(x.getUUID()) && !OfficeLife.isIn(x.getUUID()) && !Workers.isWorkingDay(level, village, x.getUUID()) && !Rounds.isBusy(x.getUUID()) && !TavernLife.isHere(x.getUUID()) && !Rites.isIn(x.getUUID())
                         && !Neighbours.isKeeper(village, x.getUUID())
                         && now - LAST_VISIT.getOrDefault(x.getUUID(), -COOLDOWN_TICKS) >= COOLDOWN_TICKS
                         && (s.bell() == null || x.blockPosition().closerThan(s.bell(), ShopService.radius(level, s.bell())))
                         // Only those who lack something this shop sells, and have not been today, come.
                         && village != null && village.village.wantsFrom(x.getUUID(), s.shop()));
         if (free.isEmpty()) return;
-        Villager chosen = free.get(level.random.nextInt(free.size()));
+        Villager chosen = Neighbours.oneWithTime(level, village, free);
         VISITS.add(new Visit(chosen.getUUID(), s.pos(), level.dimension()));
     }
 

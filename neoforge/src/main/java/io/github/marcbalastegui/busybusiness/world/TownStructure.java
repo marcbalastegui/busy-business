@@ -215,6 +215,11 @@ public final class TownStructure extends Structure {
 
     public static void onServerStopped(ServerStoppedEvent event) { FOUND.clear(); }
 
+    /** The bell of the village laid out near here, for the game tests; or null. */
+    public static BlockPos bellNear(ServerLevel level, BlockPos p) {
+        return ShopWorld.get(level).plans.stream().map(TownPlan::bell).filter(b -> b.closerThan(p, 160)).findFirst().orElse(null);
+    }
+
     /** Each second, on the game's thread. */
     static void tick() {
         for (Found f = FOUND.poll(); f != null; f = FOUND.poll()) {

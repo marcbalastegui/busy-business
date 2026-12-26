@@ -2334,9 +2334,11 @@ public final class ShopGameTests {
                 step.at = now;
                 step.n = 6;
             } else if (step.n == 6) {
-                // The firefighter does not fit in: it puts it out from the door.
+                // The firefighter goes in and puts it out.
                 helper.assertTrue(now < step.at + 1000, "it is put out and he goes back: " + io.github.marcbalastegui.busybusiness.world.Firefighters.report(level, v) + ", " + him.get().position());
-                if (io.github.marcbalastegui.busybusiness.world.Barkeep.isOut(bell) || !him.get().position().closerThan(net.minecraft.world.phys.Vec3.atBottomCenterOf(v.town.barSpot()), 0.2)) return;
+                if (io.github.marcbalastegui.busybusiness.world.Barkeep.isOut(bell)) return;
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Firefighters.thrownIndoors(bell) > 0, "from inside, and not from the door");
+                if (!him.get().position().closerThan(net.minecraft.world.phys.Vec3.atBottomCenterOf(v.town.barSpot()), 0.2)) return;
                 level.getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, around(bell)).forEach(net.minecraft.world.entity.Entity::discard);
                 people.forEach(net.minecraft.world.entity.Entity::discard);
                 him.get().discard();
@@ -4947,6 +4949,8 @@ public final class ShopGameTests {
         io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
         io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
         level.setDayTime(Math.floorDiv(level.getDayTime(), 24000L) * 24000L + hour);
+        // The world of the tests is kept: a run cut short leaves its people here.
+        level.getEntitiesOfClass(Villager.class, around(bell)).forEach(net.minecraft.world.entity.Entity::discard);
         List<Villager> out = new java.util.ArrayList<>();
         for (int i = 0; i < people; i++) {
             Villager x = EntityType.VILLAGER.create(level);
@@ -5664,6 +5668,170 @@ public final class ShopGameTests {
             helper.assertTrue(step.n == 2, "beside it, and down from it: got to " + step.n + ", " + who.position() + " of " + bench);
             helper.assertTrue(step.up == 0, "never on top on the way: " + step.up);
             level.setBlockAndUpdate(bench, Blocks.AIR.defaultBlockState());
+            raze(helper, bell);
+        });
+    }
+
+    /** One of the villages of the world, whole, on level ground and with its people; loaded. Its bell comes a second later. */
+    private static net.minecraft.world.level.levelgen.structure.StructureStart wholeTown(net.minecraft.server.level.ServerLevel level, net.minecraft.world.level.ChunkPos at) {
+        var town = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "town"));
+        var start = village(level, town, at);
+        var chunks = net.minecraft.world.level.ChunkPos.rangeClosed(at, 9).toList();
+        chunks.forEach(cp -> level.getChunk(cp.x, cp.z));
+        chunks.forEach(cp -> start.placeInChunk(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(),
+                new net.minecraft.world.level.levelgen.structure.BoundingBox(cp.getMinBlockX(), level.getMinBuildHeight(), cp.getMinBlockZ(),
+                        cp.getMaxBlockX(), level.getMaxBuildHeight(), cp.getMaxBlockZ()), cp));
+        return start;
+    }
+
+    /**
+     * A whole village on a working day (Marc, 26 Dec): the people of the producers are in their buildings; what is taken
+     * from the stalls is brought again by the carriers; whoever takes the shopping home gets to the chest, up the stairs
+     * and all; nobody goes behind a counter; and the beerman goes round his bar.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_town_at_work", timeoutTicks = 9000)
+    public static void aWholeTownAtWork(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var at = new net.minecraft.world.level.ChunkPos(1500, 1500);
+        var middle = at.getMiddleBlockPosition(level.getMinBuildHeight() + 10);
+        var chunks = net.minecraft.world.level.ChunkPos.rangeClosed(at, 9).toList();
+        chunks.forEach(cp -> level.setChunkForced(cp.x, cp.z, true));
+        ShopWorld world = ShopWorld.get(level);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        long from = Math.floorDiv(level.getDayTime(), 24000L) * 24000L + 24000 + 1000, began = level.getGameTime();
+        int sent = 16;
+        var step = new Object() { int n; long since; ShopWorld.VillageEntry v; int homes, lost, most; int[] sacks, office = new int[3]; String said; BlockPos lava; java.util.Set<String> behind = new java.util.TreeSet<>(); };
+        helper.onEachTick(() -> {
+            long t = level.getGameTime() - began;
+            // The second day: on the first one the stores have filled their shelves before anybody was there.
+            level.setDayTime(t < 600 ? from + Math.max(0, t - 200) : from + 24000 - 900 + t - 600);
+            if (step.n == 0 && t > 60) { // those of an earlier run are there by now, and go
+                level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(middle).inflate(150, 60, 150),
+                        e -> !(e instanceof ServerPlayer)).forEach(net.minecraft.world.entity.Entity::discard);
+                world.villages().keySet().stream().filter(b -> b.closerThan(middle, 200)).toList().forEach(world::forgetVillage);
+                wholeTown(level, at);
+                step.n = 1;
+            } else if (step.n == 1 && t > 120) {
+                var bell = io.github.marcbalastegui.busybusiness.world.TownStructure.bellNear(level, middle);
+                if (bell == null) return;
+                player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+                io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, java.util.UUID.randomUUID());
+                step.v = world.villages().get(bell);
+                if (step.v == null) return;
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, step.v);
+                step.n = 2;
+            } else if (step.n == 2 && t > 3300) {
+                for (var s : step.v.life.stores().all()) for (String good : List.copyOf(s.shop().storedGoods())) s.shop().sell(good, s.shop().stockOf(good));
+                var done = io.github.marcbalastegui.busybusiness.world.Rounds.count(io.github.marcbalastegui.busybusiness.world.Rounds.Kind.HOME);
+                step.homes = done[0];
+                step.lost = done[1];
+                step.sacks = io.github.marcbalastegui.busybusiness.world.Rounds.count(io.github.marcbalastegui.busybusiness.world.Rounds.Kind.SACK);
+                int k = 0;
+                for (Villager mc : level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(step.v.bell).inflate(90, 40, 90))) {
+                    if (k == sent || io.github.marcbalastegui.busybusiness.world.Workers.isOnShift(mc.getUUID())
+                            || !io.github.marcbalastegui.busybusiness.world.Rounds.isFree(step.v, mc)) continue;
+                    if (io.github.marcbalastegui.busybusiness.world.Rounds.takeHome(level, step.v.bell, mc, net.minecraft.world.item.Items.CARROT)) k++;
+                }
+                helper.assertTrue(k == sent, "Only " + k + " with a home");
+                io.github.marcbalastegui.busybusiness.world.Vendors.sendOff(level, step.v);
+                step.since = t;
+                step.n = 3;
+            } else if (step.n == 3) {
+                step.behind.addAll(io.github.marcbalastegui.busybusiness.world.Ways.trespassers(level));
+                int[] now = io.github.marcbalastegui.busybusiness.world.OfficeLife.count(level, step.v);
+                for (int i = 0; i < 3; i++) step.office[i] += now[i];
+                // What is brought is sold again: what counts is that it came.
+                step.most = Math.max(step.most, step.v.life.stores().all().stream().mapToInt(s -> s.shop().storedGoods().stream().mapToInt(s.shop()::stockOf).sum()).sum());
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(step.said == null || step.said.isEmpty(), step.said);
+            if (step.n == 4) {
+                // It is out of their hands: lava upstairs in a house. The firefighters go in, up the stairs, and put it out.
+                if (step.lava == null) {
+                    step.lava = level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(step.v.bell).inflate(60, 40, 60)).stream()
+                            .flatMap(mc -> mc.getBrain().getMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.HOME).stream()).map(net.minecraft.core.GlobalPos::pos)
+                            .filter(b -> b.getY() > step.v.bell.getY() + 2 && b.getY() < step.v.bell.getY() + 6)
+                            .map(b -> io.github.marcbalastegui.busybusiness.world.HouseChests.floor(level, b)).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+                    helper.assertTrue(step.lava != null, "a bedroom upstairs");
+                    level.setBlockAndUpdate(step.lava, Blocks.LAVA.defaultBlockState());
+                    step.since = level.getGameTime();
+                }
+                long took = level.getGameTime() - step.since;
+                String how = io.github.marcbalastegui.busybusiness.world.Firefighters.report(level, step.v);
+                boolean out = took > 200 && how.startsWith("burning 0 ") && level.getFluidState(step.lava).isEmpty();
+                if (took > 2400) step.said = "still burning upstairs at " + step.lava.toShortString() + " " + level.getFluidState(step.lava)
+                        + (io.github.marcbalastegui.busybusiness.world.Firefighters.loose(level, step.v, step.lava) ? " loose" : " not loose") + ": " + how;
+                helper.assertTrue(out, "burning upstairs: " + how);
+                int inside = io.github.marcbalastegui.busybusiness.world.Firefighters.thrownIndoors(step.v.bell);
+                if (inside == 0) step.said = "the lava upstairs was not put out from inside the house";
+                io.github.marcbalastegui.busybusiness.BusyBusiness.LOGGER.info("The lava upstairs was out after {} ticks, {} buckets thrown indoors", took, inside);
+                helper.assertTrue(inside > 0, "from inside the house");
+                chunks.forEach(cp -> level.setChunkForced(cp.x, cp.z, false));
+                return;
+            }
+            helper.assertTrue(step.n == 3 && level.getGameTime() - began - step.since > 1800, "not yet");
+            var faults = new java.util.ArrayList<String>();
+            int[] people = io.github.marcbalastegui.busybusiness.world.Workers.count(level, step.v);
+            if (people[0] < 10 || people[1] < people[0] - step.v.producers.companies().size()) faults.add("at work " + java.util.Arrays.toString(people));
+            int stock = step.v.life.stores().all().stream().mapToInt(s -> s.shop().storedGoods().stream().mapToInt(s.shop()::stockOf).sum()).sum();
+            int[] sacks = io.github.marcbalastegui.busybusiness.world.Rounds.count(io.github.marcbalastegui.busybusiness.world.Rounds.Kind.SACK);
+            // Some before they were emptied: by then the producers may have nothing left for the day. How many depends on the run.
+            if (step.sacks[0] < 2 || sacks[0] < 7) faults.add("few sacks brought to the stalls, " + step.sacks[0] + "; and afterwards " + (sacks[0] - step.sacks[0]) + " sacks got there and " + (sacks[1] - step.sacks[1]) + " did not");
+            var homes = io.github.marcbalastegui.busybusiness.world.Rounds.count(io.github.marcbalastegui.busybusiness.world.Rounds.Kind.HOME);
+            // Now and then two meet in a doorway and one of them leaves it for later.
+            if (homes[0] - step.homes < sent * 3 / 4) faults.add("with the shopping at home " + (homes[0] - step.homes) + ", lost " + (homes[1] - step.lost));
+            if (!step.behind.isEmpty()) faults.add("behind a counter or on the tables " + step.behind);
+            var shut = io.github.marcbalastegui.busybusiness.world.Vendors.shutIn(level, step.v);
+            // The clerk, the banker and the mayor are where they can be found, and most of the time sitting.
+            if (step.office[0] == 0 || step.office[1] < step.office[0] * 0.9 || step.office[2] < step.office[0] * 0.4) faults.add("in the office " + java.util.Arrays.toString(step.office));
+            var notOut = io.github.marcbalastegui.busybusiness.world.Vendors.notOut(level, step.v);
+            if (!notOut.isEmpty()) faults.add("sellers still in the village " + notOut);
+            if (!shut.isEmpty()) faults.add("no way out of the village from the stalls " + shut);
+            String beerman = io.github.marcbalastegui.busybusiness.world.TavernGames.fault(level, step.v);
+            if (beerman != null) faults.add(beerman);
+            io.github.marcbalastegui.busybusiness.BusyBusiness.LOGGER.info("The village at work: {} of {} in their place, {} on sale and {} at most, {} sacks brought (and {} earlier) and {} given up, {} home, in the office {}, faults {}", people[1], people[0], stock, step.most,
+                    sacks[0] - step.sacks[0], step.sacks[0], sacks[1] - step.sacks[1], homes[0] - step.homes, java.util.Arrays.toString(step.office), faults);
+            step.n = 4;
+            step.said = String.join("; ", faults);
+            helper.fail(faults.isEmpty() ? "and the fire" : step.said);
+        });
+    }
+
+    /** A street that goes up a step under the leaves of a tree, where there is no room to jump: they go up beside it, all of them. */
+    @GameTest(template = "floor", batch = "busybusiness_step_under_leaves", timeoutTicks = 700)
+    public static void nobodyIsStuckAtAStepUnderLeaves(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos bell = meadow(level, 109200, 12600);
+        List<Villager> people = hamlet(helper, bell, 5, 6000);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 12.5);
+        BlockPos middle = bell.offset(0, 0, 6);
+        List<BlockPos> put = new java.util.ArrayList<>();
+        for (int x = 1; x <= 7; x++) for (int z = -5; z <= 5; z++) put.add(middle.offset(x, 0, z));
+        put.forEach(p -> level.setBlockAndUpdate(p, Blocks.GRASS_BLOCK.defaultBlockState()));
+        for (int z = -1; z <= 1; z++) {
+            BlockPos p = middle.offset(0, 2, z);
+            level.setBlockAndUpdate(p, Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+            put.add(p);
+        }
+        for (int i = 0; i < 5; i++) {
+            people.get(i).removeFreeWill();
+            people.get(i).moveTo(middle.getX() - 3.5, middle.getY(), middle.getZ() - 1.5 + i);
+        }
+        java.util.Set<Villager> up = new java.util.HashSet<>();
+        helper.onEachTick(() -> {
+            for (int i = 0; i < 5; i++) {
+                Villager mc = people.get(i);
+                BlockPos to = middle.offset(5, 1, i - 2);
+                if (mc.position().closerThan(net.minecraft.world.phys.Vec3.atBottomCenterOf(to), 1.6)) up.add(mc);
+                else if (mc.getNavigation().isDone()) mc.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 0.5);
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(up.size() == 5, "up the step: " + up.size() + " of 5");
+            put.forEach(p -> level.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState()));
             raze(helper, bell);
         });
     }

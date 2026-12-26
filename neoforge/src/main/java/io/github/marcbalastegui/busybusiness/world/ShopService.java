@@ -849,6 +849,8 @@ public final class ShopService {
         Rounds.steer(level, ShopWorld.get(level)); // whoever is about their own errands
         Ambience.steer(level); // the voices of the square
         OfficeLife.steer(level, ShopWorld.get(level)); // the clerk, the mayor and the banker, in their office
+        Firefighters.steer(level, ShopWorld.get(level));
+        Workers.steer(level, ShopWorld.get(level)); // the producers' people, in their building
         Dealer.steer(level, ShopWorld.get(level)); // whoever buys from him at night
         Hazards.steer(level); // whoever runs from the lava
         Downpours.steer(level, ShopWorld.get(level)); // or from the rain, and the water in the streets
@@ -879,11 +881,14 @@ public final class ShopService {
         TownStructure.tick();
         Bells.tick(level, world);
         Neighbours.tick(level, world);
+        Ways.tick(level, world);
+        Workers.tick(level, world);
         Lives.tick(level, world);
         WayHome.tick(level, world);
         Bedtime.tick(level, world);
         Market.tick(level, world);
         Town.tick(level, world);
+        Vendors.steer(level);
         Vendors.tick(level, world);
         Crimes.tick(level, world);
         Elections.tick(level, world);

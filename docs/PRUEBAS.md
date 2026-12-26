@@ -13,38 +13,33 @@ Actualizado el 26 dic 2026. Solo está lo que falta por mirar a mano, en el orde
 
 ## A. Repetir lo arreglado (de día)
 
-Ya pasadas y quitadas de la lista: escoba, golpes de martillo, balcones, lava en la plaza y pulso ganado.
+Ya pasadas y quitadas de la lista: escoba, golpes de martillo, balcones, lava en la plaza, pulso ganado, cruces en la calle, encima de los bloques, efectos del camello, camello de día, farolillo, beerman, día de mercado, forma del golem bombero, lava en la taberna y tonos de piel.
 
-- [ ] **1. Puesto del mercado.** Mira a varios comprar en el mismo puesto.
-  Debes ver: cada uno se pone en su hueco del mostrador. Nadie se mete dentro de otro ni salta contra el puesto; quien va al otro lado lo rodea.
-- [ ] **2. Cruces.** Mira a los vecinos cruzarse por la calle.
-  Debes ver: se esquivan. Pueden rozarse un momento en una puerta estrecha, pero no atravesarse.
-- [ ] **3. Guardar la compra.** Escribe `/busybusiness shopping` y sigue a quien diga el chat.
-  Debes ver: va a su casa, abre el cofre, mete la zanahoria y lo cierra. Si abres tú el cofre, la zanahoria está dentro.
-- [ ] **4. Encima de los bloques.** Mira a los herreros y al resto de oficios.
-  Debes ver: trabajan de pie en el suelo, al lado del bloque. Si alguno se sube, baja en un par de segundos.
+- [ ] **1. Pasar junto a un puesto.** Mira un rato los puestos con vendedor.
+  Debes ver: nadie se mete detrás del mostrador ni se queda empujando al vendedor. Quien va al otro lado, lo rodea.
+- [ ] **2. Guardar la compra.** Escribe `/busybusiness shopping` tres o cuatro veces y sigue a quien diga el chat.
+  Debes ver: entra por la puerta de la calle de su casa, sube si vive arriba, abre el cofre, mete la zanahoria y lo cierra. El cofre está en su misma planta.
+- [ ] **3. Productoras.** Entra en una entre las 7:00 y las 17:00 (`/time set 2000`).
+  Debes ver: los trabajadores están dentro, casi siempre junto a su bloque. Solo sale uno, siempre el mismo. Con la lupa pone "Transportista: lleva los sacos".
 
-## B. Repetir lo arreglado (taberna y noche)
+## B. Nuevo de esta tanda
 
-- [ ] **5. Beerman.** De noche escribe `/busybusiness tavern`, entra y pide una cerveza.
-  Debes ver: está de pie detrás de la barra, llena la jarra de espaldas y te la pone. Para jugar a los dados o echar un pulso va andando a su mesa, y al acabar vuelve a la barra.
-- [ ] **6. Lava en la taberna.** Pon un cubo de lava dentro.
-  Debes ver: el beerman y los clientes salen a la calle. Un golem abre la puerta y la apaga desde fuera. Después el beerman vuelve a la barra. La madera que se haya quemado no se repone.
-- [ ] **7. Camello, los efectos.** De noche (`/time set night`), escribe `/busybusiness dealer` y quédate cerca unos minutos.
-  Debes ver: a unos no les hace nada y otros se ríen, vomitan, se marean o caen al suelo. A cada vecino la misma sustancia le sienta siempre igual.
-- [ ] **8. Camello, se hace de día.** Con el camello allí, escribe `/time set day`.
-  Debes ver: echa a correr, un golem va a por él y desaparece en menos de medio minuto. Los que estaban en el suelo se levantan.
-
-## C. Día de mercado
-
-Mira qué día es con `/busybusiness calendar`. Para adelantar un día: `/time add 1d`.
-
-- [ ] **9. Día de mercado.** Ve a la plaza ese día por la mañana.
-  Debes ver: bastante más gente que un día normal, comprando y mirando puestos.
-- [ ] **10. Vendedor de fuera.** Sigue a uno cuando se marcha.
-  Debes ver: sale de la aldea sin quedarse atascado en la iglesia ni en otro edificio.
-- [ ] **11. Farolillo.** Quédate en el mercado cuando se van los vendedores.
-  Debes ver: el farolillo desaparece con el puesto. No queda ninguno flotando ni en el suelo.
+- [ ] **4. Sacos a los puestos.** De día, quédate cerca del mercado un par de minutos entre las 7:00 y las 11:00 (`/time set 1000`). Hace falta que hayas pasado una noche en la aldea.
+  Debes ver: cada poco llega un transportista con el saco. Trae hasta 8 y puede pasar por tres puestos en el mismo viaje.
+- [ ] **5. Cuesta con hojas.** Mira la calle que sube junto a la casa de Elma Colmena, bajo el árbol.
+  Debes ver: nadie se queda en fila contra el escalón. Suben por al lado.
+- [ ] **6. Bomberos.** Vacía un cubo de lava en un dormitorio de un piso de arriba.
+  Debes ver: acuden varios (dos en una aldea mediana, hasta cuatro en una grande) y ninguno se queda atascado en un escalón. De cerca, el cinturón, la manguera y el cubo ya no parpadean.
+- [ ] **7. Vendedor de fuera.** Sigue a uno cuando cierra el mercado.
+  Debes ver: sale andando de la aldea. No desaparece mientras lo miras de cerca.
+- [ ] **8. Gestor, banquero y alcalde.** Entra en su oficina entre las 6:30 y las 17:30.
+  Debes ver: están dentro, casi siempre sentados junto a su escritorio. No salen a mediodía.
+- [ ] **9. Quién compra.** Mira las colas de los puestos por la mañana.
+  Debes ver: sobre todo mayores, adolescentes y gente sin oficio. Nadie de las productoras.
+- [ ] **10. Cuerpos.** Mira a la gente de la plaza.
+  Debes ver: gordos, bajitos, altos y delgados, anchos, bajitos rechonchos y normales. Cada vecino tiene siempre el mismo. La ropa les encaja, también sentados y al hacer gestos.
+- [ ] **11. Adolescentes.** Busca a alguien más bajo y delgado que un adulto y míralo con la lupa.
+  Debes ver: pone "Adolescente". No trabajan, no van a la taberna ni le compran al camello. En una aldea nueva hay más que en una que ya tenías.
 
 ## D. Temporales (hace falta una tienda tuya abierta)
 

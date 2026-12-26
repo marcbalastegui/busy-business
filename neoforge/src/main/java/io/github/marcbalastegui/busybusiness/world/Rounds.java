@@ -55,13 +55,24 @@ public final class Rounds {
     private static final int TURN = 50;
     /** Not getting any nearer for this long: behind a stall with its keeper in the way, or for good. */
     private static final int BLOCKED = 60, STUCK = 400;
+    /** To a place and not to somebody, they may be longer without getting nearer: out of a yard, or round to the street door of a house. */
+    private static final int STUCK_ON_THE_WAY = 900;
+    /** Units in a sack; how soon somebody goes when a stall has run short (one second in so many); and how long they wait for a player who is buying. */
+    private static final int SACKFUL = 8, SHORT_ONE_IN = 4, WAITS = 20 * 60;
     /**
      * Out for a walk with somewhere to go (Marc, 25 Dec: they wandered about with no purpose): to look at the stalls, to
      * read the board of the town hall, to say a prayer. One neighbour in so many at a time, and no more than so many; on
      * market day half the village is in the market, and they come from further. The figures are a proposal.
      */
-    private static final int OUT_ONE_IN = 8, OUT_AT_MOST = 9, MARKET_ONE_IN = 2, MARKET_AT_MOST = 24, MARKET_REST = 20 * 12;
-    private static final double GO_OUT = 0.35, MARKET_NEAR = 64, BUYS = 0.6;
+    private static final int OUT_ONE_IN = 8, OUT_AT_MOST = 9, MARKET_ONE_IN = 2, MARKET_AT_MOST = 34, MARKET_REST = 20 * 12;
+    private static final double GO_OUT = 0.35, MARKET_NEAR = 80, BUYS = 0.6;
+
+    /** What the carriers have not brought by this hour comes by itself. */
+    private static final int THE_REST = 8000;
+    /** Of a carrier with nothing asked for, one second in so many they go all the same; and the stalls of one trip. */
+    private static final int ANYWAY_ONE_IN = 40, STALLS_A_TRIP = 3;
+    /** Late, and this long without getting nearer: they leave it. */
+    private static final int NEARLY = 20 * 10;
 
     private static final Item[] PRESENTS = {Items.BREAD, Items.COOKIE, Items.APPLE, Items.PUMPKIN_PIE, Items.POPPY, Items.OXEYE_DAISY};
 
@@ -82,6 +93,10 @@ public final class Rounds {
         int turn = -1;
         /** Looking round the market on its day: soon out again. */
         boolean market;
+        /** Whose goods are in the sack: a company's or a villager's own. Null if it is not for a stall. */
+        UUID maker;
+        /** How many stalls they have been to with this sack, this one too. */
+        int stalls = 1;
         /** What they take home from there, if anything. */
         Item bought;
         /** The chest of their house, to put it away in. */
@@ -124,10 +139,22 @@ public final class Rounds {
     static void tick(ServerLevel level, ShopWorld world) {
         long now = level.getGameTime(), time = Math.floorMod(level.getDayTime(), 24000L);
         RESTING.values().removeIf(t -> now >= t || t > now + REST);
+        for (ShopWorld.VillageEntry v : world.villages.values()) {
+            if (v.life == null) continue;
+            boolean about = enabled && level.isLoaded(v.bell) && !Pillagers.occupied(v) && level.players().stream()
+                    .anyMatch(p -> !p.isSpectator() && p.blockPosition().closerThan(v.bell, ShopService.radius(v) + NEAR_PLAYER));
+            v.life.stores().setByCarrier(about);
+            if (!v.life.stores().isWaiting() || about && time < THE_REST && !level.isRaining() && !v.producers.isHoliday()) continue;
+            if (v.life.stores().all().stream().anyMatch(s -> StoreTrade.isBusy(s.id()))) continue; // not under a player's hands
+            v.life.stores().bringTheRest();
+            world.setDirty();
+        }
         if (!enabled || time < FROM || time >= UNTIL || level.isRaining()) return;
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null || !level.isLoaded(v.bell) || Pillagers.occupied(v)) continue;
             int room = Math.min(AT_MOST, 1 + v.life.people().size() / ONE_IN);
+            if (!v.producers.companies().isEmpty()) carriers(level, world, v);
+            else if (level.random.nextInt(SHORT_ONE_IN) == 0) sack(level, world, v, true);
             boolean goes = level.random.nextDouble() < SET_OUT && under(level, v, false) < room;
             boolean stops = level.random.nextDouble() < STOP && under(level, v, true) < room;
             boolean market = v.life.isMarketDay(ShopService.today(v));
@@ -136,8 +163,8 @@ public final class Rounds {
             boolean out = outNow(level, v) < most && (market || level.random.nextDouble() < GO_OUT);
             if (!goes && !stops && !out) continue;
             List<Villager> free = free(level, v, market ? MARKET_NEAR : NEAR_PLAYER);
-            if (out && !free.isEmpty()) goOut(level, world, v, free.get(level.random.nextInt(free.size())), market);
-            if (goes && level.random.nextInt(3) == 0 && sack(level, world, v, makers(level, v))) goes = false;
+            if (out && !free.isEmpty()) goOut(level, world, v, Neighbours.oneWithTime(level, v, free), market);
+            if (goes && v.producers.companies().isEmpty() && level.random.nextInt(3) == 0 && sack(level, world, v, false)) goes = false;
             if (free.isEmpty()) continue;
             if (goes) visit(level, v, free.get(level.random.nextInt(free.size())));
             if (stops) chat(level, v, free.get(level.random.nextInt(free.size())), free);
@@ -228,7 +255,8 @@ public final class Rounds {
         return new ArrayList<>(out.values());
     }
 
-    static boolean isFree(ShopWorld.VillageEntry v, Villager mc) {
+    /** Whether they have nothing better to do. Public for the tests. */
+    public static boolean isFree(ShopWorld.VillageEntry v, Villager mc) {
         return !RESTING.containsKey(mc.getUUID()) && !Neighbours.isKeeper(v, mc.getUUID()) && canLeave(v, mc);
     }
 
@@ -244,7 +272,7 @@ public final class Rounds {
     /** A grown neighbour who may leave what they are at: nobody waits for them at a desk. */
     static boolean canLeave(ShopWorld.VillageEntry v, Villager mc) {
         UUID id = mc.getUUID();
-        return !mc.isBaby() && !mc.isNoAi() && !isBusy(id) && canGoOn(v, mc) && !StaffService.hasTag(mc) && !holdsOffice(mc.getVillagerData().getProfession())
+        return !mc.isBaby() && !mc.isNoAi() && !isBusy(id) && !Workers.isWorkingDay((ServerLevel) mc.level(), v, id) && canGoOn(v, mc) && !StaffService.hasTag(mc) && !holdsOffice(mc.getVillagerData().getProfession())
                 && v.life.person(id).filter(p -> !p.isChild()).isPresent();
     }
 
@@ -265,7 +293,7 @@ public final class Rounds {
         Person me = v.life.person(mc.getUUID()).orElseThrow();
         List<Villager> family = new ArrayList<>();
         for (Person p : v.life.people()) {
-            if (isFamily(me, p) && level.getEntity(p.id()) instanceof Villager x && !x.isBaby() && !isBusy(p.id())
+            if (isFamily(me, p) && level.getEntity(p.id()) instanceof Villager x && !x.isBaby() && !isBusy(p.id()) && !Workers.isOnShift(p.id())
                     && !x.isNoAi() && canGoOn(v, x) && x.distanceTo(mc) > 6 && x.distanceTo(mc) < REACH) family.add(x);
         }
         if (!family.isEmpty()) visit(level, v, mc, family.get(level.random.nextInt(family.size())));
@@ -296,17 +324,80 @@ public final class Rounds {
                 || t == ModContent.QUARRYMAN.get() || t == VillagerProfession.FISHERMAN || t == VillagerProfession.BUTCHER;
     }
 
-    /** One of them takes a sack to an open stall, one at a time to each. */
-    private static boolean sack(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v, List<Villager> makers) {
-        if (makers.isEmpty()) return false;
-        List<CustomerVisits.Counter> open = Neighbours.counters(level, world).stream().filter(c -> v.bell.equals(c.bell())
-                && !c.queue().isEmpty() && ROUNDS.stream().noneMatch(r -> r.kind == Kind.SACK && c.pos().equals(r.to))).toList();
+    private record Load(Villager who, UUID maker, CustomerVisits.Counter to) {}
+
+    /**
+     * A sack goes to an open stall, one at a time to each. In a village with producers only their carriers take them;
+     * in one without, whoever makes things takes their own. First to a stall that has run short of what they have left
+     * today, and what is in it is put on sale there; to one they have nothing left for, nobody goes.
+     */
+    private static boolean sack(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v, boolean onlyShort) {
+        List<CustomerVisits.Counter> open = openStalls(level, world, v);
         if (open.isEmpty()) return false;
-        Villager mc = makers.get(level.random.nextInt(makers.size()));
-        CustomerVisits.Counter c = open.get(level.random.nextInt(open.size()));
-        Round r = new Round(Kind.SACK, level, v.bell, mc.getUUID(), null, c.pos(), Items.AIR, Math.sqrt(c.pos().distSqr(mc.blockPosition())));
-        r.stand = besides(level, c);
-        return ROUNDS.add(r);
+        Map<Villager, UUID> from = new HashMap<>();
+        makers(level, v).forEach(mc -> from.put(mc, mc.getUUID()));
+        return sack(level, v, open, from, onlyShort) != null;
+    }
+
+    /** The open stalls nobody is taking a sack to. */
+    private static List<CustomerVisits.Counter> openStalls(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {
+        return Neighbours.counters(level, world).stream().filter(c -> v.bell.equals(c.bell())
+                && !c.queue().isEmpty() && ROUNDS.stream().noneMatch(r -> r.kind == Kind.SACK && c.pos().equals(r.to))).toList();
+    }
+
+    /**
+     * The carriers of the producers (Marc, 26 Dec: few were seen): each on their own, as soon as they are back and a stall
+     * has run short; and if none has, now and then with a sack all the same.
+     */
+    private static void carriers(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {
+        Workers.readyCarriers(level, v).forEach((mc, company) -> {
+            boolean anyway = level.random.nextInt(ANYWAY_ONE_IN) == 0;
+            if (anyway || level.random.nextInt(SHORT_ONE_IN) == 0) sack(level, v, openStalls(level, world, v), Map.of(mc, company), !anyway);
+        });
+    }
+
+    private static Round sack(ServerLevel level, ShopWorld.VillageEntry v, List<CustomerVisits.Counter> open, Map<Villager, UUID> from, boolean onlyShort) {
+        List<Load> needed = new ArrayList<>(), others = new ArrayList<>();
+        from.forEach((mc, maker) -> {
+            for (CustomerVisits.Counter c : open) {
+                var store = storeAt(v, c);
+                if (store.isEmpty()) continue;
+                if (v.life.stores().canRestock(store.get(), maker)) needed.add(new Load(mc, maker, c));
+                else if (!v.life.stores().isShort(store.get(), maker)) others.add(new Load(mc, maker, c));
+            }
+        });
+        List<Load> loads = !needed.isEmpty() || onlyShort ? needed : others;
+        if (loads.isEmpty()) return null;
+        Load l = loads.get(level.random.nextInt(loads.size()));
+        Round r = new Round(Kind.SACK, level, v.bell, l.who.getUUID(), null, l.to.pos(), Items.AIR, Math.sqrt(l.to.pos().distSqr(l.who.blockPosition())));
+        r.stand = besides(level, l.to);
+        r.maker = l.maker;
+        ROUNDS.add(r);
+        return r;
+    }
+
+    private static Optional<io.github.marcbalastegui.busybusiness.core.life.LocalStore> storeAt(ShopWorld.VillageEntry v, CustomerVisits.Counter c) {
+        return v.life.stores().all().stream().filter(s -> s.id().equals(c.shop().id())).findFirst();
+    }
+
+    /** The counter this sack goes to, if somebody is behind it. */
+    private static Optional<CustomerVisits.Counter> counterOf(Round r) {
+        return Neighbours.counters(r.level, ShopWorld.get(r.level)).stream().filter(c -> r.bell.equals(c.bell()) && c.pos().equals(r.to)).findFirst();
+    }
+
+    /** Whether a player is buying there: what is on sale does not change under their hands. */
+    private static boolean mustWait(Round r) {
+        return r.maker != null && counterOf(r).filter(c -> StoreTrade.isBusy(c.shop().id())).isPresent();
+    }
+
+    /** What is in the sack goes on sale. */
+    private static void unload(Round r) {
+        ShopWorld world = ShopWorld.get(r.level);
+        ShopWorld.VillageEntry v = world.villages.get(r.bell);
+        if (r.maker == null || v == null || v.life == null) return;
+        counterOf(r).flatMap(c -> storeAt(v, c)).ifPresent(s -> {
+            if (v.life.stores().restock(s, r.maker, SACKFUL) > 0) world.setDirty();
+        });
     }
 
     /** To a shop, to lift what is on the floor. */
@@ -315,10 +406,10 @@ public final class Rounds {
     }
 
     /** From the counter home, with what they bought: into the chest of the house. Public for the tests. */
-    public static void takeHome(ServerLevel level, BlockPos bell, Villager mc, Item what) {
+    public static boolean takeHome(ServerLevel level, BlockPos bell, Villager mc, Item what) {
         BlockPos home = mc.getBrain().getMemory(MemoryModuleType.HOME).filter(g -> g.dimension() == level.dimension())
                 .map(GlobalPos::pos).orElse(null);
-        if (!enabled || bell == null || home == null || holdsOffice(mc.getVillagerData().getProfession()) || isBusy(mc.getUUID()) || !home.closerThan(mc.blockPosition(), REACH)) return;
+        if (!enabled || bell == null || home == null || holdsOffice(mc.getVillagerData().getProfession()) || isBusy(mc.getUUID()) || !home.closerThan(mc.blockPosition(), REACH)) return false;
         ShopWorld.VillageEntry v = ShopWorld.get(level).villages.get(bell);
         BlockPos chest = v == null ? null : HouseChests.of(level, v, home);
         Round r = new Round(Kind.HOME, level, bell, mc.getUUID(), null, chest == null ? home : chest, what, Math.sqrt(home.distSqr(mc.blockPosition())));
@@ -326,7 +417,7 @@ public final class Rounds {
             r.chest = chest;
             r.stand = HouseChests.standBefore(level, chest);
         }
-        ROUNDS.add(r);
+        return ROUNDS.add(r);
     }
 
     /** The neighbour nearest to there who can take a carrot home does so now. For the debug command. */
@@ -363,7 +454,7 @@ public final class Rounds {
             Villager other = r.other != null && level.getEntity(r.other) instanceof Villager x ? x : null;
             boolean goesOn = v != null && v.life != null && mc != null && canGoOn(v, mc) && time < ALL_BACK
                     && (r.other == null || other != null && canGoOn(v, other));
-            if (!goesOn || r.met < 0 && (now > r.giveUp || standsStill(r, mc, other, now) > STUCK)) {
+            if (!goesOn || r.met < 0 && (standsStill(r, mc, other, now) > (r.other == null ? STUCK_ON_THE_WAY : STUCK) || isLate(r, now))) {
                 end(r, mc, other, false);
             } else if (r.met < 0) {
                 if (go(r, mc, other)) {
@@ -385,6 +476,9 @@ public final class Rounds {
             }
         }
     }
+
+    /** Whoever is late but still getting nearer goes on: on the stairs of their house they were called back at the last step. */
+    private static boolean isLate(Round r, long now) { return now > r.giveUp && (now - r.since > NEARLY || now > r.giveUp + 20 * 60); }
 
     /** For how many ticks they have not got any nearer. */
     private static long standsStill(Round r, Villager mc, Villager other, long now) {
@@ -426,7 +520,7 @@ public final class Rounds {
         int near = r.kind == Kind.SACK ? 3 : 2;
         if (r.to.closerToCenterThan(mc.position(), near)) return true;
         if (r.kind == Kind.SACK && r.level.getGameTime() - r.since > BLOCKED && r.level.getGameTime() % 20 == 0) {
-            // The way through the stalls ends at another keeper's back: the sack is for them, then.
+            // The way through the stalls ends at another counter: the sack is for them, then.
             for (CustomerVisits.Counter c : Neighbours.counters(r.level, ShopWorld.get(r.level))) {
                 if (!r.bell.equals(c.bell()) || !c.pos().closerToCenterThan(mc.position(), 4)) continue;
                 r.to = c.pos();
@@ -468,7 +562,13 @@ public final class Rounds {
             CustomerVisits.stay(mc);
             CustomerVisits.look(mc, r.to);
             if (r.turn == -1) {
+                if (mustWait(r) && t < WAITS) {
+                    Gestures.hold(r.level, mc, Gesture.CARRY);
+                    r.until = now + 50;
+                    return;
+                }
                 r.turn = 0;
+                if (r.kind == Kind.SACK && t < WAITS) unload(r);
                 if (r.kind == Kind.SACK) keeperAt(r).ifPresent(k -> Gestures.play(r.level, k, Gesture.WAVE));
                 Gestures.play(r.level, mc, Gesture.GIVE, 40, r.with);
                 r.level.playSound(null, mc.blockPosition(), SoundEvents.WOOL_PLACE, SoundSource.NEUTRAL, 0.6f, 0.8f);
@@ -556,6 +656,13 @@ public final class Rounds {
             RESTING.put(x.getUUID(), rest);
             if (!x.isSleeping()) CustomerVisits.release(x);
         }
+        // With the same sack to the next stall that wants something, before going back.
+        ShopWorld world = ShopWorld.get(r.level);
+        ShopWorld.VillageEntry v = world.villages.get(r.bell);
+        if (done && r.kind == Kind.SACK && r.stalls < STALLS_A_TRIP && r.maker != null && mc != null && v != null && v.life != null && !v.producers.companies().isEmpty()) {
+            Round next = sack(r.level, v, openStalls(r.level, world, v), Map.of(mc, r.maker), true);
+            if (next != null) next.stalls = r.stalls + 1;
+        }
         if (done && r.kind == Kind.BROWSE && r.bought != null && mc != null) takeHome(r.level, r.bell, mc, r.bought);
     }
 
@@ -565,7 +672,7 @@ public final class Rounds {
         int before = ROUNDS.size();
         List<Villager> free = free(level, v);
         java.util.Collections.shuffle(free);
-        for (int i = 0; i < 3; i++) sack(level, ShopWorld.get(level), v, makers(level, v));
+        for (int i = 0; i < 3; i++) sack(level, ShopWorld.get(level), v, false);
         int visits = 0, chats = 0;
         for (Villager mc : free) {
             if (isBusy(mc.getUUID())) continue;

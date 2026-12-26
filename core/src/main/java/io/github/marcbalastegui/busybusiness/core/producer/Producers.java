@@ -145,6 +145,9 @@ public final class Producers {
     /** Which days are holidays: nobody works and the companies make nothing (DESIGN.md 6, Marc 17 Dec). */
     public void setHoliday(java.util.function.IntPredicate holiday) { this.holiday = holiday; }
 
+    /** Whether nobody works today. */
+    public boolean isHoliday() { return holiday.test(today); }
+
     public boolean inBreakdown(ProducerCompany c) {
         return c.breakdownStart >= 0 && today >= c.breakdownStart
                 && today < c.breakdownStart + tuning.breakdownDays();

@@ -253,7 +253,8 @@ public final class Downpours {
                 mc.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModContent.UMBRELLA.get()));
                 mc.setDropChance(EquipmentSlot.MAINHAND, 0);
             } else if (!(out && has) && hand.is(ModContent.UMBRELLA.get())) mc.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-            if (!out || has || time > 11000 || SHELTERS.containsKey(mc.getUUID()) || !Rounds.isAvailable(v, mc)) continue;
+            if (!out || has || time > 11000 || SHELTERS.containsKey(mc.getUUID())
+                    || !Rounds.isAvailable(v, mc) && !(Workers.isOnShift(mc.getUUID()) && Rounds.canGoOn(v, mc))) continue;
             BlockPos home = mc.getBrain().getMemory(MemoryModuleType.HOME).filter(g -> g.dimension() == level.dimension()).map(GlobalPos::pos).orElse(null);
             if (home == null || !home.closerThan(mc.blockPosition(), 96)) continue;
             Rounds.callAway(mc);

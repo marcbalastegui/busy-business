@@ -34,17 +34,51 @@ public final class HouseChests {
     static BlockPos of(ServerLevel level, ShopWorld.VillageEntry v, BlockPos bed) {
         if (!level.isLoaded(bed) || !Crimes.isHouse(level, v, bed)) return null; // the bed of a player's own house
         BlockPos best = null, corner = null;
+        java.util.Set<BlockPos> room = room(level, bed);
         for (BlockPos p : BlockPos.betweenClosed(bed.offset(-NEAR, -1, -NEAR), bed.offset(NEAR, 1, NEAR))) {
             if (!level.isLoaded(p) || !Crimes.isHouse(level, v, p)) continue;
             BlockState s = level.getBlockState(p);
             boolean chest = s.is(Blocks.CHEST) || s.is(Blocks.BARREL);
-            if (chest && opens(level, p, s) && standBefore(level, p) != null && inside(level, bed, p)
+            if (chest && opens(level, p, s) && room.contains(standBefore(level, p)) && inside(level, bed, p)
                     && (best == null || p.distSqr(bed) < best.distSqr(bed))) best = p.immutable();
-            if (!chest && (corner == null || p.distSqr(bed) < corner.distSqr(bed)) && isCorner(level, p) && inside(level, bed, p)) corner = p.immutable();
+            if (!chest && (corner == null || p.distSqr(bed) < corner.distSqr(bed)) && isCorner(level, p) && inside(level, bed, p)
+                    && room.contains(p.relative(front(level, p)))) corner = p.immutable();
         }
         if (best != null || corner == null) return best;
         level.setBlock(corner, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, front(level, corner)), Block.UPDATE_ALL);
         return corner;
+    }
+
+    /**
+     * The floor that can be walked to from beside the bed, near it and on its storey. What is seen from the bed was not
+     * enough: there were chests at the other side of a banister, and whoever came with the shopping stood in the
+     * stairwell with it in their hand (Marc, 26 Dec).
+     */
+    static java.util.Set<BlockPos> room(ServerLevel level, BlockPos bed) {
+        java.util.Set<BlockPos> out = new java.util.HashSet<>();
+        java.util.ArrayDeque<BlockPos> next = new java.util.ArrayDeque<>();
+        java.util.List<BlockPos> ends = new java.util.ArrayList<>(java.util.List.of(bed));
+        BlockState s = level.getBlockState(bed);
+        if (isBed(level, bed)) ends.add(bed.relative(BedBlock.getConnectedDirection(s)));
+        for (BlockPos end : ends) for (Direction d : Direction.Plane.HORIZONTAL) next.add(end.relative(d));
+        while (!next.isEmpty()) {
+            BlockPos p = next.poll();
+            if (Math.abs(p.getX() - bed.getX()) > NEAR + 1 || Math.abs(p.getZ() - bed.getZ()) > NEAR + 1
+                    || level.getBlockState(p).getBlock() instanceof DoorBlock || !isFree(level, p) || !isFloor(level, p.below()) || !out.add(p)) continue;
+            for (Direction d : Direction.Plane.HORIZONTAL) next.add(p.relative(d));
+        }
+        return out;
+    }
+
+    /** A block of the floor of this bedroom, for the game tests; or null. */
+    public static BlockPos floor(ServerLevel level, BlockPos bed) {
+        return room(level, bed).stream().max(java.util.Comparator.comparingDouble(p -> p.distSqr(bed))).orElse(null);
+    }
+
+    /** Not a banister, nor the steps down. */
+    private static boolean isFloor(ServerLevel level, BlockPos p) {
+        BlockState s = level.getBlockState(p);
+        return !s.is(BlockTags.STAIRS) && s.isFaceSturdy(level, p, Direction.UP);
     }
 
     /** In the same room as the bed: nothing solid between them. */

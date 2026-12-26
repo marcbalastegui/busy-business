@@ -877,6 +877,8 @@
   "busybusiness.magnifier.no_village": "Belongs to no village",
   "busybusiness.magnifier.makes": "%s a day, %s free",
   "busybusiness.magnifier.contract": "Brings you %s a day",
+  "busybusiness.magnifier.teen": "Teenager",
+  "busybusiness.magnifier.carrier": "Carrier: takes the sacks",
   "busybusiness.magnifier.workers": "Workers: %s",
   "busybusiness.magnifier.not_open": "Not open: no company yet",
   "busybusiness.magnifier.sold": "Sold today: %s",

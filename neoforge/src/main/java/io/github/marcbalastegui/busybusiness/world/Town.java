@@ -287,6 +287,8 @@ public final class Town {
             return out;
         }
 
+        BoundingBox tavernBox() { return tavern.box(TAVERN_W, TAVERN_H, TAVERN_D); }
+
         /** Whether this block is in the tavern. */
         boolean isTavern(BlockPos pos) { return tavern != null && tavern.box(TAVERN_W, TAVERN_H, TAVERN_D).isInside(pos); }
 

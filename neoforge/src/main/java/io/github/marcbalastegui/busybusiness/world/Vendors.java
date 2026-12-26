@@ -94,6 +94,25 @@ public final class Vendors {
     }
 
     private static final Map<UUID, Leaving> LEAVING = new HashMap<>();
+
+    /** Every tick: who is on the way does not stop halfway, and does not try the same blocked step for ever. */
+    static void steer(ServerLevel level) {
+        SELLERS.values().forEach(s -> {
+            if (s.level == level) steer(level, s.entity);
+        });
+        LEAVING.forEach((id, l) -> {
+            if (l.level == level) steer(level, id);
+        });
+    }
+
+    private static void steer(ServerLevel level, UUID id) {
+        if (!(level.getEntity(id) instanceof WanderingTrader w) || w.isNoAi()) return;
+        Elbows.standsStill(level, w);
+        Way way = WAYS.get(id);
+        if (level.getGameTime() % 10 == 0 && w.getNavigation().isDone() && way != null && way.to != null)
+            w.getNavigation().moveTo(way.to.getX() + 0.5, way.to.getY(), way.to.getZ() + 0.5, 0.6);
+    }
+
     /**
      * Marc, 18 Dec: they come walking from outside and set up their stall. They start this far from their stall; if
      * they have not got there in this long, they are put there (a village where the way is blocked). Going, they are
@@ -176,9 +195,12 @@ public final class Vendors {
             Entity e2 = level.getEntity(s.entity);
             if (e2 instanceof WanderingTrader w && w.isAlive() && walking) {
                 // They take their things and walk off the way they came.
-                BlockPos to = outskirts(level, w.blockPosition());
+                // By a side they can really walk to: with the temple behind the stall they went straight at it (Marc, 26 Dec).
+                w.setNoAi(false);
+                w.setOnGround(true);
+                BlockPos to = wayOut(level, w, s.bell);
+                if (to == null) to = outskirts(level, w.blockPosition());
                 if (to != null) {
-                    w.setNoAi(false);
                     w.setWanderTarget(to);
                     LEAVING.put(w.getUUID(), new Leaving(level, s.bell, to, level.getGameTime()));
                     return true;
@@ -196,7 +218,8 @@ public final class Vendors {
             }
             boolean away = w.blockPosition().closerThan(l.to, 4) || !w.blockPosition().closerThan(l.bell, COME_FROM);
             boolean seen = level.getNearestPlayer(w, WATCHED) != null;
-            if (away && !seen || level.getGameTime() - l.since > GONE_TICKS) {
+            // Not before the eyes of who follows them (Marc, 26 Dec: one vanished behind the church), as long as there is a way.
+            if (!seen && (away || level.getGameTime() - l.since > GONE_TICKS) || level.getGameTime() - l.since > 3 * GONE_TICKS) {
                 WAYS.remove(e.getKey());
                 w.discard();
                 return true;
@@ -205,7 +228,7 @@ public final class Vendors {
             Way way = WAYS.get(e.getKey());
             way.failed++;
             BlockPos other = wayOut(level, w, l.bell);
-            if (other == null || way.failed > TRIES) { // shut in somewhere: out on the street, and away from there
+            if (!seen && (other == null || way.failed > TRIES)) { // shut in somewhere: out on the street, and away from there
                 BlockPos street = CustomerVisits.standable(level, level.getHeightmapPos(
                         net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, l.bell.offset(3, 0, 3)));
                 if (street != null) w.moveTo(street.getX() + 0.5, street.getY(), street.getZ() + 0.5);
@@ -240,9 +263,44 @@ public final class Vendors {
         return level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at);
     }
 
+    /** For the game tests: the stalls of the market from which a seller would find no way out of the village. */
+    public static java.util.List<Integer> shutIn(ServerLevel level, ShopWorld.VillageEntry v) {
+        java.util.List<Integer> out = new java.util.ArrayList<>();
+        if (v.market == null) return out;
+        WanderingTrader w = net.minecraft.world.entity.EntityType.WANDERING_TRADER.create(level);
+        for (int i = 0; i < v.market.stalls(); i++) {
+            place(w, v, i);
+            w.setOnGround(true);
+            if (wayOut(level, w, v.bell) == null) out.add(i);
+        }
+        w.discard();
+        return out;
+    }
+
+    /** For the game tests: a seller walks off from each stall of the market, as when it closes. */
+    public static void sendOff(ServerLevel level, ShopWorld.VillageEntry v) {
+        for (int i = 0; v.market != null && i < v.market.stalls(); i++) {
+            WanderingTrader w = EntityType.WANDERING_TRADER.create(level);
+            place(w, v, i);
+            w.setOnGround(true);
+            BlockPos to = wayOut(level, w, v.bell);
+            level.addFreshEntity(w);
+            LEAVING.put(w.getUUID(), new Leaving(level, v.bell, to == null ? outskirts(level, w.blockPosition()) : to, level.getGameTime()));
+        }
+    }
+
+    /** And those who have not got out of this village yet: where they are and where they go. */
+    public static List<String> notOut(ServerLevel level, ShopWorld.VillageEntry v) {
+        return LEAVING.entrySet().stream().filter(e -> e.getValue().bell.equals(v.bell) && level.getEntity(e.getKey()) != null
+                && level.getEntity(e.getKey()).blockPosition().closerThan(v.bell, COME_FROM) && !level.getEntity(e.getKey()).blockPosition().closerThan(e.getValue().to, 6))
+                .map(e -> level.getEntity(e.getKey()).blockPosition().toShortString() + " -> " + e.getValue().to.toShortString()).toList();
+    }
+
     /** Out of the village by any side they can really walk to, or null. */
     private static BlockPos wayOut(ServerLevel level, WanderingTrader w, BlockPos bell) {
         double from = level.random.nextDouble() * Math.PI * 2;
+        w.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE).setBaseValue(64);
+        w.getNavigation().setMaxVisitedNodesMultiplier(4);
         for (int i = 0; i < 8; i++) {
             double a = from + i * Math.PI / 4;
             BlockPos at = w.blockPosition().offset((int) (Math.cos(a) * COME_FROM), 0, (int) (Math.sin(a) * COME_FROM));

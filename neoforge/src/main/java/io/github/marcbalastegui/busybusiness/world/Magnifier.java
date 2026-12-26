@@ -164,6 +164,8 @@ public final class Magnifier {
             var company = v.producers.companies().stream()
                     .filter(c -> c.type().professionId().equals(known.get().profession().id())).findFirst();
             company.ifPresent(c -> rows.add(row("", ProducerBuildings.name(c))));
+            if (Neighbours.isTeen(v, mc.getUUID())) rows.add(row("", text("teen")));
+            if (Workers.isCarrier(v, mc.getUUID())) rows.add(row("cart", text("carrier")));
             produce(v, player, company.map(ProducerCompany::id).orElse(mc.getUUID()), rows);
             // Only the exclusive magnifier sees thieves and cheats (DESIGN.md 6, "Delitos"); a click catches them.
             if (holdsExclusive(player)) {
