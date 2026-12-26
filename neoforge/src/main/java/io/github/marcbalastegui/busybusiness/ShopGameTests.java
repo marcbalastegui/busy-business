@@ -5667,4 +5667,30 @@ public final class ShopGameTests {
             raze(helper, bell);
         });
     }
+
+    /** With a stall's counter in between they go round it, and do not jump at it. */
+    @GameTest(template = "floor", batch = "busybusiness_round_the_counter", timeoutTicks = 700)
+    public static void nobodyJumpsAtACounter(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos bell = meadow(level, 108600, 12600);
+        List<Villager> people = hamlet(helper, bell, 1, 6000);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 8.5);
+        BlockPos from = bell.offset(-4, 0, 6), to = bell.offset(4, 0, 6);
+        for (int i = -2; i <= 2; i++) level.setBlockAndUpdate(bell.offset(0, 0, 6 + i), ModContent.STALL_TABLE.get().defaultBlockState());
+        Villager who = people.get(0);
+        who.removeFreeWill();
+        who.moveTo(from.getX() + 0.5, from.getY(), from.getZ() + 0.5);
+        var step = new Object() { int jumps; };
+        helper.onEachTick(() -> {
+            if (who.getY() > from.getY() + 0.3) step.jumps++;
+            if (who.getNavigation().isDone()) who.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 0.5);
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(who.position().closerThan(net.minecraft.world.phys.Vec3.atBottomCenterOf(to), 1.6), "round it: " + who.position());
+            helper.assertTrue(step.jumps == 0, "without a jump: " + step.jumps);
+            for (int i = -2; i <= 2; i++) level.setBlockAndUpdate(bell.offset(0, 0, 6 + i), Blocks.AIR.defaultBlockState());
+            raze(helper, bell);
+        });
+    }
 }

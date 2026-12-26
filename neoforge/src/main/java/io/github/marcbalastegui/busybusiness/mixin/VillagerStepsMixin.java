@@ -1,6 +1,8 @@
 package io.github.marcbalastegui.busybusiness.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import io.github.marcbalastegui.busybusiness.ModContent;
+import io.github.marcbalastegui.busybusiness.world.Elbows;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.PoiTypeTags;
@@ -14,19 +16,26 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * Villagers do not plan their way over a fence, a wall or a hedge, and go round a work block if they can. From the plants of a balcony they
+ * Villagers do not plan their way over a fence, a wall, a hedge or the counter of a stall, and go round a work block if they can. From the plants of a balcony they
  * stepped onto its fence, which is only half a block higher from there, and fell to the street (Marc, 25 Dec).
  */
 @Mixin(WalkNodeEvaluator.class)
 public abstract class VillagerStepsMixin extends NodeEvaluator {
     @ModifyReturnValue(method = "findAcceptedNode", at = @At("RETURN"))
     private Node busybusiness$notOverFences(Node node) {
-        if (node == null || node.costMalus < 0 || !(mob instanceof AbstractVillager)) return node;
+        if (node == null || node.costMalus < 0 || !(mob instanceof AbstractVillager villager)) return node;
+        if (Elbows.isNoWay(villager, node.x, node.y, node.z)) return null;
+        // The flaps round a plant pot, open or as a lid: between them they get caught.
+        var in = currentContext.getBlockState(new BlockPos(node.x, node.y, node.z));
+        if (in.is(BlockTags.TRAPDOORS)) node.costMalus = Math.max(node.costMalus, 16);
         var under = currentContext.getBlockState(new BlockPos(node.x, node.y - 1, node.z));
         if (under.isAir()) return node;
         boolean no = under.is(BlockTags.FENCES) || under.is(BlockTags.WALLS) || under.is(BlockTags.FENCE_GATES)
-                || under.getBlock() instanceof LeavesBlock;
+                || under.getBlock() instanceof LeavesBlock
+                || under.is(ModContent.STALL_TABLE.get()); // over a stall's counter they jumped and jumped, and never got up
         if (no) return null;
+        if (under.is(BlockTags.TRAPDOORS)) node.costMalus = Math.max(node.costMalus, 16);
+        if (under.is(ModContent.COUNTER.get())) node.costMalus = Math.max(node.costMalus, 64);
         // Over a work block only if there is no other way: it may be all that shuts them in behind their counter.
         if (PoiTypes.forState(under).filter(t -> t.is(PoiTypeTags.ACQUIRABLE_JOB_SITE)).isPresent()) {
             node.costMalus = Math.max(node.costMalus, 64);

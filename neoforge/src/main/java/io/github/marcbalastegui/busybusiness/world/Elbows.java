@@ -13,9 +13,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * The villagers do not walk into each other: whoever has somebody in the way goes round them, each to their right if
@@ -40,6 +43,8 @@ public final class Elbows {
                     x -> x.isAlive() && !x.isSleeping() && !x.isPassenger()));
         }
         List<Villager> all = new ArrayList<>(seen);
+        for (Villager a : all) unstick(level, a);
+        if (level.getGameTime() % 100 == 0) forget(level.getGameTime());
         for (Villager a : all) {
             if (!yields(a)) continue;
             Vec3 way = heading(a);
@@ -96,6 +101,53 @@ public final class Elbows {
     private static boolean isClear(ServerLevel level, Villager a, Vec3 side) {
         BlockPos at = BlockPos.containing(a.position().add(side.scale(0.8)).add(0, 0.1, 0));
         return at.equals(a.blockPosition()) || at.equals(CustomerVisits.standable(level, at));
+    }
+
+    // ---------------------------------------------------------------- jumping at the same spot
+
+    /** Jumps at one spot: at the third they take the step before again; at the fifth, that step is no way for a while. */
+    private static final int AGAIN = 3, GIVE_UP = 5, AVOID = 1200;
+    private static final Map<UUID, Hops> HOPS = new HashMap<>();
+    private static final Map<UUID, Map<BlockPos, Long>> NO_WAY = new HashMap<>();
+
+    private static final class Hops {
+        Vec3 at;
+        int n;
+        long last;
+    }
+
+    /** Whether this villager could not get up there a moment ago: the path finder leaves it out. */
+    public static boolean isNoWay(AbstractVillager mc, int x, int y, int z) {
+        var mine = NO_WAY.get(mc.getUUID());
+        if (mine == null) return false;
+        Long until = mine.get(new BlockPos(x, y, z));
+        return until != null && until > mc.level().getGameTime();
+    }
+
+    /** Whoever jumps and jumps without getting anywhere, because the path goes up something they cannot climb. */
+    private static void unstick(ServerLevel level, Villager mc) {
+        var path = mc.getNavigation().getPath();
+        if (mc.onGround() || path == null || path.isDone() || mc.getY() - mc.yOld < 0.3 || mc.onClimbable()) return;
+        long now = level.getGameTime();
+        Hops h = HOPS.computeIfAbsent(mc.getUUID(), k -> new Hops());
+        if (now - h.last < 3) return; // the same jump
+        boolean same = h.at != null && now - h.last < 60 && h.at.subtract(mc.position()).horizontalDistance() < 0.8 && Math.abs(h.at.y - mc.getY()) < 0.8;
+        h.n = same ? h.n + 1 : 1;
+        if (!same) h.at = mc.position();
+        h.last = now;
+        int next = path.getNextNodeIndex();
+        if (h.n == AGAIN && next > 0) path.setNextNodeIndex(next - 1);
+        else if (h.n >= GIVE_UP) {
+            NO_WAY.computeIfAbsent(mc.getUUID(), k -> new HashMap<>()).put(path.getNodePos(next), now + AVOID);
+            mc.getNavigation().stop();
+            HOPS.remove(mc.getUUID());
+        }
+    }
+
+    private static void forget(long now) {
+        HOPS.values().removeIf(h -> now - h.last > 200 || now < h.last);
+        NO_WAY.values().forEach(m -> m.values().removeIf(until -> until < now || until > now + AVOID));
+        NO_WAY.values().removeIf(Map::isEmpty);
     }
 
     // ---------------------------------------------------------------- off the work blocks

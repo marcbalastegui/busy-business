@@ -16,7 +16,7 @@ Actualizado el 26 dic 2026. Solo está lo que falta por mirar a mano, en el orde
 Ya pasadas y quitadas de la lista: escoba, golpes de martillo, balcones, lava en la plaza y pulso ganado.
 
 - [ ] **1. Puesto del mercado.** Mira a varios comprar en el mismo puesto.
-  Debes ver: cada uno se pone en su hueco del mostrador. Nadie se mete dentro de otro.
+  Debes ver: cada uno se pone en su hueco del mostrador. Nadie se mete dentro de otro ni salta contra el puesto; quien va al otro lado lo rodea.
 - [ ] **2. Cruces.** Mira a los vecinos cruzarse por la calle.
   Debes ver: se esquivan. Pueden rozarse un momento en una puerta estrecha, pero no atravesarse.
 - [ ] **3. Guardar la compra.** Escribe `/busybusiness shopping` y sigue a quien diga el chat.
