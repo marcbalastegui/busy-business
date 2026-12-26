@@ -854,6 +854,7 @@ public final class ShopService {
         Dealer.steer(level, ShopWorld.get(level)); // whoever buys from him at night
         Hazards.steer(level); // whoever runs from the lava
         Downpours.steer(level, ShopWorld.get(level)); // or from the rain, and the water in the streets
+        Diners.steer(level, ShopWorld.get(level)); // whoever eats out
         TavernLife.steer(level, ShopWorld.get(level)); // the regulars and the minstrel
         Children.steer(level, ShopWorld.get(level)); // tag, and the line behind somebody famous
         Travellers.steer(level, ShopWorld.get(level)); // whoever comes by the road and sleeps there
@@ -881,6 +882,8 @@ public final class ShopService {
         TownStructure.tick();
         Bells.tick(level, world);
         Neighbours.tick(level, world);
+        Premises.tick(level, world);
+        Diners.tick(level, world);
         Ways.tick(level, world);
         Workers.tick(level, world);
         Lives.tick(level, world);

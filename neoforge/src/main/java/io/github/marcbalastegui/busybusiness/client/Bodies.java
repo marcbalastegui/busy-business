@@ -7,34 +7,45 @@ import java.util.UUID;
 /**
  * How the villagers are built (Marc, 26 Dec): some fat, some short, some tall. As with {@link SkinTones}, each has always the
  * same body, from who they are, so nothing is saved nor sent; and it is only how they are drawn: they all still take up
- * the same and go through the same doors. The figures are a proposal.
+ * the same and go through the same doors. Each has a model of its own, and {@link Tailor} cuts the skin and the clothes to
+ * it, so that no pixel is stretched. The figures are a proposal.
  */
 public enum Bodies {
-    //       of 100  size   width  depth  head   legs   belly
-    USUAL(   30,     1,     1,     1,     1,     1,     0),
-    FAT(     14,     1,     1.34f, 1.3f,  1.04f, 1.2f,  1.3f),
-    SHORT(   16,     0.86f, 1,     1,     1.07f, 1,     0),
-    TALL(    15,     1.07f, 0.86f, 0.86f, 0.94f, 0.88f, 0),
-    BROAD(   11,     1.05f, 1.22f, 1.1f,  0.97f, 1.1f,  0),
-    ROUND(   14,     0.87f, 1.26f, 1.24f, 1.1f,  1.16f, 1.2f),
+    //     of 100 size   width depth leg arm  belly                        chest
+    USUAL( 30,    1,     8,    6,    4,  4,   new int[0][],                false),
+    FAT(   14,    1,     12,   8,    5,  5,   new int[][]{{10, 5, 9}, {8, 7, 6}}, false),
+    SHORT( 16,    0.86f, 9,    6,    4,  4,   new int[0][],                false),
+    TALL(  15,    1.08f, 7,    5,    3,  3,   new int[0][],                false),
+    BROAD( 11,    1.04f, 11,   7,    5,  5,   new int[][]{{9, 1, 5}},      true),
+    ROUND( 14,    0.87f, 11,   8,    5,  4,   new int[][]{{9, 5, 8}, {7, 6, 5}}, false),
     /** The teenagers, all of them, until they have grown into the one that is theirs. */
-    TEEN(    0,      0.8f,  0.84f, 0.84f, 1.08f, 0.88f, 0);
+    TEEN(  0,     0.8f,  7,    5,    3,  3,   new int[0][],                false);
 
     private final int share;
-    /** The whole of them, from the feet; and of that, their body and arms, their head and their legs. */
-    final float size, width, depth, head, legs;
-    /** How much the belly sticks out, or 0 without one. */
-    final float belly;
+    /** The whole of them, from the feet. */
+    final float size;
+    /** In pixels: the trunk, across and from front to back, and how thick each leg and each arm is. */
+    final int width, depth, leg, arm;
+    /** What sticks out in front, a pixel each over the one before: how wide, from what height down, and how high. */
+    final int[][] front;
+    /** Whether that is a chest and not a belly. */
+    final boolean chest;
 
-    Bodies(int share, float size, float width, float depth, float head, float legs, float belly) {
+    Bodies(int share, float size, int width, int depth, int leg, int arm, int[][] front, boolean chest) {
         this.share = share;
         this.size = size;
         this.width = width;
         this.depth = depth;
-        this.head = head;
-        this.legs = legs;
-        this.belly = belly;
+        this.leg = leg;
+        this.arm = arm;
+        this.front = front;
+        this.chest = chest;
     }
+
+    boolean hasBelly() { return front.length > 0 && !chest; }
+
+    /** Where the arms come out, in pixels from the middle. */
+    float shoulder() { return width / 2f + 1; }
 
     /** Children are all alike until they grow; and the good pillager is not a villager to look at. */
     static Bodies of(Villager villager) {

@@ -43,6 +43,6 @@ public final class TravelPackLayer extends RenderLayer<Villager, VillagerModel<V
         ResourceLocation tex = type == VillagerType.SAVANNA ? SAVANNA
                 : type == VillagerType.TAIGA || type == VillagerType.SNOW ? TAIGA
                 : type == VillagerType.DESERT ? DESERT : PLAINS;
-        renderColoredCutoutModel(getParentModel(), tex, pose, buffers, light, villager, -1);
+        renderColoredCutoutModel(getParentModel(), Tailor.of(tex, Bodies.of(villager)), pose, buffers, light, villager, -1);
     }
 }

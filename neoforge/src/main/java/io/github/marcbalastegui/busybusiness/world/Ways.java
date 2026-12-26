@@ -33,7 +33,12 @@ public final class Ways {
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null || !level.isLoaded(v.bell)) continue;
             if (v.market != null) stalls(v, stalls);
-            if (v.town.hasTavern()) furniture(level, v, furniture);
+            if (v.town.hasTavern()) furniture(level, v.town.tavernBox(), v.town.barSpot().getY(), furniture);
+            if (v.town.grocery != null) furniture(level, Premises.box(v.town.grocery, true), v.town.grocery.origin().getY(), furniture);
+            if (v.town.eatery != null) furniture(level, Premises.box(v.town.eatery, false), v.town.eatery.origin().getY(), furniture);
+            for (var s : v.life.stores().all()) {
+                if (Premises.has(v, s)) Premises.standOf(v, s).ifPresent(x -> x.counter().forEach(c -> stalls.add(c.relative(x.front().getOpposite()))));
+            }
         }
         STALLS.put(level.dimension(), stalls);
         FURNITURE.put(level.dimension(), furniture);
@@ -54,10 +59,8 @@ public final class Ways {
         }
     }
 
-    /** The top of what stands on the floor of the tavern, stools too: not of the stairs that go up to the rooms. */
-    private static void furniture(ServerLevel level, ShopWorld.VillageEntry v, Set<BlockPos> out) {
-        BoundingBox b = v.town.tavernBox();
-        int floor = v.town.barSpot().getY();
+    /** The top of what stands on the floor of the tavern or of a shop, stools too: not of the stairs that go up to the rooms. */
+    private static void furniture(ServerLevel level, BoundingBox b, int floor, Set<BlockPos> out) {
         for (BlockPos p : BlockPos.betweenClosed(b.minX(), floor, b.minZ(), b.maxX(), floor, b.maxZ())) {
             if (!level.isLoaded(p)) continue;
             var s = level.getBlockState(p);
@@ -72,7 +75,8 @@ public final class Ways {
         for (Set<BlockPos> places : java.util.List.of(STALLS.getOrDefault(level.dimension(), Set.of()), FURNITURE.getOrDefault(level.dimension(), Set.of()))) {
             for (BlockPos p : places) {
                 for (Villager mc : level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(p), x -> x.blockPosition().equals(p) && !x.isPassenger())) {
-                    if (!Neighbours.hasStall(mc.getUUID()) && !StaffService.hasTag(mc)) out.add(p.toShortString());
+                    if (!Neighbours.hasStall(mc.getUUID()) && !StaffService.hasTag(mc)) out.add(p.toShortString() + " " + mc.getVillagerData().getProfession()
+                            + (TavernLife.isHere(mc.getUUID()) ? " tavern" : "") + (Diners.isHere(mc.getUUID()) ? " diner" : "") + (CustomerVisits.isCustomer(mc.getUUID()) ? " customer" : "") + (mc.onGround() ? "" : " in the air"));
                 }
             }
         }

@@ -47,7 +47,7 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
         pose.pushPose();
         if (gesture == Gesture.CARRY) {
             // Up on the right shoulder, the hand in front holding its knot.
-            pose.translate(-0.47f - (Bodies.of(villager).width - 1) * 5 / 16, -0.17f, 0.12f);
+            pose.translate(-0.47f - (Bodies.of(villager).shoulder() - 5) / 16, -0.17f, 0.12f);
             pose.mulPose(Axis.ZP.rotationDegrees(180));
             Props.draw(Props.SACK, pose, buffers, light);
             pose.popPose();

@@ -130,6 +130,17 @@ public final class Town {
 
         BlockPos calendar() { return hall.spot("calendar", hallW() - 2, 1, -1); }
 
+        /** The village's grocery and its eating house ({@link Premises}), and whether this one has ever opened. */
+        Place grocery, eatery;
+        boolean eateryOpened;
+        /** The day each was last tried, and the day somebody was last asked to keep the eating house (not saved). */
+        int groceryTried = Integer.MIN_VALUE, premisesTried = Integer.MIN_VALUE, eateryAsked = Integer.MIN_VALUE;
+
+        /** Whether this block is of one of the two. */
+        boolean isPremises(BlockPos pos) {
+            return grocery != null && Premises.box(grocery, true).isInside(pos) || eatery != null && Premises.box(eatery, false).isInside(pos);
+        }
+
         /** The day the buildings were last tried, not to try every few seconds without room (not saved). */
         long tried = -1;
         /** What the calendar sign and the gravestones show now (not saved: they are written again after loading). */
@@ -147,6 +158,9 @@ public final class Town {
             if (tavern != null) t.put("tavern", tavern.save());
             if (creepy != null) t.put("creepy", creepy.save());
             if (track != null) t.put("track", track.save());
+            if (grocery != null) t.put("grocery", grocery.save());
+            if (eatery != null) t.put("eatery", eatery.save());
+            t.putBoolean("eateryOpened", eateryOpened);
             if (!feastBlocks.isEmpty()) t.putLongArray("feastBlocks", feastBlocks.stream().map(BlockPos::asLong).toList());
             t.putInt("raceDay", raceDay);
             if (!raced.isEmpty()) t.putString("raced", String.join(",", raced.stream().map(UUID::toString).toList()));
@@ -171,6 +185,9 @@ public final class Town {
             if (t.contains("tavern")) tavern = Place.load(t.getCompound("tavern"));
             if (t.contains("creepy")) creepy = Place.load(t.getCompound("creepy"));
             if (t.contains("track")) track = Place.load(t.getCompound("track"));
+            if (t.contains("grocery")) grocery = Place.load(t.getCompound("grocery"));
+            if (t.contains("eatery")) eatery = Place.load(t.getCompound("eatery"));
+            eateryOpened = t.getBoolean("eateryOpened");
             for (long at : t.getLongArray("feastBlocks")) feastBlocks.add(BlockPos.of(at));
             if (t.contains("raceDay")) raceDay = t.getInt("raceDay");
             for (String id : t.getString("raced").split(",")) if (!id.isEmpty()) raced.add(UUID.fromString(id));
@@ -196,7 +213,7 @@ public final class Town {
         }
 
         boolean isEmpty() { return radius == 0 && hall == null && cemetery == null && fire == null && cell == null && temple == null && tavern == null
-                && creepy == null && track == null; }
+                && creepy == null && track == null && grocery == null && eatery == null; }
 
         /** Whether this block is of the creepy man's house, its cellar included. */
         public boolean isCreepy(BlockPos pos) { return creepy != null && CreepyMan.box(creepy).isInside(pos); }
@@ -361,7 +378,7 @@ public final class Town {
                     || cell != null && cell.box(CELL_W, CELL_H, CELL_D).isInside(pos)
                     || temple != null && temple.box(TEMPLE_W, TEMPLE_H, TEMPLE_D).isInside(pos)
                     || tavern != null && tavern.box(TAVERN_W, TAVERN_H, TAVERN_D).isInside(pos)
-                    || isCreepy(pos);
+                    || isCreepy(pos) || isPremises(pos);
         }
 
         void taken(List<BoundingBox> out) {
@@ -372,6 +389,12 @@ public final class Town {
             if (tavern != null) out.add(tavern.box(TAVERN_W, TAVERN_H, TAVERN_D));
             if (creepy != null) out.add(CreepyMan.box(creepy));
             if (track != null) out.add(HorseRace.box(track));
+            for (Place p : new Place[] {grocery, eatery}) {
+                if (p == null) continue;
+                out.add(Premises.box(p, p == grocery).inflatedBy(1));
+                BlockPos door = p.spot("door", 0, 0, 0), street = door.relative(p.rotation.rotate(Direction.NORTH), 1 + BuildingSite.TO_THE_STREET);
+                out.add(BoundingBox.fromCorners(door, street).inflatedBy(1)); // the way in
+            }
             out.addAll(land);
             if (fire != null) out.add(new BoundingBox(fire).inflatedBy(BENCH_RING));
         }
@@ -1245,7 +1268,7 @@ public final class Town {
 
     // ---------------------------------------------------------------- signs
 
-    private static void write(ServerLevel level, BlockPos at, Component... lines) {
+    static void write(ServerLevel level, BlockPos at, Component... lines) {
         if (!(level.getBlockEntity(at) instanceof SignBlockEntity sign)) return;
         SignText text = new SignText();
         for (int i = 0; i < 4 && i < lines.length; i++) text = text.setMessage(i, lines[i]);

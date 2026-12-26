@@ -417,6 +417,13 @@ public final class VillageLife {
     }
 
     public Stores stores() { return stores; }
+
+    /** The village has a house to eat at, and somebody opens it. @param first the first time, as with the first stores */
+    public Optional<LocalStore> openEatery(int day, boolean first, RandomGenerator random) {
+        Optional<LocalStore> s = stores.openEatery(day, first, canKeep, random);
+        s.ifPresent(x -> note(day, LifeEvent.Kind.STORE_OPENED, people.get(x.keeper), null, x.id()));
+        return s;
+    }
     /** What the village thinks of each player, its rumours and its errands. */
     public Standing standing() { return standing; }
     public io.github.marcbalastegui.busybusiness.core.crime.Justice justice() { return justice; }

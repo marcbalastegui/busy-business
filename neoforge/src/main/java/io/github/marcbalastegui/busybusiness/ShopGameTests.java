@@ -5779,6 +5779,7 @@ public final class ShopGameTests {
             int[] sacks = io.github.marcbalastegui.busybusiness.world.Rounds.count(io.github.marcbalastegui.busybusiness.world.Rounds.Kind.SACK);
             // Some before they were emptied: by then the producers may have nothing left for the day. How many depends on the run.
             if (step.sacks[0] < 2 || sacks[0] < 7) faults.add("few sacks brought to the stalls, " + step.sacks[0] + "; and afterwards " + (sacks[0] - step.sacks[0]) + " sacks got there and " + (sacks[1] - step.sacks[1]) + " did not");
+            if (io.github.marcbalastegui.busybusiness.world.Rounds.leftNothing() > 0) faults.add("sacks that left nothing on sale: " + io.github.marcbalastegui.busybusiness.world.Rounds.leftNothing());
             var homes = io.github.marcbalastegui.busybusiness.world.Rounds.count(io.github.marcbalastegui.busybusiness.world.Rounds.Kind.HOME);
             // Now and then two meet in a doorway and one of them leaves it for later.
             if (homes[0] - step.homes < sent * 3 / 4) faults.add("with the shopping at home " + (homes[0] - step.homes) + ", lost " + (homes[1] - step.lost));
@@ -5796,6 +5797,87 @@ public final class ShopGameTests {
             step.n = 4;
             step.said = String.join("; ", faults);
             helper.fail(faults.isEmpty() ? "and the fire" : step.said);
+        });
+    }
+
+    /**
+     * The grocery and the eating house in a whole town (Marc, 26 Dec): both find room by a street, the grocer sells
+     * behind the counter to people who walk in, and people order, pay, sit down and eat; and the world remembers them.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_premises", timeoutTicks = 7000)
+    public static void theGroceryAndTheEatingHouse(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var at = new net.minecraft.world.level.ChunkPos(1500, 1560);
+        var middle = at.getMiddleBlockPosition(level.getMinBuildHeight() + 10);
+        var chunks = net.minecraft.world.level.ChunkPos.rangeClosed(at, 9).toList();
+        chunks.forEach(cp -> level.setChunkForced(cp.x, cp.z, true));
+        ShopWorld world = ShopWorld.get(level);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        long from = Math.floorDiv(level.getDayTime(), 24000L) * 24000L + 24000, began = level.getGameTime();
+        var step = new Object() { int n, seated, bought; ShopWorld.VillageEntry v; BlockPos grocery, eatery; java.util.Set<String> behind = new java.util.TreeSet<>(); };
+        helper.onEachTick(() -> {
+            long t = level.getGameTime() - began;
+            level.setDayTime(from + 4600 + t / 2); // lunch lasts for both
+            if (step.n == 0 && t > 60) {
+                level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(middle).inflate(150, 60, 150),
+                        e -> !(e instanceof ServerPlayer)).forEach(net.minecraft.world.entity.Entity::discard);
+                world.villages().keySet().stream().filter(b -> b.closerThan(middle, 200)).toList().forEach(world::forgetVillage);
+                wholeTown(level, at);
+                step.n = 1;
+            } else if (step.n == 1 && t > 120) {
+                var bell = io.github.marcbalastegui.busybusiness.world.TownStructure.bellNear(level, middle);
+                if (bell == null) return;
+                player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+                io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, java.util.UUID.randomUUID());
+                step.v = world.villages().get(bell);
+                if (step.v == null) return;
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, step.v);
+                step.n = 2;
+            } else if (step.n == 2 && t > 300) {
+                // Under the flat world there is only bedrock, and nobody builds on that.
+                int floor = level.getMinBuildHeight();
+                for (BlockPos p : BlockPos.betweenClosed(step.v.bell.getX() - 75, floor, step.v.bell.getZ() - 75, step.v.bell.getX() + 75, floor, step.v.bell.getZ() + 75))
+                    level.setBlock(p, Blocks.DIRT.defaultBlockState(), 2 | 16);
+                // Nobody at the desks, as in a village just found: they come as soon as it can be seen.
+                level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(step.v.bell).inflate(100, 40, 100), x -> x.getVillagerData().getProfession() == ModContent.CLERK.get()
+                        || x.getVillagerData().getProfession() == ModContent.BANKER.get()).forEach(net.minecraft.world.entity.Entity::discard);
+                io.github.marcbalastegui.busybusiness.world.Offices.expect(step.v);
+                io.github.marcbalastegui.busybusiness.world.Offices.tend(level, step.v);
+                helper.assertTrue(level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(step.v.bell).inflate(100, 40, 100), x -> x.getVillagerData().getProfession() == ModContent.CLERK.get()
+                        || x.getVillagerData().getProfession() == ModContent.BANKER.get()).size() == 2, "a clerk and a banker at once");
+                io.github.marcbalastegui.busybusiness.world.Premises.buildAll(level, step.v);
+                step.grocery = io.github.marcbalastegui.busybusiness.world.Premises.door(step.v, true);
+                step.eatery = io.github.marcbalastegui.busybusiness.world.Premises.door(step.v, false);
+                step.n = 3;
+            } else if (step.n >= 3 && step.grocery != null && step.eatery != null) {
+                BlockPos by = step.n == 3 ? step.grocery : step.eatery;
+                player.setPos(by.getX() + 0.5, by.getY() + 6, by.getZ() + 0.5);
+                step.behind.addAll(io.github.marcbalastegui.busybusiness.world.Ways.trespassers(level));
+                step.seated = Math.max(step.seated, io.github.marcbalastegui.busybusiness.world.Diners.seated(step.v.bell));
+                if (step.n == 3) {
+                    step.bought = step.v.life.stores().all().stream().filter(s -> !s.isEatery()).findFirst().orElseThrow().shop().today().customers();
+                    if (step.bought >= 5 && !level.getEntitiesOfClass(net.minecraft.world.entity.Display.ItemDisplay.class,
+                            new net.minecraft.world.phys.AABB(step.grocery).inflate(12, 4, 12)).isEmpty()) step.n = 4;
+                }
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(step.n >= 3, "a town");
+            helper.assertTrue(step.grocery != null, "room for the grocery");
+            helper.assertTrue(step.eatery != null, "room for the eating house");
+            var cook = step.v.life.stores().eatery();
+            helper.assertTrue(cook.isPresent(), "somebody opens the eating house");
+            helper.assertTrue(step.behind.isEmpty(), "behind a counter or on the tables " + step.behind);
+            helper.assertTrue(step.n == 4, "customers at the grocery with goods on its counter: " + step.bought);
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Diners.eaten() >= 3 && step.seated >= 2, "meals eaten to the end " + io.github.marcbalastegui.busybusiness.world.Diners.eaten()
+                    + " " + io.github.marcbalastegui.busybusiness.world.Diners.report(level, step.v) + ", at a table at once " + step.seated + ", ordered " + cook.get().shop().today().customers());
+            var again = ShopWorld.load(world.save(new net.minecraft.nbt.CompoundTag(), level.registryAccess())).villages().get(step.v.bell);
+            helper.assertTrue(step.grocery.equals(io.github.marcbalastegui.busybusiness.world.Premises.door(again, true)) && step.eatery.equals(io.github.marcbalastegui.busybusiness.world.Premises.door(again, false))
+                    && again.life.stores().eatery().isPresent(), "the world remembers them");
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Premises.use(level, step.eatery, player) && !io.github.marcbalastegui.busybusiness.world.Premises.use(level, step.v.bell, player), "their blocks are the neighbours'");
+            io.github.marcbalastegui.busybusiness.BusyBusiness.LOGGER.info("Premises: grocery {} eatery {} bell {}, bought {}, eaten {}, seated {}, after {}", step.grocery, step.eatery, step.v.bell,
+                    step.bought, io.github.marcbalastegui.busybusiness.world.Diners.eaten(), step.seated, level.getGameTime() - began);
+            chunks.forEach(cp -> level.setChunkForced(cp.x, cp.z, false));
         });
     }
 

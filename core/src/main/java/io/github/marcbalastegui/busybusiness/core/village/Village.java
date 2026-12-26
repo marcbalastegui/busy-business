@@ -446,6 +446,24 @@ public final class Village {
         return new CounterVisit(Map.copyOf(bought), disappointed);
     }
 
+    /**
+     * A meal at an eating house (Marc, 26 Dec): paid from their purse into its till, and what they eat there they do not
+     * eat at home. Returns the cents, or 0 (and nothing changes) if they are short or there is not enough of it.
+     */
+    public long eatOut(UUID villagerId, Shop shop, String good, int units, double meals, int time) {
+        Optional<Villager> v = villager(villagerId);
+        long cents = shop.offer(good).orElse(0L) * units;
+        if (v.isEmpty() || cents <= 0 || units <= 0 || shop.stockOf(good) < units || v.get().purse() < cents) return 0;
+        shop.sell(good, units);
+        v.get().pay(cents);
+        v.get().receive(FOOD, meals * units);
+        shop.today().recordCustomer(villagerId);
+        clock = time;
+        note(v.get(), Diary.Kind.BOUGHT, good, units, shop, -cents);
+        clock = Diary.NIGHT;
+        return cents;
+    }
+
     /** Runs one game day. The random generator makes it reproducible: same seed, same result. */
     public VillageDayReport simulateDay(RandomGenerator random) {
         day++;
@@ -808,6 +826,7 @@ public final class Village {
      */
     public void capFoodPrices(double factor) {
         for (Shop s : shops) {
+            if (s.sector().equals(io.github.marcbalastegui.busybusiness.core.life.Stores.MEALS)) continue; // a cooked meal is no loaf
             for (var f : catalog.foods()) {
                 Long price = s.prices().get(f.id());
                 long cap = Math.round(fairPrice(f.id()) * factor);

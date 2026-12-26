@@ -240,6 +240,7 @@ public final class DebugCommands {
                 .then(Commands.literal("calendar").executes(ctx -> calendar(ctx.getSource())))
                 .then(Commands.literal("townhall").executes(ctx -> townHall(ctx.getSource(), false))
                         .then(Commands.literal("all").executes(ctx -> townHall(ctx.getSource(), true))))
+                .then(Commands.literal("shops").executes(ctx -> shops(ctx.getSource())))
                 .then(Commands.literal("found").then(Commands.argument("type",
                                 com.mojang.brigadier.arguments.StringArgumentType.word())
                         .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
@@ -280,6 +281,17 @@ public final class DebugCommands {
             return 0;
         }
         source.sendSuccess(() -> Component.translatable("commands.busybusiness.townhall.yes", String.join(", ", built)), true);
+        return 1;
+    }
+
+    /** Puts up the grocery and the eating house now, and says where they are. */
+    private static int shops(CommandSourceStack source) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition())).filter(v -> v.life != null);
+        if (village.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
+            return 0;
+        }
+        io.github.marcbalastegui.busybusiness.world.Premises.buildAll(source.getLevel(), village.get()).forEach(line -> source.sendSuccess(() -> line, false));
         return 1;
     }
 
@@ -589,25 +601,49 @@ public final class DebugCommands {
         var places = io.github.marcbalastegui.busybusiness.world.Regions.places(source.getLevel()).stream()
                 .filter(p -> name == null || plain(p.name()).startsWith(plain(name)))
                 .sorted(java.util.Comparator.comparingDouble(p -> p.at().distSqr(from))).limit(10).toList();
+        if (places.isEmpty() && name == null) {
+            BlockPos at = unseen(source.getLevel(), from);
+            if (at != null) {
+                source.sendSuccess(() -> Component.translatable("commands.busybusiness.locate.unseen", coords(at), blocks(from, at), copy(at)), false);
+                return 1;
+            }
+        }
         if (places.isEmpty()) {
             source.sendFailure(name == null ? Component.translatable("commands.busybusiness.village.none")
                     : Component.translatable("commands.busybusiness.locate.none", name));
             return 0;
         }
         for (var p : places) {
-            BlockPos at = p.at();
-            String xyz = at.getX() + " " + at.getY() + " " + at.getZ();
-            Component coords = button(Component.translatable("chat.coordinates", at.getX(), at.getY(), at.getZ()),
-                    net.minecraft.ChatFormatting.GREEN, net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND,
-                    "/tp @s " + xyz, "chat.coordinates.tooltip");
-            Component copy = button(Component.translatable("commands.busybusiness.locate.copy"),
-                    net.minecraft.ChatFormatting.AQUA, net.minecraft.network.chat.ClickEvent.Action.COPY_TO_CLIPBOARD,
-                    xyz, "chat.copy.click");
-            int blocks = (int) Math.hypot(at.getX() - from.getX(), at.getZ() - from.getZ());
             source.sendSuccess(() -> Component.translatable(p.visited() ? "commands.busybusiness.locate.row"
-                    : "commands.busybusiness.locate.row_far", p.name(), coords, blocks, copy), false);
+                    : "commands.busybusiness.locate.row_far", p.name(), coords(p.at()), blocks(from, p.at()), copy(p.at())), false);
         }
         return places.size();
+    }
+
+    /**
+     * The nearest village where nobody has been yet, over the ground, or null: in a new world none is known by name
+     * (Marc, 26 Dec: "no encuentra ninguna aldea").
+     */
+    private static BlockPos unseen(net.minecraft.server.level.ServerLevel level, BlockPos from) {
+        BlockPos at = level.findNearestMapStructure(net.minecraft.tags.StructureTags.VILLAGE, from, 100, false);
+        if (at == null) return null;
+        var chunks = level.getChunkSource();
+        return at.atY(chunks.getGenerator().getFirstFreeHeight(at.getX(), at.getZ(),
+                net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, level, chunks.randomState()) + 1);
+    }
+
+    private static int blocks(BlockPos from, BlockPos to) { return (int) Math.hypot(to.getX() - from.getX(), to.getZ() - from.getZ()); }
+
+    private static String xyz(BlockPos at) { return at.getX() + " " + at.getY() + " " + at.getZ(); }
+
+    private static Component coords(BlockPos at) {
+        return button(Component.translatable("chat.coordinates", at.getX(), at.getY(), at.getZ()), net.minecraft.ChatFormatting.GREEN,
+                net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND, "/tp @s " + xyz(at), "chat.coordinates.tooltip");
+    }
+
+    private static Component copy(BlockPos at) {
+        return button(Component.translatable("commands.busybusiness.locate.copy"), net.minecraft.ChatFormatting.AQUA,
+                net.minecraft.network.chat.ClickEvent.Action.COPY_TO_CLIPBOARD, xyz(at), "chat.copy.click");
     }
 
     private static Component button(Component text, net.minecraft.ChatFormatting colour,

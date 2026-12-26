@@ -59,6 +59,8 @@ public final class ShopWorld extends SavedData {
         public final Village village;
         /** The Minecraft day it last lived, or -1 before its first. */
         public long lastDay = -1;
+        /** Whether somebody may be missing at the offices, and it has to be looked at ({@link Offices}; not saved: it is, after loading). */
+        boolean officesDue = true;
         /** Villagers not seen when the village was last counted, and how many times in a row. */
         public final Map<UUID, Integer> unseen = new HashMap<>();
 

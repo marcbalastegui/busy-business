@@ -46,6 +46,8 @@ public final class CustomerVisits {
     static final int CUSTOMER_RADIUS = 32;
     /** On market day they come from further, and so many times as often. */
     private static final int MARKET_RADIUS = 48, MARKET_RUSH = 5;
+    /** To a grocery they come from this far, and so long may the walk take (seconds). */
+    private static final int INDOORS_RADIUS = 72, INDOORS_GIVE_UP = 110, NEIGHBOURS = 10;
     /** Places in the queue, the first at the counter. */
     static final int QUEUE = 3;
     /** Chance each second that a new customer sets off, while there is room in the queue (the tests raise it). */
@@ -59,8 +61,13 @@ public final class CustomerVisits {
     /** A villager does not come back to the same shop for this many ticks (about 3 minutes). */
     static final long COOLDOWN_TICKS = 3600;
 
-    /** A counter with somebody behind it, the player's or a neighbour's (then {@code entry} is null), and its queue. */
-    record Counter(BlockPos pos, Shop shop, BlockPos bell, List<BlockPos> queue, ShopWorld.ShopEntry entry) {
+    /** A counter with somebody behind it, the player's or a neighbour's (then {@code entry} is null), its queue and, in a shop with walls, the street before the door. */
+    record Counter(BlockPos pos, Shop shop, BlockPos bell, List<BlockPos> queue, ShopWorld.ShopEntry entry, BlockPos out) {
+        Counter(BlockPos pos, Shop shop, BlockPos bell, List<BlockPos> queue, ShopWorld.ShopEntry entry) { this(pos, shop, bell, queue, entry, null); }
+
+        /** A shop with walls round it: people know where it is and come from further, and go out by the door. */
+        boolean isIndoors() { return out != null; }
+
         /** Where the customers wait: at a neighbour's stall the last place is left for those who only look, or bring a sack. */
         List<BlockPos> places() { return isAlong() && queue.size() > 2 ? queue.subList(0, 2) : queue; }
 
@@ -133,7 +140,7 @@ public final class CustomerVisits {
             // Along a counter, a place is free once whoever was served has gone from it.
             if (s.isAlong()) waiting += SERVED_LAST.get(s.pos()) instanceof UUID last && level.getEntity(last) instanceof Villager x
                     && s.places().stream().anyMatch(p -> x.position().closerThan(Vec3.atBottomCenterOf(p), 1.1)) ? 1 : 0;
-            if (waiting < s.places().size() && level.random.nextDouble() < arrivalChance * (market ? MARKET_RUSH : 1)) send(level, world, s, market);
+            if (waiting < s.places().size() && level.random.nextDouble() < arrivalChance * (market ? MARKET_RUSH : s.isIndoors() ? 3 : 1)) send(level, world, s, market);
         }
     }
 
@@ -245,7 +252,7 @@ public final class CustomerVisits {
                 if (there && turn) {
                     v.phase = Phase.AT_COUNTER;
                     v.seconds = 0;
-                } else if (!there && v.seconds > GIVE_UP_SECONDS) {
+                } else if (!there && v.seconds > (s.isIndoors() ? INDOORS_GIVE_UP : GIVE_UP_SECONDS)) {
                     release(villager);
                     LAST_VISIT.put(v.villager, level.getGameTime());
                     it.remove();
@@ -258,7 +265,7 @@ public final class CustomerVisits {
                 SERVED_LAST.put(s.pos(), v.villager);
                 v.phase = Phase.LEAVING;
                 v.seconds = 0;
-                v.away = s.entry() != null ? awayFrom(level, s.pos(), villager) : alongTheAisle(level, s);
+                v.away = s.isIndoors() ? s.out() : s.entry() != null ? awayFrom(level, s.pos(), villager) : alongTheAisle(level, s);
                 LAST_VISIT.put(v.villager, level.getGameTime());
                 continue; // the place at the counter is free for the next one
             }
@@ -313,7 +320,7 @@ public final class CustomerVisits {
     }
 
     private static void send(ServerLevel level, ShopWorld world, Counter s, boolean market) {
-        int reach = market ? MARKET_RADIUS : CUSTOMER_RADIUS;
+        int reach = s.isIndoors() ? INDOORS_RADIUS : market ? MARKET_RADIUS : CUSTOMER_RADIUS;
         Set<UUID> busy = new HashSet<>();
         VISITS.forEach(v -> busy.add(v.villager));
         ShopWorld.VillageEntry village = s.bell() == null ? null : world.villages().get(s.bell());
@@ -333,8 +340,19 @@ public final class CustomerVisits {
                         // Only those who lack something this shop sells, and have not been today, come.
                         && village != null && village.village.wantsFrom(x.getUUID(), s.shop()));
         if (free.isEmpty()) return;
+        if (s.isIndoors() && free.size() > NEIGHBOURS) {
+            // The people of the streets around: whoever crosses the whole town takes more than a minute to get there.
+            free = new ArrayList<>(free);
+            free.sort(java.util.Comparator.comparingDouble(x -> x.blockPosition().distSqr(s.pos())));
+            free = free.subList(0, NEIGHBOURS);
+        }
         Villager chosen = Neighbours.oneWithTime(level, village, free);
         VISITS.add(new Visit(chosen.getUUID(), s.pos(), level.dimension()));
+    }
+
+    /** Who is on their way to buy now. */
+    static void onTheWay(ServerLevel level, java.util.function.Consumer<Villager> to) {
+        for (Visit v : VISITS) if (v.dimension == level.dimension() && !v.arrived && level.getEntity(v.villager) instanceof Villager mc) to.accept(mc);
     }
 
     /**

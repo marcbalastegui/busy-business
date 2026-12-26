@@ -92,10 +92,10 @@ public final class TavernLife {
 
     private static final Map<BlockPos, Room> ROOMS = new HashMap<>();
 
-    /** Whether this villager is at the tavern, or on their way. */
+    /** Whether this villager is at the tavern or at the eating house, or on their way. */
     public static boolean isHere(UUID id) {
         for (Room r : ROOMS.values()) for (Regular x : r.regulars) if (x.id.equals(id)) return true;
-        return false;
+        return Diners.isHere(id);
     }
 
     /** How many regulars are in their place now. */
@@ -374,7 +374,7 @@ public final class TavernLife {
             for (Place p : v.town.tavernPlaces()) if (p.stool && p.at.equals(at)) return Optional.of(p.looks);
             if (v.town.guestStool().filter(p -> p.at.equals(at)).isPresent()) return v.town.guestStool().map(Place::looks);
         }
-        return Optional.empty();
+        return Diners.stoolAt(level, at);
     }
 
     private static void goHome(Room r, Regular x) {

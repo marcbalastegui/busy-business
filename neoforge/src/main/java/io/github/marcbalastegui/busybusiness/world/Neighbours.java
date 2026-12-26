@@ -79,6 +79,7 @@ public final class Neighbours {
         BlockPos look;
         AABB top;
         Vec3 down;
+        boolean cook;
         int walking;
         boolean there;
 
@@ -88,7 +89,7 @@ public final class Neighbours {
         }
     }
 
-    private record Shown(ServerLevel level, List<String> goods, List<Display.ItemDisplay> items) {}
+    private record Shown(ServerLevel level, BlockPos counter, List<String> goods, List<Display.ItemDisplay> items) {}
 
     private static final Map<UUID, Duty> DUTIES = new HashMap<>();
     private static final Map<UUID, Shown> SHOWN = new HashMap<>();
@@ -151,7 +152,8 @@ public final class Neighbours {
 
     /** The stores open for the day that begins, and the market shows it. */
     static void dawn(ServerLevel level, ShopWorld.VillageEntry v) {
-        Offices.fill(level, v); // a clerk or a banker for an empty desk
+        Offices.expect(v); // a clerk or a banker for an empty desk
+        Offices.tend(level, v);
         prepare(level, v);
         Town.sync(level, v);
         int today = ShopService.today(v);
@@ -170,7 +172,8 @@ public final class Neighbours {
         elders(level, v);
         ProducerBuildings.giveStations(level, v);
         if (v.market == null) return;
-        v.townHall.seatNeighbours(v.life.stores().all().stream().map(LocalStore::id).toList(), ShopService.today(v));
+        // The one with a shop of its own, and the eating house, leave the stalls for others.
+        v.townHall.seatNeighbours(v.life.stores().all().stream().filter(s -> !s.isEatery() && !Premises.has(v, s)).map(LocalStore::id).toList(), ShopService.today(v));
         Market.dress(level, v);
         Market.furnish(level, v);
     }
@@ -183,6 +186,7 @@ public final class Neighbours {
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null || !level.isLoaded(v.bell)) continue;
             if (look) refresh(level, v);
+            if (look && automatic) Offices.tend(level, v);
             teens(level, v);
             for (LocalStore s : v.life.stores().all()) {
                 // A keeper without a trade does not take one: they have the store.
@@ -323,8 +327,9 @@ public final class Neighbours {
     static Component nameAndTrade(ShopWorld.VillageEntry v, Villager mc) {
         Component name = mc.getDisplayName().copy();
         if (v == null || v.life == null || v.life.person(mc.getUUID()).isEmpty() || StaffService.hasTag(mc)) return name;
-        Component trade = v.life.stores().of(mc.getUUID()).isPresent()
-                ? Component.translatable("busybusiness.neighbour.keeper") : SupplyService.trade(v, mc.getUUID());
+        Optional<LocalStore> store = v.life.stores().of(mc.getUUID());
+        Component trade = store.isPresent()
+                ? Component.translatable(store.get().isEatery() ? "busybusiness.neighbour.cook" : "busybusiness.neighbour.keeper") : SupplyService.trade(v, mc.getUUID());
         return Component.translatable("busybusiness.neighbour.name", name, trade);
     }
 
@@ -335,7 +340,8 @@ public final class Neighbours {
     }
 
     static Component nameOf(ShopWorld.VillageEntry v, LocalStore s) {
-        return v.life.person(s.keeper()).<Component>map(p -> Component.translatable("busybusiness.neighbour.store", p.name()))
+        return v.life.person(s.keeper()).<Component>map(p -> Component.translatable(s.isEatery() ? "busybusiness.neighbour.eatery"
+                        : Premises.has(v, s) ? "busybusiness.neighbour.grocery" : "busybusiness.neighbour.store", p.name()))
                 .orElseGet(() -> Component.translatable("busybusiness.neighbour.for_sale"));
     }
 
@@ -362,17 +368,20 @@ public final class Neighbours {
     private static boolean attend(ServerLevel level, ShopWorld.VillageEntry v, LocalStore s) {
         if (!isOpen(level, v, s) || !(level.getEntity(s.keeper()) instanceof Villager mc) || !mc.isAlive()
                 || mc.isSleeping() || mc.isPassenger()) return false;
-        var stall = Market.stallOf(v, s.id());
-        if (stall.isEmpty() || !level.isLoaded(v.market.stall(stall.getAsInt()))) return false;
+        Premises.Stand stand = Premises.standOf(v, s).orElse(null);
+        if (stand == null || !level.isLoaded(stand.spot())) return false;
         Duty d = DUTIES.compute(mc.getUUID(), (k, old) -> old != null && old.store.equals(s.id()) && old.level == level
                 ? old : new Duty(level, s.id()));
-        d.spot = v.market.stall(stall.getAsInt());
-        d.counter = v.market.counter(stall.getAsInt(), 1);
-        d.look = v.market.queue(stall.getAsInt()).get(0).above(); // whoever comes to buy
+        d.spot = stand.spot();
+        d.counter = stand.counter().get(1);
+        d.look = stand.queue().get(0).above(); // whoever comes to buy
+        d.cook = s.isEatery();
+        // With nobody to serve, the cook sees to the fire behind.
+        if (d.cook && !Diners.isOrdering(v.bell)) d.look = d.spot.relative(stand.front().getOpposite()).above();
         d.there = mc.position().distanceToSqr(Vec3.atBottomCenterOf(d.spot)) < 1.5;
         d.walking = d.there ? 0 : d.walking + 1;
-        d.top = new AABB(v.market.counter(stall.getAsInt(), 0).above()).minmax(new AABB(v.market.counter(stall.getAsInt(), 2).above()));
-        d.down = Vec3.atLowerCornerOf(v.market.aisle(stall.getAsInt()).getNormal()).scale(0.3);
+        d.top = new AABB(stand.counter().get(0).above()).minmax(new AABB(stand.counter().get(2).above()));
+        d.down = Vec3.atLowerCornerOf(stand.front().getNormal()).scale(0.3);
         if (d.walking > LOST_SECONDS && CustomerVisits.standable(level, d.spot) != null) {
             mc.moveTo(Vec3.atBottomCenterOf(d.spot));
             d.walking = 0;
@@ -380,10 +389,10 @@ public final class Neighbours {
         return true;
     }
 
-    private static boolean isOpen(ServerLevel level, ShopWorld.VillageEntry v, LocalStore s) {
-        // Where they rise early, they open and close earlier.
+    static boolean isOpen(ServerLevel level, ShopWorld.VillageEntry v, LocalStore s) {
+        // Where they rise early, they open and close earlier. One eats later than one buys.
         long time = Math.floorMod(level.getDayTime(), 24000L) + 1000L * v.life.opensEarlier();
-        return !s.isForSale() && s.shop().isOpenForBusiness() && time >= OPENS && time < CLOSES;
+        return !s.isForSale() && s.shop().isOpenForBusiness() && time >= (s.isEatery() ? Diners.OPENS : OPENS) && time < (s.isEatery() ? Diners.CLOSES : CLOSES);
     }
 
     /** Every tick: keepers stay behind their counters, unless something scares them away. */
@@ -399,6 +408,12 @@ public final class Neighbours {
             if (brain.isActive(Activity.PANIC) || brain.isActive(Activity.HIDE) || brain.isActive(Activity.RAID) || Hazards.isFleeing(id)) return;
             CustomerVisits.hold(mc, d.spot, Gestures.isSweeping(mc) ? Gestures.openSide(level, mc, d.look) : d.look);
         });
+    }
+
+    /** Whether they are behind the counter of an eating house. */
+    static boolean isCook(UUID id) {
+        Duty d = DUTIES.get(id);
+        return d != null && d.cook;
     }
 
     /** Whether they have a stall to be at now. */
@@ -428,14 +443,14 @@ public final class Neighbours {
             if (v.life == null) continue;
             for (LocalStore s : v.life.stores().all()) {
                 Duty d = s.keeper() == null ? null : DUTIES.get(s.keeper());
-                var stall = Market.stallOf(v, s.id());
-                if (d == null || d.level != level || !d.there || stall.isEmpty()) continue;
+                Premises.Stand at = Premises.standOf(v, s).orElse(null);
+                if (d == null || d.level != level || !d.there || at == null || s.isEatery()) continue; // one orders there: Diners
                 List<BlockPos> queue = new ArrayList<>();
-                for (BlockPos p : v.market.queue(stall.getAsInt())) {
+                for (BlockPos p : at.queue()) {
                     BlockPos stand = CustomerVisits.standable(level, p);
                     if (stand != null) queue.add(stand);
                 }
-                out.add(new CustomerVisits.Counter(d.counter, s.shop(), v.bell, queue, null));
+                out.add(new CustomerVisits.Counter(d.counter, s.shop(), v.bell, queue, null, at.out()));
             }
         }
         return out;
@@ -445,27 +460,30 @@ public final class Neighbours {
 
     /** Lays out what the store has. Returns false if there is nowhere to show it. */
     private static boolean show(ServerLevel level, ShopWorld.VillageEntry v, LocalStore s) {
-        var stall = Market.stallOf(v, s.id());
-        if (stall.isEmpty() || !level.isLoaded(v.market.counter(stall.getAsInt(), 1))) return false;
+        Premises.Stand stand = Premises.standOf(v, s).orElse(null);
+        if (stand == null || !level.isLoaded(stand.spot())) return false;
         List<String> goods = s.isForSale() ? List.of() : onShow(s);
         Shown now = SHOWN.get(s.id());
-        if (now != null && now.level == level && now.goods.equals(goods)
+        // Also laid out anew when the store moves from its stall to a building (Marc, 26 Dec).
+        BlockPos middle = stand.counter().get(1);
+        if (now != null && now.level == level && now.counter.equals(middle) && now.goods.equals(goods)
+                && now.items.isEmpty() == goods.isEmpty()
                 && now.items.stream().noneMatch(Display::isRemoved)) return true;
         if (now != null) now.items.forEach(Display::discard);
         List<Display.ItemDisplay> items = new ArrayList<>();
-        Direction aisle = v.market.aisle(stall.getAsInt());
+        Direction aisle = stand.front();
         Direction along = aisle.getClockWise();
         for (int i = 0; i < goods.size(); i++) {
             // Side by side along the three blocks of the counter, centred.
             double off = (i - (goods.size() - 1) / 2.0) * 0.46;
-            Vec3 at = Vec3.atBottomCenterOf(v.market.counter(stall.getAsInt(), 1).above())
+            Vec3 at = Vec3.atBottomCenterOf(middle.above())
                     .add(along.getStepX() * off, 0, along.getStepZ() * off);
             BlockPos counter = BlockPos.containing(at).below();
             if (!level.getBlockState(counter).isFaceSturdy(level, counter, Direction.UP)) continue;
-            Display.ItemDisplay d = display(level, new ItemStack(ShopService.item(goods.get(i))), at, aisle);
+            Display.ItemDisplay d = display(level, new ItemStack(s.isEatery() ? Diners.dish(ShopService.item(goods.get(i))) : ShopService.item(goods.get(i))), at, aisle);
             if (d != null) items.add(d);
         }
-        SHOWN.put(s.id(), new Shown(level, goods, items));
+        SHOWN.put(s.id(), new Shown(level, middle, goods, items));
         return true;
     }
 
@@ -484,7 +502,7 @@ public final class Neighbours {
     }
 
     /** An item lying on the counter, upright towards the aisle. Never saved: it carries the carter's tag. */
-    private static Display.ItemDisplay display(ServerLevel level, ItemStack item, Vec3 at, Direction aisle) {
+    static Display.ItemDisplay display(ServerLevel level, ItemStack item, Vec3 at, Direction aisle) {
         Display.ItemDisplay d = EntityType.ITEM_DISPLAY.create(level);
         if (d == null) return null;
         boolean block = item.getItem() instanceof BlockItem;
@@ -543,8 +561,7 @@ public final class Neighbours {
     /** Behind the counter or, in a village without a market, wherever they are. */
     static boolean serves(ServerLevel level, ShopWorld.VillageEntry v, LocalStore s, Villager mc) {
         if (!isOpen(level, v, s) || !mc.isAlive() || mc.isSleeping()) return false;
-        var stall = Market.stallOf(v, s.id());
-        return stall.isEmpty() || mc.position().distanceToSqr(Vec3.atBottomCenterOf(v.market.stall(stall.getAsInt()))) < 4;
+        return Premises.standOf(v, s).map(x -> mc.position().distanceToSqr(Vec3.atBottomCenterOf(x.spot())) < 4).orElse(true);
     }
 
     /** The trade of a villager as the game names it, for the debug command. */

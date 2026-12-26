@@ -106,6 +106,7 @@ public final class ShopPartBlock extends Block {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
                                                BlockHitResult hit) {
         if (level instanceof ServerLevel server && player instanceof ServerPlayer serverPlayer) {
+            if (io.github.marcbalastegui.busybusiness.world.Premises.use(server, pos, serverPlayer)) return InteractionResult.SUCCESS;
             switch (part) {
                 case COUNTER -> ShopService.openCounter(server, pos, serverPlayer);
                 case TILL -> ShopService.openTill(server, pos, serverPlayer);

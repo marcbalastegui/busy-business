@@ -78,6 +78,7 @@ public final class StoreroomBlock extends BaseEntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
                                                BlockHitResult hit) {
         if (level instanceof ServerLevel server && player instanceof ServerPlayer serverPlayer
+                && !io.github.marcbalastegui.busybusiness.world.Premises.use(server, pos, serverPlayer)
                 && level.getBlockEntity(pos) instanceof StoreroomBlockEntity storeroom
                 && ShopService.mayOpenStoreroom(server, pos, serverPlayer)) {
             serverPlayer.openMenu(storeroom, buf -> StoreroomMenu.write(buf, ShopService.freshness(server, pos)));

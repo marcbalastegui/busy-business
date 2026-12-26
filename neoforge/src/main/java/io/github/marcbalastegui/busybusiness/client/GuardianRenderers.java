@@ -111,35 +111,30 @@ public final class GuardianRenderers {
         }
     }
 
-    /**
-     * The villagers: the good pillager is a whole texture of his own, so the biome and trade clothes are not drawn
-     * over it.
-     */
+    /** The villagers: each with the model of their body, and the clothes cut to it. */
     public static final class Villagers extends VillagerRenderer {
+        private final java.util.Map<Bodies, GestureModel> models = new java.util.EnumMap<>(Bodies.class);
+
         public Villagers(EntityRendererProvider.Context context) {
             super(context);
-            this.model = new GestureModel(context.bakeLayer(GestureModel.LAYER));
+            for (Bodies b : Bodies.values()) models.put(b, new GestureModel(context.bakeLayer(GestureModel.layerOf(b))));
+            this.model = models.get(Bodies.USUAL);
             List<RenderLayer<Villager, VillagerModel<Villager>>> wrapped = new ArrayList<>();
             for (RenderLayer<Villager, VillagerModel<Villager>> layer : layers) {
                 if (layer instanceof net.minecraft.client.renderer.entity.layers.CrossedArmsItemLayer<?, ?>) {
                     wrapped.add(new GestureItemLayer(this, context.getItemInHandRenderer()));
                     continue;
                 }
-                if (!(layer instanceof VillagerProfessionLayer<?, ?>)) {
-                    wrapped.add(layer);
-                    continue;
-                }
-                wrapped.add(new RenderLayer<>(this) {
-                    @Override
-                    public void render(PoseStack pose, MultiBufferSource buffers, int light, Villager villager, float limbSwing,
-                                       float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-                        if (own(villager) != null) return;
-                        layer.render(pose, buffers, light, villager, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch);
-                    }
-                });
+                wrapped.add(layer instanceof VillagerProfessionLayer<?, ?> ? new ClothesLayer(this, context.getResourceManager()) : layer);
             }
             layers.clear();
             layers.addAll(wrapped);
+        }
+
+        @Override
+        public void render(Villager villager, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
+            model = models.get(Bodies.of(villager));
+            super.render(villager, yaw, partialTick, pose, buffers, light);
         }
 
         /** Who lies in the street falls down, on their back or on their face, over the place where they stand. */
@@ -177,14 +172,14 @@ public final class GuardianRenderers {
         @Override
         protected float getShadowRadius(Villager villager) {
             Bodies b = Bodies.of(villager);
-            return super.getShadowRadius(villager) * b.size * b.width;
+            return super.getShadowRadius(villager) * b.size * b.width / 8;
         }
 
         @Override
         public ResourceLocation getTextureLocation(Villager villager) {
             ResourceLocation tex = own(villager);
             if (tex == null) tex = SkinTones.of(villager);
-            return tex != null ? tex : super.getTextureLocation(villager);
+            return Tailor.of(tex != null ? tex : super.getTextureLocation(villager), Bodies.of(villager));
         }
     }
 }

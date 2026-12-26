@@ -267,6 +267,31 @@ class TownLifeTest {
         assertFalse(life.stores().canRestock(store, farmer), "nothing left, or nothing missing");
     }
 
+    @Test
+    void whatHasRunOutIsBroughtEvenWithPlentyOfTheRest() {
+        village(24);
+        live(3, false);
+        while (life.isHoliday(day + 1)) live(1, false);
+        day++;
+        life.morning(day, random);
+        LocalStore store = life.stores().all().stream().filter(s -> s.sector().equals(DefaultCatalog.FOOD) && s.shop().stockOf("minecraft:bread") > 0).findFirst().orElseThrow();
+        UUID farmer = village.villagers().stream().filter(v -> life.stores().leftToday(v.id(), "minecraft:bread") > 0).findFirst().orElseThrow().id();
+        store.shop().stock("minecraft:carrot", 500); // it wants for no food
+        store.shop().sell("minecraft:bread", store.shop().stockOf("minecraft:bread"));
+        assertTrue(life.stores().canRestock(store, farmer));
+        assertTrue(life.stores().restock(store, farmer, 16) > 0);
+        assertTrue(store.shop().stockOf("minecraft:bread") > 0 && store.shop().sells("minecraft:bread"), "bread again");
+        // With nothing left to them that day they make one batch more, and only one.
+        life.stores().underWay.put(farmer + "|minecraft:bread", 0.0);
+        life.stores().underWay.remove(farmer + "|minecraft:bread|extra");
+        int extra = 0;
+        for (int i = 0; i < 3; i++) {
+            store.shop().sell("minecraft:bread", store.shop().stockOf("minecraft:bread"));
+            extra += life.stores().restock(store, farmer, 16);
+        }
+        assertEquals(8, extra);
+    }
+
     /** A morning in a village with its producers, and how much there is on sale and in the tills then. */
     private long[] onSaleWithProducers(boolean byCarrier, boolean theRestToo) {
         random.setSeed(11);

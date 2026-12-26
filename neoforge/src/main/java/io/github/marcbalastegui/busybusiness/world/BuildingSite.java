@@ -37,6 +37,10 @@ final class BuildingSite {
     /** Untouched ground there has to be under the surface. */
     private static final int DEPTH = 4;
 
+    /** For what may stand further off, but by a street: how far, how many steps at most from its door, and what a place without one costs. */
+    private static final int FAR_REACH = 72, NO_STREET = 30;
+    static final int TO_THE_STREET = 4;
+
     /** A column that will not do. */
     private static final int NO = Integer.MIN_VALUE;
 
@@ -55,8 +59,50 @@ final class BuildingSite {
      */
     static Optional<Site> find(ServerLevel level, BlockPos bell, int width, int depth, int height,
                                List<BoundingBox> taken) {
-        int side = 2 * REACH + 1;
-        int x0 = bell.getX() - REACH, z0 = bell.getZ() - REACH;
+        return find(level, bell, REACH, width, depth, height, -1, taken);
+    }
+
+    /**
+     * The same for a shop: further off too, and rather with its door on a street than nearer to the bell.
+     *
+     * @param door where along the front the door is
+     */
+    static Optional<Site> byTheStreet(ServerLevel level, BlockPos bell, int width, int depth, int height, int door, List<BoundingBox> taken) {
+        return find(level, bell, FAR_REACH, width, depth, height, door, taken);
+    }
+
+    /** The first block over the ground, or over whatever there is. */
+    static BlockPos surface(ServerLevel level, BlockPos at) { return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at); }
+
+    /** Whether one walks on something laid there: no ground as it was, no field, and nothing over it. */
+    static boolean isStreet(ServerLevel level, BlockPos over) {
+        BlockState s = level.getBlockState(over.below());
+        return !s.isAir() && s.getFluidState().isEmpty() && !natural(s) && !isLog(s) && !s.is(Blocks.FARMLAND) && !s.is(BlockTags.LEAVES)
+                && s.getCollisionShape(level, over.below()).max(net.minecraft.core.Direction.Axis.Y) > 0.9 && level.getBlockState(over).getCollisionShape(level, over).isEmpty();
+    }
+
+    /** Whether a few steps from the door of a building here there is a street, at about its height. */
+    private static boolean onAStreet(ServerLevel level, Site s, int door) {
+        int x = s.corner.getX(), z = s.corner.getZ(), w = s.width, d = s.depth;
+        for (int k = 1; k <= TO_THE_STREET; k++) {
+            BlockPos at = switch (s.rotation) {
+                case NONE -> new BlockPos(x + door, 0, z - k);
+                case CLOCKWISE_90 -> new BlockPos(x + w - 1 + k, 0, z + door);
+                case CLOCKWISE_180 -> new BlockPos(x + w - 1 - door, 0, z + d - 1 + k);
+                case COUNTERCLOCKWISE_90 -> new BlockPos(x - k, 0, z + d - 1 - door);
+            };
+            if (!level.hasChunk(at.getX() >> 4, at.getZ() >> 4)) return false;
+            at = surface(level, at);
+            if (Math.abs(at.getY() - s.corner.getY()) > 1) return false;
+            if (isStreet(level, at)) return true;
+        }
+        return false;
+    }
+
+    private static Optional<Site> find(ServerLevel level, BlockPos bell, int reach, int width, int depth, int height, int door,
+                                       List<BoundingBox> taken) {
+        int side = 2 * reach + 1;
+        int x0 = bell.getX() - reach, z0 = bell.getZ() - reach;
         int[][] ground = new int[side][side];
         boolean[][] trunk = new boolean[side][side];
         for (int[] row : ground) Arrays.fill(row, NO);
@@ -70,17 +116,22 @@ final class BuildingSite {
         }
         record Candidate(Site site, double distance) {}
         List<Candidate> found = new ArrayList<>();
+        int margin = door < 0 ? MARGIN : 0; // between two streets there is just the room, and the eaves are already some
         for (Rotation rotation : Rotation.values()) {
             boolean across = rotation == Rotation.NONE || rotation == Rotation.CLOCKWISE_180;
             int w = across ? width : depth, d = across ? depth : width;
-            for (int i = MARGIN; i + w + MARGIN <= side; i++) {
-                for (int j = MARGIN; j + d + MARGIN <= side; j++) {
-                    double dx = REACH - (i + (w - 1) / 2.0), dz = REACH - (j + (d - 1) / 2.0);
-                    if (facing(dx, dz) != rotation) continue;
+            for (int i = margin; i + w + margin <= side; i++) {
+                for (int j = margin; j + d + margin <= side; j++) {
+                    double dx = reach - (i + (w - 1) / 2.0), dz = reach - (j + (d - 1) / 2.0);
+                    boolean towards = facing(dx, dz) == rotation;
+                    if (!towards && door < 0) continue;
                     if (Math.abs(dx) < w / 2.0 + OFF_THE_BELL && Math.abs(dz) < d / 2.0 + OFF_THE_BELL) continue;
-                    int y = level(ground, trunk, i, j, w, d);
+                    int y = level(ground, trunk, i, j, w, d, margin);
                     if (y == NO) continue;
-                    found.add(new Candidate(new Site(new BlockPos(x0 + i, y, z0 + j), rotation, w, d), dx * dx + dz * dz));
+                    Site site = new Site(new BlockPos(x0 + i, y, z0 + j), rotation, w, d);
+                    if (door < 0) found.add(new Candidate(site, dx * dx + dz * dz));
+                    else if (onAStreet(level, site, door)) found.add(new Candidate(site, Math.sqrt(dx * dx + dz * dz)));
+                    else if (towards) found.add(new Candidate(site, Math.sqrt(dx * dx + dz * dz) + NO_STREET));
                 }
             }
         }
@@ -117,10 +168,10 @@ final class BuildingSite {
      * The height at which a building fits on this ground and its margin, or NO: at most one to dig, two to fill.
      * Trees are felled inside, but not round it, where one could stand before the door.
      */
-    private static int level(int[][] ground, boolean[][] trunk, int i0, int j0, int w, int d) {
+    private static int level(int[][] ground, boolean[][] trunk, int i0, int j0, int w, int d, int margin) {
         int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE;
-        for (int i = i0 - MARGIN; i < i0 + w + MARGIN; i++) {
-            for (int j = j0 - MARGIN; j < j0 + d + MARGIN; j++) {
+        for (int i = i0 - margin; i < i0 + w + margin; i++) {
+            for (int j = j0 - margin; j < j0 + d + margin; j++) {
                 int h = ground[i][j];
                 if (h == NO) return NO;
                 if (trunk[i][j] && (i < i0 || j < j0 || i >= i0 + w || j >= j0 + d)) return NO;

@@ -28,9 +28,30 @@ import java.util.Optional;
 public final class Offices {
     private Offices() {}
 
+    /** Somebody may be missing: it is seen to as soon as the village can be. Public for the game tests. */
+    public static void expect(ShopWorld.VillageEntry v) { v.officesDue = true; }
+
+    /**
+     * Whoever is missing comes once enough of the village is there to know it. Whoever arrives at a new one only has the
+     * near side of it yet, and it was left without a clerk nor a banker until the next day (Marc, 26 Dec).
+     */
+    public static void tend(ServerLevel level, ShopWorld.VillageEntry v) {
+        if (!v.officesDue || !canSee(level, v)) return;
+        v.officesDue = false;
+        fill(level, v);
+    }
+
+    /** Enough of the village: they are in the town hall all day, and if not, not far from it. */
+    private static boolean canSee(ServerLevel level, ShopWorld.VillageEntry v) {
+        return v.life != null && !v.life.occupied() && Neighbours.inView(level, v.bell, Math.min(IN_SIGHT, ShopService.radius(v)))
+                && (!v.town.hasHall() || Neighbours.inView(level, v.town.hall.origin(), 24));
+    }
+
+    private static final int IN_SIGHT = 64;
+
     /** Returns how many came. Public for the game tests. */
     public static int fill(ServerLevel level, ShopWorld.VillageEntry v) {
-        if (v.life == null || v.life.occupied() || !Neighbours.inView(level, v.bell, ShopService.radius(v))) return 0;
+        if (!canSee(level, v)) return 0;
         int came = 0;
         if (fill(level, v, ModContent.CLERK.get(), ModContent.AGENCY_DESK_POI.getKey(), "clerk")) came++;
         if (fill(level, v, ModContent.BANKER.get(), ModContent.BANK_DESK_POI.getKey(), "banker")) came++;

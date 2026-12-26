@@ -10,7 +10,9 @@ public enum Gesture {
     /** On the ground: on their back, and face down. */
     LIE(100), SLUMP(100),
     /** Carrying something with somebody, and walking backwards. */
-    BEAR(100);
+    BEAR(100),
+    /** From the dish to the mouth. */
+    EAT(60);
 
     /** How long it lasts when nobody says otherwise, in ticks. */
     public final int ticks;

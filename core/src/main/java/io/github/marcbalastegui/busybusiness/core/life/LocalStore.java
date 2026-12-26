@@ -36,4 +36,9 @@ public final class LocalStore {
     public int openedDay() { return openedDay; }
     public UUID keeper() { return keeper; }
     public boolean isForSale() { return keeper == null; }
+    /** An eating house: it sells meals to whoever sits down there, and nothing to take home. */
+    public boolean isEatery() { return Stores.MEALS.equals(shop.sector()); }
+
+    /** Who has eaten here today (not saved). */
+    final java.util.Set<UUID> ate = new java.util.HashSet<>();
 }

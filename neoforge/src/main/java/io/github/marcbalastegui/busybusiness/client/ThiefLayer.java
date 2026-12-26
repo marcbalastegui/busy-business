@@ -49,8 +49,8 @@ public final class ThiefLayer extends RenderLayer<Villager, VillagerModel<Villag
     public void render(PoseStack pose, MultiBufferSource buffers, int light, Villager villager, float limbSwing,
                        float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
         if (villager.isInvisible() || villager.isBaby() || !isThief(villager.getId())) return;
-        renderColoredCutoutModel(getParentModel(), HOOD, pose, buffers, light, villager, -1);
-        getParentModel().renderToBuffer(pose, buffers.getBuffer(RenderType.eyes(EYES)), 0xF000F0,
+        renderColoredCutoutModel(getParentModel(), Tailor.of(HOOD, Bodies.of(villager)), pose, buffers, light, villager, -1);
+        getParentModel().renderToBuffer(pose, buffers.getBuffer(RenderType.eyes(Tailor.of(EYES, Bodies.of(villager)))), 0xF000F0,
                 OverlayTexture.NO_OVERLAY);
     }
 }

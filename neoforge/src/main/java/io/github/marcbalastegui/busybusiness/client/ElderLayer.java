@@ -49,6 +49,6 @@ public final class ElderLayer extends RenderLayer<Villager, VillagerModel<Villag
     public void render(PoseStack pose, MultiBufferSource buffers, int light, Villager villager, float limbSwing,
                        float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
         if (villager.isInvisible() || villager.isBaby() || !isElder(villager.getId())) return;
-        renderColoredCutoutModel(getParentModel(), TEXTURE, pose, buffers, light, villager, -1);
+        renderColoredCutoutModel(getParentModel(), Tailor.of(TEXTURE, Bodies.of(villager)), pose, buffers, light, villager, -1);
     }
 }

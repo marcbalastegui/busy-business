@@ -32,6 +32,7 @@ import java.util.Map;
  * ground, as {@link Town.Place} turns them. The buildings the mod puts up by itself need none: {@link Town} knows them.
  *
  * @param kind    what the village uses it as: hall, cell, temple, tavern, creepy, cemetery, square,
+ *                grocery, eatery ({@link Premises}, which puts up the whole building from {@code furnish}),
  *                market (its stalls are the places stall0, stall1...) or a type of producer (farm, bakery...; cart0,
  *                cart1... are where its carts set off)
  * @param box     the whole building, from one corner to the other (a, y, b, a, y, b)
@@ -109,14 +110,18 @@ record TownDesign(String kind, int[] box, int[] inside, Map<String, int[]> spots
     }
 
     /** Puts the mod's blocks in the building. Doing it again mends whatever was broken of them. */
-    void furnish(ServerLevel level, Town.Place p) {
+    void furnish(ServerLevel level, Town.Place p) { furnish(level, p, TownPlan.cultureAt(level, p.origin())); }
+
+    /** The same with the materials of this kind of village: drawn in spruce or dark oak, it is of the wood they have there. */
+    void furnish(ServerLevel level, Town.Place p, String culture) {
         var blocks = level.registryAccess().lookupOrThrow(Registries.BLOCK);
-        TownPalette palette = TownPalette.of(TownPlan.cultureAt(level, p.origin()));
+        TownPalette palette = TownPalette.of(culture);
+        boolean anyWood = (kind.equals("grocery") || kind.equals("eatery")) && culture != null && !culture.equals(io.github.marcbalastegui.busybusiness.core.life.Names.PLAINS);
         List<BlockPos> put = new ArrayList<>();
         for (Fill f : furnish) {
             BlockState state;
             try {
-                state = BlockStateParser.parseForBlock(blocks, f.block, false).blockState();
+                state = BlockStateParser.parseForBlock(blocks, anyWood ? f.block.replaceAll("minecraft:(spruce|dark_oak)_", "minecraft:oak_") : f.block, false).blockState();
             } catch (CommandSyntaxException e) {
                 BusyBusiness.LOGGER.error("No such block in a town building: {}", f.block);
                 continue;

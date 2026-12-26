@@ -37,7 +37,7 @@ public final class ClientSetup {
 
     public static void models(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(BackpackLayer.MODEL, BackpackLayer::model);
-        event.registerLayerDefinition(GestureModel.LAYER, GestureModel::layer);
+        for (Bodies b : Bodies.values()) event.registerLayerDefinition(GestureModel.layerOf(b), b == Bodies.USUAL ? GestureModel::layer : () -> Tailor.layer(b));
         event.registerLayerDefinition(FirefighterModel.LAYER, FirefighterModel::layer);
     }
 
@@ -52,6 +52,7 @@ public final class ClientSetup {
     /** Grey hair over the villagers' clothes, for the elders; the backpack, on the nomad and the players; and on these, the thief's cloak. */
     public static void addLayers(EntityRenderersEvent.AddLayers event) {
         ArmView.reload();
+        Tailor.reload();
         SkinTones.reload();
         var renderer = event.getRenderer(EntityType.VILLAGER);
         if (renderer instanceof net.minecraft.client.renderer.entity.VillagerRenderer villagers) {

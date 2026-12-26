@@ -218,7 +218,9 @@ public final class Gestures {
         }
         if (mc.isBaby() || mc.isNoAi() || mc.isPassenger() || OfficeLife.isGoing(mc.getUUID()) || Workers.isGoing(mc.getUUID())) return;
         if (Neighbours.isIdleAtStall(mc)) {
-            if (random.nextInt(25) == 0) play(level, mc, Gesture.SWEEP);
+            if (Neighbours.isCook(mc.getUUID())) { // something is always on the fire
+                if (random.nextInt(3) == 0) play(level, mc, Gesture.WORK, 70, random.nextBoolean() ? Items.BOWL : Items.BEEF);
+            } else if (random.nextInt(25) == 0) play(level, mc, Gesture.SWEEP);
             return;
         }
         if (!mc.getBrain().isActive(Activity.WORK) && !Workers.isKept(mc.getUUID())) return;

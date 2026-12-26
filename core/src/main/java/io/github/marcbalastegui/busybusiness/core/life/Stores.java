@@ -42,6 +42,20 @@ public final class Stores {
     private static final List<Set<String>> LINES = List.of(Set.of(DefaultCatalog.FOOD),
             Set.of(DefaultCatalog.MATERIALS, DefaultCatalog.TOOLS), Set.of(DefaultCatalog.FOOD));
 
+    /** What an eating house sells. It is no good of the catalogue: nobody buys it in the evening to take home. */
+    public static final String MEALS = "meals";
+    /**
+     * The eating house (Marc, 26 Dec; the figures are a proposal): the adults a village needs for one, how many of them
+     * eat there in a day (one in so many, at least, at most), what a meal costs over what is in it, and the part of a
+     * store's food the cook may take in a morning, never from one that has less than this many days left.
+     */
+    public static final int EATERY_FROM = 12;
+    private static final int EATS_ONE_IN = 3, EAT_AT_LEAST = 3, EAT_AT_MOST = 24, SPARE_MEALS = 3;
+    private static final double COOKED = 1.6, COOK_TAKES = 0.25, COOK_LEAVES_DAYS = 0.25;
+
+    /** A meal somebody has paid for. */
+    public record Dish(String good, int units, long cents) {}
+
     /** Something the stores can buy this morning: who makes it and how much of it is left. */
     private static final class Source {
         final String good;
@@ -161,7 +175,7 @@ public final class Stores {
     }
 
     private LocalStore open(Set<String> line, Villager keeper, int day, long till, RandomGenerator random) {
-        Shop shop = new Shop(new UUID(random.nextLong(), random.nextLong()), "", line.contains(DefaultCatalog.FOOD) ? DefaultCatalog.FOOD
+        Shop shop = new Shop(new UUID(random.nextLong(), random.nextLong()), "", line.contains(MEALS) ? MEALS : line.contains(DefaultCatalog.FOOD) ? DefaultCatalog.FOOD
                 : DefaultCatalog.MATERIALS);
         shop.setSectors(line);
         shop.setStaffed(true);
@@ -208,11 +222,12 @@ public final class Stores {
         List<LocalStore> turn = new ArrayList<>(stores);
         if (!turn.isEmpty()) Collections.rotate(turn, day % turn.size());
         for (LocalStore s : turn) {
-            if (s.isForSale()) continue;
+            if (s.isForSale() || s.isEatery()) continue;
             if (s.sector().equals(DefaultCatalog.FOOD)) buyFood(s, sources);
             else buyGoods(s, sources, cart);
             setPrices(s);
         }
+        for (LocalStore s : stores) if (s.isEatery() && !s.isForSale()) cook(s, day);
         // What the companies have left for the rest of the day; the villagers' own is there already.
         for (Source x : sources) if (x.company != null) underWay.put(key(x.company.id(), x.good), (double) x.left + x.aside);
         java.util.Map<String, Double> meals = new HashMap<>();
@@ -354,6 +369,107 @@ public final class Stores {
     /** What is in the till and not promised for what is still to be brought. */
     private long toSpend(LocalStore s) { return Math.max(0, s.shop.till() - owed.getOrDefault(s, 0L)); }
 
+    // ---------------------------------------------------------------- the eating house
+
+    public Optional<LocalStore> eatery() { return stores.stream().filter(LocalStore::isEatery).findFirst(); }
+
+    /**
+     * Somebody opens the village's eating house, if it has none and is big enough.
+     *
+     * @param first the first time it opens, like the stores the player finds; afterwards it is with their own savings
+     */
+    Optional<LocalStore> openEatery(int day, boolean first, Predicate<UUID> canKeep, RandomGenerator random) {
+        if (eatery().isPresent() || village.villagers().size() < EATERY_FROM) return Optional.empty();
+        Optional<Villager> cook = candidates(canKeep).filter(v -> first || v.purse() >= tuning.openingCost()).findFirst();
+        if (cook.isEmpty()) return Optional.empty();
+        if (!first) village.spend(cook.get().id(), tuning.openingCost());
+        LocalStore s = open(Set.of(MEALS), cook.get(), day, first ? tuning.startingTill() : tuning.openingCost(), random);
+        cook(s, day);
+        return Optional.of(s);
+    }
+
+    /** How many eat out on a day like any other. */
+    public int diners() {
+        return Math.max(EAT_AT_LEAST, Math.min(EAT_AT_MOST, village.villagers().size() / EATS_ONE_IN));
+    }
+
+    private double mealsIn(LocalStore s) {
+        return catalog.foods().stream().mapToDouble(f -> s.shop.stockOf(f.id()) * f.meals()).sum();
+    }
+
+    /** The cook buys at the village's food stores, like anybody else and a little of everything, and says what a meal costs. */
+    private void cook(LocalStore s, int day) {
+        double wants = diners() + SPARE_MEALS - mealsIn(s), aDay = dailyUse().getOrDefault(Village.FOOD, 0.0);
+        List<Good> foods = new ArrayList<>(catalog.foods());
+        Collections.rotate(foods, day);
+        for (LocalStore x : stores) {
+            if (!x.sector().equals(DefaultCatalog.FOOD) || x.isForSale() || mealsIn(x) < aDay * COOK_LEAVES_DAYS) continue;
+            for (Good f : foods) {
+                long price = x.shop.offer(f.id()).orElse(0L);
+                if (price <= 0 || wants <= 0) continue;
+                int most = (int) Math.ceil(x.shop.stockOf(f.id()) * COOK_TAKES);
+                int n = (int) Math.min(Math.min(most, Math.ceil(wants / f.meals())), s.shop.till() / price);
+                if (n <= 0) continue;
+                x.shop.sell(f.id(), n);
+                s.shop.takeFromTill(price * n);
+                addCost(s, f.id(), price, n);
+                s.shop.stock(f.id(), n);
+                wants -= n * f.meals();
+            }
+        }
+        // With the stores nearly empty, from the carts: there is always something on the fire.
+        double little = diners() / 2.0 - mealsIn(s);
+        if (little > 0) buyOutside(s, Village.FOOD, (int) Math.ceil(little), tuning.foodImportFactor());
+        for (Good f : catalog.foods()) {
+            if (s.shop.stockOf(f.id()) == 0) s.shop.removePrice(f.id());
+            else s.shop.setPrice(f.id(), Math.max(1, Math.round(Math.max(s.costs.getOrDefault(f.id(), 0L), village.fairPrice(f.id())) * COOKED)));
+        }
+    }
+
+    /** In the middle of the day, once there is hardly anything left to cook, the cook goes shopping again. True if so. */
+    public boolean cookAgain(int day) {
+        LocalStore s = eatery().filter(x -> !x.isForSale()).orElse(null);
+        if (s == null || mealsIn(s) >= SPARE_MEALS || s.ate.size() >= diners()) return false;
+        double before = mealsIn(s);
+        cook(s, day);
+        return mealsIn(s) > before;
+    }
+
+    private static int portion(Good f) { return (int) Math.ceil(1 / f.meals() - 1e-9); }
+
+    /** What there is most of, for one more. */
+    private Optional<Good> dishOfTheDay(LocalStore s) {
+        return catalog.foods().stream().filter(f -> s.shop.stockOf(f.id()) >= portion(f) && s.shop.offer(f.id()).isPresent())
+                .max(Comparator.comparingDouble(f -> s.shop.stockOf(f.id()) * f.meals()));
+    }
+
+    /** Whether they would eat there today: they have not yet, and it does not leave them without money. */
+    public boolean wouldEat(LocalStore s, UUID who) {
+        if (s.isForSale() || who.equals(s.keeper) || s.ate.contains(who)) return false;
+        Optional<Good> dish = dishOfTheDay(s);
+        return dish.isPresent() && village.villager(who).filter(v -> v.purse() >= 2 * portion(dish.get())
+                * s.shop.offer(dish.get().id()).orElseThrow()).isPresent();
+    }
+
+    /** They order, and pay. @param time of the day, for the diaries */
+    public Optional<Dish> eat(LocalStore s, UUID who, int time) {
+        if (!wouldEat(s, who)) return Optional.empty();
+        Good f = dishOfTheDay(s).orElseThrow();
+        long cents = village.eatOut(who, s.shop, f.id(), portion(f), f.meals(), time);
+        if (cents <= 0) return Optional.empty();
+        s.ate.add(who);
+        return Optional.of(new Dish(f.id(), portion(f), cents));
+    }
+
+    /** Those who ate there today without a player to see it. */
+    private void serveTheRest(LocalStore s, int day) {
+        List<Villager> all = village.villagers();
+        for (int i = 0; i < all.size() && s.ate.size() < diners(); i++) {
+            eat(s, all.get(Math.floorMod(i + day * EAT_AT_MOST, all.size())).id(), Diary.NIGHT);
+        }
+        s.ate.clear();
+    }
+
     // ---------------------------------------------------------------- during the day
 
     private static String key(UUID maker, String good) { return maker + "|" + good; }
@@ -388,8 +504,27 @@ public final class Stores {
     }
 
     private int canTake(LocalStore s, UUID maker, Good g) {
-        int left = leftToday(maker, g.id());
-        return left <= 0 ? 0 : (int) Math.min(Math.min(missing(s, g), left), s.shop.till() / wholesale(g.id()));
+        boolean out = hasRunOut(s, g);
+        int left = leftToday(maker, g.id()) + (out ? extraLeft(maker, g.id()) : 0);
+        return left <= 0 ? 0 : (int) Math.min(Math.min(Math.max(missing(s, g), out ? AGAIN : 0), left), s.shop.till() / wholesale(g.id()));
+    }
+
+    /**
+     * Units they can still make today on top of the day's work, for a store that has none left of it (Marc, 26 Dec: he
+     * emptied a stall and it stayed at 0 until the next day). One batch a day of each good.
+     */
+    private int extraLeft(UUID maker, String good) {
+        return makes(maker, good) ? (int) Math.max(0, AGAIN - underWay.getOrDefault(extra(maker, good), 0.0)) : 0;
+    }
+
+    private static String extra(UUID maker, String good) { return key(maker, good) + "|extra"; }
+
+    /** How many units of something that has run out the keeper takes even with plenty of the rest (Marc, 26 Dec). */
+    private static final int AGAIN = 8;
+
+    /** Whether they sell it and there is none left: a full stall of carrots does not make up for the bread. */
+    private boolean hasRunOut(LocalStore s, Good g) {
+        return !s.isForSale() && s.shop.covers(g.sector()) && s.costs.containsKey(g.id()) && s.shop.stockOf(g.id()) == 0;
     }
 
     /** Whether a sack from this maker would leave something at the store now. */
@@ -399,20 +534,27 @@ public final class Stores {
 
     /**
      * A sack brought to the store in the middle of the day, when it has sold more than its keeper counted on: up to
-     * so many units of what it lacks and this maker still has, paid from the till as in the morning.
+     * so many units of what it lacks and this maker still has, paid from the till as in the morning. What has run out
+     * comes first, and the sack is shared among all of it.
      *
      * @return the units left there
      */
     public int restock(LocalStore s, UUID maker, int most) {
         int brought = 0;
-        for (Good g : catalog.goods()) {
+        List<Good> goods = new ArrayList<>(catalog.goods());
+        goods.sort(Comparator.comparing(g -> !hasRunOut(s, g)));
+        int out = (int) goods.stream().filter(g -> hasRunOut(s, g) && canTake(s, maker, g) > 0).count();
+        for (Good g : goods) {
             int n = Math.min(most - brought, canTake(s, maker, g));
+            if (n > 0 && out > 0) n = Math.min(n, Math.max(1, (most - brought) / out--));
             if (n <= 0) continue;
             long price = wholesale(g.id());
             s.shop.takeFromTill(price * n);
             addCost(s, g.id(), price, n);
             s.shop.stock(g.id(), n);
-            underWay.merge(key(maker, g.id()), (double) -n, Double::sum);
+            int ready = Math.min(n, leftToday(maker, g.id()));
+            if (ready > 0) underWay.merge(key(maker, g.id()), (double) -ready, Double::sum);
+            if (n > ready) underWay.merge(extra(maker, g.id()), (double) n - ready, Double::sum);
             Optional<ProducerCompany> company = producers == null ? Optional.empty() : producers.company(maker);
             if (company.isPresent()) {
                 producers.recordMade(company.get(), n);
@@ -518,6 +660,7 @@ public final class Stores {
         List<LocalStore> broke = new ArrayList<>();
         countGaps(report);
         for (LocalStore s : stores) {
+            if (s.isEatery() && !s.isForSale()) serveTheRest(s, day);
             ShopDayLedger page = s.shop.closeDay();
             if (s.isForSale()) continue;
             boolean nothing = page.totalUnitsSold() == 0 && s.shop.storedGoods().isEmpty();
@@ -549,7 +692,8 @@ public final class Stores {
     }
 
     private long workingCapital(LocalStore s) {
-        double cost = 0;
+        // The cook needs tomorrow's food, dear as it may be.
+        double cost = s.isEatery() ? (diners() + SPARE_MEALS) * catalog.good(Village.FOOD).baseValue() * tuning.maxMarkup() : 0;
         for (var use : dailyUse().entrySet()) {
             Good g = catalog.good(use.getKey());
             if (!s.shop.covers(g.sector())) continue;
@@ -577,7 +721,7 @@ public final class Stores {
      * sells food at all, it is urgent: the town hall puts in what they are short of (mutual aid).
      */
     Optional<LocalStore> fillGap(int day, Predicate<UUID> canKeep, RandomGenerator random) {
-        if (stores.size() >= room()) return Optional.empty();
+        if (stores.stream().filter(s -> !s.isEatery()).count() >= room()) return Optional.empty();
         for (int i = 0; i < room(); i++) {
             boolean urgent = i == 0;
             if (gaps.getOrDefault(i, 0) < (urgent ? tuning.urgentGapDays() : tuning.gapDays())) continue;

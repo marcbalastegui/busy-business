@@ -43,7 +43,11 @@ public final class Elbows {
                     x -> x.isAlive() && !x.isSleeping() && !x.isPassenger()));
         }
         List<Villager> all = new ArrayList<>(seen);
-        for (Villager a : all) {
+        // Whoever comes to a stall with a sack or to buy, from wherever they come: stuck out there, they never arrived (Marc, 26 Dec).
+        java.util.function.Consumer<Villager> also = x -> { if (x.isAlive() && !x.isSleeping() && !x.isPassenger()) seen.add(x); };
+        Rounds.onTheWay(level, also);
+        CustomerVisits.onTheWay(level, also);
+        for (Villager a : seen) {
             unstick(level, a);
             standsStill(level, a);
         }
