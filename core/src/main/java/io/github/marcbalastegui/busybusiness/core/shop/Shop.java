@@ -269,8 +269,13 @@ public final class Shop {
     /** Sells up to {@code units}; returns how many were actually sold. */
     public int sell(String goodId, int units) {
         Optional<Long> price = offer(goodId);
-        if (price.isEmpty() || units <= 0) return 0;
+        return price.isEmpty() ? 0 : supply(goodId, units, price.get());
+    }
+
+    /** Hands over up to {@code units}, the oldest first, at a price agreed apart from the price board. Returns how many. */
+    public int supply(String goodId, int units, long price) {
         int sold = Math.min(units, stockOf(goodId));
+        if (sold <= 0) return 0;
         int left = sold;
         Deque<Batch> batches = storeroom.get(goodId);
         while (left > 0) {
@@ -280,7 +285,7 @@ public final class Shop {
             left -= take;
             if (oldest.units == 0) batches.pollFirst();
         }
-        long revenue = sold * price.get();
+        long revenue = sold * price;
         till += revenue;
         today.recordSale(goodId, sold, revenue);
         return sold;

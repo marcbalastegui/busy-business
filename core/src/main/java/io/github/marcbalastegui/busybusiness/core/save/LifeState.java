@@ -21,11 +21,11 @@ public record LifeState(String culture, boolean started, int lastMorning, int em
                         Integer fearUntil, Boolean occupied, Integer assaultDay, Integer assaultFrom,
                         String size, Map<String, String> spouses,
                         List<io.github.marcbalastegui.busybusiness.core.life.Vagrants.Vagrant> vagrants,
-                        List<String> traditions) {
+                        List<String> traditions, HospitalState hospital) {
 
     /** Parents and partner are null when there are none. */
     public record PersonState(UUID id, String given, String surname, UUID parentA, UUID parentB, UUID partner,
-                              int childDays, int age, int lifespan, int hunger, int calmDays, boolean ill) {}
+                              int childDays, int age, int lifespan, int hunger, int calmDays, boolean ill, Integer wounded) {}
 
     /** @param keeper null while it is for sale */
     public record StoreState(ShopState shop, int openedDay, UUID keeper, double markup, int badDays, int unpaidWeeks,

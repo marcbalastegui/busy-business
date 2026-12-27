@@ -14,6 +14,11 @@ public final class DefaultCatalog {
     public static final String FOOD = "food";
     public static final String TOOLS = "tools";
     public static final String MATERIALS = "materials";
+    /** What heals (Marc, 27 Dec: the player sells it too). */
+    public static final String REMEDIES = "remedies";
+    public static final String BANDAGE = "busybusiness:bandage", SYRUP = "busybusiness:syrup", OINTMENT = "busybusiness:ointment";
+    /** A bundle of herbs, what remedies are made of. */
+    public static final String HERBS = "busybusiness:herbs";
     public static final String UMBRELLA = "busybusiness:umbrella";
     /** The umbrella of the desert: for the sand (Marc, 27 Dec). */
     public static final String SCARF = "busybusiness:scarf";
@@ -43,7 +48,14 @@ public final class DefaultCatalog {
                 .addGood(new Good("minecraft:beef", FOOD, Money.emeralds(0.6), 3, 1))
                 // For the storms (Marc, 25 Dec; a provisional figure). The neighbours' stores do not carry it.
                 .addGood(new Good(UMBRELLA, TOOLS, Money.emeralds(2)))
-                .addGood(new Good(SCARF, TOOLS, Money.emeralds(1.5)));
+                .addGood(new Good(SCARF, TOOLS, Money.emeralds(1.5)))
+                // For the hospital and for the homes (Marc, 27 Dec; provisional figures). The neighbours' stores do not carry them.
+                .addGood(new Good(BANDAGE, REMEDIES, Money.emeralds(0.4)))
+                .addGood(new Good(SYRUP, REMEDIES, Money.emeralds(0.9)))
+                .addGood(new Good(OINTMENT, REMEDIES, Money.emeralds(0.7)))
+                .addGood(new Good(HERBS, MATERIALS, Money.emeralds(0.2)))
+                .addGood(new Good("minecraft:honey_bottle", MATERIALS, Money.emeralds(0.5)))
+                .addGood(new Good("minecraft:white_wool", MATERIALS, Money.emeralds(0.4)));
 
         Need eat = new Need("minecraft:bread", 1.0, 3, 100);
 
@@ -112,6 +124,11 @@ public final class DefaultCatalog {
             c.addProfession(new Profession("busybusiness:" + worker, Money.emeralds(0.6), List.of(eat)));
         }
 
+        // The people of the hospital: the treasury pays them a wage on top.
+        for (String healer : new String[]{"doctor", "nurse", "apothecary"}) {
+            c.addProfession(new Profession("busybusiness:" + healer, Money.emeralds(0.6), List.of(eat)));
+        }
+
         // What villagers can supply to businesses (DESIGN.md 4.8). Paper, ink, string, flint, clay and bottles
         // have no producer in the village yet; coal and iron only come from a quarry.
         c.addProduction(new Production("minecraft:farmer", "minecraft:bread", 8));
@@ -123,6 +140,13 @@ public final class DefaultCatalog {
         // Waxed cloth on a frame, to order: who sells them in the village is the player.
         c.addProduction(new Production("minecraft:leatherworker", UMBRELLA, 1));
         c.addProduction(new Production("minecraft:shepherd", SCARF, 1));
+        // Remedies, and what they are made of, to order too: so that the player can leave it all to others.
+        c.addProduction(new Production("minecraft:shepherd", BANDAGE, 2));
+        c.addProduction(new Production("minecraft:shepherd", "minecraft:white_wool", 2));
+        c.addProduction(new Production("minecraft:cleric", SYRUP, 1));
+        c.addProduction(new Production("minecraft:cleric", OINTMENT, 1));
+        c.addProduction(new Production("minecraft:farmer", HERBS, 3));
+        c.addProduction(new Production("minecraft:farmer", "minecraft:honey_bottle", 1));
 
         // The producer companies (DESIGN.md 5). Lots are sized so that every discount can be reached.
         c.addProducerType(new ProducerType("farm", "busybusiness:farm_hand", List.of(

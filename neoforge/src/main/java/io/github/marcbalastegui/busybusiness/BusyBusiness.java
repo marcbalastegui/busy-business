@@ -52,6 +52,7 @@ public final class BusyBusiness {
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Drunkenness::eyes);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Visions::tick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.GestureSounds::tick);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Choir::tick);
             if (System.getProperty("busybusiness.scene") != null) NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ScenePreview::onTick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onTick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onHand);
@@ -170,6 +171,9 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Carters::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Lives::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Bedtime::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Infirmary::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Infirmary::onDamage);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, io.github.marcbalastegui.busybusiness.world.Infirmary::onEntityInteract);
         // Touch the core once at startup: if the core jar were missing, this fails loudly here.
         LOGGER.info("Busy Business loaded (core: {} goods, {} professions)",
                 CATALOG.goods().size(), CATALOG.professions().size());

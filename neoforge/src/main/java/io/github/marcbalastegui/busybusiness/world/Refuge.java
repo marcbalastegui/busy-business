@@ -54,6 +54,10 @@ public final class Refuge {
     private static final int ANIMALS = 8;
     /** How far from the bell somebody in the water is looked for. */
     private static final int LOOKS = 64;
+    /** How much lower than the streets a golem still goes for them. */
+    private static final int TOO_LOW = 2;
+    /** Blocks a tick it gets on in the water, and how far ahead of who is carried along it goes to meet them. */
+    private static final double PACE = 0.1, AHEAD = 18;
     /** Ticks after somebody until giving up, until they are tried again, and with them in its arms until they are just there. */
     private static final int CHASE = 400, AGAIN = 300, TOO_LONG = 900;
     /** Whoever cannot get in while nobody is this near is there after so long. */
@@ -193,8 +197,15 @@ public final class Refuge {
         boolean room = v.town.refuge != null && SAVED.getOrDefault(v.bell, Set.of()).size() < ANIMALS;
         return level.getEntitiesOfClass(Mob.class, new AABB(v.bell).inflate(LOOKS, 16, LOOKS), m -> m.isAlive() && m.isInWater() && !m.isPassenger() && !m.isVehicle()
                         && !m.isLeashed() && !m.isNoAi() && !taken.contains(m.getUUID()) && !refused.containsKey(m.getUUID()) && isFlood(level, m.blockPosition())
-                        && (m instanceof Villager mc ? isOut(level, mc) && homeOf(level, mc) != null : room && m instanceof Animal && !m.canBreatheUnderwater() && m.getBbWidth() < 1))
+                        && !isGone(level, v, m) && (m instanceof Villager mc ? isOut(level, mc) && homeOf(level, mc) != null : room && m instanceof Animal && !m.canBreatheUnderwater() && m.getBbWidth() < 1))
                 .stream().min(Comparator.comparingDouble(m -> golem.distanceToSqr(m) + (m instanceof Villager ? 0 : 100000)));
+    }
+
+    /** Carried out of the village, or over ground so low that a golem would not get up from it again: it walks on the bottom. */
+    private static boolean isGone(ServerLevel level, ShopWorld.VillageEntry v, Mob m) {
+        BlockPos bed = m.blockPosition();
+        for (int i = 0; i < 9 && level.getBlockState(bed.below()).getCollisionShape(level, bed.below()).isEmpty(); i++) bed = bed.below();
+        return !m.blockPosition().atY(0).closerThan(v.bell.atY(0), LOOKS) || bed.getY() < Downpours.street(level, v) - TOO_LOW;
     }
 
     /** Under a roof they are safe, though their feet be wet. */
@@ -220,6 +231,9 @@ public final class Refuge {
         private Mob who;
         private BlockPos to;
         private long since;
+        /** Where they were at the last look, and how fast the water takes them. */
+        private Vec3 seenAt, drift = Vec3.ZERO;
+        private long seen;
         /** Which place in there is its own, and since when it is on its way. */
         private int place = -1;
         private long away;
@@ -287,6 +301,7 @@ public final class Refuge {
                 refused.values().removeIf(t -> now >= t);
                 caught(level, v, golem, refused).ifPresent(m -> {
                     who = m;
+                    seenAt = null;
                     since = now;
                     golem.getNavigation().stop();
                 });
@@ -312,7 +327,7 @@ public final class Refuge {
             }
             golem.getLookControl().setLookAt(who, 30, 30);
             Vec3 way = who.position().subtract(golem.position());
-            if (way.horizontalDistance() < 1.8 && Math.abs(way.y) < 3) {
+            if (way.horizontalDistance() < 2.4 && Math.abs(way.y) < 3) {
                 to = who instanceof Villager mc ? homeOf(level, mc) : floor(level, v);
                 if (to == null || !who.startRiding(golem, true)) {
                     refuse(now);
@@ -324,12 +339,19 @@ public final class Refuge {
                 level.playSound(null, golem.blockPosition(), SoundEvents.PLAYER_SPLASH, SoundSource.NEUTRAL, 0.7f, 1f);
                 return;
             }
-            if (now - since > CHASE) {
+            if (now - since > CHASE || isGone(level, v, who)) {
                 refuse(now);
                 return;
             }
             // It walks on the ground, and they float.
-            BlockPos under = who.blockPosition();
+            if (seenAt == null || now - seen >= 10) {
+                drift = seenAt == null || now - seen > 40 ? Vec3.ZERO : who.position().subtract(seenAt).multiply(1, 0, 1).scale(1.0 / (now - seen));
+                seenAt = who.position();
+                seen = now;
+            }
+            Vec3 lead = drift.scale(Math.min(way.horizontalDistance() / PACE, 200));
+            if (lead.length() > AHEAD) lead = lead.normalize().scale(AHEAD);
+            BlockPos under = BlockPos.containing(who.position().add(lead));
             for (int i = 0; i < 4 && level.getBlockState(under.below()).getCollisionShape(level, under.below()).isEmpty(); i++) under = under.below();
             if (ticks % 10 == 0 || golem.getNavigation().isDone() && ticks % 4 == 0) walk(under, 1, 1.3);
         }

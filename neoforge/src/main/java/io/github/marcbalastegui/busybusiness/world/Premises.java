@@ -162,6 +162,9 @@ public final class Premises {
         Component refuge = Component.translatable("busybusiness.refuge.name");
         out.add(Refuge.build(level, v).<Component>map(p -> Component.translatable("commands.busybusiness.shops.at", refuge, doorOf(p).toShortString()))
                 .orElse(Component.translatable("commands.busybusiness.shops.no", refuge)));
+        Component hospital = Component.translatable("busybusiness.hospital.name");
+        out.add(Infirmary.build(level, v).<Component>map(p -> Component.translatable("commands.busybusiness.shops.at", hospital, p.toShortString()))
+                .orElse(Component.translatable("commands.busybusiness.shops.no", hospital)));
         v.town.eateryAsked = Integer.MIN_VALUE;
         open(level, v);
         Neighbours.look(level, v);

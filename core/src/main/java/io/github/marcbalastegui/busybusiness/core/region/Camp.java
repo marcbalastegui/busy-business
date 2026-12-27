@@ -174,7 +174,7 @@ public final class Camp {
         Hiker h = who.get();
         int lifespan = life.minLifespan() + random.nextInt(Math.max(1, life.maxLifespan() - life.minLifespan()));
         var person = new LifeState.PersonState(h.id(), h.given(), h.surname(), null, null, null, 0,
-                random.nextInt(Math.max(1, lifespan / 3)), lifespan, 0, 0, false);
+                random.nextInt(Math.max(1, lifespan / 3)), lifespan, 0, 0, false, null);
         int days = region.travelDays(x, z, to.get());
         // What is left in the camp's purse is shared: the one who goes takes their part.
         long share = purse / people.size();

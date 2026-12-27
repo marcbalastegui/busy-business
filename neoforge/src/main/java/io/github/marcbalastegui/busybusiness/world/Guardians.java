@@ -31,6 +31,7 @@ import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.item.DyeColor;
@@ -194,7 +195,14 @@ public final class Guardians {
             return;
         }
         if (him.isEmpty()) return;
+        dress(level, him.get(), v.bell);
         warn(level, world, v, him.get());
+    }
+
+    /** Clothes as they are worn where he has come to live (Marc, 27 Dec). */
+    private static void dress(ServerLevel level, Villager x, BlockPos bell) {
+        VillagerType type = VillagerType.byBiome(level.getBiome(bell));
+        if (x.getVillagerData().getType() != type) x.setVillagerData(x.getVillagerData().setType(type));
     }
 
     /** The good pillager comes to live in the village. Public for the tests (it comes to one village in four). */
@@ -207,6 +215,7 @@ public final class Guardians {
             x.setVillagerData(x.getVillagerData().setProfession(VillagerProfession.NITWIT));
             BlockPos at = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, v.bell.offset(-4, 0, 2));
             x.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+            dress(level, x, v.bell);
             x.setCustomName(Component.translatable("busybusiness.good_pillager.name", name));
             x.setPersistenceRequired();
             x.getPersistentData().putLong(GOOD_PILLAGER, v.bell.asLong());

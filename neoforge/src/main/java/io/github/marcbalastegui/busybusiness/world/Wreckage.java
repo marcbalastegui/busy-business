@@ -130,14 +130,29 @@ public final class Wreckage {
         return world.shops.keySet().stream().noneMatch(c -> c.closerThan(p, SHOP));
     }
 
+    /** Whether it hangs from what is over it. */
+    static boolean hangs(BlockState s) {
+        return s != null && (s.getBlock() instanceof LanternBlock && s.getValue(LanternBlock.HANGING)
+                || s.is(Blocks.CHAIN) && s.getValue(net.minecraft.world.level.block.ChainBlock.AXIS) == Direction.Axis.Y);
+    }
+
+    /** What hung from there goes as well, and is written down (Marc, 27 Dec: the lanterns stayed in the air). */
+    static void unhang(ServerLevel level, ShopWorld.VillageEntry v, BlockPos from) {
+        for (BlockPos p = from.below(); hangs(level.getBlockState(p)) && !v.town.broken.containsKey(p); p = p.below()) {
+            v.town.broken.put(p, Downpours.dryOf(v, p, level.getBlockState(p)));
+            level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
+    }
+
     /** It breaks off and flies away; the place is written down. */
     private static void snap(ServerLevel level, ShopWorld.VillageEntry v, BlockPos p, boolean flies) {
         BlockState s = level.getBlockState(p);
         if (v.town.broken.containsKey(p)) return;
         v.town.broken.put(p.immutable(), Downpours.dryOf(v, p, s));
         ShopWorld.get(level).setDirty();
-        // As it is, without its neighbours having a say: what hangs from it stays, and nothing is dropped.
+        // As it is, without its neighbours having a say: nothing is dropped.
         level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        unhang(level, v, p);
         level.playSound(null, p, s.getSoundType().getBreakSound(), SoundSource.WEATHER, 1.6f, 0.7f + level.random.nextFloat() * 0.3f);
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, s), p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, 30, 0.4, 0.4, 0.4, 0.15);
         if (!flies) return;

@@ -138,6 +138,8 @@ public final class Town {
         Place grocery, eatery;
         /** Where its golems wait for a flood to pass ({@link Refuge}), and the day it was last tried (not saved). */
         Place refuge;
+        /** The hospital ({@link Infirmary}), or null. */
+        Place hospital;
         int refugeTried = Integer.MIN_VALUE;
         boolean eateryOpened;
         /** The day each was last tried, and the day somebody was last asked to keep the eating house (not saved). */
@@ -177,7 +179,7 @@ public final class Town {
             if (!land.isEmpty()) t.putIntArray("land", numbers(land));
             t.putBoolean("mayorMoved", mayorMoved);
             t.putBoolean("bigHall", bigHall);
-            t.putBoolean("benches", benches);
+            t.putBoolean("benchesLaid", benches);
             t.putInt("tavernFurnished", tavernFurnished);
             t.putBoolean("doors", doors);
             t.putInt("buried", buried);
@@ -207,7 +209,7 @@ public final class Town {
             boxes(t.getIntArray("land"), land);
             mayorMoved = t.getBoolean("mayorMoved");
             bigHall = t.getBoolean("bigHall");
-            benches = t.getBoolean("benches");
+            benches = t.getBoolean("benchesLaid");
             tavernFurnished = t.getInt("tavernFurnished");
             doors = t.getBoolean("doors");
             if (t.contains("buried")) buried = t.getInt("buried");
@@ -391,7 +393,8 @@ public final class Town {
                     || cell != null && cell.box(CELL_W, CELL_H, CELL_D).isInside(pos)
                     || temple != null && temple.box(TEMPLE_W, TEMPLE_H, TEMPLE_D).isInside(pos)
                     || tavern != null && tavern.box(TAVERN_W, TAVERN_H, TAVERN_D).isInside(pos)
-                    || isCreepy(pos) || isPremises(pos) || refuge != null && Refuge.box(refuge).isInside(pos);
+                    || isCreepy(pos) || isPremises(pos) || refuge != null && Refuge.box(refuge).isInside(pos)
+                    || hospital != null && Infirmary.box(hospital).isInside(pos);
         }
 
         void taken(List<BoundingBox> out) {
@@ -402,9 +405,9 @@ public final class Town {
             if (tavern != null) out.add(tavern.box(TAVERN_W, TAVERN_H, TAVERN_D));
             if (creepy != null) out.add(CreepyMan.box(creepy));
             if (track != null) out.add(HorseRace.box(track));
-            for (Place p : new Place[] {grocery, eatery, refuge}) {
+            for (Place p : new Place[] {grocery, eatery, refuge, hospital}) {
                 if (p == null) continue;
-                out.add((p == refuge ? Refuge.box(p) : Premises.box(p, p == grocery)).inflatedBy(1));
+                out.add((p == refuge ? Refuge.box(p) : p == hospital ? Infirmary.box(p) : Premises.box(p, p == grocery)).inflatedBy(1));
                 BlockPos door = p.spot("door", 0, 0, 0), street = door.relative(p.rotation.rotate(Direction.NORTH), 1 + BuildingSite.TO_THE_STREET);
                 out.add(BoundingBox.fromCorners(door, street).inflatedBy(1)); // the way in
             }
@@ -760,7 +763,6 @@ public final class Town {
             taken.add(d.kind());
         }
         t.doors = true;
-        t.benches = t.fire != null;
         ShopWorld.get(level).setDirty();
         return taken;
     }
@@ -1494,7 +1496,8 @@ public final class Town {
                 }
                 continue;
             }
-            if (g != null && v.town.benches && !g.seats.isEmpty() && g.seats.values().stream().allMatch(sp -> sp.log == null)) {
+            if (g != null && v.town.benches && !g.seats.isEmpty() && g.seats.values().stream().allMatch(sp -> sp.log == null)
+                    && level.getGameTime() % 100 == 0 && hasBench(level, fire)) {
                 // The benches were put after they had gathered: they find their places again, on the logs.
                 g.seats.keySet().forEach(id -> { if (level.getEntity(id) instanceof Villager mc) CustomerVisits.release(mc); });
                 g = null;
@@ -1572,7 +1575,7 @@ public final class Town {
         if (until != null && now < until) return true;
         ASIDE_UNTIL.remove(mc.getUUID());
         Villager passing = level.getEntitiesOfClass(Villager.class, mc.getBoundingBox().inflate(MAKE_WAY), x -> x != mc
-                && x.isAlive() && !x.isPassenger() && !g.seats.containsKey(x.getUUID())).stream().findFirst().orElse(null);
+                && x.isAlive() && !x.isPassenger() && !x.getNavigation().isDone() && !g.seats.containsKey(x.getUUID())).stream().findFirst().orElse(null);
         if (passing == null) return false;
         ASIDE_UNTIL.put(mc.getUUID(), now + ASIDE);
         // A step to the side of the way the other one goes, so that they do not walk into each other again.
@@ -1640,6 +1643,11 @@ public final class Town {
      */
     private static void putBenches(ServerLevel level, ShopWorld.VillageEntry v) {
         BlockPos fire = v.town.fire;
+        if (hasBench(level, fire)) { // whoever drew the square drew them too
+            v.town.benches = true;
+            ShopWorld.get(level).setDirty();
+            return;
+        }
         Block log = switch (v.life.culture()) {
             case "desert" -> Blocks.STRIPPED_JUNGLE_LOG;
             case "savanna" -> Blocks.ACACIA_LOG;
@@ -1683,6 +1691,8 @@ public final class Town {
         }
         return out;
     }
+
+    private static boolean hasBench(ServerLevel level, BlockPos fire) { return spots(level, fire).stream().anyMatch(s -> s.log != null); }
 
     /** Whether this log is one of the benches of a village's fire. */
     private static boolean isBench(ServerLevel level, BlockPos pos) { return fireOf(level, pos).isPresent(); }

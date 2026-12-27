@@ -405,7 +405,8 @@ public final class GuiPreview {
         List<AgencyPayload.Sector> sectors = List.of(
                 new AgencyPayload.Sector("food", company ? AgencyPayload.Licence.ACTIVE : AgencyPayload.Licence.NONE),
                 new AgencyPayload.Sector("tools", AgencyPayload.Licence.NONE),
-                new AgencyPayload.Sector("materials", company ? AgencyPayload.Licence.SUSPENDED : AgencyPayload.Licence.NONE));
+                new AgencyPayload.Sector("materials", company ? AgencyPayload.Licence.SUSPENDED : AgencyPayload.Licence.NONE),
+                new AgencyPayload.Sector("remedies", AgencyPayload.Licence.NONE));
         return new AgencyPayload(-1, t("busybusiness.agency.title", "100, 64, 200"), !company, company,
                 company ? "Panadería Sol" : "", List.of(t("busybusiness.agency.name_rule", 3, 32)),
                 company ? t("busybusiness.agency.grant_short.running", "20,00", 12, 24)

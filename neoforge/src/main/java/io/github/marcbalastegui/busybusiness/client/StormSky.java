@@ -167,7 +167,7 @@ public final class StormSky {
         for (int i = 0; i < n; i++) {
             for (int k = 0; k < n; k++) {
                 int x = at.getX() - WAVES_NEAR - 1 + i, z = at.getZ() - WAVES_NEAR - 1 + k;
-                for (int y = now.street() + 2; y >= now.street() - 3; y--) {
+                for (int y = now.street() + 2; y >= now.street() - 7; y--) {
                     BlockState s = level.getBlockState(p.set(x, y, z));
                     if (!s.is(ModContent.FLOOD.get()) && s.getFluidState().is(FluidTags.WATER)) { // in a slab, or a pond
                         high[i][k] = y + 14 / 16f;
@@ -200,7 +200,7 @@ public final class StormSky {
     public static boolean isMuddy(BlockAndTintGetter level, BlockPos p) {
         if (now.waves() == 0) return level.getBlockState(p).is(ModContent.FLOOD.get());
         BlockState s = level.getBlockState(p);
-        return s.is(ModContent.FLOOD.get()) || p.getY() >= now.street() - 3 && p.getY() <= now.street() + 1
+        return s.is(ModContent.FLOOD.get()) || p.getY() >= now.street() - 7 && p.getY() <= now.street() + 1
                 && s.hasProperty(BlockStateProperties.WATERLOGGED) && s.getValue(BlockStateProperties.WATERLOGGED);
     }
 

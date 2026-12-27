@@ -24,6 +24,7 @@ public final class Villager {
     private int daysWithoutFood;
     private double childrenMeals;
     private java.util.List<Need> extras = java.util.List.of();
+    private java.util.List<Need> remedies = java.util.List.of();
     private UUID employer;
     private boolean fullTime;
 
@@ -80,13 +81,16 @@ public final class Villager {
 
     /** Those, and what the weather makes them want. */
     java.util.List<Need> wants() {
-        if (extras.isEmpty()) return needs();
+        if (extras.isEmpty() && remedies.isEmpty()) return needs();
         java.util.List<Need> out = new java.util.ArrayList<>(needs());
         out.addAll(extras);
+        out.addAll(remedies);
         return out;
     }
 
     void setExtras(java.util.List<Need> extras) { this.extras = extras; }
+
+    void setRemedies(java.util.List<Need> remedies) { this.remedies = remedies; }
 
     /** Takes all there is at home of a good. */
     void useUp(String goodId) { pantry.remove(goodId); }

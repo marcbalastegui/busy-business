@@ -36,7 +36,7 @@ import java.util.Set;
 public final class Ambience {
     private Ambience() {}
 
-    public enum Kind { MURMUR, CHILDREN, LAUGH, MUGS, BELL }
+    public enum Kind { MURMUR, CHILDREN, LAUGH, MUGS, BELL, CALL }
 
     /** People are heard this near a player; those this near each other are together. */
     private static final double HEARD = 24, TOGETHER = 8;
@@ -48,6 +48,11 @@ public final class Ambience {
     /** The tavern is heard this near, at these hours, one second in so many. */
     private static final double TAVERN_HEARD = 24;
     private static final int TAVERN_FROM = 10000, TAVERN_UNTIL = 17000, TAVERN_ONE_IN = 7;
+    /** At work in a producer's building they call to each other: heard this near, and one second in so many. A proposal. */
+    private static final double CALLS_HEARD = 40;
+    private static final int CALLS_ONE_IN = 25;
+    /** For the game tests: they call to each other every second. */
+    public static boolean callsAlways;
     /**
      * The bell strikes once in the morning, twice at noon and three times at dusk, this far apart. Not at dawn itself:
      * that is when it tolls for who died in the night.
@@ -97,6 +102,14 @@ public final class Ambience {
             if (v.life == null || !level.isLoaded(v.bell) || Pillagers.occupied(v)) continue;
             hour(level, v);
             tavern(level, v);
+        }
+        for (List<Villager> crew : Workers.crews(level)) {
+            if (!callsAlways && level.random.nextInt(CALLS_ONE_IN) != 0) continue;
+            List<Villager> free = new ArrayList<>(crew.stream().filter(Ambience::isAtEase).toList());
+            if (free.size() < 2) continue;
+            Villager one = free.remove(level.random.nextInt(free.size()));
+            if (level.getNearestPlayer(one.getX(), one.getY(), one.getZ(), CALLS_HEARD, false) == null) continue;
+            call(level, one, free.get(level.random.nextInt(free.size())));
         }
     }
 
@@ -182,6 +195,22 @@ public final class Ambience {
         did(Kind.LAUGH);
     }
 
+    // ---------------------------------------------------------------- the producers
+
+    /** One calls out, long and rising, and another answers from where they are, each in their own voice. */
+    private static void call(ServerLevel level, Villager one, Villager other) {
+        float a = voice(one), b = voice(other);
+        aloud(level, 1, one, ModContent.CALL.get(), a * 0.8f);
+        aloud(level, 12, one, ModContent.CALL.get(), a);
+        aloud(level, 34, other, ModContent.ANSWER.get(), b);
+        if (level.random.nextInt(3) == 0) aloud(level, 42, other, ModContent.ANSWER.get(), b * 0.9f);
+        did(Kind.CALL);
+    }
+
+    private static void aloud(ServerLevel level, int ticks, Villager mc, SoundEvent sound, float pitch) {
+        later(level, ticks, () -> { if (!mc.isRemoved() && !mc.isSleeping()) play(level, mc.getEyePosition(), sound, SoundSource.NEUTRAL, 1, pitch); });
+    }
+
     // ---------------------------------------------------------------- the bell
 
     private static void hour(ServerLevel level, ShopWorld.VillageEntry v) {
@@ -263,7 +292,7 @@ public final class Ambience {
     private static void did(Kind kind) { COUNT.merge(kind, 1, Integer::sum); }
 
     /** The names of {@link #demo}. */
-    public static final List<String> DEMOS = List.of("murmur", "children", "laugh", "mugs", "bell", "iron", "stone", "broom", "voices");
+    public static final List<String> DEMOS = List.of("murmur", "children", "laugh", "mugs", "bell", "iron", "stone", "broom", "choir", "call", "voices");
 
     /** One sound by itself, by the player, to listen to it ({@code /busybusiness sound}). */
     public static boolean demo(ServerLevel level, ServerPlayer player, String which) {
@@ -296,6 +325,12 @@ public final class Ambience {
                 for (int i = 0; i < 4; i++) {
                     later(level, 1 + i * 16, () -> play(level, at, sound, SoundSource.NEUTRAL, 1, 1));
                 }
+            }
+            case "choir" -> play(level, at, ModContent.CHOIR.get(), SoundSource.AMBIENT, 1, 1);
+            case "call" -> {
+                later(level, 1, () -> play(level, at, ModContent.CALL.get(), SoundSource.NEUTRAL, 1, 0.8f));
+                later(level, 12, () -> play(level, at, ModContent.CALL.get(), SoundSource.NEUTRAL, 1, 1));
+                later(level, 34, () -> play(level, at.add(6, 0, 6), ModContent.ANSWER.get(), SoundSource.NEUTRAL, 1, 1));
             }
             case "voices" -> {
                 // Those around speak one after another, each with their trade written.

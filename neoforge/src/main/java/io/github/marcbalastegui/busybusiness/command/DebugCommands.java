@@ -128,7 +128,8 @@ public final class DebugCommands {
             return 0;
         }
         Component report = inside ? Component.literal(io.github.marcbalastegui.busybusiness.world.Downpours.report(source.getLevel(), v.get())
-                + "; golems: " + io.github.marcbalastegui.busybusiness.world.Refuge.report(source.getLevel(), v.get()))
+                + "; golems: " + io.github.marcbalastegui.busybusiness.world.Refuge.report(source.getLevel(), v.get())
+                + "; " + io.github.marcbalastegui.busybusiness.world.Infirmary.report(source.getLevel(), v.get()))
                 : io.github.marcbalastegui.busybusiness.world.Downpours.forecast(source.getLevel(), v.get());
         source.sendSuccess(() -> report, true);
         return 1;
@@ -153,6 +154,7 @@ public final class DebugCommands {
         io.github.marcbalastegui.busybusiness.world.Guardians.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Downpours.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Temple.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Infirmary.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Tavern.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Dealer.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Forgery.register(dispatcher);

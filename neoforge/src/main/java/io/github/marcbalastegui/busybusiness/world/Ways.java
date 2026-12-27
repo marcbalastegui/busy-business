@@ -42,7 +42,38 @@ public final class Ways {
         }
         STALLS.put(level.dimension(), stalls);
         FURNITURE.put(level.dimension(), furniture);
+        for (BlockPos p : stalls) if (level.isLoaded(p)) comeOut(level, p, stalls, furniture);
     }
+
+    /** Whoever was already behind the counter when somebody came to keep the stall: nobody goes in any more, and they leave. */
+    private static void comeOut(ServerLevel level, BlockPos p, Set<BlockPos> stalls, Set<BlockPos> furniture) {
+        for (Villager mc : level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(p), x -> x.blockPosition().equals(p)
+                && !x.isPassenger() && !x.isNoAi() && !x.isSleeping())) {
+            if (Neighbours.hasStall(mc.getUUID()) || StaffService.hasTag(mc)) continue;
+            BlockPos out = outside(level, p, stalls, furniture);
+            if (out != null) mc.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.WALK_TARGET,
+                    new net.minecraft.world.entity.ai.memory.WalkTarget(out, 0.5f, 0));
+        }
+    }
+
+    /** The nearest place, a step at a time from there, that is neither behind a counter nor on the furniture. */
+    private static BlockPos outside(ServerLevel level, BlockPos from, Set<BlockPos> stalls, Set<BlockPos> furniture) {
+        var next = new java.util.ArrayDeque<BlockPos>(java.util.List.of(from));
+        Set<BlockPos> seen = new HashSet<>(next);
+        while (!next.isEmpty() && seen.size() < 60) {
+            BlockPos at = next.poll();
+            if (!stalls.contains(at) && !furniture.contains(at)) return at;
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos p = level.isLoaded(at.relative(d)) ? CustomerVisits.standable(level, at.relative(d)) : null;
+                // Not over the counter.
+                if (p != null && p.getY() <= at.getY() && !furniture.contains(p) && seen.add(p)) next.add(p);
+            }
+        }
+        return null;
+    }
+
+    /** For the game tests: the places behind a counter that somebody keeps. */
+    public static Set<BlockPos> behindCounters(ServerLevel level) { return STALLS.getOrDefault(level.dimension(), Set.of()); }
 
     /** The blocks between the counter and the back of the stalls that are taken. */
     private static void stalls(ShopWorld.VillageEntry v, Set<BlockPos> out) {

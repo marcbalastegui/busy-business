@@ -71,6 +71,30 @@ public final class LifeScenario {
     /** Nobody steals: the village as it was before step 5. */
     public LifeScenario withoutThieves() { this.crime = crime.withoutThieves(); return this; }
 
+    private boolean hospital;
+    private int hurtEvery;
+    /** With a hospital from day 60, and three people of the village in it. */
+    public LifeScenario withHospital() { this.hospital = true; return this; }
+    /** Somebody gets a bad wound each so many days (a week in bed). */
+    public LifeScenario hurt(int every) { this.hurtEvery = every; return this; }
+    private boolean remedies;
+    /** A player's shop, always full and staffed, sells remedies at the fair price. */
+    public LifeScenario withRemedies() { this.remedies = true; return this; }
+
+    /** What came of it: days somebody spent wounded, meals given, days of bed and what the shop took in, in cents. */
+    public record Care(int woundedDays, int meals, int bedDays, long remedies, long supplied) {}
+    private Care care = new Care(0, 0, 0, 0, 0);
+    public Care care() { return care; }
+
+    private static void staff(Village village) {
+        for (String trade : io.github.marcbalastegui.busybusiness.core.life.Hospital.STAFF) {
+            if (village.villagers().stream().anyMatch(v -> v.profession().id().equals(trade))) continue;
+            village.villagers().stream().filter(v -> v.employer() == null
+                            && (v.profession().id().equals(Village.JOBLESS) || v.profession().id().equals("minecraft:nitwit")))
+                    .findFirst().ifPresent(v -> village.changeTrade(v.id(), trade));
+        }
+    }
+
     private boolean elections = true;
     private List<io.github.marcbalastegui.busybusiness.core.life.Government.Law> laws = List.of();
     /** Nobody votes: the village as it was before step 6, or living under these laws all along. */
@@ -123,10 +147,32 @@ public final class LifeScenario {
         Map<LifeEvent.Kind, Integer> events = new EnumMap<>(LifeEvent.Kind.class);
         double hungry = 0, hungryEnd = 0, wanted = 0, unserved = 0;
         int lowest = village.villagers().size();
+        io.github.marcbalastegui.busybusiness.core.shop.Shop chemist = null;
+        java.util.UUID player = new java.util.UUID(9, 9);
+        int woundedDays = 0;
+        long sales = 0, supplied = 0;
+        if (remedies) {
+            chemist = new io.github.marcbalastegui.busybusiness.core.shop.Shop(new java.util.UUID(8, 8), "Botica",
+                    io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.REMEDIES);
+            chemist.setStaffed(true);
+            village.addShop(chemist);
+            for (var g : catalog.goods()) if (chemist.covers(g.sector())) chemist.setPrice(g.id(), g.baseValue());
+        }
         for (int d = 1; d <= days; d++) {
             boolean drought = d >= droughtFrom && d < droughtFrom + droughtDays;
             life.setHarvest(drought ? 0 : 1);
             life.setRoads(drought && roadsCut ? 0 : 1);
+            if (hospital && d >= 60) {
+                life.hospital().open();
+                staff(village);
+            }
+            if (chemist != null) {
+                for (String g : chemist.prices().keySet()) chemist.stock(g, Math.max(0, 30 - chemist.stockOf(g)));
+                if (hospital) for (var o : life.hospital().offers(chemist)) life.hospital().sign(d, player, chemist, o.good());
+            }
+            if (hurtEvery > 0 && d % hurtEvery == 0) {
+                life.wound(village.villagers().get(d / hurtEvery % village.villagers().size()).id(), 8);
+            }
             life.morning(d, random).forEach(e -> events.merge(e.kind(), 1, Integer::sum));
             var report = village.simulateDay(random);
             for (LifeEvent e : life.evening(d, report, playerNear, random)) {
@@ -134,6 +180,9 @@ public final class LifeScenario {
                 if (e.kind() == LifeEvent.Kind.GREW_UP || e.kind() == LifeEvent.Kind.CAME_TO_LIVE) takeTrade(village, e.who(), random);
             }
             hungry += report.hungry();
+            woundedDays += (int) life.people().stream().filter(io.github.marcbalastegui.busybusiness.core.life.Person::isWounded).count();
+            for (var n : life.hospital().takeNotices()) supplied += n.cents();
+            if (chemist != null) sales += chemist.closeDay().totalRevenue();
             if (d > days - 30) hungryEnd += report.hungry();
             wanted += report.wanted().values().stream().mapToDouble(x -> x).sum();
             unserved += report.unserved().values().stream().mapToDouble(x -> x).sum();
@@ -155,6 +204,7 @@ public final class LifeScenario {
                 if (t.caught()) caught++;
             }
         }
+        care = new Care(woundedDays, life.hospital().mealsGiven(), life.hospital().bedDays(), sales, supplied);
         return new Result(name, village.villagers().size(), lowest, life.children(), hungry / days,
                 hungryEnd / Math.min(30, days), wanted == 0 ? 1 : 1 - unserved / wanted,
                 village.villagers().stream().mapToLong(v -> v.purse()).average().orElse(0), life.stores().all().size(),

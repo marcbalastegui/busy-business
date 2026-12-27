@@ -38,6 +38,9 @@ public final class GuardianRenderers {
 
     public static boolean isGoodPillager(Entity e) { return named(e, "busybusiness.good_pillager.name"); }
 
+    /** Whether over a drawing of his own he wears what is worn there: the good pillager, but on the plains his is that of the plains (Marc, 27 Dec). */
+    static boolean dressesAsThere(Villager x) { return x.getVillagerData().getType() != net.minecraft.world.entity.npc.VillagerType.PLAINS && isGoodPillager(x); }
+
     /** The villagers with a whole texture of their own, by the key of their name, once the art is there. */
     private static final java.util.Map<String, ResourceLocation> OWN = java.util.Map.of(
             "busybusiness.good_pillager.name", GOOD_PILLAGER,

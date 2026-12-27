@@ -25,6 +25,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -64,13 +67,27 @@ public final class Windkeepers {
     private static final int SHOVELS = 5, CLOTH = 7, MOST_SCREENS = 8;
     /** Ticks without getting nearer to give it up, and until it is tried again. */
     private static final int STUCK = 140, AGAIN = 900;
-    private static final double WALK = 0.55, RUN = 0.85;
+    /** Things given up one after another before it is they who are shut in (on a roof), and how far off nobody sees them get out. */
+    private static final int SHUT_IN = 4, UNSEEN = 24;
+    private static final double STROLL = 0.45, WALK = 0.55, RUN = 0.85;
 
-    /** What they do, the most pressing first. */
+    /** They go to bed a good while after the neighbours, and get up with them; how far from the bell they go on their round. */
+    private static final int LANTERN_FROM = 12000, SLEEPS_FROM = 15500, WAKES = 23700, ROUND = 34;
+    /** Out in the storm for so long, whoever was running home is as good as lost. */
+    private static final int STRAYS = 20 * 12;
+    /** How far behind they may fall, how near the door they are left to go in by themselves, and how long it may take. */
+    private static final double BEHIND = 5, AT_THE_DOOR = 4;
+    private static final int LEADS = 1200, WAITS = 200;
+    /** Their own bed, in their own data. */
+    private static final String BED = BusyBusiness.MOD_ID + ":windkeeper_bed";
+    private static final int SETTLES = 1200;
+
+    /** What they do, the most pressing first: the people before anything else (Marc, 27 Dec). */
     private enum Kind {
-        STAKE(Items.AIR, 18, 2.2), LOST(Items.LANTERN, 1, 2.6), HOME(Items.LANTERN, 1, 1.5), HORN(Items.GOAT_HORN, 70, 5),
+        LOST(Items.LANTERN, 1, 2.6), HOME(Items.LANTERN, 1, 1.5), STAKE(Items.AIR, 18, 2.2), HORN(Items.GOAT_HORN, 70, 5),
         AWNING(Items.AIR, 22, 4.5), SCREEN(Items.AIR, 30, 3.5), UNSCREEN(Items.AIR, 16, 3.5), RAISE(Items.AIR, 22, 4.5),
-        SHOVEL(Items.IRON_SHOVEL, 30, 2.6), PATROL(Items.LANTERN, 40, 2.5), POST(Items.AIR, 1, BEAT);
+        SHOVEL(Items.IRON_SHOVEL, 30, 2.6), PATROL(Items.LANTERN, 40, 2.5), SLEEP(Items.AIR, 1, 1.6), ROUND(Items.AIR, 110, 2.5),
+        EVENING(Items.LANTERN, 110, 2.5), POST(Items.AIR, 1, BEAT);
 
         /** What they hold meanwhile, how long it takes and from how near. */
         final Item item;
@@ -89,6 +106,8 @@ public final class Windkeepers {
     private record Seen(long at, List<BlockPos> awnings, List<BlockPos> sand, List<BlockPos> screens) {}
 
     private static final Map<UUID, ServerLevel> ABOUT = new HashMap<>();
+    /** Which windkeeper each neighbour is going home behind. */
+    private static final Map<UUID, UUID> LED = new HashMap<>();
     private static final Map<BlockPos, Seen> SEEN = new HashMap<>();
     private static final Map<BlockPos, Long> BLOWN = new HashMap<>();
     /** Where the windbreaks of the next storm go, block by block of the ground. */
@@ -108,8 +127,62 @@ public final class Windkeepers {
                 x -> x.isAlive() && is(x) && x.getPersistentData().getLong(TAG) == v.bell.asLong());
     }
 
+    /** Whom this neighbour is to go home behind, or null: they do as they are told (Marc, 27 Dec: nobody minded them). */
+    static Villager leader(ServerLevel level, Villager mc) {
+        UUID id = LED.get(mc.getUUID());
+        if (id == null) return null;
+        if (level.getEntity(id) instanceof Villager x && x.isAlive()) return x;
+        LED.remove(mc.getUUID());
+        return null;
+    }
+
+    /** Whether somebody goes home behind a windkeeper now. For the tests. */
+    public static boolean isLed(UUID id) { return LED.containsKey(id); }
+
+    /** Lost, or running home for too long and still in the open. */
+    private static List<Villager> strays(ServerLevel level, ShopWorld.VillageEntry v) {
+        List<Villager> out = new ArrayList<>(Sandstorms.lost(level, v));
+        for (Villager mc : Downpours.outFor(level, v, STRAYS)) if (!out.contains(mc)) out.add(mc);
+        return out;
+    }
+
+    /** Whether they are still to be fetched. */
+    private static boolean isStray(ServerLevel level, UUID id) { return Sandstorms.isLost(level, id) || Downpours.isOutFor(level, id, STRAYS); }
+
+    // ---- where they live (Marc, 27 Dec: they are people too)
+
+    /** Their bed, theirs from the day there is one to spare in a house of the village; or null. */
+    private static BlockPos bed(ServerLevel level, ShopWorld.VillageEntry v, Villager x) {
+        var data = x.getPersistentData();
+        if (data.contains(BED)) {
+            BlockPos at = BlockPos.of(data.getLong(BED));
+            if (!level.isLoaded(at) || level.getBlockState(at).getBlock() instanceof BedBlock) return at;
+            data.remove(BED);
+        }
+        // The neighbours have the first choice.
+        if (x.tickCount < SETTLES) return null;
+        var poi = level.getPoiManager();
+        BlockPos post = post(v);
+        BlockPos free = poi.getInRange(h -> h.is(PoiTypes.HOME), v.bell, ShopService.radius(v), PoiManager.Occupancy.HAS_SPACE).map(r -> r.getPos())
+                .filter(p -> v.town.isHouse(p) && level.getBlockState(p).getBlock() instanceof BedBlock && !level.canSeeSky(p.above()))
+                .min(Comparator.comparingDouble(p -> p.distSqr(post))).map(BlockPos::immutable).orElse(null);
+        if (free == null || poi.take(h -> h.is(PoiTypes.HOME), (h, p) -> p.equals(free), free, 1).isEmpty()) return null;
+        data.putLong(BED, free.asLong());
+        return free;
+    }
+
+    private static void leaveBed(ServerLevel level, Villager x) {
+        if (!x.getPersistentData().contains(BED)) return;
+        BlockPos at = BlockPos.of(x.getPersistentData().getLong(BED));
+        if (level.getPoiManager().exists(at, h -> h.is(PoiTypes.HOME))) level.getPoiManager().release(at);
+        x.getPersistentData().remove(BED);
+    }
+
+    /** Where this one sleeps. For the tests. */
+    public static java.util.Optional<BlockPos> bedOf(Villager x) { return x.getPersistentData().contains(BED) ? java.util.Optional.of(BlockPos.of(x.getPersistentData().getLong(BED))) : java.util.Optional.empty(); }
+
     /** At the guard tower; without one, by the bell. */
-    private static BlockPos post(ShopWorld.VillageEntry v) { return v.town.hasCell() ? v.town.commanderPost() : v.bell.offset(-4, 0, 4); }
+    public static BlockPos post(ShopWorld.VillageEntry v) { return v.town.hasCell() ? v.town.commanderPost() : v.bell.offset(-4, 0, 4); }
 
     /** Once a second. */
     static void tick(ServerLevel level, ShopWorld world) {
@@ -149,7 +222,12 @@ public final class Windkeepers {
     public static void keep(ServerLevel level, ShopWorld.VillageEntry v) {
         if (!Presence.ready(level, v.bell, 4)) return; // they may be there and not be seen yet
         List<Villager> have = new ArrayList<>(of(level, v));
-        while (have.size() > MANY) have.remove(have.size() - 1).discard();
+        while (have.size() > MANY) {
+            Villager x = have.remove(have.size() - 1);
+            leaveBed(level, x);
+            x.discard();
+        }
+        for (Villager x : have) bed(level, v, x);
         int want = v.village.villagers().size() >= BIG ? MANY : FEW;
         if (have.size() >= want) return;
         Villager x = EntityType.VILLAGER.create(level);
@@ -248,7 +326,8 @@ public final class Windkeepers {
         private final Map<BlockPos, Long> refused = new HashMap<>();
         private Job job;
         private double nearest;
-        private int ticks, stuck, work, led;
+        private int ticks, stuck, work, led, waits, failed;
+        private boolean atDoor;
 
         Watch(Villager me, BlockPos bell) {
             this.me = me;
@@ -268,14 +347,22 @@ public final class Windkeepers {
 
         @Override
         public void stop() {
+            if (me.isSleeping()) me.stopSleeping();
+            letGo();
             job = null;
             me.getNavigation().stop();
         }
 
+        /** Whoever was behind goes on alone. */
+        private void letGo() { LED.values().removeIf(id -> id.equals(me.getUUID())); }
+
         private void take(Job next) {
+            if (next == null || next.kind != Kind.HOME) letGo();
+            else LED.put(next.who, me.getUUID());
             job = next;
             nearest = Double.MAX_VALUE;
-            stuck = work = led = 0;
+            stuck = work = led = waits = 0;
+            atDoor = false;
             Item item = next == null ? Items.AIR : next.kind.item;
             if (!me.getMainHandItem().is(item)) {
                 me.setItemInHand(InteractionHand.MAIN_HAND, item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item));
@@ -288,14 +375,21 @@ public final class Windkeepers {
             ServerLevel level = level();
             ShopWorld.VillageEntry v = village();
             if (v == null) return;
-            if (++ticks % 10 == 1) {
+            ticks++;
+            if (me.isSleeping()) {
+                if (ticks % 10 != 1 || choose(level, v) instanceof Job up && up.kind == Kind.SLEEP) return;
+                me.stopSleeping();
+                job = null;
+                ticks = 1;
+            }
+            if (ticks % 10 == 1) {
                 Job next = choose(level, v);
                 // What is more pressing goes before; otherwise they finish what they are at.
                 if (job == null || next.kind.ordinal() < job.kind.ordinal() && work == 0 || job.kind == Kind.POST && next.kind == Kind.POST && !next.equals(job)) take(next);
             }
             if (job == null) return;
             Villager who = job.who == null ? null : level.getEntity(job.who) instanceof Villager x && x.isAlive() ? x : null;
-            if (job.kind == Kind.LOST && (who == null || !Sandstorms.isLost(level, job.who)) || job.kind == Kind.HOME && (who == null || Downpours.homeOf(job.who) == null || ++led > 900)) {
+            if (job.kind == Kind.LOST && (who == null || !isStray(level, job.who)) || job.kind == Kind.HOME && (who == null || Downpours.homeOf(job.who) == null || ++led > LEADS)) {
                 take(null);
                 ticks = 0;
                 return;
@@ -303,24 +397,42 @@ public final class Windkeepers {
             BlockPos at = who == null ? job.at : who.blockPosition();
             if (job.kind == Kind.HOME) { // they walk before them, and wait if they fall behind
                 BlockPos home = Downpours.homeOf(job.who);
-                if (!level.canSeeSky(who.blockPosition().above())) {
+                // An arch or a cloth is no home.
+                if (!level.canSeeSky(who.blockPosition().above()) && (v.town.isHouse(who.blockPosition()) || v.town.isBuilding(who.blockPosition()) || home.closerToCenterThan(who.position(), 8))) {
                     take(null);
                     ticks = 0;
                     return;
                 }
                 me.getLookControl().setLookAt(who, 20, 20);
-                if (me.distanceTo(who) > 6) me.getNavigation().stop();
-                else if (ticks % 20 == 0) walk(home, 2, WALK);
+                // By the street door: as the crow flies they ended up at the back of the house.
+                BlockPos door = Doorways.first(level, me, home);
+                atDoor |= (door == null ? home : door).closerToCenterThan(me.position(), AT_THE_DOOR);
+                if (atDoor) { // and in they go
+                    LED.remove(job.who);
+                    me.getNavigation().stop();
+                    if (++waits > WAITS) {
+                        take(null);
+                        ticks = 0;
+                    }
+                    return;
+                }
+                LED.put(job.who, me.getUUID());
+                if (me.distanceTo(who) > BEHIND) {
+                    // It goes back for whoever does not come.
+                    if (ticks % 20 == 0) walk(who.blockPosition(), 2, WALK);
+                } else if (ticks % 20 == 0 || me.getNavigation().isDone() && ticks % 5 == 0) walk(door == null ? home : door, 1, WALK);
                 return;
             }
             Vec3 to = Vec3.atBottomCenterOf(at);
             double left = to.subtract(me.position()).horizontalDistance();
+            if (job.kind == Kind.SLEEP && Math.abs(to.y - me.getY()) > 1.5) left += 4; // on another floor
             if (left <= job.kind.reach || work > 0) {
                 me.getNavigation().stop();
-                if (job.kind != Kind.POST && job.kind != Kind.PATROL) me.getLookControl().setLookAt(to.x, job.kind == Kind.AWNING || job.kind == Kind.RAISE ? to.y + 3 : to.y + 0.3, to.z, 30, 40);
+                if (job.kind.ordinal() < Kind.PATROL.ordinal()) me.getLookControl().setLookAt(to.x, job.kind == Kind.AWNING || job.kind == Kind.RAISE ? to.y + 3 : to.y + 0.3, to.z, 30, 40);
                 if (job.kind == Kind.POST) return;
                 if (work++ == 0) begin(level);
                 if (work < job.kind.ticks) return;
+                failed = 0;
                 Job done = job;
                 take(null);
                 ticks = 0;
@@ -332,15 +444,32 @@ public final class Windkeepers {
                 stuck = 0;
             } else if (++stuck > (job.kind == Kind.SHOVEL ? STUCK / 3 : STUCK)) {
                 // Near enough to do it with a pole, or not today.
-                if (job.kind != Kind.LOST && job.kind != Kind.HORN && left < 9) work = 1;
+                if (job.kind.ordinal() < Kind.PATROL.ordinal() && job.kind != Kind.LOST && job.kind != Kind.HORN && left < 9
+                        || job.kind == Kind.SLEEP && level.getNearestPlayer(me, 20) == null) work = 1;
                 else {
                     refused.put(job.at, level.getGameTime() + AGAIN);
+                    if (++failed >= SHUT_IN && level.getNearestPlayer(me, UNSEEN) == null) getOut(level, v);
                     take(null);
                     ticks = 0;
                     return;
                 }
             }
-            if (ticks % 20 == 2 || me.getNavigation().isDone() && ticks % 5 == 0) walk(at, 1, job.kind.ordinal() <= Kind.LOST.ordinal() ? RUN : WALK);
+            if (ticks % 20 == 2 || me.getNavigation().isDone() && ticks % 5 == 0) walk(job.kind == Kind.SLEEP && Doorways.first(level, me, at) instanceof BlockPos door ? door : at, 1, job.kind.ordinal() <= Kind.STAKE.ordinal() ? RUN : job.kind == Kind.ROUND || job.kind == Kind.EVENING ? STROLL : WALK);
+        }
+
+        /** To the nearest bit of street. */
+        private void getOut(ServerLevel level, ShopWorld.VillageEntry v) {
+            BlockPos here = me.blockPosition(), to = null;
+            for (int x = -12; x <= 12; x += 2) {
+                for (int z = -12; z <= 12; z += 2) {
+                    BlockPos p = Downpours.outdoors(level, v, here.offset(x, 0, z));
+                    if (p != null && (to == null || p.distSqr(here) < to.distSqr(here))) to = p;
+                }
+            }
+            if (to == null) return;
+            BusyBusiness.LOGGER.debug("A windkeeper shut in at {} gets out to {}", here.toShortString(), to.toShortString());
+            me.moveTo(Vec3.atBottomCenterOf(to));
+            failed = 0;
         }
 
         private void walk(BlockPos at, int near, double speed) {
@@ -357,14 +486,15 @@ public final class Windkeepers {
             List<Job> others = of(level, v).stream().filter(x -> x != me).map(x -> tend(x, v).job).filter(java.util.Objects::nonNull).toList();
             Downpours.Now storm = Downpours.now(level).orElse(null);
             Job post = new Job(Kind.POST, post(v), null);
-            if (storm == null) return post;
+            if (storm == null) return idle(level, v, post);
             long t = storm.since();
             int strength = Sandstorms.level(storm.storm());
-            Job whirl = whirl(level, v, others);
-            if (whirl != null) return whirl;
-            for (Villager mc : Sandstorms.lost(level, v)) {
+            if (job != null && job.kind == Kind.HOME) return job; // nobody is left half way
+            for (Villager mc : strays(level, v)) {
                 if (others.stream().noneMatch(o -> mc.getUUID().equals(o.who)) && !refused.containsKey(mc.blockPosition())) return new Job(Kind.LOST, mc.blockPosition(), mc.getUUID());
             }
+            Job whirl = whirl(level, v, others);
+            if (whirl != null) return whirl;
             boolean first = of(level, v).stream().min(Comparator.comparing(Entity::getUUID)).filter(x -> x == me).isPresent();
             boolean cries = t < 0 && t + 24000 >= HORN_FROM && t + 24000 < HORN_UNTIL || t >= Downpours.RAINS_FROM && t < Downpours.RAINS_FROM + 600;
             if (first && cries) {
@@ -383,22 +513,33 @@ public final class Windkeepers {
             }
             if (t >= Sandstorms.ENDS) {
                 SCREENS.remove(bell);
-                if (Math.floorMod(level.getDayTime(), 24000L) > 13000) return post;
+                if (Math.floorMod(level.getDayTime(), 24000L) > 13000) return idle(level, v, post);
                 Seen s = seen(level, v);
-                BlockPos next = nearest(v.town.broken.entrySet().stream().filter(e -> e.getValue().getBlock() instanceof AwningBlock).map(Map.Entry::getKey).toList(), p -> true, Kind.RAISE, others);
-                if (next != null) return new Job(Kind.RAISE, under(level, next), null);
-                next = nearest(s.screens, p -> Sandstorms.isOurs(level.getBlockState(p)), Kind.UNSCREEN, others);
+                // The windbreaks first: with the stalls set up again they were shut in behind them (Marc, 27 Dec).
+                BlockPos next = nearest(s.screens, p -> Sandstorms.isOurs(level.getBlockState(p)), Kind.UNSCREEN, others);
                 if (next != null) return new Job(Kind.UNSCREEN, next, null);
+                next = nearest(v.town.broken.entrySet().stream().filter(e -> e.getValue().getBlock() instanceof AwningBlock).map(Map.Entry::getKey).toList(), p -> true, Kind.RAISE, others);
+                if (next != null) return new Job(Kind.RAISE, under(level, next), null);
                 // The streets first: with them goes most of what there is on the roofs.
                 int street = Downpours.street(level, v);
                 next = nearest(s.sand, p -> p.getY() <= street + 2 && level.getBlockState(p).is(ModContent.DRIFT.get()), Kind.SHOVEL, others);
                 if (next == null) next = nearest(s.sand, p -> level.getBlockState(p).is(ModContent.DRIFT.get()), Kind.SHOVEL, others);
-                return next == null ? post : new Job(Kind.SHOVEL, next, null);
+                return next == null ? idle(level, v, post) : new Job(Kind.SHOVEL, next, null);
             }
-            if (!Downpours.keepsHome(level, v)) return post;
+            if (!Downpours.keepsHome(level, v)) return idle(level, v, post);
             // Up and down the streets, with the lantern for whoever sees it.
             BlockPos on = Downpours.outdoors(level, v, bell.offset(level.random.nextInt(37) - 18, 0, level.random.nextInt(37) - 18));
             return on == null ? post : new Job(Kind.PATROL, on, null);
+        }
+
+        /** Nothing the matter: about the village by day, with the lantern when it gets dark, and late to bed (Marc, 27 Dec: they stood still). */
+        private Job idle(ServerLevel level, ShopWorld.VillageEntry v, Job post) {
+            long time = Math.floorMod(level.getDayTime(), 24000L);
+            if (time >= SLEEPS_FROM && time < WAKES && bed(level, v, me) instanceof BlockPos bed && !refused.containsKey(bed)) return new Job(Kind.SLEEP, bed, null);
+            Kind kind = time >= LANTERN_FROM && time < WAKES ? Kind.EVENING : Kind.ROUND;
+            if (job != null && job.kind == kind) return job;
+            BlockPos on = Downpours.outdoors(level, v, bell.offset(level.random.nextInt(2 * ROUND + 1) - ROUND, 0, level.random.nextInt(2 * ROUND + 1) - ROUND));
+            return on == null || refused.containsKey(on) || me.blockPosition().closerThan(on, 8) ? post : new Job(kind, on, null);
         }
 
         /** Where to drive the stake: as near as it can be there in time before the wind. */
@@ -436,6 +577,13 @@ public final class Windkeepers {
                     BLOWN.put(bell, level.getGameTime());
                     level.playSound(null, me.blockPosition(), SoundEvents.GOAT_HORN_SOUND_VARIANTS.get(1).value(), SoundSource.NEUTRAL, 3f, 1f);
                 }
+                case ROUND, EVENING -> { // a word with whoever is there
+                    Villager by = level.getNearestEntity(Villager.class, net.minecraft.world.entity.ai.targeting.TargetingConditions.forNonCombat().range(6), me, me.getX(), me.getY(), me.getZ(), me.getBoundingBox().inflate(6, 2, 6));
+                    if (by == null || by.isSleeping()) return;
+                    me.getLookControl().setLookAt(by, 30, 30);
+                    Gestures.play(level, me, Gesture.WAVE);
+                    if (level.random.nextInt(3) == 0) Ambience.say(level, me, 0.8f);
+                }
                 default -> { }
             }
         }
@@ -457,11 +605,16 @@ public final class Windkeepers {
                     take(new Job(Kind.HOME, at, done.who));
                 }
                 case HORN -> cry(level, v);
+                case SLEEP -> {
+                    if (!(level.getBlockState(at).getBlock() instanceof BedBlock) || level.getBlockState(at).getValue(BedBlock.OCCUPIED)) refused.put(at, level.getGameTime() + AGAIN);
+                    else me.startSleeping(at);
+                }
                 case AWNING -> {
                     seen(level, v).awnings.stream().filter(p -> p.distSqr(at.atY(p.getY())) < 9 && level.getBlockState(p).getBlock() instanceof AwningBlock).findFirst().ifPresent(from -> {
                         for (BlockPos p : together(from, q -> level.getBlockState(q).getBlock() instanceof AwningBlock)) {
                             v.town.broken.put(p, level.getBlockState(p));
                             Sandstorms.remove(level, p);
+                            Wreckage.unhang(level, v, p);
                         }
                     });
                     cloth(level, v, at);
@@ -471,6 +624,10 @@ public final class Windkeepers {
                         for (BlockPos p : together(from, q -> v.town.broken.get(q) instanceof BlockState b && b.getBlock() instanceof AwningBlock)) {
                             BlockState b = v.town.broken.remove(p);
                             if (level.getBlockState(p).isAir() || Sandstorms.isOurs(level.getBlockState(p))) set(level, p, b);
+                            for (BlockPos q = p.below(); Wreckage.hangs(v.town.broken.get(q)); q = q.below()) {
+                                BlockState hung = v.town.broken.remove(q);
+                                if (level.getBlockState(q).isAir() || Sandstorms.isOurs(level.getBlockState(q))) set(level, q, hung);
+                            }
                         }
                     });
                     cloth(level, v, at);

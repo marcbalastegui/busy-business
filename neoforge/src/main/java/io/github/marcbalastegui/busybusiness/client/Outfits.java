@@ -105,7 +105,7 @@ final class Outfits extends RenderLayer<Villager, VillagerModel<Villager>> {
     @Override
     public void render(PoseStack pose, MultiBufferSource buffers, int light, Villager villager, float limbSwing, float limbSwingAmount,
                        float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-        if (villager.isInvisible() || GuardianRenderers.own(villager) != null) return;
+        if (villager.isInvisible() || GuardianRenderers.own(villager) != null && !GuardianRenderers.dressesAsThere(villager)) return;
         VillagerModel<Villager> model = getParentModel();
         Bodies b = Bodies.of(villager);
         Outfit o = of(villager);

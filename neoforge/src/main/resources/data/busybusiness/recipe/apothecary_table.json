@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "HH",
+    "PP",
+    "PP"
+  ],
+  "key": {
+    "H": {
+      "item": "busybusiness:herbs"
+    },
+    "P": {
+      "tag": "minecraft:planks"
+    }
+  },
+  "result": {
+    "id": "busybusiness:apothecary_table",
+    "count": 1
+  }
+}

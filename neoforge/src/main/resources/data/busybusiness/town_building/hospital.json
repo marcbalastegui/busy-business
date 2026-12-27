@@ -1,0 +1,913 @@
+{
+  "kind": "hospital",
+  "box": [0, -1, 0, 20, 9, 19],
+  "inside": [2, 0, 3, 8, 3, 17],
+  "spots": {
+    "door": [5, 0, 2],
+    "sign": [5, 2, 1],
+    "doctor": [16, 0, 15],
+    "doctor_look": [16, 0, 14],
+    "apothecary": [11, 0, 14],
+    "apothecary_look": [11, 0, 13],
+    "nurse": [5, 0, 9],
+    "garden": [13, 0, 8],
+    "bed0": [2, 0, 5],
+    "bed1": [8, 0, 5],
+    "bed2": [2, 0, 8],
+    "bed3": [8, 0, 8],
+    "bed4": [2, 0, 11],
+    "bed5": [8, 0, 11],
+    "bed6": [2, 0, 14],
+    "bed7": [8, 0, 14],
+    "bed8": [2, 0, 17],
+    "bed9": [8, 0, 17]
+  },
+  "furnish": [
+    ["minecraft:cobblestone", 1, -1, 2, 9, -1, 18],
+    ["minecraft:cobblestone", 9, -1, 12, 19, -1, 18],
+    ["minecraft:spruce_planks", 2, -1, 3, 8, -1, 17],
+    ["minecraft:polished_andesite", 9, -1, 13, 18, -1, 17],
+    ["minecraft:spruce_planks", 9, -1, 15, 9, -1, 16],
+    ["minecraft:gravel", 3, -1, 0, 7, -1, 1],
+    ["minecraft:spruce_planks", 5, -1, 2],
+    ["minecraft:stone_bricks", 9, 0, 12, 19, 0, 12],
+    ["minecraft:calcite", 9, 1, 12, 19, 2, 12],
+    [
+      "minecraft:stripped_spruce_log[axis=x]",
+      9,
+      3,
+      12,
+      19,
+      3,
+      12
+    ],
+    ["minecraft:stone_bricks", 9, 0, 18, 19, 0, 18],
+    ["minecraft:calcite", 9, 1, 18, 19, 2, 18],
+    [
+      "minecraft:stripped_spruce_log[axis=x]",
+      9,
+      3,
+      18,
+      19,
+      3,
+      18
+    ],
+    ["minecraft:stone_bricks", 9, 0, 12, 9, 0, 18],
+    ["minecraft:calcite", 9, 1, 12, 9, 2, 18],
+    [
+      "minecraft:stripped_spruce_log[axis=z]",
+      9,
+      3,
+      12,
+      9,
+      3,
+      18
+    ],
+    ["minecraft:stone_bricks", 19, 0, 12, 19, 0, 18],
+    ["minecraft:calcite", 19, 1, 12, 19, 2, 18],
+    [
+      "minecraft:stripped_spruce_log[axis=z]",
+      19,
+      3,
+      12,
+      19,
+      3,
+      18
+    ],
+    [
+      "minecraft:stripped_spruce_log[axis=y]",
+      19,
+      1,
+      12,
+      19,
+      3,
+      12
+    ],
+    [
+      "minecraft:stripped_spruce_log[axis=y]",
+      19,
+      1,
+      18,
+      19,
+      3,
+      18
+    ],
+    [
+      "minecraft:stripped_spruce_log[axis=y]",
+      14,
+      1,
+      12,
+      14,
+      3,
+      12
+    ],
+    [
+      "minecraft:stripped_spruce_log[axis=y]",
+      14,
+      1,
+      18,
+      14,
+      3,
+      18
+    ],
+    ["minecraft:stone_bricks", 1, 0, 2, 9, 0, 2],
+    ["minecraft:calcite", 1, 1, 2, 9, 3, 2],
+    [
+      "minecraft:stripped_spruce_log[axis=x]",
+      1,
+      4,
+      2,
+      9,
+      4,
+      2
+    ],
+    ["minecraft:stone_bricks", 1, 0, 18, 9, 0, 18],
+    ["minecraft:calcite", 1, 1, 18, 9, 3, 18],
+    [
+      "minecraft:stripped_spruce_log[axis=x]",
+      1,
+      4,
+      18,
+      9,
+      4,
+      18
+    ],
+    ["minecraft:stone_bricks", 1, 0, 2, 1, 0, 18],
+    ["minecraft:calcite", 1, 1, 2, 1, 3, 18],
+    [
+      "minecraft:stripped_spruce_log[axis=z]",
+      1,
+      4,
+      2,
+      1,
+      4,
+      18
+    ],
+    ["minecraft:stone_bricks", 9, 0, 2, 9, 0, 18],
+    ["minecraft:calcite", 9, 1, 2, 9, 3, 18],
+    [
+      "minecraft:stripped_spruce_log[axis=z]",
+      9,
+      4,
+      2,
+      9,
+      4,
+      18
+    ],
+    [
+      "minecraft:stripped_spruce_log[axis=y]",
+      1,
+      1,
+      2,
+      1,
+      4,
+      2
+    ],
+    [
+      "minecraft:stripped_spruce_log[axis=y]",
+      9,
+      1,
+      2,
+      9,
+      4,
+      2
+    ],
+    [
+      "minecraft:stripped_spruce_log[axis=y]",
+      1,
+      1,
+      18,
+      1,
+      4,
+      18
+    ],
+    [
+      "minecraft:stripped_spruce_log[axis=y]",
+      9,
+      1,
+      18,
+      9,
+      4,
+      18
+    ],
+    [
+      "minecraft:stripped_spruce_log[axis=y]",
+      1,
+      1,
+      7,
+      1,
+      4,
+      7
+    ],
+    [
+      "minecraft:stripped_spruce_log[axis=y]",
+      1,
+      1,
+      13,
+      1,
+      4,
+      13
+    ],
+    [
+      "minecraft:stripped_spruce_log[axis=y]",
+      9,
+      1,
+      7,
+      9,
+      4,
+      7
+    ],
+    [
+      "minecraft:stripped_spruce_log[axis=y]",
+      9,
+      1,
+      12,
+      9,
+      4,
+      12
+    ],
+    [
+      "minecraft:stripped_spruce_log[axis=y]",
+      3,
+      1,
+      2,
+      3,
+      4,
+      2
+    ],
+    [
+      "minecraft:stripped_spruce_log[axis=y]",
+      7,
+      1,
+      2,
+      7,
+      4,
+      2
+    ],
+    [
+      "minecraft:stripped_spruce_log[axis=y]",
+      5,
+      1,
+      18,
+      5,
+      4,
+      18
+    ],
+    ["minecraft:air", 9, 0, 15, 9, 2, 16],
+    [
+      "minecraft:stripped_spruce_log[axis=z]",
+      9,
+      3,
+      15,
+      9,
+      3,
+      16
+    ],
+    ["minecraft:glass_pane", 1, 1, 4, 1, 2, 4],
+    ["minecraft:glass_pane", 1, 1, 5, 1, 2, 5],
+    ["minecraft:glass_pane", 1, 1, 9, 1, 2, 9],
+    ["minecraft:glass_pane", 1, 1, 10, 1, 2, 10],
+    ["minecraft:glass_pane", 1, 1, 15, 1, 2, 15],
+    ["minecraft:glass_pane", 1, 1, 16, 1, 2, 16],
+    ["minecraft:glass_pane", 9, 1, 4, 9, 2, 4],
+    ["minecraft:glass_pane", 9, 1, 5, 9, 2, 5],
+    ["minecraft:glass_pane", 9, 1, 9, 9, 2, 9],
+    ["minecraft:glass_pane", 9, 1, 10, 9, 2, 10],
+    ["minecraft:glass_pane", 4, 1, 2],
+    ["minecraft:glass_pane", 6, 1, 2],
+    ["minecraft:glass_pane", 3, 1, 18, 3, 2, 18],
+    ["minecraft:glass_pane", 7, 1, 18, 7, 2, 18],
+    ["minecraft:glass_pane", 11, 1, 12, 11, 2, 12],
+    ["minecraft:glass_pane", 12, 1, 12, 12, 2, 12],
+    ["minecraft:glass_pane", 16, 1, 12, 16, 2, 12],
+    ["minecraft:glass_pane", 17, 1, 12, 17, 2, 12],
+    ["minecraft:glass_pane", 12, 1, 18, 12, 2, 18],
+    ["minecraft:glass_pane", 16, 1, 18, 16, 2, 18],
+    ["minecraft:glass_pane", 19, 1, 15, 19, 2, 15],
+    [
+      "minecraft:spruce_door[facing=south,half=lower,hinge=left,open=false]",
+      5,
+      0,
+      2
+    ],
+    [
+      "minecraft:spruce_door[facing=south,half=upper,hinge=left,open=false]",
+      5,
+      1,
+      2
+    ],
+    ["minecraft:calcite", 5, 2, 2],
+    [
+      "minecraft:spruce_door[facing=south,half=lower,hinge=left,open=false]",
+      13,
+      0,
+      12
+    ],
+    [
+      "minecraft:spruce_door[facing=south,half=upper,hinge=left,open=false]",
+      13,
+      1,
+      12
+    ],
+    ["minecraft:calcite", 13, 2, 12],
+    ["minecraft:spruce_planks", 10, 3, 13, 18, 3, 17],
+    ["minecraft:calcite", 2, 5, 2, 8, 5, 2],
+    ["minecraft:calcite", 2, 5, 18, 8, 5, 18],
+    ["minecraft:calcite", 3, 6, 2, 7, 6, 2],
+    ["minecraft:calcite", 3, 6, 18, 7, 6, 18],
+    ["minecraft:calcite", 4, 7, 2, 6, 7, 2],
+    ["minecraft:calcite", 4, 7, 18, 6, 7, 18],
+    ["minecraft:calcite", 5, 8, 2, 5, 8, 2],
+    ["minecraft:calcite", 5, 8, 18, 5, 8, 18],
+    ["minecraft:calcite", 19, 4, 13, 19, 4, 17],
+    ["minecraft:calcite", 19, 5, 14, 19, 5, 16],
+    ["minecraft:calcite", 19, 6, 15, 19, 6, 15],
+    [
+      "minecraft:dark_oak_stairs[facing=east,half=bottom]",
+      0,
+      4,
+      1,
+      0,
+      4,
+      19
+    ],
+    [
+      "minecraft:dark_oak_stairs[facing=west,half=bottom]",
+      10,
+      4,
+      1,
+      10,
+      4,
+      11
+    ],
+    [
+      "minecraft:dark_oak_stairs[facing=east,half=bottom]",
+      1,
+      5,
+      1,
+      1,
+      5,
+      19
+    ],
+    [
+      "minecraft:dark_oak_stairs[facing=west,half=bottom]",
+      9,
+      5,
+      1,
+      9,
+      5,
+      19
+    ],
+    [
+      "minecraft:dark_oak_stairs[facing=east,half=bottom]",
+      2,
+      6,
+      1,
+      2,
+      6,
+      19
+    ],
+    [
+      "minecraft:dark_oak_stairs[facing=west,half=bottom]",
+      8,
+      6,
+      1,
+      8,
+      6,
+      19
+    ],
+    [
+      "minecraft:dark_oak_stairs[facing=east,half=bottom]",
+      3,
+      7,
+      1,
+      3,
+      7,
+      19
+    ],
+    [
+      "minecraft:dark_oak_stairs[facing=west,half=bottom]",
+      7,
+      7,
+      1,
+      7,
+      7,
+      19
+    ],
+    [
+      "minecraft:dark_oak_stairs[facing=east,half=bottom]",
+      4,
+      8,
+      1,
+      4,
+      8,
+      19
+    ],
+    [
+      "minecraft:dark_oak_stairs[facing=west,half=bottom]",
+      6,
+      8,
+      1,
+      6,
+      8,
+      19
+    ],
+    [
+      "minecraft:dark_oak_slab[type=bottom]",
+      5,
+      9,
+      1,
+      5,
+      9,
+      19
+    ],
+    [
+      "minecraft:dark_oak_stairs[facing=south,half=bottom]",
+      10,
+      3,
+      11,
+      20,
+      3,
+      11
+    ],
+    [
+      "minecraft:dark_oak_stairs[facing=north,half=bottom]",
+      10,
+      3,
+      19,
+      20,
+      3,
+      19
+    ],
+    [
+      "minecraft:dark_oak_stairs[facing=south,half=bottom]",
+      10,
+      4,
+      12,
+      20,
+      4,
+      12
+    ],
+    [
+      "minecraft:dark_oak_stairs[facing=north,half=bottom]",
+      10,
+      4,
+      18,
+      20,
+      4,
+      18
+    ],
+    [
+      "minecraft:dark_oak_stairs[facing=south,half=bottom]",
+      10,
+      5,
+      13,
+      20,
+      5,
+      13
+    ],
+    [
+      "minecraft:dark_oak_stairs[facing=north,half=bottom]",
+      10,
+      5,
+      17,
+      20,
+      5,
+      17
+    ],
+    [
+      "minecraft:dark_oak_stairs[facing=south,half=bottom]",
+      9,
+      6,
+      14,
+      20,
+      6,
+      14
+    ],
+    [
+      "minecraft:dark_oak_stairs[facing=north,half=bottom]",
+      9,
+      6,
+      16,
+      20,
+      6,
+      16
+    ],
+    [
+      "minecraft:dark_oak_slab[type=bottom]",
+      8,
+      7,
+      15,
+      20,
+      7,
+      15
+    ],
+    ["minecraft:dark_oak_planks", 9, 6, 15, 19, 6, 15],
+    ["minecraft:dark_prismarine", 4, 6, 2, 6, 6, 2],
+    ["minecraft:dark_prismarine", 5, 5, 2, 5, 7, 2],
+    [
+      "minecraft:dark_oak_slab[type=bottom]",
+      3,
+      3,
+      0,
+      7,
+      3,
+      1
+    ],
+    ["minecraft:spruce_fence", 3, 0, 0, 3, 2, 0],
+    ["minecraft:spruce_fence", 7, 0, 0, 7, 2, 0],
+    [
+      "minecraft:lantern[hanging=true]",
+      4,
+      2,
+      0
+    ],
+    [
+      "minecraft:lantern[hanging=true]",
+      6,
+      2,
+      0
+    ],
+    [
+      "minecraft:spruce_wall_sign[facing=north]",
+      5,
+      2,
+      1
+    ],
+    [
+      "busybusiness:hospital_bed[facing=west,part=foot]",
+      3,
+      0,
+      5
+    ],
+    [
+      "busybusiness:hospital_bed[facing=west,part=head]",
+      2,
+      0,
+      5
+    ],
+    [
+      "busybusiness:hospital_bed[facing=east,part=foot]",
+      7,
+      0,
+      5
+    ],
+    [
+      "busybusiness:hospital_bed[facing=east,part=head]",
+      8,
+      0,
+      5
+    ],
+    [
+      "busybusiness:hospital_bed[facing=west,part=foot]",
+      3,
+      0,
+      8
+    ],
+    [
+      "busybusiness:hospital_bed[facing=west,part=head]",
+      2,
+      0,
+      8
+    ],
+    [
+      "busybusiness:hospital_bed[facing=east,part=foot]",
+      7,
+      0,
+      8
+    ],
+    [
+      "busybusiness:hospital_bed[facing=east,part=head]",
+      8,
+      0,
+      8
+    ],
+    [
+      "busybusiness:hospital_bed[facing=west,part=foot]",
+      3,
+      0,
+      11
+    ],
+    [
+      "busybusiness:hospital_bed[facing=west,part=head]",
+      2,
+      0,
+      11
+    ],
+    [
+      "busybusiness:hospital_bed[facing=east,part=foot]",
+      7,
+      0,
+      11
+    ],
+    [
+      "busybusiness:hospital_bed[facing=east,part=head]",
+      8,
+      0,
+      11
+    ],
+    [
+      "busybusiness:hospital_bed[facing=west,part=foot]",
+      3,
+      0,
+      14
+    ],
+    [
+      "busybusiness:hospital_bed[facing=west,part=head]",
+      2,
+      0,
+      14
+    ],
+    [
+      "busybusiness:hospital_bed[facing=east,part=foot]",
+      7,
+      0,
+      14
+    ],
+    [
+      "busybusiness:hospital_bed[facing=east,part=head]",
+      8,
+      0,
+      14
+    ],
+    [
+      "busybusiness:hospital_bed[facing=west,part=foot]",
+      3,
+      0,
+      17
+    ],
+    [
+      "busybusiness:hospital_bed[facing=west,part=head]",
+      2,
+      0,
+      17
+    ],
+    [
+      "busybusiness:hospital_bed[facing=east,part=foot]",
+      7,
+      0,
+      17
+    ],
+    [
+      "busybusiness:hospital_bed[facing=east,part=head]",
+      8,
+      0,
+      17
+    ],
+    [
+      "minecraft:spruce_slab[type=top]",
+      2,
+      0,
+      6
+    ],
+    ["minecraft:lantern", 2, 1, 6],
+    [
+      "minecraft:spruce_slab[type=top]",
+      8,
+      0,
+      6
+    ],
+    ["minecraft:lantern", 8, 1, 6],
+    [
+      "minecraft:spruce_slab[type=top]",
+      2,
+      0,
+      12
+    ],
+    ["minecraft:potted_azure_bluet", 2, 1, 12],
+    [
+      "minecraft:spruce_slab[type=top]",
+      8,
+      0,
+      12
+    ],
+    ["minecraft:potted_oxeye_daisy", 8, 1, 12],
+    [
+      "minecraft:spruce_slab[type=top]",
+      2,
+      0,
+      15
+    ],
+    ["minecraft:potted_fern", 2, 1, 15],
+    [
+      "minecraft:spruce_slab[type=top]",
+      2,
+      0,
+      9
+    ],
+    ["minecraft:potted_allium", 2, 1, 9],
+    [
+      "minecraft:spruce_slab[type=top]",
+      8,
+      0,
+      9
+    ],
+    [
+      "minecraft:white_candle[candles=3,lit=true]",
+      8,
+      1,
+      9
+    ],
+    ["minecraft:green_carpet", 5, 0, 4, 5, 0, 16],
+    ["minecraft:decorated_pot", 2, 0, 3],
+    ["minecraft:decorated_pot", 8, 0, 3],
+    [
+      "minecraft:stripped_spruce_log[axis=x]",
+      2,
+      4,
+      7,
+      8,
+      4,
+      7
+    ],
+    [
+      "minecraft:lantern[hanging=true]",
+      5,
+      3,
+      7
+    ],
+    [
+      "minecraft:stripped_spruce_log[axis=x]",
+      2,
+      4,
+      13,
+      8,
+      4,
+      13
+    ],
+    [
+      "minecraft:lantern[hanging=true]",
+      5,
+      3,
+      13
+    ],
+    ["minecraft:bookshelf", 10, 0, 17, 13, 0, 17],
+    ["minecraft:bookshelf", 10, 1, 17],
+    ["minecraft:decorated_pot", 11, 1, 17],
+    ["minecraft:potted_red_mushroom", 13, 1, 17],
+    ["busybusiness:apothecary_table", 10, 0, 13, 11, 0, 13],
+    [
+      "minecraft:spruce_slab[type=top]",
+      12,
+      0,
+      13
+    ],
+    ["minecraft:potted_blue_orchid", 12, 1, 13],
+    ["minecraft:spruce_planks", 14, 0, 13, 14, 2, 14],
+    ["minecraft:spruce_planks", 14, 0, 16, 14, 2, 17],
+    ["minecraft:spruce_planks", 14, 2, 15],
+    [
+      "minecraft:lantern[hanging=true]",
+      12,
+      2,
+      15
+    ],
+    [
+      "busybusiness:hospital_bed[facing=east,part=foot]",
+      17,
+      0,
+      17
+    ],
+    [
+      "busybusiness:hospital_bed[facing=east,part=head]",
+      18,
+      0,
+      17
+    ],
+    [
+      "minecraft:spruce_slab[type=top]",
+      16,
+      0,
+      14,
+      17,
+      0,
+      14
+    ],
+    [
+      "minecraft:white_candle[candles=2,lit=true]",
+      17,
+      1,
+      14
+    ],
+    [
+      "minecraft:spruce_stairs[facing=north]",
+      16,
+      0,
+      13
+    ],
+    ["minecraft:bookshelf", 18, 0, 13, 18, 1, 13],
+    [
+      "minecraft:chiseled_bookshelf[facing=south]",
+      15,
+      0,
+      13
+    ],
+    ["minecraft:potted_fern", 15, 1, 13],
+    [
+      "minecraft:lantern[hanging=true]",
+      16,
+      2,
+      16
+    ],
+    ["minecraft:gravel", 11, -1, 2, 19, -1, 11],
+    ["minecraft:grass_block", 11, -1, 2],
+    ["minecraft:cornflower", 11, 0, 2],
+    ["minecraft:grass_block", 11, -1, 3],
+    ["minecraft:cornflower", 11, 0, 3],
+    ["minecraft:grass_block", 11, -1, 4],
+    ["minecraft:fern", 11, 0, 4],
+    ["minecraft:grass_block", 11, -1, 5],
+    ["minecraft:fern", 11, 0, 5],
+    ["minecraft:grass_block", 11, -1, 8],
+    ["minecraft:azure_bluet", 11, 0, 8],
+    ["minecraft:grass_block", 11, -1, 9],
+    ["minecraft:azure_bluet", 11, 0, 9],
+    ["minecraft:grass_block", 11, -1, 10],
+    ["minecraft:allium", 11, 0, 10],
+    ["minecraft:grass_block", 12, -1, 2],
+    ["minecraft:dandelion", 12, 0, 2],
+    ["minecraft:grass_block", 12, -1, 3],
+    ["minecraft:dandelion", 12, 0, 3],
+    ["minecraft:grass_block", 12, -1, 4],
+    ["minecraft:cornflower", 12, 0, 4],
+    ["minecraft:grass_block", 12, -1, 5],
+    ["minecraft:cornflower", 12, 0, 5],
+    ["minecraft:grass_block", 12, -1, 8],
+    ["minecraft:fern", 12, 0, 8],
+    ["minecraft:grass_block", 12, -1, 9],
+    ["minecraft:fern", 12, 0, 9],
+    ["minecraft:grass_block", 12, -1, 10],
+    ["minecraft:azure_bluet", 12, 0, 10],
+    ["minecraft:grass_block", 13, -1, 2],
+    ["minecraft:dandelion", 13, 0, 2],
+    ["minecraft:grass_block", 13, -1, 3],
+    ["minecraft:dandelion", 13, 0, 3],
+    ["minecraft:grass_block", 13, -1, 4],
+    ["minecraft:cornflower", 13, 0, 4],
+    ["minecraft:grass_block", 13, -1, 5],
+    ["minecraft:cornflower", 13, 0, 5],
+    ["minecraft:grass_block", 13, -1, 8],
+    ["minecraft:fern", 13, 0, 8],
+    ["minecraft:grass_block", 13, -1, 9],
+    ["minecraft:fern", 13, 0, 9],
+    ["minecraft:grass_block", 13, -1, 10],
+    ["minecraft:azure_bluet", 13, 0, 10],
+    ["minecraft:grass_block", 17, -1, 2],
+    ["minecraft:poppy", 17, 0, 2],
+    ["minecraft:grass_block", 17, -1, 3],
+    ["minecraft:poppy", 17, 0, 3],
+    ["minecraft:grass_block", 17, -1, 4],
+    ["minecraft:oxeye_daisy", 17, 0, 4],
+    ["minecraft:grass_block", 17, -1, 5],
+    ["minecraft:oxeye_daisy", 17, 0, 5],
+    ["minecraft:grass_block", 17, -1, 8],
+    ["minecraft:cornflower", 17, 0, 8],
+    ["minecraft:grass_block", 17, -1, 9],
+    ["minecraft:cornflower", 17, 0, 9],
+    ["minecraft:grass_block", 17, -1, 10],
+    ["minecraft:fern", 17, 0, 10],
+    ["minecraft:grass_block", 18, -1, 2],
+    ["minecraft:allium", 18, 0, 2],
+    ["minecraft:grass_block", 18, -1, 3],
+    ["minecraft:allium", 18, 0, 3],
+    ["minecraft:grass_block", 18, -1, 4],
+    ["minecraft:poppy", 18, 0, 4],
+    ["minecraft:grass_block", 18, -1, 5],
+    ["minecraft:poppy", 18, 0, 5],
+    ["minecraft:grass_block", 18, -1, 8],
+    ["minecraft:dandelion", 18, 0, 8],
+    ["minecraft:grass_block", 18, -1, 9],
+    ["minecraft:dandelion", 18, 0, 9],
+    ["minecraft:grass_block", 18, -1, 10],
+    ["minecraft:cornflower", 18, 0, 10],
+    ["minecraft:grass_block", 19, -1, 2],
+    ["minecraft:allium", 19, 0, 2],
+    ["minecraft:grass_block", 19, -1, 3],
+    ["minecraft:allium", 19, 0, 3],
+    ["minecraft:grass_block", 19, -1, 4],
+    ["minecraft:poppy", 19, 0, 4],
+    ["minecraft:grass_block", 19, -1, 5],
+    ["minecraft:poppy", 19, 0, 5],
+    ["minecraft:grass_block", 19, -1, 8],
+    ["minecraft:dandelion", 19, 0, 8],
+    ["minecraft:grass_block", 19, -1, 9],
+    ["minecraft:dandelion", 19, 0, 9],
+    ["minecraft:grass_block", 19, -1, 10],
+    ["minecraft:cornflower", 19, 0, 10],
+    ["minecraft:mossy_stone_bricks", 14, -2, 5, 17, -2, 8],
+    ["minecraft:stone_bricks", 14, -1, 5, 17, -1, 8],
+    ["minecraft:water", 15, -1, 6, 16, -1, 7],
+    ["minecraft:spruce_fence", 10, 0, 1, 20, 0, 1],
+    ["minecraft:spruce_fence", 20, 0, 1, 20, 0, 11],
+    [
+      "minecraft:spruce_fence_gate[facing=south]",
+      13,
+      0,
+      1
+    ],
+    ["minecraft:gravel", 13, -1, 1, 13, -1, 11],
+    ["minecraft:air", 13, 0, 2, 13, 0, 11],
+    ["minecraft:decorated_pot", 19, 0, 11],
+    ["minecraft:decorated_pot", 11, 0, 11]
+  ]
+}

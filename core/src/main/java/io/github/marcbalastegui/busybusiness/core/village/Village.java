@@ -35,8 +35,11 @@ public final class Village {
 
     private static final String UMBRELLA = io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.UMBRELLA,
             SCARF = io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.SCARF, ROOF = "minecraft:cobblestone";
+    /** What a home has against coughs and cuts. */
+    private static final List<String> REMEDIES = List.of(io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.BANDAGE,
+            io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.SYRUP, io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.OINTMENT);
     /** What stays at home even if their trade has no need of it. */
-    static final List<String> KEPT = List.of(UMBRELLA, SCARF);
+    static final List<String> KEPT = List.of(UMBRELLA, SCARF, REMEDIES.get(0), REMEDIES.get(1), REMEDIES.get(2));
     /** Before a storm the larder is filled this much; chance of staying in; and of losing the umbrella (a proposal). */
     private static final double STORM_LARDER = 1.5, STAY_IN = 0.6, UMBRELLA_BREAKS = 0.35;
 
@@ -181,6 +184,73 @@ public final class Village {
     }
 
     public Storms.Weather weather() { return weather; }
+
+    private int remedyDays = 20;
+
+    /**
+     * Whoever has something to spare wants one of each remedy at home: where there is a doctor to tell them, or a shop that
+     * sells them. The last thing they buy, after what they eat and work with.
+     */
+    public void setRemedies(boolean doctor, int days, long purse) {
+        remedyDays = Math.max(1, days);
+        List<Need> kit = REMEDIES.stream().filter(this::sold)
+                .filter(g -> doctor || shops.stream().anyMatch(s -> s.sells(g) && s.covers(catalog.good(g).sector())))
+                .map(g -> new Need(g, 1, 1, 20)).toList();
+        for (Villager v : villagers) v.setRemedies(v.purse() < purse ? List.of() : kit);
+    }
+
+    /** Uses one of these from their home, if there is one. */
+    boolean takeRemedy(Villager v, String good) {
+        if (v.atHome(good) < 1) return false;
+        v.receive(good, -1);
+        return true;
+    }
+
+    public boolean useRemedy(UUID id, String good) { return villager(id).filter(v -> takeRemedy(v, good)).isPresent(); }
+
+    /** The coughs and cuts of every day: each remedy lasts so many days, not the same ones in every home. */
+    private void useRemedies() {
+        for (Villager v : villagers) {
+            for (int i = 0; i < REMEDIES.size(); i++) {
+                if (Math.floorMod(v.id().hashCode() + i * 7 + day, remedyDays) == 0) takeRemedy(v, REMEDIES.get(i));
+            }
+        }
+    }
+
+    /** The treasury buys up to so many units, the cheapest first and none too dear, and keeps at least {@code keep}. Returns how many. */
+    public int buyForTheVillage(String good, int units, double dearest, long keep) {
+        int got = 0;
+        long most = Math.round(fairPrice(good) * dearest);
+        while (got < units) {
+            Optional<Shop> s = shops.stream().filter(x -> offerOf(x, good).filter(p -> p <= most).isPresent())
+                    .min(Comparator.comparingLong(x -> offerOf(x, good).orElseThrow()));
+            if (s.isEmpty()) return got;
+            long price = offerOf(s.get(), good).orElseThrow();
+            if (treasury - price < keep) return got;
+            s.get().sell(good, 1);
+            treasury -= price;
+            got++;
+        }
+        return got;
+    }
+
+    /** The same with food, whatever there is, in whole meals. */
+    public int buyMeals(int meals, double dearest, long keep) {
+        double got = 0;
+        for (var f : catalog.foods()) {
+            // Two halves make a meal: an odd one is not bought.
+            int units = (int) Math.round((meals - Math.floor(got)) / f.meals());
+            if (units <= 0) break;
+            got += buyForTheVillage(f.id(), units, dearest, keep) * f.meals();
+        }
+        return (int) Math.floor(got);
+    }
+
+    /** A meal somebody gives them. */
+    public boolean serve(UUID id) {
+        villager(id).ifPresent(v -> v.receive(FOOD, 1));
+        return villager(id).isPresent();
+    }
 
     /** A village of the desert: its storms are of sand. */
     public void setDry(boolean dry) { cover = dry ? SCARF : UMBRELLA; }
@@ -528,6 +598,7 @@ public final class Village {
             if (v.daysWithoutFood() > 0) hungry++;
             spendOnLuxuries(v);
         }
+        useRemedies();
 
         if (storm) {
             // The wind takes some umbrellas: there will be somebody to sell the next one to.

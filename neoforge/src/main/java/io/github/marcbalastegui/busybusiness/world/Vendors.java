@@ -88,12 +88,21 @@ public final class Vendors {
         // Far enough to see the way round a whole block of houses, not only the wall in front.
         w.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE).setBaseValue(64);
         w.getNavigation().setMaxVisitedNodesMultiplier(4);
-        w.setWanderTarget(to);
         w.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 0.6);
         return now - way.since <= STUCK_TICKS;
     }
 
     private static final Map<UUID, Leaving> LEAVING = new HashMap<>();
+
+    /**
+     * A trader who walks only where they are sent. Of their own, as soon as they had no path for a moment they went
+     * straight at the place, slower and against whatever house stood in between, or for a stroll.
+     */
+    private static WanderingTrader seller(ServerLevel level) {
+        WanderingTrader w = EntityType.WANDERING_TRADER.create(level);
+        if (w != null) w.goalSelector.removeAllGoals(g -> g.getFlags().contains(net.minecraft.world.entity.ai.goal.Goal.Flag.MOVE));
+        return w;
+    }
 
     /** Every tick: who is on the way does not stop halfway, and does not try the same blocked step for ever. */
     static void steer(ServerLevel level) {
@@ -166,7 +175,7 @@ public final class Vendors {
                     }
                     continue;
                 }
-                WanderingTrader w = EntityType.WANDERING_TRADER.create(level);
+                WanderingTrader w = seller(level);
                 if (w == null) continue;
                 w.setNoAi(true);
                 w.setInvulnerable(true);
@@ -180,7 +189,6 @@ public final class Vendors {
                 } else {
                     w.setNoAi(false);
                     w.moveTo(from.getX() + 0.5, from.getY(), from.getZ() + 0.5, 0, 0);
-                    w.setWanderTarget(at);
                 }
                 level.addFreshEntity(w);
                 if (from == null) Market.vendorStall(level, v, stalls.get(i), shop);
@@ -201,7 +209,6 @@ public final class Vendors {
                 BlockPos to = wayOut(level, w, s.bell);
                 if (to == null) to = outskirts(level, w.blockPosition());
                 if (to != null) {
-                    w.setWanderTarget(to);
                     LEAVING.put(w.getUUID(), new Leaving(level, s.bell, to, level.getGameTime()));
                     return true;
                 }
@@ -280,12 +287,14 @@ public final class Vendors {
     /** For the game tests: a seller walks off from each stall of the market, as when it closes. */
     public static void sendOff(ServerLevel level, ShopWorld.VillageEntry v) {
         for (int i = 0; v.market != null && i < v.market.stalls(); i++) {
-            WanderingTrader w = EntityType.WANDERING_TRADER.create(level);
+            WanderingTrader w = seller(level);
             place(w, v, i);
             w.setOnGround(true);
             BlockPos to = wayOut(level, w, v.bell);
+            if (to == null) to = outskirts(level, w.blockPosition());
+            if (to == null) continue;
             level.addFreshEntity(w);
-            LEAVING.put(w.getUUID(), new Leaving(level, v.bell, to == null ? outskirts(level, w.blockPosition()) : to, level.getGameTime()));
+            LEAVING.put(w.getUUID(), new Leaving(level, v.bell, to, level.getGameTime()));
         }
     }
 

@@ -10,6 +10,8 @@ import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -48,6 +50,7 @@ public final class Elbows {
         Rounds.onTheWay(level, also);
         CustomerVisits.onTheWay(level, also);
         for (Villager a : seen) {
+            offTheFire(level, a);
             unstick(level, a);
             standsStill(level, a);
         }
@@ -73,6 +76,24 @@ public final class Elbows {
             if (inTheWay != null) goRound(level, a, way, inTheWay, nearest);
         }
         if (level.getGameTime() % 20 == 0) for (Villager a : all) getDown(level, a);
+    }
+
+    private static final double HOT = 0.95, AWAY = 0.09;
+
+    /** Nobody walks over a lit campfire, and whoever is pushed against one gets off it (Marc, 27 Dec: one stood burning in the fire of the square). */
+    private static void offTheFire(ServerLevel level, Villager mc) {
+        if (Windkeepers.is(mc)) return; // they put them out
+        if (mc.getPathfindingMalus(PathType.DAMAGE_FIRE) >= 0) mc.setPathfindingMalus(PathType.DAMAGE_FIRE, -1);
+        BlockPos at = BlockPos.containing(mc.getX(), mc.getY() + 0.1, mc.getZ());
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 0, 1))) {
+            if (!CampfireBlock.isLitCampfire(level.getBlockState(p))) continue;
+            Vec3 out = mc.position().subtract(Vec3.atBottomCenterOf(p)).multiply(1, 0, 1);
+            double far = out.length();
+            if (far >= HOT) continue;
+            Vec3 way = far > 0.05 ? out.scale(1 / far) : new Vec3(Math.cos(mc.getId()), 0, Math.sin(mc.getId()));
+            mc.setDeltaMovement(mc.getDeltaMovement().add(way.scale(AWAY)));
+            return;
+        }
     }
 
     /** Whether they may be moved a little: not whoever keeps to a place, nor who is in a procession. */

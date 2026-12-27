@@ -37,16 +37,17 @@ final class ClothesLayer extends VillagerProfessionLayer<Villager, VillagerModel
     @Override
     public void render(PoseStack pose, MultiBufferSource buffers, int light, Villager villager, float limbSwing, float limbSwingAmount,
                        float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-        if (GuardianRenderers.own(villager) != null) return;
+        boolean pillager = GuardianRenderers.dressesAsThere(villager);
+        if (GuardianRenderers.own(villager) != null && !pillager) return;
         Bodies b = Bodies.of(villager);
         Outfits.Outfit outfit = Outfits.of(villager);
-        if (b == Bodies.USUAL && outfit == null) {
+        if (b == Bodies.USUAL && outfit == null && !pillager) {
             super.render(pose, buffers, light, villager, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch);
             return;
         }
         if (villager.isInvisible()) return;
         VillagerData data = villager.getVillagerData();
-        VillagerProfession trade = data.getProfession();
+        VillagerProfession trade = pillager ? VillagerProfession.NONE : data.getProfession();
         Hat ofType = getHatData(typeHats, "type", BuiltInRegistries.VILLAGER_TYPE, data.getType());
         Hat ofTrade = getHatData(tradeHats, "profession", BuiltInRegistries.VILLAGER_PROFESSION, trade);
         HATS.put(trade, ofTrade != Hat.NONE);
@@ -55,7 +56,7 @@ final class ClothesLayer extends VillagerProfessionLayer<Villager, VillagerModel
         if (outfit != null) renderColoredCutoutModel(model, Tailor.of(outfit.drawing, b), pose, buffers, light, villager, -1);
         else draw(model, "type", BuiltInRegistries.VILLAGER_TYPE.getKey(data.getType()), b, pose, buffers, light, villager);
         model.hatVisible(true);
-        if (trade == VillagerProfession.NONE) return;
+        if (trade == VillagerProfession.NONE || pillager) return;
         draw(model, "profession", BuiltInRegistries.VILLAGER_PROFESSION.getKey(trade), b, pose, buffers, light, villager);
         if (trade == VillagerProfession.NITWIT) return;
         draw(model, "profession_level", ResourceLocation.withDefaultNamespace(BADGES[Math.max(1, Math.min(BADGES.length, data.getLevel())) - 1]),

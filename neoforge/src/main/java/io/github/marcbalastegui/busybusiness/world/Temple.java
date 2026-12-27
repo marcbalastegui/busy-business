@@ -46,7 +46,8 @@ public final class Temple {
     public static final String COMMAND = BusyBusiness.MOD_ID + "_wed";
     /** What the wedding costs, in emeralds. */
     public static final int FEE = 5;
-    private static final int EVERY = 40;
+    /** Every how many ticks the temples are looked at, and those inside told that the choir sings. */
+    public static final int EVERY = 40;
     private static final int NEAR = 64;
 
     static void tick(ServerLevel level, ShopWorld world) {
@@ -153,15 +154,21 @@ public final class Temple {
         return p == null ? 0 : p.places.size();
     }
 
-    /** Whoever is inside hears the chant (a provisional sound: a choir needs its own audio). */
+    /** Whoever is inside hears the choir: their side sings it, and lets it die away when this stops coming. */
     private static void chant(ServerLevel level, ShopWorld.VillageEntry v) {
-        var inside = v.town.templeInside();
-        for (ServerPlayer p : level.players()) {
-            if (!inside.isInside(p.blockPosition())) continue;
-            if (level.random.nextInt(3) != 0) continue;
-            p.playNotifySound(SoundEvents.ALLAY_AMBIENT_WITHOUT_ITEM, SoundSource.AMBIENT, 0.5f,
-                    0.5f + level.random.nextFloat() * 0.15f);
+        var payload = new io.github.marcbalastegui.busybusiness.network.ChoirPayload(v.town.priestSpot());
+        for (ServerPlayer p : listeners(level, v)) {
+            // Only to a real player whose game has the mod: a test player has no such channel.
+            if (p.connection != null && p.connection.hasChannel(payload.type())) {
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, payload);
+            }
         }
+    }
+
+    /** The players inside the temple. */
+    public static List<ServerPlayer> listeners(ServerLevel level, ShopWorld.VillageEntry v) {
+        var inside = v.town.templeInside();
+        return level.players().stream().filter(p -> inside.isInside(p.blockPosition())).toList();
     }
 
     public static void onEntityJoin(EntityJoinLevelEvent event) {

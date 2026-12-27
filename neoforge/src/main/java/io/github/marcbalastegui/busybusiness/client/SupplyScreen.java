@@ -30,7 +30,7 @@ import static io.github.marcbalastegui.busybusiness.client.OfficeUi.*;
  */
 public final class SupplyScreen extends Screen {
     /** What the list shows. */
-    enum Filter { ALL, COMPANIES, FOOD, MATERIALS, TOOLS, CONTRACTS }
+    enum Filter { ALL, COMPANIES, FOOD, MATERIALS, TOOLS, REMEDIES, CONTRACTS }
 
     private static final int ROWS = 5;
     private static final int ROW_H = 27;
@@ -73,6 +73,7 @@ public final class SupplyScreen extends Screen {
             case FOOD -> o.sector().equals("food");
             case MATERIALS -> o.sector().equals("materials");
             case TOOLS -> o.sector().equals("tools");
+            case REMEDIES -> o.sector().equals("remedies");
             default -> true;
         };
     }
@@ -516,6 +517,7 @@ public final class SupplyScreen extends Screen {
                 case FOOD -> sectorItem("food");
                 case MATERIALS -> sectorItem("materials");
                 case TOOLS -> sectorItem("tools");
+                case REMEDIES -> sectorItem("remedies");
                 case CONTRACTS -> new ItemStack(ModContent.SUPPLY_CONTRACT.get());
                 default -> new ItemStack(Items.BOOK);
             };

@@ -32,7 +32,7 @@ import java.util.Map;
  * ground, as {@link Town.Place} turns them. The buildings the mod puts up by itself need none: {@link Town} knows them.
  *
  * @param kind    what the village uses it as: hall, cell, temple, tavern, creepy, cemetery, square,
- *                grocery, eatery ({@link Premises}, which puts up the whole building from {@code furnish}), refuge ({@link Refuge}, the same),
+ *                grocery, eatery ({@link Premises}, which puts up the whole building from {@code furnish}), refuge ({@link Refuge}, the same), hospital ({@link Infirmary}, the same),
  *                market (its stalls are the places stall0, stall1...) or a type of producer (farm, bakery...; cart0,
  *                cart1... are where its carts set off)
  * @param box     the whole building, from one corner to the other (a, y, b, a, y, b)
@@ -119,7 +119,7 @@ record TownDesign(String kind, int[] box, int[] inside, Map<String, int[]> spots
     void furnish(ServerLevel level, Town.Place p, String culture) {
         var blocks = level.registryAccess().lookupOrThrow(Registries.BLOCK);
         TownPalette palette = TownPalette.of(culture);
-        boolean anyWood = (kind.equals("grocery") || kind.equals("eatery") || kind.equals("refuge")) && culture != null && !culture.equals(io.github.marcbalastegui.busybusiness.core.life.Names.PLAINS);
+        boolean anyWood = (kind.equals("grocery") || kind.equals("eatery") || kind.equals("refuge") || kind.equals("hospital")) && culture != null && !culture.equals(io.github.marcbalastegui.busybusiness.core.life.Names.PLAINS);
         List<BlockPos> put = new ArrayList<>();
         for (Fill f : furnish) {
             BlockState state;

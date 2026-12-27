@@ -78,6 +78,8 @@ public final class ShopWorld extends SavedData {
         public final Map<String, ProducerBuildings.Place> founded = new java.util.TreeMap<>();
         /** The village's market, or null while it has none (DESIGN.md 6). */
         public Market.Site market;
+        /** The days its hospital ({@link Infirmary}) was last tried, and its people looked for (not saved). */
+        int hospitalTried = Integer.MIN_VALUE, hospitalStaffed = Integer.MIN_VALUE;
         /** Its own town hall, cemetery and campfire, once built (DESIGN.md 6, "El ayuntamiento propio"). */
         public final Town.Places town = new Town.Places();
         /** Its people with their names, and the stores they keep (DESIGN.md 6); null until a player first arrives. */
@@ -322,6 +324,7 @@ public final class ShopWorld extends SavedData {
                 });
                 t.put("founded", founded);
             }
+            if (v.town.hospital != null) t.put("hospital", v.town.hospital.save());
             if (v.market != null) {
                 CompoundTag m = new CompoundTag();
                 m.putLong("origin", v.market.origin.asLong());
@@ -473,6 +476,7 @@ public final class ShopWorld extends SavedData {
                         net.minecraft.world.level.block.Rotation.values()[f.getInt("turn") & 3],
                         f.contains("design") ? f.getString("design") : null));
             }
+            if (t.contains("hospital")) v.town.hospital = Town.Place.load(t.getCompound("hospital"));
             if (t.contains("market")) {
                 CompoundTag m = t.getCompound("market");
                 v.market = new Market.Site(BlockPos.of(m.getLong("origin")),

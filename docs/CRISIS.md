@@ -24,7 +24,7 @@ Todo lo de este archivo está programado (27 dic 2026). Las cifras son provision
 - **Lluvia fuerte**: llueve de amanecer a amanecer, con el cielo oscuro y truenos lejanos, sin rayos. Quien no tiene paraguas corre a casa. Compra menos gente y vienen la mitad de visitantes.
 - **Qué se vende más**: la víspera, comida (llenan la despensa vez y media) y paraguas, y pasan por las tiendas cuatro veces más a menudo. El día después, roca para los tejados.
 - **Inundación**: el agua sube a media mañana en las calles y se va a mediodía del día siguiente. Hay tres niveles (40, 40 y 20 % de las veces). **1**: un palmo. **2**: casi un bloque, con olas y rayos. **3**: casi dos bloques, que cubren a una persona, con olas que empujan, niebla y rayos cada pocos segundos. No entra en las casas de los vecinos.
-- **El agua**: a partir del nivel 2 es agua de Minecraft: se nada, se bucea y ahoga a quien cubre. Llena también escaleras, losas, vallas, pizarras y los hoyos de la calle, y al irse lo deja todo como estaba. La corriente arrastra siempre y las olas dan el tirón fuerte. No se desparrama fuera de la aldea.
+- **El agua**: a partir del nivel 2 es agua de Minecraft: se nada, se bucea y ahoga a quien cubre. Llena también escaleras, losas, vallas, pizarras y los hoyos de la calle, y al irse lo deja todo como estaba. La corriente arrastra siempre y las olas dan el tirón fuerte. Llega a unos 110 bloques de la campana, a la misma altura en calles y terrazas bajas, y baja poco a poco hacia el borde y los valles.
 - **Todos a casa**: con nivel 2 o 3 los puestos, los talleres y la taberna cierran, la víspera ya a las 15:00, y el que está en la calle corre a casa con paraguas o sin él. Quien no tiene casa va al templo o al ayuntamiento.
 - **Refugio de los golems**: una casa de piedra con el suelo dos bloques por encima de la calle, abierta por delante. La aldea la levanta sola, como los ultramarinos, si le queda sitio y tiene ayuntamiento. Con nivel 2 o 3, los golems y el comandante van allí en cuanto cierra la aldea, y no salen hasta que baja el agua, salvo que un monstruo llegue a la puerta. De camino se estrechan para caber por los callejones. Si la aldea no tiene sitio, se quedan donde estén.
 - **Rescate**: los bomberos sacan primero a los vecinos que están en el agua, a la intemperie, y los llevan en brazos a su casa. Después recogen animales pequeños (ovejas, cerdos, gallinas, gatos), hasta ocho, y los dejan en el refugio. Cuando no queda nadie, entran ellos.
@@ -52,11 +52,12 @@ Solo en las aldeas del desierto, en lugar de la lluvia y la riada, con el mismo 
 
 ## Guardavientos (hecho)
 
-Vecinos con turbante y capa que en el desierto hacen el trabajo de los golems bomberos. Son dos, o cuatro desde 40 adultos. No tienen casa ni oficio, y no se les puede hacer daño. Su puesto es la torre de la guardia.
+Vecinos con turbante y capa que en el desierto hacen el trabajo de los golems bomberos. Son dos, o cuatro desde 40 adultos. No se les puede hacer daño. Su puesto es la torre de la guardia. Cada uno tiene su cama en una casa del pueblo, si queda alguna libre.
 
-- **La víspera**: uno toca el cuerno junto a la campana y lo anuncia. Con nivel 2 o 3 recogen los toldos y montan paravientos.
-- **Durante la tormenta**: hacen ronda con un farol, llevan a casa a los perdidos y clavan estacas en el camino de los remolinos, que se deshacen al llegar a una.
-- **Después**: cuelgan los toldos, quitan los paravientos y se llevan la arena a paladas. Tardan casi todo el día siguiente. Lo que quede a la segunda tarde desaparece solo.
+- **Un día normal**: pasean por la aldea y saludan. Al anochecer siguen con el farol y se acuestan bastante después que los vecinos.
+- **La víspera**: uno toca el cuerno junto a la campana y lo anuncia. Con nivel 2 o 3 recogen los toldos, con los faroles que cuelgan de ellos, y montan paravientos.
+- **Durante la tormenta**: primero la gente: buscan a los perdidos y a los que siguen en la calle, y ellos los siguen hasta su puerta. Después clavan estacas en el camino de los remolinos, que se deshacen al llegar a una, y hacen ronda con un farol.
+- **Después**: quitan los paravientos, cuelgan los toldos con sus faroles y se llevan la arena a paladas. Tardan casi todo el día siguiente. Lo que quede a la segunda tarde desaparece solo.
 - **Fuego**: lo apagan con arena, con las mismas reglas que los bomberos.
 
 ## Lo que no hay

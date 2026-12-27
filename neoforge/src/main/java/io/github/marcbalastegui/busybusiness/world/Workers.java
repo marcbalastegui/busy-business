@@ -64,7 +64,7 @@ public final class Workers {
     private static final Map<BlockPos, Buildings> BUILDINGS = new HashMap<>();
 
     /** Whether they are at work today at this hour: nobody calls them away for a walk or a purchase. */
-    public static boolean isOnShift(UUID id) { return SHIFTS.containsKey(id); }
+    public static boolean isOnShift(UUID id) { return SHIFTS.containsKey(id) || Infirmary.isBusy(id); }
 
     /** In the books of a producer and at an hour of work, be their building there to be seen or not: they buy nothing then (Marc, 26 Dec). */
     static boolean isWorkingDay(ServerLevel level, ShopWorld.VillageEntry v, UUID id) {
@@ -109,6 +109,16 @@ public final class Workers {
             if (s.building.isInside(level.getEntity(id).blockPosition())) n[1]++;
         });
         return n;
+    }
+
+    /** Those at work now in the same building, for each building: they can call to each other ({@link Ambience}). */
+    public static java.util.Collection<List<Villager>> crews(ServerLevel level) {
+        Map<UUID, List<Villager>> out = new HashMap<>();
+        SHIFTS.forEach((id, s) -> {
+            if (s.level == level && s.kept && level.getEntity(id) instanceof Villager mc && s.building.isInside(mc.blockPosition()))
+                out.computeIfAbsent(s.company, k -> new ArrayList<>()).add(mc);
+        });
+        return out.values();
     }
 
     // ---------------------------------------------------------------- who is on

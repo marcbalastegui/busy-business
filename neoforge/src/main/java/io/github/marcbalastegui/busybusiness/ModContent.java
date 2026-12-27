@@ -74,7 +74,8 @@ public final class ModContent {
             MURMUR = sound("village.murmur", 20), CHILDREN = sound("village.children", 24), LAUGH = sound("villager.laugh", 20),
             MUGS = sound("tavern.mugs", 16), HOUR_BELL = sound("village.hour_bell", 112),
             HAMMER_IRON = sound("villager.hammer_iron", 24), HAMMER_STONE = sound("villager.hammer_stone", 20),
-            BROOM = sound("villager.broom", 12);
+            BROOM = sound("villager.broom", 12), CHOIR = sound("temple.choir", 32),
+            CALL = sound("villager.call", 40), ANSWER = sound("villager.answer", 40);
 
     /** @param range how far it is heard, in blocks: the same as attenuation_distance in sounds.json */
     private static DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> sound(String name, float range) {
@@ -277,6 +278,21 @@ public final class ModContent {
     public static final DeferredHolder<VillagerProfession, VillagerProfession> FOUNDRY_HAND =
             stationTrade("foundry_hand", FORGE_STATION_POI, SoundEvents.VILLAGER_WORK_TOOLSMITH);
 
+    /**
+     * The hospital (Marc, 27 Dec). Its people have no work block that anybody could take the trade from: the hospital
+     * chooses them ({@code world/Infirmary}).
+     */
+    public static final DeferredHolder<VillagerProfession, VillagerProfession> DOCTOR = healer("doctor", SoundEvents.VILLAGER_WORK_LIBRARIAN);
+    public static final DeferredHolder<VillagerProfession, VillagerProfession> NURSE = healer("nurse", SoundEvents.VILLAGER_WORK_SHEPHERD);
+    public static final DeferredHolder<VillagerProfession, VillagerProfession> APOTHECARY = healer("apothecary", SoundEvents.VILLAGER_WORK_CLERIC);
+
+    private static DeferredHolder<VillagerProfession, VillagerProfession> healer(String name, net.minecraft.sounds.SoundEvent sound) {
+        return PROFESSIONS.register(name, () -> new VillagerProfession(name, poi -> false, poi -> false, ImmutableSet.of(), ImmutableSet.of(), sound));
+    }
+
+    public static final DeferredBlock<WorkDeskBlock> APOTHECARY_TABLE = BLOCKS.register("apothecary_table",
+            () -> new WorkDeskBlock("busybusiness.apothecary_table.talk", BlockBehaviour.Properties.ofFullCopy(Blocks.SPRUCE_PLANKS)));
+
     private static DeferredHolder<PoiType, PoiType> stationPoi(String name, DeferredBlock<StationBlock> block) {
         return POI_TYPES.register(name,
                 () -> new PoiType(ImmutableSet.copyOf(block.get().getStateDefinition().getPossibleStates()), 1, 1));
@@ -384,6 +400,12 @@ public final class ModContent {
     public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.MatBlock> BEDROLL =
             BLOCKS.register("bedroll", () -> new io.github.marcbalastegui.busybusiness.block.MatBlock(2,
                     BlockBehaviour.Properties.of().strength(0.2f).sound(net.minecraft.world.level.block.SoundType.WOOL).noOcclusion()));
+    /** The hospital's: nobody's home either, or its ten beds would call for ten new neighbours. */
+    public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.MatBlock> HOSPITAL_BED =
+            BLOCKS.register("hospital_bed", () -> new io.github.marcbalastegui.busybusiness.block.MatBlock(9,
+                    BlockBehaviour.Properties.of().strength(0.2f).sound(net.minecraft.world.level.block.SoundType.WOOD).noOcclusion()));
+    public static final DeferredItem<net.minecraft.world.item.BedItem> HOSPITAL_BED_ITEM = ITEMS.register("hospital_bed",
+            () -> new net.minecraft.world.item.BedItem(HOSPITAL_BED.get(), new Item.Properties().stacksTo(1)));
     public static final DeferredItem<net.minecraft.world.item.BedItem> STRAW_BED_ITEM = ITEMS.register("straw_bed",
             () -> new net.minecraft.world.item.BedItem(STRAW_BED.get(), new Item.Properties().stacksTo(1)));
     public static final DeferredItem<net.minecraft.world.item.BedItem> BEDROLL_ITEM = ITEMS.register("bedroll",
@@ -419,6 +441,16 @@ public final class ModContent {
 
     public static final DeferredItem<Item> SCARF = ITEMS.register("scarf", () -> new Item(new Item.Properties().stacksTo(16)));
 
+    /** What the apothecary makes, and what they make it of. */
+    public static final DeferredItem<Item> BANDAGE = remedy("bandage", io.github.marcbalastegui.busybusiness.item.RemedyItem.Kind.BANDAGE, 64);
+    public static final DeferredItem<Item> SYRUP = remedy("syrup", io.github.marcbalastegui.busybusiness.item.RemedyItem.Kind.SYRUP, 16);
+    public static final DeferredItem<Item> OINTMENT = remedy("ointment", io.github.marcbalastegui.busybusiness.item.RemedyItem.Kind.OINTMENT, 16);
+    public static final DeferredItem<Item> HERBS = ITEMS.registerSimpleItem("herbs");
+
+    private static DeferredItem<Item> remedy(String name, io.github.marcbalastegui.busybusiness.item.RemedyItem.Kind kind, int stack) {
+        return ITEMS.register(name, () -> new io.github.marcbalastegui.busybusiness.item.RemedyItem(kind, new Item.Properties().stacksTo(stack)));
+    }
+
     /** The nomad's backpack (DESIGN.md 6, paso 8). */
     public static final DeferredItem<io.github.marcbalastegui.busybusiness.item.BackpackItem> BACKPACK =
             ITEMS.register("backpack", () -> new io.github.marcbalastegui.busybusiness.item.BackpackItem(
@@ -434,6 +466,7 @@ public final class ModContent {
         ITEMS.registerSimpleBlockItem(BANK_DESK);
         ITEMS.registerSimpleBlockItem(TOWN_HALL_DESK);
         ITEMS.registerSimpleBlockItem(KIOSK_DESK);
+        ITEMS.registerSimpleBlockItem(APOTHECARY_TABLE);
         ITEMS.registerSimpleBlockItem(FARM_STATION);
         ITEMS.registerSimpleBlockItem(BAKERY_STATION);
         ITEMS.registerSimpleBlockItem(QUARRY_STATION);
@@ -482,6 +515,7 @@ public final class ModContent {
             event.accept(BACKPACK);
             event.accept(UMBRELLA);
             event.accept(SCARF);
+            for (var x : java.util.List.of(BANDAGE, SYRUP, OINTMENT, HERBS)) event.accept(x);
             event.accept(EXCLUSIVE_MAGNIFIER);
             for (var x : java.util.List.of(HERB_SMOKE, MUSHROOM_POWDER, BITTER_ROOT, LOCKPICK, POISON, LOADED_DICE, FAKE_PASS,
                     SLEEPING_POWDER, THIEF_CLOAK, FAKE_EMERALD, FAKE_SEAL)) event.accept(x);
@@ -489,6 +523,7 @@ public final class ModContent {
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(STRAW_BED_ITEM);
             event.accept(BEDROLL_ITEM);
+            event.accept(HOSPITAL_BED_ITEM);
             event.accept(REINFORCED_PLANKS);
             event.accept(REINFORCED_DOOR_ITEM);
             event.accept(CELL_DOOR_ITEM);
@@ -496,6 +531,7 @@ public final class ModContent {
             event.accept(BANK_DESK);
             event.accept(TOWN_HALL_DESK);
             event.accept(KIOSK_DESK);
+            event.accept(APOTHECARY_TABLE);
             event.accept(FARM_STATION);
             event.accept(BAKERY_STATION);
             event.accept(QUARRY_STATION);

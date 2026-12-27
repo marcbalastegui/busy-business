@@ -852,6 +852,7 @@ public final class ShopService {
         Firefighters.steer(level, ShopWorld.get(level));
         Windkeepers.steer(level);
         Workers.steer(level, ShopWorld.get(level)); // the producers' people, in their building
+        Infirmary.steer(level, ShopWorld.get(level)); // and the hospital's
         Dealer.steer(level, ShopWorld.get(level)); // whoever buys from him at night
         Hazards.steer(level); // whoever runs from the lava
         Downpours.steer(level, ShopWorld.get(level)); // or from the rain, and the water in the streets
@@ -887,6 +888,7 @@ public final class ShopService {
         Diners.tick(level, world);
         Ways.tick(level, world);
         Workers.tick(level, world);
+        Infirmary.tick(level, world);
         Lives.tick(level, world);
         WayHome.tick(level, world);
         Bedtime.tick(level, world);
@@ -1099,6 +1101,7 @@ public final class ShopService {
                 Lives.record(v, v.life.evening(today, report, near, lifeLuck), today);
                 Regions.evening(level, v, today);
                 Reputation.tell(level, v);
+                Infirmary.tell(level, v, shops);
             }
             Analyst.dayClosed(level, v);
             Map<Shop, ShopDayLedger> pages = new LinkedHashMap<>();

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "busybusiness:block/apothecary_table_top",
+    "side": "busybusiness:block/apothecary_table_side",
+    "bottom": "busybusiness:block/apothecary_table_bottom"
+  }
+}

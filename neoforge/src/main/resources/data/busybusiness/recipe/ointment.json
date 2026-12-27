@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "busybusiness:herbs"
+    },
+    {
+      "item": "busybusiness:herbs"
+    }
+  ],
+  "result": {
+    "id": "busybusiness:ointment",
+    "count": 1
+  }
+}

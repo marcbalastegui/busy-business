@@ -65,6 +65,10 @@ public final class Simulator {
             printRegion(catalog, tuning);
             return;
         }
+        if (args.length > 0 && args[0].equals("hospital")) {
+            printHospital(catalog, tuning);
+            return;
+        }
         System.out.println("BUSY BUSINESS: simulador de economía (cifras provisionales)");
         System.out.println("Aldea de 16 aldeanos (5 granjeros comen su propio pan), una panadería, 30 días.\n");
         for (Scenario scenario : standardScenarios()) {
@@ -84,6 +88,45 @@ public final class Simulator {
         printLife(catalog, tuning);
         printNeighbour(catalog, tuning);
         printTownHall(catalog, tuning);
+    }
+
+    /** The hospital (Marc, 27 Dec): the same towns with and without it. In a famine it must buy time and no more. */
+    static void printHospital(Catalog catalog, Tuning tuning) {
+        System.out.println("\n== EL HOSPITAL: 365 días, media de 40 semillas, abre el día 60 ==");
+        System.out.printf("%-44s %7s %7s %7s %7s %7s %7s %8s %7s %7s %7s %8s %8s%n", "escenario", "hambre", "adultos", "menor", "mueren",
+                "se van", "quiebra", "tesoro", "heridos", "comidas", "camas", "botica", "contrato");
+        List<java.util.function.Supplier<LifeScenario>> bases = List.of(
+                () -> new LifeScenario("Tranquila, 20", LifeScenario.villageOf(20)),
+                () -> new LifeScenario("Un herido cada 5 días, 20", LifeScenario.villageOf(20)).hurt(5),
+                () -> new LifeScenario("Sequía 40 días, 20", LifeScenario.villageOf(20)).drought(100, 40).playerNear(),
+                () -> new LifeScenario("Sequía 20 y aislada, 20", LifeScenario.villageOf(20)).drought(100, 20).roadsCut().playerNear(),
+                () -> new LifeScenario("Sequía 40 y aislada, 20", LifeScenario.villageOf(20)).drought(100, 40).roadsCut().playerNear(),
+                () -> new LifeScenario("Sequía 40 y aislada, 32", LifeScenario.villageOf(32)).drought(100, 40).roadsCut().playerNear());
+        for (var base : bases) {
+            for (int how = 0; how < 3; how++) {
+                int mode = how;
+                List<LifeScenario> each = java.util.stream.LongStream.rangeClosed(1, 40).mapToObj(seed -> {
+                    LifeScenario s = base.get().seed(seed);
+                    if (mode > 0) s.withHospital();
+                    if (mode > 1) s.withRemedies();
+                    return s;
+                }).toList();
+                // Each run has a random of its own: at the same time or one by one, the result is the same.
+                List<LifeScenario.Result> runs = each.parallelStream().map(s -> s.run(catalog, tuning, LifeTuning.defaults())).toList();
+                List<LifeScenario.Care> cares = each.stream().map(LifeScenario::care).toList();
+                double n = cares.size();
+                System.out.printf("%-44s %7.2f %7.1f %7.1f %7.1f %7.1f %7.1f %8.1f %7.0f %7.0f %7.0f %8.1f %8.1f%n",
+                        new String[]{"  sin: ", "  con: ", "  con y jugador: "}[how] + runs.get(0).name(), avg(runs, r -> r.hungry()),
+                        avg(runs, r -> r.adults()), avg(runs, r -> r.lowest()), avg(runs, r -> r.count(LifeEvent.Kind.DIED)),
+                        avg(runs, r -> r.count(LifeEvent.Kind.LEFT)), avg(runs, r -> r.count(LifeEvent.Kind.STORE_BROKE)),
+                        avg(runs, r -> r.treasury() / (double) Money.SCALE),
+                        cares.stream().mapToInt(LifeScenario.Care::woundedDays).sum() / n, cares.stream().mapToInt(LifeScenario.Care::meals).sum() / n,
+                        cares.stream().mapToInt(LifeScenario.Care::bedDays).sum() / n,
+                        cares.stream().mapToLong(LifeScenario.Care::remedies).sum() / n / Money.SCALE,
+                        cares.stream().mapToLong(LifeScenario.Care::supplied).sum() / n / Money.SCALE);
+            }
+        }
+        System.out.println("(heridos: días de alguien herido; camas: días de cama; botica: lo que vende la tienda en el año, con el contrato dentro)");
     }
 
     /** Villager thieves (DESIGN.md 6, paso 5): the same villages with and without them. */

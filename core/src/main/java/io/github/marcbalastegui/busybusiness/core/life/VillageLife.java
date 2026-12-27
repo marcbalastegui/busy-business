@@ -46,6 +46,8 @@ public final class VillageLife {
     private final io.github.marcbalastegui.busybusiness.core.crime.Justice justice;
     /** Mayor, elections and laws (DESIGN.md 6, "Elecciones y leyes"). */
     private final Government government;
+    /** The town's hospital, which may not be there yet (Marc, 27 Dec). */
+    private final Hospital hospital;
     private final Map<UUID, Person> people = new LinkedHashMap<>();
     private final List<LifeEvent> events = new ArrayList<>();
     private boolean started;
@@ -113,6 +115,7 @@ public final class VillageLife {
         government.setCanStand(id -> canKeep.test(id));
         government.setLeaveStore(this::leaveStore);
         government.onLawsChanged(this::applyLaws);
+        this.hospital = new Hospital(village, catalog, standing, people);
         setCanKeep(id -> true);
         justice.onCaught(government::caught);
         village.setWorkFactor(this::workOf);
@@ -263,6 +266,7 @@ public final class VillageLife {
             Person x = fromState(e.person());
             x.hunger = 0;
             x.ill = false;
+            x.wounded = 0;
             x.calmDays = 0;
             people.put(x.id(), x);
             came.add(x);
@@ -431,6 +435,18 @@ public final class VillageLife {
     public Standing standing() { return standing; }
     public io.github.marcbalastegui.busybusiness.core.crime.Justice justice() { return justice; }
     public Government government() { return government; }
+    public Hospital hospital() { return hospital; }
+
+    /**
+     * Somebody was hurt: they work less until they have rested so many days, or fewer in the hospital, where they are taken
+     * if there is a bed. The worst wound counts: two do not add up.
+     */
+    public void wound(UUID id, int days) {
+        Person p = people.get(id);
+        if (p == null || days <= p.wounded) return;
+        p.wounded = days;
+        hospital.takeIn(id);
+    }
 
     /** "Alba Trigal" for a neighbour's store, or the shop's own name, for the chronicle. */
     private String storeName(UUID shop) {
@@ -457,7 +473,7 @@ public final class VillageLife {
     public void setRoads(double open) { stores.roads = Math.max(0, Math.min(1, open)); }
     public void setCanKeep(Predicate<UUID> canKeep) {
         // Whoever is at the town hall's desk keeps no store.
-        this.canKeep = id -> canKeep.test(id) && !id.equals(government.atTheDesk()) && !government.isMayor(id);
+        this.canKeep = id -> canKeep.test(id) && !hospital.isStaff(id) && !id.equals(government.atTheDesk()) && !government.isMayor(id);
     }
     /**
      * Those the Minecraft layer cannot do without (the clerk, the banker, the mayor...): until somebody can take
@@ -515,7 +531,9 @@ public final class VillageLife {
     /** How much of their usual work this villager does today: 1 in good health, more where they rise early. */
     public double workOf(Villager v) {
         int hunger = person(v.id()).map(Person::hunger).orElse(0);
+        boolean wounded = person(v.id()).filter(Person::isWounded).isPresent();
         double work = hunger >= tuning.sickAt() ? tuning.sickWork() : hunger >= tuning.weakAt() ? tuning.weakWork() : 1;
+        if (wounded) work = Math.min(work, hospital.tuning().woundedWork());
         work *= trait(io.github.marcbalastegui.busybusiness.core.town.Tradition::work);
         return hasBed(v.id()) ? work : work * tuning.tiredWork();
     }
@@ -745,6 +763,7 @@ public final class VillageLife {
 
     public List<LifeEvent> morning(int day, RandomGenerator random) {
         measure(day);
+        village.setRemedies(hospital.isOpen(), hospital.tuning().remedyDays(), hospital.tuning().remedyPurse());
         village.setThrift(treats(day));
         events.clear();
         if (day <= lastMorning) return List.of();
@@ -812,6 +831,7 @@ public final class VillageLife {
                 if (v.daysWithoutFood() > 0 && v.atHome(Village.FOOD) < 1) village.relieve(v.id());
             }
         }
+        hospital.evening(day);
         if (playerNear && peopleChange) growOld(day);
         if (peopleChange) fields(day);
         auctions(day, random);
@@ -1257,7 +1277,7 @@ public final class VillageLife {
 
     static LifeState.PersonState stateOf(Person p) {
         return new LifeState.PersonState(p.id(), p.given(), p.surname(), p.parentA, p.parentB, p.partner, p.childDays,
-                p.age, p.lifespan, p.hunger, p.calmDays, p.ill);
+                p.age, p.lifespan, p.hunger, p.calmDays, p.ill, p.wounded);
     }
 
     static Person fromState(LifeState.PersonState p) {
@@ -1268,6 +1288,7 @@ public final class VillageLife {
         x.hunger = p.hunger();
         x.calmDays = p.calmDays();
         x.ill = p.ill();
+        if (p.wounded() != null) x.wounded = p.wounded();
         return x;
     }
 
@@ -1281,7 +1302,7 @@ public final class VillageLife {
                 justice.snapshot(), government.snapshot(), fearUntil, occupied, assaultDay, assaultFrom,
                 size == null ? null : size.name(),
                 spouses.entrySet().stream().collect(java.util.stream.Collectors.toMap(e -> e.getKey().toString(),
-                        e -> e.getValue().toString(), (a, b) -> a, LinkedHashMap::new)), vagrants.all(), traditionIds);
+                        e -> e.getValue().toString(), (a, b) -> a, LinkedHashMap::new)), vagrants.all(), traditionIds, hospital.snapshot());
     }
 
     /** Puts back what was saved, on a village just restored (its villagers remember who they work for). */
@@ -1317,6 +1338,7 @@ public final class VillageLife {
         if (s.spouses() != null) s.spouses().forEach((k, x) -> spouses.put(UUID.fromString(k), UUID.fromString(x)));
         if (s.vagrants() != null) vagrants.restore(s.vagrants());
         traditionIds = s.traditions();
+        hospital.restore(s.hospital());
         applyLaws();
         if (s.graves() != null) graves.addAll(s.graves());
         chronicle.restore(s.chronicle());

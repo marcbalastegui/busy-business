@@ -23,6 +23,8 @@ public final class Person {
     /** Days in a row without hunger. */
     int calmDays;
     boolean ill;
+    /** Days in bed at home until a wound is healed (a fire, a flood, an assault); 0 if there is none. */
+    int wounded;
 
     Person(UUID id, String given, String surname, UUID parentA, UUID parentB, int childDays) {
         this.id = id;
@@ -44,6 +46,9 @@ public final class Person {
     /** Days left until they are grown up; 0 for an adult. */
     public int childDaysLeft() { return childDays; }
     public boolean isIll() { return ill; }
+    public boolean isWounded() { return wounded > 0; }
+    /** Days of rest at home it still needs. */
+    public int woundDays() { return wounded; }
     public int age() { return age; }
     /** Their last days: their hair goes grey. */
     public boolean isElder(int greyDays) { return !isChild() && lifespan - age <= greyDays; }
