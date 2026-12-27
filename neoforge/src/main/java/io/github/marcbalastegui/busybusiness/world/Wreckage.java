@@ -96,6 +96,21 @@ public final class Wreckage {
         return null;
     }
 
+    /** A whirlwind goes by: something light round there goes with it. False if there is nothing left. */
+    static boolean tear(ServerLevel level, ShopWorld.VillageEntry v, BlockPos at, int wide, int high) {
+        ShopWorld world = ShopWorld.get(level);
+        for (int i = 0; i < 60; i++) {
+            BlockPos p = at.offset(level.random.nextInt(2 * wide + 1) - wide, level.random.nextInt(high), level.random.nextInt(2 * wide + 1) - wide);
+            BlockState s = level.getBlockState(p);
+            // Not the roof nor the windows: this is wind, and no flood.
+            if (s.getBlock() instanceof StairBlock || s.getBlock() instanceof SlabBlock || s.is(Blocks.GLASS_PANE) || s.getBlock() instanceof StainedGlassPaneBlock) continue;
+            if (!canGo(level, world, p)) continue;
+            snap(level, v, p.immutable(), true);
+            return true;
+        }
+        return false;
+    }
+
     /** Light things out in the weather, and the tiles on top of a roof. */
     private static boolean canGo(ServerLevel level, ShopWorld world, BlockPos p) {
         BlockState s = level.getBlockState(p);
@@ -103,7 +118,7 @@ public final class Wreckage {
         Block b = s.getBlock();
         boolean tile = b instanceof StairBlock || b instanceof SlabBlock, light = s.is(BlockTags.LEAVES) || s.is(BlockTags.WOOL) || s.is(BlockTags.WOOL_CARPETS)
                 || b instanceof LanternBlock || b instanceof FlowerPotBlock || b instanceof StainedGlassPaneBlock || s.is(Blocks.GLASS_PANE)
-                || b instanceof TrapDoorBlock && !s.is(Blocks.IRON_TRAPDOOR);
+                || b instanceof TrapDoorBlock && !s.is(Blocks.IRON_TRAPDOOR) || b instanceof io.github.marcbalastegui.busybusiness.block.AwningBlock;
         if (!tile && !light) return false;
         if (tile && !level.canSeeSky(p.above())) return false;
         if (tile && level.getBlockState(p.below()).is(BlockTags.DIRT)) return false; // a doorstep
@@ -217,7 +232,7 @@ public final class Wreckage {
         if (!level.isLoaded(p)) return false;
         BlockState s = v.town.broken.remove(p), now = level.getBlockState(p);
         world.setDirty();
-        if (!now.isAir() && !now.is(ModContent.FLOOD.get())) return true;
+        if (!now.isAir() && !now.is(ModContent.FLOOD.get()) && !Sandstorms.isOurs(now)) return true;
         level.setBlock(p, s, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         level.playSound(null, p, s.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.9f, 0.9f);
         return true;

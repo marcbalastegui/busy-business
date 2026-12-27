@@ -18,7 +18,9 @@ import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.LightLayer;
@@ -83,6 +85,7 @@ public final class Firefighters {
     private static final int MIDDLE = 48, OFF = 20;
     /** Of what burns in a house, how much is looked at to see from where it can be put out. */
     private static final int MOST_LOOKED_AT = 24;
+    private static final net.minecraft.core.particles.ParticleOptions SAND = new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, Blocks.SAND.defaultBlockState());
     /** The most lava followed from one block to its spring. */
     private static final int MOST_LAVA = 600;
 
@@ -127,12 +130,16 @@ public final class Firefighters {
         long now = level.getGameTime();
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null || !level.isLoaded(v.bell) || v.life.occupied()) continue;
-            if (now % 100 == 0) keep(level, world, v);
+            if (now % 100 == 0 && !Sandstorms.is(v)) keep(level, world, v);
             if (now % LOOKS_EVERY != 0) continue;
             List<BlockPos> found = look(level, v);
             BURNING.put(v.bell, found);
             if (!found.isEmpty()) {
-                Hazards.alarm(level, v, level.getFluidState(found.get(0)).is(FluidTags.LAVA) ? "busybusiness.hazard.lava" : "busybusiness.hazard.fire");
+                Hazards.alarm(level, v, level.getFluidState(found.get(0)).is(FluidTags.LAVA) ? "busybusiness.hazard.lava" : Sandstorms.is(v) ? "busybusiness.hazard.fire.sand" : "busybusiness.hazard.fire");
+            }
+            if (Sandstorms.is(v)) { // it has windkeepers (Marc, 27 Dec)
+                of(level, v).forEach(Entity::discard);
+                continue;
             }
             for (IronGolem g : of(level, v)) {
                 ABOUT.put(g.getUUID(), level);
@@ -207,7 +214,7 @@ public final class Firefighters {
     /** What the firefighters of this village are at, for the debug commands and the tests. */
     public static String report(ServerLevel level, ShopWorld.VillageEntry v) {
         List<BlockPos> burning = BURNING.getOrDefault(v.bell, List.of());
-        return "burning " + burning.size() + " " + burning.stream().limit(4).map(BlockPos::toShortString).toList() + "; " + of(level, v).stream()
+        return "burning " + burning.size() + " " + burning.stream().limit(4).map(BlockPos::toShortString).toList() + "; " + brigade(level, v).stream()
                 .map(g -> g.blockPosition().toShortString() + " -> " + (duty(g, v).target == null ? "-" : duty(g, v).target.toShortString())
                         + " from " + duty(g, v).places.size() + " places, path to " + g.getNavigation().getTargetPos()).toList();
     }
@@ -316,7 +323,13 @@ public final class Firefighters {
 
     // ---------------------------------------------------------------- at work
 
-    private static Duty duty(IronGolem g, ShopWorld.VillageEntry v) {
+    /** A windkeeper of the desert puts out fires too, with sand. */
+    static void enlist(Mob who, ShopWorld.VillageEntry v) { duty(who, v); }
+
+    /** Those that see to the fires of this village: golems, or the windkeepers where it is of the desert. */
+    private static List<? extends Mob> brigade(ServerLevel level, ShopWorld.VillageEntry v) { return Sandstorms.is(v) ? Windkeepers.of(level, v) : of(level, v); }
+
+    private static Duty duty(Mob g, ShopWorld.VillageEntry v) {
         for (var w : g.goalSelector.getAvailableGoals()) if (w.getGoal() instanceof Duty d) return d;
         // Beside the flames it does not mind to walk.
         for (PathType t : List.of(PathType.DAMAGE_FIRE, PathType.DANGER_FIRE)) g.setPathfindingMalus(t, 0);
@@ -327,7 +340,7 @@ public final class Firefighters {
 
     /** To the fire, bucket after bucket until there is none. */
     private static final class Duty extends Goal {
-        private final IronGolem golem;
+        private final Mob golem;
         private final BlockPos bell;
         private final Map<BlockPos, Long> beyond = new HashMap<>();
         BlockPos target;
@@ -341,7 +354,7 @@ public final class Firefighters {
         private int stuck, wait, ticks;
         private boolean wasOutside;
 
-        Duty(IronGolem golem, BlockPos bell) {
+        Duty(Mob golem, BlockPos bell) {
             this.golem = golem;
             this.bell = bell;
             setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
@@ -368,7 +381,7 @@ public final class Firefighters {
             long now = level.getGameTime();
             beyond.values().removeIf(t -> now >= t);
             // The other one is at that already.
-            List<BlockPos> others = of(level, v).stream().filter(g -> g != golem).map(g -> duty(g, v).target).filter(java.util.Objects::nonNull).toList();
+            List<BlockPos> others = brigade(level, v).stream().filter(g -> g != golem).map(g -> duty(g, v).target).filter(java.util.Objects::nonNull).toList();
             target = burning.stream().filter(p -> level.isLoaded(p) && !beyond.containsKey(p) && loose(level, v, p))
                     .min(Comparator.comparingDouble((BlockPos p) -> golem.distanceToSqr(Vec3.atCenterOf(p))
                             + (others.stream().anyMatch(o -> o.closerThan(p, 4)) ? 10000 : 0))).orElse(null);
@@ -478,7 +491,9 @@ public final class Firefighters {
         }
 
         private void throwAt(ServerLevel level, ShopWorld.VillageEntry v, BlockPos p) {
-            level.broadcastEntityEvent(golem, (byte) 4); // both arms up
+            boolean sand = golem instanceof Villager;
+            if (golem instanceof Villager mc) Gestures.play(level, mc, Gesture.GIVE, 12, net.minecraft.world.item.Items.SAND);
+            else level.broadcastEntityEvent(golem, (byte) 4); // both arms up
             boolean lava = level.getFluidState(p).is(FluidTags.LAVA);
             BlockPos hit = lava ? spring(level, v, p) : p;
             if (lava) {
@@ -493,11 +508,11 @@ public final class Firefighters {
             for (int i = 1; i <= 8; i++) {
                 double t = i / 8.0;
                 Vec3 drop = from.lerp(to, t).add(0, Math.sin(t * Math.PI) * 0.8, 0);
-                level.sendParticles(ParticleTypes.FALLING_WATER, drop.x, drop.y, drop.z, 4, 0.15, 0.1, 0.15, 0);
+                level.sendParticles(sand ? SAND : ParticleTypes.FALLING_WATER, drop.x, drop.y, drop.z, 4, 0.15, 0.1, 0.15, 0);
             }
-            level.sendParticles(ParticleTypes.SPLASH, to.x, to.y, to.z, 20, 0.5, 0.2, 0.5, 0.1);
+            level.sendParticles(sand ? SAND : ParticleTypes.SPLASH, to.x, to.y, to.z, 20, 0.5, 0.2, 0.5, 0.1);
             level.sendParticles(ParticleTypes.CLOUD, to.x, to.y + 0.3, to.z, 8, 0.4, 0.2, 0.4, 0.02);
-            level.playSound(null, golem.blockPosition(), SoundEvents.BUCKET_EMPTY, SoundSource.NEUTRAL, 1f, 0.9f);
+            level.playSound(null, golem.blockPosition(), sand ? SoundEvents.SAND_BREAK : SoundEvents.BUCKET_EMPTY, SoundSource.NEUTRAL, 1f, 0.9f);
             level.playSound(null, hit, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.6f, 1f);
             nearest = Double.MAX_VALUE; // the next one is another walk
         }

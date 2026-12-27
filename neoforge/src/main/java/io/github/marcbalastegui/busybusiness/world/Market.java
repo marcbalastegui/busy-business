@@ -409,6 +409,9 @@ public final class Market {
     static void dress(ServerLevel level, ShopWorld.VillageEntry v) {
         Site s = v.market;
         if (s == null || !s.isLoaded(level)) return;
+        // With the awnings taken in on account of a sandstorm (Windkeepers), who has which stall is seen to when they hang again.
+        BoundingBox all = s.box();
+        if (v.town.broken.entrySet().stream().anyMatch(e -> e.getValue().is(ModContent.AWNING.get()) && all.isInside(e.getKey()))) return;
         for (int i = 0; i < s.stalls(); i++) {
             boolean held = plot(v, i).map(p -> p.holder() != null).orElse(false) || s.vendors.containsKey(i);
             if (held == s.dressed.contains(i)) continue;

@@ -44,7 +44,7 @@ public final class Hazards {
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null || !level.isLoaded(v.bell)) continue;
             for (Villager mc : level.getEntitiesOfClass(Villager.class, new AABB(v.bell).inflate(ShopService.radius(v), 48, ShopService.radius(v)))) {
-                if ((now / 20 + mc.getId()) % 2 != 0 || !mc.isAlive() || mc.isNoAi() || mc.isPassenger() && !TavernLife.isHere(mc.getUUID()) && !OfficeLife.isIn(mc.getUUID()) || FLEEING.containsKey(mc.getUUID())
+                if ((now / 20 + mc.getId()) % 2 != 0 || !mc.isAlive() || mc.isNoAi() || Windkeepers.is(mc) || mc.isPassenger() && !TavernLife.isHere(mc.getUUID()) && !OfficeLife.isIn(mc.getUUID()) || FLEEING.containsKey(mc.getUUID())
                         || CALMS.containsKey(mc.getUUID())) continue;
                 BlockPos lava = lavaBy(level, v, mc.blockPosition());
                 if (lava != null) flee(level, v, mc, lava);

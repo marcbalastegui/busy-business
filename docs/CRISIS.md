@@ -1,6 +1,6 @@
 # Crisis en la aldea
 
-Todo lo de este archivo está programado (25 dic 2026). Las cifras son provisionales.
+Todo lo de este archivo está programado (27 dic 2026). Las cifras son provisionales.
 
 ## Ya hecho
 
@@ -19,7 +19,7 @@ Todo lo de este archivo está programado (25 dic 2026). Las cifras son provision
 
 ## Lluvia fuerte e inundaciones (hecho)
 
-- **Cuándo**: como mucho una por estación, y no en todas: 70 % en primavera, 30 % en verano, 80 % en otoño y 50 % en invierno. De ellas, 4 de cada 10 son inundación. Nunca en festivo ni la víspera. No hay donde no llueve (desierto, sabana, nieve), salvo que se pida por comando, ni si se apaga la regla del tiempo del juego (`doWeatherCycle`).
+- **Cuándo**: como mucho una por estación, y no en todas: 70 % en primavera, 30 % en verano, 80 % en otoño y 50 % en invierno. De ellas, 4 de cada 10 son inundación. Nunca en festivo ni la víspera. No hay donde no llueve (sabana, nieve), salvo que se pida por comando; en las aldeas del desierto es de arena (más abajo). Tampoco hay si se apaga la regla del tiempo del juego (`doWeatherCycle`).
 - **Aviso**: el día antes, por la mañana, un vecino libre hace de pregonero: toca la campana y lo anuncia en el chat a quien esté cerca. No es un oficio nuevo. Al dueño de una tienda le llega además un aviso propio, esté donde esté.
 - **Lluvia fuerte**: llueve de amanecer a amanecer, con el cielo oscuro y truenos lejanos, sin rayos. Quien no tiene paraguas corre a casa. Compra menos gente y vienen la mitad de visitantes.
 - **Qué se vende más**: la víspera, comida (llenan la despensa vez y media) y paraguas, y pasan por las tiendas cuatro veces más a menudo. El día después, roca para los tejados.
@@ -35,7 +35,31 @@ Todo lo de este archivo está programado (25 dic 2026). Las cifras son provision
 - **Paraguas**: quien tiene uno lo abre con cualquier lluvia, también la normal de Minecraft. Tres lanas, dos panales y dos palos dan dos. Vale unas 2 esmeraldas y va en el sector de herramientas. Lo vende el jugador, si tiene ese sector, no los tenderos. Los peleteros lo hacen por encargo y tienen el suyo. En cada temporal se rompe un tercio.
 - **Para probar**: `/busybusiness storm rain` o `flood 1`, `2` o `3` lo pone para mañana, y con `now` detrás, para hoy (la riada pone además la hora justo antes de que suba el agua). `/busybusiness storm` solo dice qué temporal viene, y `storm debug`, los datos por dentro.
 
+## Tormentas de arena (hecho)
+
+Solo en las aldeas del desierto, en lugar de la lluvia y la riada, con el mismo calendario. Las cifras son provisionales.
+
+- **Nivel 1, calima**: es lo que toca donde en otra aldea sería lluvia fuerte o riada de nivel 1. Se ve menos y hay algo de arena en el suelo. No cierra nada ni estropea nada. Quien no tiene pañuelo corre a casa.
+- **Nivel 2**: se ve a unos 20 bloques. La arena se amontona hasta medio bloque, sobre todo contra las paredes. Cierra todo y todos van a casa, igual que en una riada.
+- **Nivel 3**: se ve a unos 15 bloques. Casi un bloque de arena, también en las azoteas, y remolinos que cruzan la aldea.
+- **Horas**: el viento empieza al amanecer, la arena sube entre las 11:00 y las 13:30 y amaina al amanecer siguiente.
+- **La arena**: se pisa, frena a quien no lleva pañuelo y no tapa puertas. No se puede recoger.
+- **Remolinos**: levantan un poco y empujan a vecinos, animales y jugadores, sin hacer daño. Se llevan toldos, faroles y otras cosas ligeras. Nunca tejados ni ventanas, ni lo que haya a menos de 9 bloques de una tienda.
+- **Perdidos**: a algunos vecinos la tormenta los pilla en la calle y dan vueltas hasta que un guardavientos los encuentra.
+- **Género**: con nivel 2 o 3 se estropea parte de la comida que haya en almacenes a cielo abierto. Con cualquier techo encima no se pierde nada, y lo que no es comida tampoco. El mozo, por 3 esmeraldas, la tapa.
+- **Pañuelo**: el paraguas del desierto. Tres lanas y dos hilos dan dos. Vale una esmeralda y media y va en el sector de herramientas. Lo vende el jugador y lo hacen los pastores por encargo. Se lleva puesto en cuanto sopla. También lo puede llevar el jugador en la mano para que la arena no le frene.
+- **Para probar**: `/busybusiness storm sand 1`, `2` o `3`, con `now` detrás para hoy. Los comandos de riada y de lluvia también traen arena si la aldea es del desierto.
+
+## Guardavientos (hecho)
+
+Vecinos con turbante y capa que en el desierto hacen el trabajo de los golems bomberos. Son dos, o cuatro desde 40 adultos. No tienen casa ni oficio, y no se les puede hacer daño. Su puesto es la torre de la guardia.
+
+- **La víspera**: uno toca el cuerno junto a la campana y lo anuncia. Con nivel 2 o 3 recogen los toldos y montan paravientos.
+- **Durante la tormenta**: hacen ronda con un farol, llevan a casa a los perdidos y clavan estacas en el camino de los remolinos, que se deshacen al llegar a una.
+- **Después**: cuelgan los toldos, quitan los paravientos y se llevan la arena a paladas. Tardan casi todo el día siguiente. Lo que quede a la segunda tarde desaparece solo.
+- **Fuego**: lo apagan con arena, con las mismas reglas que los bomberos.
+
 ## Lo que no hay
 
-- **Ropa**: la idea era que subiera su venta, pero la ropa no existe como género en el mod. El paraguas ocupa su sitio.
+- **Ropa**: la idea era que subiera su venta, pero la ropa no existe como género en el mod. El paraguas y el pañuelo ocupan su sitio.
 - **Tejados rotos**: los vecinos compran roca para arreglarlos, pero en el mundo no se ve ningún tejado dañado.

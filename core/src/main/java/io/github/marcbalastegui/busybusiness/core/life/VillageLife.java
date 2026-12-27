@@ -354,10 +354,13 @@ public final class VillageLife {
     public Chronicle chronicle() { return chronicle; }
 
     /** The water got into the neighbours' stores too: this share of what it ruins is thrown away. */
-    public void flooded(double share) {
+    public void flooded(double share) { flooded(share, io.github.marcbalastegui.busybusiness.core.town.Storms::spoils); }
+
+    /** The same, for a storm that spoils other things. */
+    public void flooded(double share, java.util.function.Predicate<String> spoils) {
         for (LocalStore s : stores.all()) {
             for (String good : List.copyOf(s.shop().storedGoods())) {
-                if (io.github.marcbalastegui.busybusiness.core.town.Storms.spoils(good)) s.shop().spoil(good, (int) Math.round(s.shop().stockOf(good) * share));
+                if (spoils.test(good)) s.shop().spoil(good, (int) Math.round(s.shop().stockOf(good) * share));
             }
         }
     }

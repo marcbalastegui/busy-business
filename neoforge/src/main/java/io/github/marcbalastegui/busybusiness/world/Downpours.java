@@ -65,7 +65,8 @@ public final class Downpours {
     private Downpours() {}
 
     /** Ticks since the dawn of the day of the storm. */
-    private static final int RAINS_FROM = 300, RAINS_UNTIL = 24000,
+    static final int RAINS_FROM = 300;
+    private static final int RAINS_UNTIL = 24000,
             UP_1 = 5000, UP_2 = 6000, UP_3 = 7000, UP_4 = 7200, UP_5 = 7400, UP_6 = 7600, SOAKED = 7600,
             DOWN_5 = 25600, DOWN_4 = 26400, DOWN_3 = 27200, DOWN_2 = 28000, DOWN_1 = 29500, GONE = 31000, SWEPT = 34000;
     /** From the second level of flood everybody stays at home between these (Marc, 27 Dec); and the eve they shut this early. */
@@ -108,6 +109,11 @@ public final class Downpours {
 
     // ---------------------------------------------------------------- when
 
+    /** The storm there is about, and the ticks since the dawn of its day: negative on the eve. */
+    record Now(Storms.Storm storm, long since) {}
+
+    static Optional<Now> now(ServerLevel level) { return about(level, ShopWorld.get(level), date(level)).map(s -> new Now(s, since(level, s))); }
+
     private static int date(ServerLevel level) { return (int) Math.floorDiv(level.getDayTime(), 24000L); }
 
     /** The storm about on this date, the day before and the day after included. */
@@ -145,8 +151,20 @@ public final class Downpours {
         return level.getBiome(v.bell).value().getPrecipitationAt(v.bell) == Biome.Precipitation.RAIN;
     }
 
+    /** Whether it gets here at all: as rain or, in the desert, as sand (Marc, 27 Dec). */
+    private static boolean comes(ServerLevel level, ShopWorld.VillageEntry v) { return Sandstorms.is(v) || rainsAt(level, v); }
+
+    private static boolean isWet(ServerLevel level, ShopWorld.VillageEntry v) { return !Sandstorms.is(v) && rainsAt(level, v); }
+
+    /** Whether it spoils what is badly kept here: a flood does, and so does a sandstorm from the second level. */
+    private static boolean hurts(ShopWorld.VillageEntry v, Storms.Storm s) { return Sandstorms.is(v) ? s.level() >= 2 : s.flood(); }
+
+    private static boolean spoils(ShopWorld.VillageEntry v, String good) {
+        return Sandstorms.is(v) ? BusyBusiness.CATALOG.good(good).sector().equals(DefaultCatalog.FOOD) : Storms.spoils(good);
+    }
+
     private static Storms.Weather weather(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v, int date) {
-        return about(level, world, date).filter(s -> rainsAt(level, v)).map(s -> Storms.weather(s, date)).orElse(Storms.Weather.FAIR);
+        return about(level, world, date).filter(s -> comes(level, v)).map(s -> Storms.weather(s, date)).orElse(Storms.Weather.FAIR);
     }
 
     /** Ticks since the dawn of the storm. */
@@ -154,7 +172,7 @@ public final class Downpours {
 
     /** Whether the whole village stays at home now: nobody sells, works or goes for a walk in a flood like this. */
     public static boolean keepsHome(ServerLevel level, ShopWorld.VillageEntry v) {
-        if (v == null || v.village.weather() == Storms.Weather.FAIR || !rainsAt(level, v)) return false;
+        if (v == null || v.village.weather() == Storms.Weather.FAIR || !comes(level, v)) return false;
         return about(level, ShopWorld.get(level), date(level)).filter(s -> s.level() >= SHUT_FROM).map(s -> since(level, s))
                 .filter(t -> t >= HOME_FROM && t < HOME_UNTIL).isPresent();
     }
@@ -177,6 +195,7 @@ public final class Downpours {
         int date = date(level);
         Optional<Storms.Storm> storm = about(level, world, date);
         for (ShopWorld.VillageEntry v : here) {
+            v.village.setDry(Sandstorms.is(v));
             Storms.Weather w = storm.isEmpty() ? Storms.Weather.FAIR : weather(level, world, v, date);
             if (w != v.village.weather() || w != Storms.Weather.FAIR && level.getGameTime() % 200 == 0) v.village.setWeather(w);
         }
@@ -187,7 +206,11 @@ public final class Downpours {
         for (ShopWorld.VillageEntry v : here) {
             long t = storm.map(s -> since(level, s)).orElse((long) SWEPT);
             // The wind before the water, and for as long as it pours; then, when the streets are dry, they put it all back.
-            if (t >= HOME_FROM && t < RAINS_UNTIL && rainsAt(level, v)) Wreckage.tick(level, world, v, storm.get().level());
+            if (Sandstorms.is(v)) {
+                if (storm.isPresent()) Sandstorms.tick(level, v, storm.get(), t);
+                else if (level.getGameTime() % 100 < 20) Sandstorms.clear(level, v); // whoever comes back days later finds it swept
+                if (!Windkeepers.holdsBack(level, v, t)) Wreckage.mend(level, world, v);
+            } else if (t >= HOME_FROM && t < RAINS_UNTIL && rainsAt(level, v)) Wreckage.tick(level, world, v, storm.get().level());
             else if (t < 0 || t >= GONE) Wreckage.mend(level, world, v);
         }
         if (storm.isEmpty()) {
@@ -200,14 +223,14 @@ public final class Downpours {
         Storms.Storm s = storm.get();
         long t = since(level, s);
         for (ShopWorld.VillageEntry v : here) {
-            if (!rainsAt(level, v) || v.life.occupied()) continue;
+            if (!comes(level, v) || v.life.occupied()) continue;
             if (t < 0) {
                 warn(level, world, v, s, t + 24000);
                 umbrellas(level, world, v); // it may rain on the eve as well
             } else {
                 CRIERS.remove(v.bell);
                 umbrellas(level, world, v);
-                if (s.flood() && t >= SOAKED && t < GONE) {
+                if (hurts(v, s) && t >= SOAKED && t < GONE) {
                     for (ShopWorld.ShopEntry e : world.shops.values()) {
                         if (v.bell.equals(e.bell) && e.shop != null && e.soakedDay != s.day() && ShopService.loaded(level, e.counter)) soak(level, world, v, e, s);
                     }
@@ -219,7 +242,7 @@ public final class Downpours {
     // ---------------------------------------------------------------- the sky
 
     private static void sky(ServerLevel level, ShopWorld world, List<ShopWorld.VillageEntry> here) {
-        boolean pours = pours(level, world) && here.stream().anyMatch(v -> rainsAt(level, v));
+        boolean pours = pours(level, world) && here.stream().anyMatch(v -> isWet(level, v));
         tell(level, world, here);
         if (!pours && !raining) return;
         if (pours && !level.getLevelData().isRaining()) level.setWeatherParameters(0, 24000, true, false);
@@ -240,11 +263,11 @@ public final class Downpours {
         boolean pours = pours(level, world);
         for (ServerPlayer p : level.players()) {
             if (!p.connection.hasChannel(StormPayload.TYPE)) continue;
-            ShopWorld.VillageEntry v = s.isEmpty() ? null : here.stream().filter(x -> rainsAt(level, x) && x.bell.closerThan(p.blockPosition(), ShopService.radius(x) + 96)).findFirst().orElse(null);
-            StormPayload now = v == null ? StormPayload.NONE : new StormPayload(pours ? Math.max(1, s.get().level()) : 0,
-                    stage(s.get(), since(level, s.get())) > 0 ? s.get().level() : 0, street(level, v, s.get().day()));
+            ShopWorld.VillageEntry v = s.isEmpty() ? null : here.stream().filter(x -> comes(level, x) && x.bell.closerThan(p.blockPosition(), ShopService.radius(x) + 96)).findFirst().orElse(null);
+            StormPayload now = v == null ? StormPayload.NONE : Sandstorms.is(v) ? new StormPayload(0, 0, street(level, v, s.get().day()), Sandstorms.blows(level, v)) : new StormPayload(pours ? Math.max(1, s.get().level()) : 0,
+                    stage(s.get(), since(level, s.get())) > 0 ? s.get().level() : 0, street(level, v, s.get().day()), 0);
             StormPayload last = SENT.put(p.getUUID(), now);
-            if (now.equals(last == null ? StormPayload.NONE : last) && (now.rain() + now.waves() == 0 || level.getGameTime() % 100 >= 20)) continue;
+            if (now.equals(last == null ? StormPayload.NONE : last) && (now.rain() + now.waves() + now.dust() == 0 || level.getGameTime() % 100 >= 20)) continue;
             PacketDistributor.sendToPlayer(p, now);
         }
     }
@@ -258,17 +281,18 @@ public final class Downpours {
             if (!v.bell.equals(e.bell) || e.shop == null || !(level.getPlayerByUUID(e.owner) instanceof ServerPlayer owner)
                     || !TOLD.add(e.owner + "/" + e.counter.asLong() + "/" + s.day())) continue;
             if (ShopService.loaded(level, e.counter)) measure(level, world, v, e);
-            String key = !s.flood() ? "rain" : e.lowShare > 0 ? "flood" : "dry";
-            owner.sendSystemMessage(Component.translatable("busybusiness.storm.shop." + key + (s.level() == 3 && key.equals("flood") ? ".worst" : ""), e.shop.name()));
-            unsold(e).ifPresent(owner::sendSystemMessage);
+            String key = !hurts(v, s) ? "rain" : e.lowShare > 0 ? "flood" : "dry";
+            owner.sendSystemMessage(Component.translatable("busybusiness." + of(v) + ".shop." + key + (s.level() == 3 && key.equals("flood") ? ".worst" : ""), e.shop.name()));
+            unsold(v, e).ifPresent(owner::sendSystemMessage);
             if (!key.equals("flood") || e.porterDay == s.day()) continue;
-            Component hire = Component.translatable("busybusiness.storm.porter", PORTER_PRICE);
+            Component hire = Component.translatable("busybusiness." + of(v) + ".porter", PORTER_PRICE);
             MutableComponent button = Component.literal("[").append(hire).append("]").withStyle(x -> x.withColor(ChatFormatting.GOLD)
                     .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/" + COMMAND + " " + e.counter.asLong()))
                     .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("busybusiness.storm.porter.hint"))));
             owner.sendSystemMessage(button);
         }
-        if (time >= CRIES_UNTIL) {
+        // Where there are windkeepers, they are the ones to say it.
+        if (time >= CRIES_UNTIL || Sandstorms.is(v) && !Windkeepers.of(level, v).isEmpty()) {
             CRIERS.remove(v.bell);
             return;
         }
@@ -294,19 +318,25 @@ public final class Downpours {
         });
         String name = v.life.person(who.getUUID()).map(p -> p.name()).orElse("");
         Component says = Component.translatable("busybusiness.errand.says", Component.translatable("busybusiness.storm.crier", name),
-                Component.translatable("busybusiness.storm.crier." + (s.level() == 3 ? "worst" : s.flood() ? "flood" : "rain")));
+                Component.translatable(Sandstorms.is(v) ? "busybusiness.sand.crier." + Sandstorms.level(s) : "busybusiness.storm.crier." + (s.level() == 3 ? "worst" : s.flood() ? "flood" : "rain")));
         for (ServerPlayer p : level.players()) {
-            if (p.distanceTo(who) < 48 && TOLD.add(p.getUUID() + "/" + v.bell.asLong() + "/" + s.day())) p.sendSystemMessage(says);
+            if (p.distanceTo(who) < 48 && tellOnce(p, v, s)) p.sendSystemMessage(says);
         }
     }
 
+    /** Whether this player has not been told of it yet in this village. */
+    static boolean tellOnce(ServerPlayer p, ShopWorld.VillageEntry v, Storms.Storm s) { return TOLD.add(p.getUUID() + "/" + v.bell.asLong() + "/" + s.day()); }
+
+    /** The words for it: of water, or of sand. */
+    private static String of(ShopWorld.VillageEntry v) { return Sandstorms.is(v) ? "sand" : "storm"; }
+
     /** Umbrellas in a shop that does not sell them, for want of the licence or of a price (Marc, 27 Dec: nobody said why). */
-    private static Optional<Component> unsold(ShopWorld.ShopEntry e) {
-        String umbrella = DefaultCatalog.UMBRELLA;
+    private static Optional<Component> unsold(ShopWorld.VillageEntry v, ShopWorld.ShopEntry e) {
+        String umbrella = Sandstorms.is(v) ? DefaultCatalog.SCARF : DefaultCatalog.UMBRELLA;
         int n = e.shop.stockOf(umbrella);
         boolean licence = e.shop.covers(BusyBusiness.CATALOG.good(umbrella).sector());
         return n == 0 || licence && e.shop.prices().containsKey(umbrella) ? Optional.empty()
-                : Optional.of(Component.translatable("busybusiness.storm." + (licence ? "no_price" : "no_licence"), n, e.shop.name()).withStyle(ChatFormatting.YELLOW));
+                : Optional.of(Component.translatable("busybusiness." + of(v) + "." + (licence ? "no_price" : "no_licence"), n, e.shop.name()).withStyle(ChatFormatting.YELLOW));
     }
 
     /** Who cries it in this village now. */
@@ -323,20 +353,27 @@ public final class Downpours {
      * storm: it rains so often in Minecraft that the streets would be empty every other day.
      */
     private static void umbrellas(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {
-        boolean pours = pours(level, world), shut = keepsHome(level, v);
+        boolean sand = Sandstorms.is(v), pours = sand ? Sandstorms.blows(level, v) > 0 : pours(level, world), shut = keepsHome(level, v);
         long time = Math.floorMod(level.getDayTime(), 24000L), now = level.getGameTime();
         Set<Villager> near = new HashSet<>();
         for (ServerPlayer p : level.players()) {
             if (p.blockPosition().closerThan(v.bell, ShopService.radius(v) + 48)) near.addAll(level.getEntitiesOfClass(Villager.class, new AABB(p.blockPosition()).inflate(56, 24, 56)));
         }
         for (Villager mc : near) {
+            if (Windkeepers.is(mc)) continue;
             boolean out = mc.isAlive() && !mc.isBaby() && !mc.isSleeping() && (pours ? level.canSeeSky(mc.blockPosition().above())
-                    : level.isRainingAt(mc.blockPosition().above())), has = v.village.hasUmbrella(mc.getUUID());
-            ItemStack hand = mc.getMainHandItem();
+                    : level.isRainingAt(mc.blockPosition().above())), has = v.village.hasCover(mc.getUUID());
+            ItemStack hand = mc.getMainHandItem(), chest = mc.getItemBySlot(EquipmentSlot.CHEST);
+            // The scarf over the face; whoever lives in the desert has no umbrella.
+            if (sand && out && has && chest.isEmpty()) {
+                mc.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ModContent.SCARF.get()));
+                mc.setDropChance(EquipmentSlot.CHEST, 0);
+            } else if (!(sand && out && has) && chest.is(ModContent.SCARF.get())) mc.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+            if (sand && !hand.is(ModContent.UMBRELLA.get())) hand = new ItemStack(ModContent.SCARF.get());
             if (out && has && hand.isEmpty()) {
                 mc.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModContent.UMBRELLA.get()));
                 mc.setDropChance(EquipmentSlot.MAINHAND, 0);
-            } else if (!(out && has) && hand.is(ModContent.UMBRELLA.get())) mc.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            } else if ((sand || !(out && has)) && hand.is(ModContent.UMBRELLA.get())) mc.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             if (shut) {
                 if (!SHELTERS.containsKey(mc.getUUID()) && level.canSeeSky(mc.blockPosition().above())) runHome(level, v, mc, now);
                 continue;
@@ -352,15 +389,16 @@ public final class Downpours {
 
     /** Whatever they were at, they leave it and run, umbrella or not. */
     private static void runHome(ServerLevel level, ShopWorld.VillageEntry v, Villager mc, long now) {
-        if (!mc.isAlive() || mc.isSleeping() || mc.isNoAi() || StaffService.hasTag(mc) || !Rounds.canGoOn(v, mc)) return;
+        if (!mc.isAlive() || mc.isSleeping() || mc.isNoAi() || Windkeepers.is(mc) || StaffService.hasTag(mc) || !Rounds.canGoOn(v, mc)) return;
         BlockPos home = mc.getBrain().getMemory(MemoryModuleType.HOME).filter(g -> g.dimension() == level.dimension()).map(GlobalPos::pos)
                 .filter(p -> p.closerThan(mc.blockPosition(), 128)).orElse(null);
         if (home == null) home = v.town.hasTemple() ? v.town.pews().get(level.random.nextInt(v.town.pews().size())) : v.town.hasHall() ? v.town.hallDoor() : null;
         if (home == null) return;
         Rounds.dropAll(mc);
         SHELTERS.put(mc.getUUID(), new Shelter(level, v.bell, home, Long.MAX_VALUE, now));
+        if (Sandstorms.is(v)) Sandstorms.maybeLost(level, v, mc);
         if (level.random.nextInt(3) != 0) return;
-        Labels.show(level, mc.position().add(0, mc.getBbHeight() + 0.5, 0), Component.translatable("busybusiness.storm.run." + level.random.nextInt(3)));
+        Labels.show(level, mc.position().add(0, mc.getBbHeight() + 0.5, 0), Component.translatable("busybusiness." + of(v) + ".run." + level.random.nextInt(3)));
         level.playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_HURT, SoundSource.NEUTRAL, 0.7f, 1.1f + level.random.nextFloat() * 0.3f);
     }
 
@@ -389,6 +427,12 @@ public final class Downpours {
         mc.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new net.minecraft.world.entity.ai.memory.WalkTarget(to, 0.8f, 1));
     }
 
+    /** Somewhere to stand in the open near here, in the street; or null. */
+    static BlockPos outdoors(ServerLevel level, ShopWorld.VillageEntry v, BlockPos at) {
+        BlockPos p = !level.isLoaded(at) ? null : CustomerVisits.standable(level, at.atY(street(level, v)));
+        return p != null && level.canSeeSky(p.above()) ? p : null;
+    }
+
     /** Beside the bed, under the roof. */
     static BlockPos indoors(ServerLevel level, BlockPos home) {
         for (Direction d : Direction.Plane.HORIZONTAL) {
@@ -403,17 +447,23 @@ public final class Downpours {
         if (level.dimension() != Level.OVERWORLD) return;
         long now = level.getGameTime();
         if (!SHELTERS.isEmpty()) {
-            boolean pours = pours(level, world);
+            boolean rains = pours(level, world);
             SHELTERS.entrySet().removeIf(e -> {
                 Shelter s = e.getValue();
                 if (s.level != level) return s.level.getServer() != level.getServer();
                 ShopWorld.VillageEntry v = world.villages.get(s.bell);
+                boolean pours = v != null && (Sandstorms.is(v) ? Sandstorms.blows(level, v) > 0 : rains);
                 if (v == null || !pours && !keepsHome(level, v) || now >= s.until || !(level.getEntity(e.getKey()) instanceof Villager mc) || !Rounds.canGoOn(v, mc)) return true;
                 if (Refuge.isCarried(mc)) {
                     CustomerVisits.stay(mc);
                     return false;
                 }
                 swim(mc);
+                if (Sandstorms.isLost(level, mc.getUUID())) {
+                    // Round in circles, looking everywhere.
+                    if (now % 50 == 0 && outdoors(level, v, mc.blockPosition().offset(level.random.nextInt(9) - 4, 0, level.random.nextInt(9) - 4)) instanceof BlockPos some) Rounds.walk(mc, some, 1);
+                    return false;
+                }
                 if (level.canSeeSky(mc.blockPosition().above())) {
                     if (s.until == Long.MAX_VALUE) {
                         run(mc, s.home);
@@ -434,11 +484,13 @@ public final class Downpours {
             else Rounds.walk(mc, bell, 2);
         });
         Optional<Storms.Storm> storm = about(level, world, date(level));
-        if (storm.isEmpty() || !storm.get().flood()) return;
+        if (storm.isEmpty()) return;
         long t = since(level, storm.get());
+        for (ShopWorld.VillageEntry v : world.villages.values()) if (Sandstorms.is(v) && level.isLoaded(v.bell)) Sandstorms.steer(level, v, storm.get(), t);
+        if (!storm.get().flood()) return;
         if (t < UP_1 || t > SWEPT) return;
         for (ShopWorld.VillageEntry v : world.villages.values()) {
-            if (v.life != null && level.isLoaded(v.bell) && rainsAt(level, v)) sweep(level, v, storm.get(), stage(storm.get(), t));
+            if (v.life != null && level.isLoaded(v.bell) && isWet(level, v)) sweep(level, v, storm.get(), stage(storm.get(), t));
         }
     }
 
@@ -455,7 +507,7 @@ public final class Downpours {
         ShopWorld world = ShopWorld.get(level);
         Optional<Storms.Storm> s = about(level, world, date(level));
         return s.isPresent() && s.get().flood() && stage(s.get(), since(level, s.get())) > 0
-                && world.villages.values().stream().anyMatch(v -> v.life != null && v.bell.closerThan(pos, ShopService.radius(v) + 48));
+                && world.villages.values().stream().anyMatch(v -> v.life != null && !Sandstorms.is(v) && v.bell.closerThan(pos, ShopService.radius(v) + 48));
     }
 
     /**
@@ -502,7 +554,7 @@ public final class Downpours {
     }
 
     /** How deep it may get here, 0 to 6: shallower towards the edge of the village, which is no straight line. */
-    private static int deepest(ShopWorld.VillageEntry v, int x, int z) {
+    static int deepest(ShopWorld.VillageEntry v, int x, int z) {
         double dx = x - v.bell.getX(), dz = z - v.bell.getZ(), in = MIDDLE - Math.sqrt(dx * dx + dz * dz);
         if (in < 9) {
             for (BoundingBox b : v.town.houses) {
@@ -715,6 +767,7 @@ public final class Downpours {
 
     /** Whether the water gets to this storeroom: it is no higher than the street. */
     private static boolean isLow(ServerLevel level, ShopWorld.VillageEntry v, BlockPos storeroom) {
+        if (Sandstorms.is(v)) return Sandstorms.isOpen(level, storeroom);
         int over = about(level, ShopWorld.get(level), date(level)).filter(s -> s.level() == 3).isPresent() ? 1 : 0;
         return storeroom.getY() <= street(level, v, date(level)) + over && deepest(v, storeroom.getX(), storeroom.getZ()) > 3 * over;
     }
@@ -727,7 +780,7 @@ public final class Downpours {
             boolean wet = isLow(level, v, s.getBlockPos());
             for (int i = 0; i < s.getContainerSize(); i++) {
                 ItemStack stack = s.getItem(i);
-                if (stack.isEmpty() || !ShopService.isGood(ShopService.goodId(stack))) continue;
+                if (stack.isEmpty() || !ShopService.isGood(ShopService.goodId(stack)) || Sandstorms.is(v) && !spoils(v, ShopService.goodId(stack))) continue;
                 all += stack.getCount();
                 if (wet) low += stack.getCount();
             }
@@ -744,7 +797,7 @@ public final class Downpours {
         measure(level, world, v, e);
         if (e.lowShare == 0) return;
         if (e.porterDay == s.day()) {
-            if (owner != null) owner.sendSystemMessage(Component.translatable("busybusiness.storm.saved", e.shop.name()));
+            if (owner != null) owner.sendSystemMessage(Component.translatable("busybusiness." + of(v) + ".saved", e.shop.name()));
             return;
         }
         int lost = 0;
@@ -753,7 +806,7 @@ public final class Downpours {
             for (int i = 0; i < room.getContainerSize(); i++) {
                 ItemStack stack = room.getItem(i);
                 String good = ShopService.goodId(stack);
-                if (stack.isEmpty() || !ShopService.isGood(good) || !Storms.spoils(good)) continue;
+                if (stack.isEmpty() || !ShopService.isGood(good) || !spoils(v, good)) continue;
                 int n = (int) (stack.getCount() * Storms.spoilt(s.level()) + level.random.nextDouble());
                 n = e.shop.spoil(good, n);
                 room.removeItem(i, n);
@@ -761,7 +814,7 @@ public final class Downpours {
             }
             room.setChanged();
         }
-        if (owner != null && lost > 0) owner.sendSystemMessage(Component.translatable("busybusiness.storm.lost", lost, e.shop.name()));
+        if (owner != null && lost > 0) owner.sendSystemMessage(Component.translatable("busybusiness." + of(v) + ".lost", lost, e.shop.name()));
     }
 
     /**
@@ -772,12 +825,13 @@ public final class Downpours {
      */
     static void live(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v, List<ShopWorld.ShopEntry> shops, int date, int calendar) {
         Storms.Weather w = weather(level, world, v, date);
+        v.village.setDry(Sandstorms.is(v));
         v.village.setWeather(w);
         if (w != Storms.Weather.STORM) return;
         Storms.Storm s = about(level, world, date).orElseThrow();
-        v.life.chronicle().write(calendar, s.flood() ? Chronicle.Kind.FLOOD : Chronicle.Kind.STORM, null, "", "", "");
-        if (!s.flood()) return;
-        v.life.flooded(Storms.spoiltInStores(s.level()));
+        v.life.chronicle().write(calendar, Sandstorms.is(v) ? Chronicle.Kind.SANDSTORM : s.flood() ? Chronicle.Kind.FLOOD : Chronicle.Kind.STORM, null, "", "", "");
+        if (!hurts(v, s)) return;
+        v.life.flooded(Storms.spoiltInStores(s.level()), good -> spoils(v, good));
         for (ShopWorld.ShopEntry e : shops) {
             if (e.soakedDay == s.day()) continue;
             if (ShopService.loaded(level, e.counter) && level.isLoaded(v.bell)) {
@@ -787,7 +841,7 @@ public final class Downpours {
             e.soakedDay = s.day();
             if (e.porterDay == s.day()) continue;
             for (String good : List.copyOf(e.shop.storedGoods())) {
-                if (Storms.spoils(good)) e.shop.spoil(good, (int) Math.round(e.shop.stockOf(good) * e.lowShare * Storms.spoilt(s.level())));
+                if (spoils(v, good)) e.shop.spoil(good, (int) Math.round(e.shop.stockOf(good) * e.lowShare * Storms.spoilt(s.level())));
             }
         }
     }
@@ -808,8 +862,10 @@ public final class Downpours {
         ShopWorld.ShopEntry e = world.shops.get(counter);
         Storms.Storm s = about(level, world, date(level)).orElse(null);
         if (e == null || e.shop == null || !e.owner.equals(player.getUUID()) || s == null || !s.flood() || e.porterDay == s.day()) return false;
+        ShopWorld.VillageEntry v = world.villages.get(e.bell);
+        String words = v == null ? "storm" : of(v);
         if (since(level, s) >= UP_1) {
-            player.sendSystemMessage(Component.translatable("busybusiness.storm.porter.late"));
+            player.sendSystemMessage(Component.translatable("busybusiness." + words + ".porter.late"));
             return false;
         }
         if (!e.shop.takeFromTill(Money.emeralds(PORTER_PRICE))) {
@@ -822,7 +878,6 @@ public final class Downpours {
         e.porterDay = s.day();
         world.setDirty();
         String name = "";
-        ShopWorld.VillageEntry v = world.villages.get(e.bell);
         if (v != null && v.life != null && ShopService.loaded(level, counter)) {
             Villager who = level.getEntitiesOfClass(Villager.class, new AABB(counter).inflate(48, 12, 48), x -> Rounds.isFree(v, x)).stream()
                     .min(java.util.Comparator.comparingDouble(x -> x.blockPosition().distSqr(counter))).orElse(null);
@@ -831,8 +886,8 @@ public final class Downpours {
                 name = v.life.person(who.getUUID()).map(p -> p.name()).orElse("");
             }
         }
-        player.sendSystemMessage(name.isEmpty() ? Component.translatable("busybusiness.storm.porter.done", e.shop.name())
-                : Component.translatable("busybusiness.storm.porter.goes", name, e.shop.name()));
+        player.sendSystemMessage(name.isEmpty() ? Component.translatable("busybusiness." + words + ".porter.done", e.shop.name())
+                : Component.translatable("busybusiness." + words + ".porter.goes", name, e.shop.name()));
         return true;
     }
 
@@ -840,16 +895,16 @@ public final class Downpours {
     public static Component forecast(ServerLevel level, ShopWorld.VillageEntry v) {
         ShopWorld world = ShopWorld.get(level);
         int date = date(level);
-        Optional<Storms.Storm> next = about(level, world, date).filter(s -> s.day() >= date && rainsAt(level, v));
-        for (int i = 0; i < 5 && next.isEmpty() && itRains(level, v); i++) next = ofSeason(level, date + i * 28).filter(s -> s.day() >= date);
+        Optional<Storms.Storm> next = about(level, world, date).filter(s -> s.day() >= date && comes(level, v));
+        for (int i = 0; i < 5 && next.isEmpty() && (Sandstorms.is(v) || itRains(level, v)); i++) next = ofSeason(level, date + i * 28).filter(s -> s.day() >= date);
         MutableComponent out = next.map(s -> {
-            Component kind = Component.translatable("commands.busybusiness.storm.kind." + s.level());
+            Component kind = Component.translatable(Sandstorms.is(v) ? "commands.busybusiness.sand.kind." + Sandstorms.level(s) : "commands.busybusiness.storm.kind." + s.level());
             int in = s.day() - date;
             return in == 0 ? Component.translatable("commands.busybusiness.storm.today", kind)
                     : in == 1 ? Component.translatable("commands.busybusiness.storm.tomorrow", kind)
                     : Component.translatable("commands.busybusiness.storm.in_days", kind, in);
         }).orElseGet(() -> Component.translatable("commands.busybusiness.storm.none"));
-        return itRains(level, v) ? out : out.append(" ").append(Component.translatable("commands.busybusiness.storm.dry"));
+        return Sandstorms.is(v) || itRains(level, v) ? out : out.append(" ").append(Component.translatable("commands.busybusiness.storm.dry"));
     }
 
     /** For the debug command. */
@@ -857,7 +912,7 @@ public final class Downpours {
         ShopWorld world = ShopWorld.get(level);
         int date = date(level);
         StringBuilder out = new StringBuilder("date " + date + ", " + weather(level, world, v, date) + ", level " + about(level, world, date).map(Storms.Storm::level).orElse(0) + ", street " + street(level, v, date) + ", broken " + v.town.broken.size() + ", sheltering " + SHELTERS.size()
-                + ", crier " + CRIERS.get(v.bell) + ", umbrellas " + v.village.villagers().stream().filter(x -> v.village.hasUmbrella(x.id())).count() + "; storms:");
+                + ", crier " + CRIERS.get(v.bell) + ", umbrellas " + v.village.villagers().stream().filter(x -> v.village.hasCover(x.id())).count() + (Sandstorms.is(v) ? "; " + Sandstorms.report(level, v) : "") + "; storms:");
         for (int i = 0; i < 4; i++) {
             out.append(ofSeason(level, date + i * 28).map(s -> " day " + s.day() + (s.flood() ? " flood " + s.level() : " rain")).orElse(" none"));
         }

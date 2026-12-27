@@ -42,6 +42,8 @@ public final class Chronicle {
         GOOD_PILLAGER_CAME, TRAITOR_MARKED,
         /** A day of very heavy rain, and one that flooded the streets. */
         STORM, FLOOD,
+        /** And in the desert, one of sand. */
+        SANDSTORM,
         /** The village empties; {@code extra} is the cause and how many left, "HUNGER:12". */
         EXODUS,
         /** A player: {@code who} is them and {@code name} is empty, for the Minecraft layer to fill in. */

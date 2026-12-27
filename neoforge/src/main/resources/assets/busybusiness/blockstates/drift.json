@@ -1,0 +1,25 @@
+{
+  "variants": {
+    "layers=1": {
+      "model": "busybusiness:block/drift1"
+    },
+    "layers=2": {
+      "model": "busybusiness:block/drift2"
+    },
+    "layers=3": {
+      "model": "busybusiness:block/drift3"
+    },
+    "layers=4": {
+      "model": "busybusiness:block/drift4"
+    },
+    "layers=5": {
+      "model": "busybusiness:block/drift5"
+    },
+    "layers=6": {
+      "model": "busybusiness:block/drift6"
+    },
+    "layers=7": {
+      "model": "busybusiness:block/drift7"
+    }
+  }
+}

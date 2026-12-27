@@ -47,7 +47,7 @@ public final class Storms {
 
 
     /** Goods the water does nothing to. */
-    private static final Set<String> WATERPROOF = Set.of("busybusiness:umbrella", "minecraft:cobblestone", "minecraft:coal",
+    private static final Set<String> WATERPROOF = Set.of("busybusiness:umbrella", "busybusiness:scarf", "minecraft:cobblestone", "minecraft:coal",
             "minecraft:iron_ingot", "minecraft:iron_hoe", "minecraft:shears", "minecraft:flint", "minecraft:glass_bottle");
 
     public static boolean spoils(String good) { return !WATERPROOF.contains(good); }

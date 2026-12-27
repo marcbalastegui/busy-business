@@ -170,6 +170,12 @@ public final class DebugCommands {
                         .then(Commands.literal("debug").executes(ctx -> storm(ctx.getSource(), true)))
                         .then(Commands.literal("rain").executes(ctx -> storm(ctx.getSource(), 0, 1))
                                 .then(Commands.literal("now").executes(ctx -> storm(ctx.getSource(), 0, 0))))
+                        // The same thing by its name in the desert.
+                        .then(Commands.literal("sand").executes(ctx -> storm(ctx.getSource(), 2, 1))
+                                .then(Commands.literal("now").executes(ctx -> storm(ctx.getSource(), 2, 0)))
+                                .then(Commands.argument("level", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 3))
+                                        .executes(ctx -> storm(ctx.getSource(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "level"), 1))
+                                        .then(Commands.literal("now").executes(ctx -> storm(ctx.getSource(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "level"), 0)))))
                         .then(Commands.literal("flood").executes(ctx -> storm(ctx.getSource(), 2, 1))
                                 .then(Commands.literal("now").executes(ctx -> storm(ctx.getSource(), 2, 0)))
                                 .then(Commands.argument("level", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 3))

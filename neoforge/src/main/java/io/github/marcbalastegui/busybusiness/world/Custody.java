@@ -166,7 +166,7 @@ public final class Custody {
         return path;
     }
 
-    static void shortSighted(IronGolem golem) {
+    static void shortSighted(net.minecraft.world.entity.Mob golem) {
         golem.getNavigation().resetMaxVisitedNodesMultiplier();
         var range = golem.getAttribute(Attributes.FOLLOW_RANGE);
         if (range != null) range.removeModifier(FAR_PATH);
@@ -327,7 +327,7 @@ public final class Custody {
     }
 
     /** The whole way to the cells fits in one path (a golem thinks only sixteen blocks ahead). */
-    static void farSighted(IronGolem golem) {
+    static void farSighted(net.minecraft.world.entity.Mob golem) {
         var range = golem.getAttribute(Attributes.FOLLOW_RANGE);
         if (range == null || range.hasModifier(FAR_PATH)) return;
         range.addTransientModifier(new AttributeModifier(FAR_PATH, 80, AttributeModifier.Operation.ADD_VALUE));

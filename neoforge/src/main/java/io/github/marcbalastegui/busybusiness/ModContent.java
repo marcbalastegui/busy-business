@@ -42,6 +42,13 @@ public final class ModContent {
                     .<io.github.marcbalastegui.busybusiness.world.DartEntity>of(
                             io.github.marcbalastegui.busybusiness.world.DartEntity::new, net.minecraft.world.entity.MobCategory.MISC)
                     .sized(0.5f, 0.5f).eyeHeight(0.13f).clientTrackingRange(4).updateInterval(20).noSave().noSummon().build("dart"));
+    /** The whirlwinds of the desert ({@code world/Sandstorms}). */
+    public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>,
+            net.minecraft.world.entity.EntityType<io.github.marcbalastegui.busybusiness.world.Whirlwind>> WHIRLWIND =
+            ENTITIES.register("whirlwind", () -> net.minecraft.world.entity.EntityType.Builder
+                    .<io.github.marcbalastegui.busybusiness.world.Whirlwind>of(
+                            io.github.marcbalastegui.busybusiness.world.Whirlwind::new, net.minecraft.world.entity.MobCategory.MISC)
+                    .sized(4f, 13f).clientTrackingRange(6).updateInterval(2).noSave().noSummon().fireImmune().build("whirlwind"));
     public static final DeferredRegister<PoiType> POI_TYPES =
             DeferredRegister.create(Registries.POINT_OF_INTEREST_TYPE, BusyBusiness.MOD_ID);
     public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS =
@@ -81,6 +88,20 @@ public final class ModContent {
             () -> new io.github.marcbalastegui.busybusiness.block.FloodBlock(BlockBehaviour.Properties.of().replaceable().noCollission().noOcclusion()
                     .instabreak().noLootTable().randomTicks().pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)
                     .isSuffocating((s, l, p) -> false).isViewBlocking((s, l, p) -> false)));
+    /** The sand of a storm in the desert, and what the windkeepers put up against it (Marc, 27 Dec); nobody can carry them. */
+    public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.DriftBlock> DRIFT = BLOCKS.register("drift",
+            () -> new io.github.marcbalastegui.busybusiness.block.DriftBlock(BlockBehaviour.Properties.of().mapColor(net.minecraft.world.level.material.MapColor.SAND).replaceable().noCollission().noOcclusion()
+                    .strength(0.2f).sound(net.minecraft.world.level.block.SoundType.SAND).noLootTable().randomTicks().pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)
+                    .isSuffocating((s, l, p) -> false).isViewBlocking((s, l, p) -> false)));
+    public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.ScreenBlock> WINDBREAK = BLOCKS.register("windbreak", () -> screen(false));
+    public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.ScreenBlock> WIND_STAKE = BLOCKS.register("wind_stake", () -> screen(true));
+
+    private static io.github.marcbalastegui.busybusiness.block.ScreenBlock screen(boolean stake) {
+        var p = BlockBehaviour.Properties.of().noOcclusion().strength(0.4f).sound(stake ? net.minecraft.world.level.block.SoundType.WOOD : net.minecraft.world.level.block.SoundType.WOOL)
+                .noLootTable().randomTicks().pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY);
+        return new io.github.marcbalastegui.busybusiness.block.ScreenBlock(stake, stake ? p.noCollission() : p);
+    }
+
     /** A barrel of the shops and the tavern, only for show: nobody's work block. */
     public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.CaskBlock> CASK = BLOCKS.register("cask",
             () -> new io.github.marcbalastegui.busybusiness.block.CaskBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BARREL)));
@@ -396,6 +417,8 @@ public final class ModContent {
     /** Waxed cloth and wood: the neighbours buy one when a storm is coming. */
     public static final DeferredItem<Item> UMBRELLA = ITEMS.register("umbrella", () -> new Item(new Item.Properties().stacksTo(16)));
 
+    public static final DeferredItem<Item> SCARF = ITEMS.register("scarf", () -> new Item(new Item.Properties().stacksTo(16)));
+
     /** The nomad's backpack (DESIGN.md 6, paso 8). */
     public static final DeferredItem<io.github.marcbalastegui.busybusiness.item.BackpackItem> BACKPACK =
             ITEMS.register("backpack", () -> new io.github.marcbalastegui.busybusiness.item.BackpackItem(
@@ -458,6 +481,7 @@ public final class ModContent {
             event.accept(LINED_SASH);
             event.accept(BACKPACK);
             event.accept(UMBRELLA);
+            event.accept(SCARF);
             event.accept(EXCLUSIVE_MAGNIFIER);
             for (var x : java.util.List.of(HERB_SMOKE, MUSHROOM_POWDER, BITTER_ROOT, LOCKPICK, POISON, LOADED_DICE, FAKE_PASS,
                     SLEEPING_POWDER, THIEF_CLOAK, FAKE_EMERALD, FAKE_SEAL)) event.accept(x);

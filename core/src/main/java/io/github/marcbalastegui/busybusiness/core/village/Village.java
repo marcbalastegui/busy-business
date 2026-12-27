@@ -33,9 +33,10 @@ public final class Village {
     /** The profession of a villager without a trade (and of any trade the catalog does not know yet). */
     public static final String JOBLESS = "minecraft:none";
 
-    private static final String UMBRELLA = io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.UMBRELLA, ROOF = "minecraft:cobblestone";
+    private static final String UMBRELLA = io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.UMBRELLA,
+            SCARF = io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.SCARF, ROOF = "minecraft:cobblestone";
     /** What stays at home even if their trade has no need of it. */
-    static final List<String> KEPT = List.of(UMBRELLA);
+    static final List<String> KEPT = List.of(UMBRELLA, SCARF);
     /** Before a storm the larder is filled this much; chance of staying in; and of losing the umbrella (a proposal). */
     private static final double STORM_LARDER = 1.5, STAY_IN = 0.6, UMBRELLA_BREAKS = 0.35;
 
@@ -61,6 +62,8 @@ public final class Village {
     private java.util.function.ToDoubleFunction<Villager> workFactor = v -> 1;
     private boolean fieldsFeed = true;
     /** Set each day by who knows the date: it is not saved. */
+    /** What they go out with in a storm: an umbrella or, in the desert, a scarf. */
+    private String cover = UMBRELLA;
     private Storms.Weather weather = Storms.Weather.FAIR;
     /** Today, larders are filled this many times as much (market day, DESIGN.md 6). Back to 1 after the day. */
     private double stockUp = 1;
@@ -170,7 +173,7 @@ public final class Village {
             int kind = Math.floorMod(v.id().hashCode(), 6);
             boolean umbrella = kind < 3 && (weather == Storms.Weather.WARNED || weather == Storms.Weather.STORM);
             boolean roof = kind % 3 == 0 && weather == Storms.Weather.AFTER;
-            String good = umbrella ? UMBRELLA : roof ? ROOF : null;
+            String good = umbrella ? cover : roof && cover.equals(UMBRELLA) ? ROOF : null;
             if (weather == Storms.Weather.FAIR && !v.needsGood(ROOF)) v.useUp(ROOF); // it is on the roof
             v.setExtras(good == null || !sold(good) || v.needsGood(good) ? List.of()
                     : List.of(new Need(good, umbrella ? 1 : 8, 1, 40)));
@@ -179,11 +182,17 @@ public final class Village {
 
     public Storms.Weather weather() { return weather; }
 
+    /** A village of the desert: its storms are of sand. */
+    public void setDry(boolean dry) { cover = dry ? SCARF : UMBRELLA; }
+
     /** How much more than usual they want at home of this: the day before a storm, food (at the counters too: Marc, 27 Dec). */
     private double larder(String good) { return good.equals(FOOD) && weather == Storms.Weather.WARNED ? STORM_LARDER : 1; }
 
     /** Whether this neighbour has an umbrella. */
     public boolean hasUmbrella(UUID id) { return villager(id).filter(v -> v.atHome(UMBRELLA) >= 1).isPresent(); }
+
+    /** Whether they have what is worn here in a storm. */
+    public boolean hasCover(UUID id) { return villager(id).filter(v -> v.atHome(cover) >= 1).isPresent(); }
 
     private boolean sold(String good) { return catalog.goods().stream().anyMatch(g -> g.id().equals(good)); }
 
@@ -506,7 +515,7 @@ public final class Village {
         boolean storm = weather == Storms.Weather.STORM;
         for (Villager v : order) {
             // In the storm, whoever has no umbrella and still has something to eat may well stay in.
-            if (storm && v.atHome(UMBRELLA) < 1 && v.atHome(FOOD) >= 1 && random.nextDouble() < STAY_IN) continue;
+            if (storm && v.atHome(cover) < 1 && v.atHome(FOOD) >= 1 && random.nextDouble() < STAY_IN) continue;
             goShopping(v, wanted, bought, unserved, random, null);
         }
         for (int i = 0; i < (storm ? visitors / 2 : visitors); i++) visit(bought, random);
@@ -522,7 +531,7 @@ public final class Village {
 
         if (storm) {
             // The wind takes some umbrellas: there will be somebody to sell the next one to.
-            for (Villager v : villagers) if (v.atHome(UMBRELLA) >= 1 && random.nextDouble() < UMBRELLA_BREAKS) v.useUp(UMBRELLA);
+            for (Villager v : villagers) if (v.atHome(cover) >= 1 && random.nextDouble() < UMBRELLA_BREAKS) v.useUp(cover);
         }
 
         // Night: perishable goods past their shelf life go out of the shops' storerooms.

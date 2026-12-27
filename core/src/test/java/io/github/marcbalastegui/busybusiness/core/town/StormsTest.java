@@ -82,6 +82,28 @@ class StormsTest {
     }
 
     @Test
+    void inTheDesertItIsScarvesTheyWant() {
+        Shop shop = new Shop("Shop", DefaultCatalog.TOOLS);
+        Village v = village(shop, 60);
+        shop.stock(UMBRELLA, 100);
+        shop.stock(DefaultCatalog.SCARF, 100);
+        shop.stock(BREAD, 2000);
+        shop.setPrice(UMBRELLA, Money.emeralds(2));
+        shop.setPrice(DefaultCatalog.SCARF, Money.emeralds(1.5));
+        shop.setPrice(BREAD, Money.emeralds(0.5));
+        v.setDry(true);
+        v.setWeather(Storms.Weather.WARNED);
+        v.simulateDay(new Random(2));
+        int sold = 100 - shop.stockOf(DefaultCatalog.SCARF);
+        assertTrue(sold >= 20 && sold <= 40, "half of them: " + sold);
+        assertEquals(100, shop.stockOf(UMBRELLA), "and nobody an umbrella");
+        assertEquals(sold, v.villagers().stream().filter(x -> v.hasCover(x.id())).count());
+        Village again = Village.restore(v.snapshot(), DefaultCatalog.create(), Tuning.defaults());
+        again.setDry(true);
+        assertEquals(sold, again.villagers().stream().filter(x -> again.hasCover(x.id())).count(), "kept when the game is saved");
+    }
+
+    @Test
     void aStormEmptiesTheShop() {
         int[] sold = new int[2];
         for (int k = 0; k < 2; k++) {

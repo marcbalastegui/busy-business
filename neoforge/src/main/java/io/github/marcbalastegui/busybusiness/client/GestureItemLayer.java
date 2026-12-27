@@ -30,6 +30,8 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
     public void render(PoseStack pose, MultiBufferSource buffers, int light, Villager villager, float limbSwing,
                        float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
         Gesture gesture = GestureModel.of(villager);
+        // His horn, his lantern and his shovel are drawn in his hand (Outfits).
+        if (gesture == null && io.github.marcbalastegui.busybusiness.world.Windkeepers.isNamed(villager)) return;
         if (gesture == null && villager.getMainHandItem().is(ModContent.UMBRELLA.get()) && !villager.isInvisible()) {
             // Up over the head, its handle in the folded arms.
             pose.pushPose();

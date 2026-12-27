@@ -770,7 +770,7 @@ public final class ShopService {
         var data = e.getPersistentData();
         return data.contains(Tavern.BEERMAN) || data.contains(Temple.PRIEST) || data.contains(Dealer.DEALER)
                 || data.contains(Oddfolk.TAG) || data.contains(Feasts.MINSTREL) || data.contains(HorseRace.JUDGE)
-                || data.contains(Travellers.TAG);
+                || data.contains(Travellers.TAG) || data.contains(Windkeepers.TAG);
     }
 
     /**
@@ -850,6 +850,7 @@ public final class ShopService {
         Ambience.steer(level); // the voices of the square
         OfficeLife.steer(level, ShopWorld.get(level)); // the clerk, the mayor and the banker, in their office
         Firefighters.steer(level, ShopWorld.get(level));
+        Windkeepers.steer(level);
         Workers.steer(level, ShopWorld.get(level)); // the producers' people, in their building
         Dealer.steer(level, ShopWorld.get(level)); // whoever buys from him at night
         Hazards.steer(level); // whoever runs from the lava
@@ -913,6 +914,7 @@ public final class ShopService {
         Rounds.tick(level, world);
         Rescue.tick(level, world);
         Hazards.tick(level, world);
+        Windkeepers.tick(level, world);
         Firefighters.tick(level, world);
         Downpours.tick(level, world);
         Refuge.tick(level, world);

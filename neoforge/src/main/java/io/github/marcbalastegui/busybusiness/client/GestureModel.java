@@ -129,10 +129,14 @@ public final class GestureModel extends VillagerModel<Villager> {
             leftLeg.yRot = (float) -Math.PI / 10F;
         }
         Doing d = doing(villager);
-        folded.visible = d == null;
-        rightArm.visible = leftArm.visible = d != null;
+        boolean keeper = io.github.marcbalastegui.busybusiness.world.Windkeepers.isNamed(villager);
+        folded.visible = d == null && !keeper;
+        rightArm.visible = leftArm.visible = d != null || keeper;
         rightArm.yScale = 1;
-        if (d == null) return;
+        if (d == null) {
+            if (keeper) keeper(villager, limbSwing, limbSwingAmount, ageInTicks);
+            return;
+        }
         float now = villager.level().getGameTime() + ageInTicks - villager.tickCount;
         float t = Math.max(0, now - d.from);
         float in = Mth.clamp(Math.min(t, d.until - now) / EASE, 0, 1);
@@ -262,6 +266,26 @@ public final class GestureModel extends VillagerModel<Villager> {
         ease(leftArm, in, 1);
         head.xRot += headX * in;
         head.zRot += headZ * in;
+    }
+
+    /** The windkeepers never fold their arms: they hang, or hold what they carry. */
+    private void keeper(Villager villager, float limbSwing, float limbSwingAmount, float ageInTicks) {
+        float step = Mth.cos(limbSwing * 0.6662F) * limbSwingAmount * 0.7f;
+        var hand = villager.getMainHandItem();
+        set(rightArm, 0.08f - step, 0, 0.07f);
+        set(leftArm, -0.08f + step, 0, -0.07f);
+        if (hand.is(net.minecraft.world.item.Items.GOAT_HORN)) {
+            set(rightArm, -1.75f, -0.45f, 0);
+            head.xRot -= 0.12f;
+        } else if (hand.is(net.minecraft.world.item.Items.LANTERN)) {
+            set(rightArm, -1.15f + 0.05f * Mth.sin(ageInTicks * 0.09f), 0, 0.02f * Mth.sin(ageInTicks * 0.07f));
+        } else if (hand.is(net.minecraft.world.item.Items.IRON_SHOVEL)) {
+            // Into the sand, and over the shoulder; on the way it is only carried.
+            float dig = limbSwingAmount > 0.15f ? 0 : Mth.sin(ageInTicks * 0.28f);
+            set(rightArm, -0.5f + 0.35f * dig, 0, 0);
+            set(leftArm, -0.8f + 0.3f * dig, 0.4f, 0);
+            head.xRot += limbSwingAmount > 0.15f ? 0 : 0.25f;
+        }
     }
 
     /** His right arm to where his hand is on the table: the drawing of a villager, undone. */

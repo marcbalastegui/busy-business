@@ -25,6 +25,11 @@ final class ClothesLayer extends VillagerProfessionLayer<Villager, VillagerModel
     private final Object2ObjectMap<VillagerType, Hat> typeHats = new Object2ObjectOpenHashMap<>();
     private final Object2ObjectMap<VillagerProfession, Hat> tradeHats = new Object2ObjectOpenHashMap<>();
 
+    /** The trades with a hat of their own, as they are drawn. */
+    private static final java.util.Map<VillagerProfession, Boolean> HATS = new java.util.HashMap<>();
+
+    static boolean hasTradeHat(Villager villager) { return HATS.getOrDefault(villager.getVillagerData().getProfession(), false); }
+
     ClothesLayer(RenderLayerParent<Villager, VillagerModel<Villager>> parent, ResourceManager resources) {
         super(parent, resources, "villager");
     }
@@ -34,7 +39,8 @@ final class ClothesLayer extends VillagerProfessionLayer<Villager, VillagerModel
                        float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
         if (GuardianRenderers.own(villager) != null) return;
         Bodies b = Bodies.of(villager);
-        if (b == Bodies.USUAL) {
+        Outfits.Outfit outfit = Outfits.of(villager);
+        if (b == Bodies.USUAL && outfit == null) {
             super.render(pose, buffers, light, villager, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch);
             return;
         }
@@ -43,9 +49,11 @@ final class ClothesLayer extends VillagerProfessionLayer<Villager, VillagerModel
         VillagerProfession trade = data.getProfession();
         Hat ofType = getHatData(typeHats, "type", BuiltInRegistries.VILLAGER_TYPE, data.getType());
         Hat ofTrade = getHatData(tradeHats, "profession", BuiltInRegistries.VILLAGER_PROFESSION, trade);
+        HATS.put(trade, ofTrade != Hat.NONE);
         VillagerModel<Villager> model = getParentModel();
-        model.hatVisible(ofTrade == Hat.NONE || ofTrade == Hat.PARTIAL && ofType != Hat.FULL);
-        draw(model, "type", BuiltInRegistries.VILLAGER_TYPE.getKey(data.getType()), b, pose, buffers, light, villager);
+        model.hatVisible(ofTrade == Hat.NONE || ofTrade == Hat.PARTIAL && ofType != Hat.FULL && outfit == null);
+        if (outfit != null) renderColoredCutoutModel(model, Tailor.of(outfit.drawing, b), pose, buffers, light, villager, -1);
+        else draw(model, "type", BuiltInRegistries.VILLAGER_TYPE.getKey(data.getType()), b, pose, buffers, light, villager);
         model.hatVisible(true);
         if (trade == VillagerProfession.NONE) return;
         draw(model, "profession", BuiltInRegistries.VILLAGER_PROFESSION.getKey(trade), b, pose, buffers, light, villager);

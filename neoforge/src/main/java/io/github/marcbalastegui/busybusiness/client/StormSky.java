@@ -62,6 +62,14 @@ public final class StormSky {
     private static int heard;
     /** How much of it there is, that comes and goes little by little, as of this tick and the one before. */
     private static float rain, before;
+    /** The same of the sand in the air; and whether the game has been told that the sky is covered. */
+    private static float dust, dustBefore;
+    private static boolean covered;
+    /** With each level of a sandstorm: from where on nothing is seen, the colour of the air, and how many streaks fly by. */
+    private static final float[] SEES_SAND = {0, 88, 36, 23};
+    private static final int[] AIR = {0xE2C896, 0xE2C896, 0xD0924A, 0x96542A}, GRAIN = {0xE2BE78, 0xE2BE78, 0xE2BE78, 0xD6A05C}, STREAKS = {0, 700, 1500, 2800};
+    /** Half the side of the box of air round the player where they are drawn. */
+    private static final int STREAKS_NEAR = 14;
 
     /** One block of water in the street: its corner, how high it is there, and which of its corners must not rise (it would show from the dry side). */
     private record Cell(int x, int z, float y, boolean nw, boolean ne, boolean se, boolean sw) {}
@@ -79,7 +87,8 @@ public final class StormSky {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) {
             now = StormPayload.NONE;
-            rain = before = 0;
+            rain = before = dust = dustBefore = 0;
+            covered = false;
             water = List.of();
             Surge.client = 0;
             return;
@@ -88,6 +97,9 @@ public final class StormSky {
         if (++heard > STALE) now = StormPayload.NONE;
         before = rain;
         rain = Mth.approach(rain, now.rain(), 0.02f);
+        dustBefore = dust;
+        dust = Mth.approach(dust, now.dust(), 0.012f);
+        sand(mc);
         Surge.client = now.waves();
         if (now.waves() == 0) water = List.of();
         else if (mc.player.tickCount % LOOK_EVERY == 0) look(mc.level, mc.player.blockPosition());
@@ -104,6 +116,30 @@ public final class StormSky {
             mc.level.playLocalSound(eye.x, eye.y + 4, eye.z, SoundEvents.ELYTRA_FLYING, SoundSource.WEATHER, (out ? 0.16f : 0.06f) * now.rain(), 0.75f - 0.1f * now.rain() + random.nextFloat() * 0.1f, false);
         }
         waves(mc, random);
+    }
+
+    /** The wind of a sandstorm, and no sun to be seen through it. */
+    private static void sand(Minecraft mc) {
+        if (dust > 0 || covered) {
+            covered = dust > 0;
+            mc.level.setRainLevel(Math.max(now.rain() > 0 ? 1 : 0, Math.min(1, dust * 0.8f)));
+        }
+        if (dust < 0.2f) return;
+        RandomSource random = mc.level.random;
+        Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
+        boolean out = mc.level.canSeeSky(BlockPos.containing(eye));
+        if (mc.player.tickCount % 80 == 0) {
+            mc.level.playLocalSound(eye.x, eye.y + 3, eye.z, SoundEvents.ELYTRA_FLYING, SoundSource.WEATHER, (out ? 0.17f : 0.06f) * dust, 0.62f - 0.07f * dust + random.nextFloat() * 0.1f, false);
+        }
+        // Off the ground, where there is sand to blow.
+        for (int i = 0; i < dust * 5; i++) {
+            BlockPos p = BlockPos.containing(eye.x + random.nextInt(33) - 16, 0, eye.z + random.nextInt(33) - 16);
+            int y = mc.level.getHeight(Heightmap.Types.WORLD_SURFACE, p.getX(), p.getZ());
+            BlockState s = mc.level.getBlockState(p.atY(y - 1));
+            if (Math.abs(y - eye.y) > 10 || !s.is(ModContent.DRIFT.get()) && !s.is(net.minecraft.tags.BlockTags.SAND)) continue;
+            mc.level.addParticle(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, net.minecraft.world.level.block.Blocks.SAND.defaultBlockState()),
+                    p.getX() + random.nextDouble(), y + 0.1, p.getZ() + random.nextDouble(), Surge.WIND_X * 0.3, 0.12, Surge.WIND_Z * 0.3);
+        }
     }
 
     /** Foam where one breaks, and its noise when it gets to the player. */
@@ -180,7 +216,8 @@ public final class StormSky {
     public static void onRenderLevel(RenderLevelStageEvent event) {
         boolean waves = event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS && !water.isEmpty();
         boolean drops = event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER && rain > 0.05f;
-        if (!waves && !drops) return;
+        boolean sand = event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER && dust > 0.05f;
+        if (!waves && !drops && !sand) return;
         float part = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         Matrix4fStack stack = RenderSystem.getModelViewStack();
         stack.pushMatrix();
@@ -195,7 +232,8 @@ public final class StormSky {
         RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
         RenderSystem.setShaderColor(1, 1, 1, 1);
         if (waves) drawWaves(event.getCamera(), part);
-        else drawRain(event.getCamera(), part);
+        if (drops) drawRain(event.getCamera(), part);
+        if (sand) drawSand(event.getCamera(), part);
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
@@ -209,6 +247,9 @@ public final class StormSky {
     }
 
     private static float light(ClientLevel level, float part) { return 0.25f + 0.6f * level.getSkyDarken(part); }
+
+    /** How much of the day there is, whatever covers the sun: 0 at night, 1 by day. */
+    private static float day(ClientLevel level, float part) { return Mth.clamp(Mth.cos(level.getTimeOfDay(part) * Mth.TWO_PI) * 2 + 0.5f, 0, 1); }
 
     private static void drawWaves(Camera camera, float part) {
         Minecraft mc = Minecraft.getInstance();
@@ -246,6 +287,44 @@ public final class StormSky {
         int colour = 0, alpha = (int) ((white ? 225 * foam : 185) * seen), shade = (int) (255 * Math.min(1, light * 1.35f));
         for (int shift = 16; shift >= 0; shift -= 8) colour = colour << 8 | (white ? shade : (int) ((MUD >> shift & 255) * lit));
         b.addVertex((float) (x - eye.x), (float) (c.y + (white ? 0.04 : 0.02) + up - eye.y), (float) (z - eye.z)).setUv(u, v).setColor(colour | alpha << 24);
+    }
+
+    /** Streaks along the wind, each always on the same line, through a box of air that goes with the player. */
+    private static void drawSand(Camera camera, float part) {
+        Minecraft mc = Minecraft.getInstance();
+        float much = Mth.lerp(part, dustBefore, dust), light = 0.35f + 0.65f * mc.level.getSkyDarken(part);
+        int worse = Mth.clamp(Mth.ceil(much), 1, 3), side = 2 * STREAKS_NEAR;
+        Vec3 eye = camera.getPosition();
+        double time = mc.level.getGameTime() % 24000 + (double) part;
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        int grain = GRAIN[worse], colour = 0;
+        for (int shift = 16; shift >= 0; shift -= 8) colour = colour << 8 | (int) ((grain >> shift & 255) * light);
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        int n = (int) (STREAKS[worse] * Math.min(1, much - worse + 1.4f));
+        for (int i = 0; i < n; i++) {
+            int m1 = (i * 73428767 + 11) * 1274126177, m2 = (i * 91278353 + 5) * 1103515245, m3 = (i * 418711 + 3) * 1274126177;
+            double speed = 0.35 + (m3 >>> 8 & 255) / 255.0 * 0.4 + 0.18 * worse;
+            double x = Mth.positiveModulo((m1 >>> 8 & 0xFFFF) / 65536.0 * side + time * speed * Surge.WIND_X - eye.x, side) - STREAKS_NEAR;
+            double z = Mth.positiveModulo((m2 >>> 8 & 0xFFFF) / 65536.0 * side + time * speed * Surge.WIND_Z - eye.z, side) - STREAKS_NEAR;
+            double y = Mth.positiveModulo((m3 >>> 16 & 0x7FFF) / 32768.0 * 12 - time * 0.03 + Math.sin(time * 0.07 + i) * 0.2 - eye.y, 12) - 4;
+            double far = Math.sqrt(x * x + y * y + z * z);
+            if (far < 0.8 || far > STREAKS_NEAR) continue;
+            p.set(eye.x + x, eye.y + y, eye.z + z);
+            if (p.getY() < mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, p.getX(), p.getZ())) continue;
+            float length = (0.3f + (m2 >>> 4 & 15) / 15f * 0.5f) * (0.5f + 0.5f * worse), thick = 0.012f + (m1 >>> 4 & 15) / 15f * 0.014f;
+            int alpha = (int) (150 * Math.min(1, much) * (1 - far / STREAKS_NEAR * 0.6));
+            // From nothing at its tail to all of it at the head; flat to whoever looks.
+            float dx = (float) Surge.WIND_X * length, dz = (float) Surge.WIND_Z * length;
+            var up = new org.joml.Vector3f(dx, -0.05f * length, dz).cross((float) x, (float) y, (float) z).normalize(thick);
+            if (!up.isFinite()) continue;
+            float px = (float) x, py = (float) y, pz = (float) z;
+            b.addVertex(px - dx - up.x, py + 0.05f * length - up.y, pz - dz - up.z).setColor(colour);
+            b.addVertex(px - dx + up.x, py + 0.05f * length + up.y, pz - dz + up.z).setColor(colour);
+            b.addVertex(px + up.x, py + up.y, pz + up.z).setColor(colour | alpha << 24);
+            b.addVertex(px - up.x, py - up.y, pz - up.z).setColor(colour | alpha << 24);
+        }
+        draw(b);
     }
 
     private static void drawRain(Camera camera, float part) {
@@ -297,6 +376,17 @@ public final class StormSky {
             event.setCanceled(true);
             return;
         }
+        float sand = Mth.lerp((float) event.getPartialTick(), dustBefore, dust);
+        if (sand > 0.02f && event.getType() == FogType.NONE) {
+            boolean sky = event.getMode() == FogRenderer.FogMode.FOG_SKY;
+            int n = Mth.clamp(Mth.ceil(sand), 1, 3);
+            float all = event.getFarPlaneDistance(), from = n == 1 ? Math.max(all, SEES_SAND[1]) : SEES_SAND[n - 1], to = Math.min(all, Mth.lerp(sand - (n - 1), from, SEES_SAND[n]));
+            // The sky is as much the colour of the air as the end of the street.
+            event.setFarPlaneDistance(sky ? Mth.lerp(Math.min(1, sand), all, 6) : to);
+            event.setNearPlaneDistance(sky ? 0 : Math.min(event.getNearPlaneDistance(), n == 1 ? to * 0.1f : 0));
+            event.setCanceled(true);
+            return;
+        }
         if (much < 0.02f || event.getType() != FogType.NONE || event.getMode() != FogRenderer.FogMode.FOG_TERRAIN) return;
         int worse = Mth.clamp(Mth.ceil(much), 1, 3);
         float from = worse == 1 ? event.getFarPlaneDistance() : SEES[worse - 1], far = Math.min(event.getFarPlaneDistance(), Mth.lerp(much - (worse - 1), from, SEES[worse]));
@@ -311,6 +401,15 @@ public final class StormSky {
             event.setRed((MUD >> 16 & 255) / 255f * light);
             event.setGreen((MUD >> 8 & 255) / 255f * light);
             event.setBlue((MUD & 255) / 255f * light);
+            return;
+        }
+        if (dust > 0.02f && event.getCamera().getFluidInCamera() == FogType.NONE) {
+            float sand = Mth.lerp((float) event.getPartialTick(), dustBefore, dust), light = 0.06f + 0.94f * day((ClientLevel) event.getCamera().getEntity().level(), (float) event.getPartialTick());
+            int n = Mth.clamp(Mth.ceil(sand), 1, 3), from = AIR[n - 1], to = AIR[n];
+            float in = sand - (n - 1), all = Math.min(1, sand);
+            event.setRed(Mth.lerp(all, event.getRed(), Mth.lerp(in, from >> 16 & 255, to >> 16 & 255) / 255f * light));
+            event.setGreen(Mth.lerp(all, event.getGreen(), Mth.lerp(in, from >> 8 & 255, to >> 8 & 255) / 255f * light));
+            event.setBlue(Mth.lerp(all, event.getBlue(), Mth.lerp(in, from & 255, to & 255) / 255f * light));
             return;
         }
         if (rain < 0.02f || event.getCamera().getFluidInCamera() != FogType.NONE) return;

@@ -33,6 +33,7 @@ public final class ClientSetup {
         event.registerEntityRenderer(EntityType.IRON_GOLEM, GuardianRenderers.Golems::new);
         event.registerEntityRenderer(EntityType.VILLAGER, GuardianRenderers.Villagers::new);
         event.registerEntityRenderer(ModContent.DART.get(), DartRenderer::new);
+        event.registerEntityRenderer(ModContent.WHIRLWIND.get(), WhirlwindRenderer::new);
     }
 
     public static void models(EntityRenderersEvent.RegisterLayerDefinitions event) {
@@ -56,6 +57,7 @@ public final class ClientSetup {
         SkinTones.reload();
         var renderer = event.getRenderer(EntityType.VILLAGER);
         if (renderer instanceof net.minecraft.client.renderer.entity.VillagerRenderer villagers) {
+            villagers.addLayer(new Outfits(villagers));
             villagers.addLayer(new ElderLayer(villagers));
             villagers.addLayer(new ThiefLayer(villagers));
             villagers.addLayer(new TravelPackLayer(villagers));

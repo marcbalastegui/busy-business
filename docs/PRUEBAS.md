@@ -11,6 +11,8 @@ Actualizado el 27 dic 2026. Solo está lo que falta por mirar a mano, en el orde
 3. Para que no molesten los monstruos: `/gamerule doMobSpawning false`
 4. Para poner la mañana: `/time set day`
 
+**Más rápido**: en tu juego hay un mundo llamado `Pruebas`, con las dos aldeas ya hechas. Escribe `/function pruebas:11` (y el número que toque) y te pone en el sitio, con la hora y el tiempo de esa prueba. Hazlas en orden. La 17 no tiene comando: se ve después de la 16, con `/time add 1d`. La 25 son dos: `25a` y `25b`.
+
 Las pruebas 1 a 10 (paraguas y riadas) están pasadas.
 
 ## 1. El refugio de los golems (unos 10 minutos)
@@ -38,6 +40,27 @@ Solo salen en terreno que no hayas pisado: las aldeas del desierto que ya tienes
   Debes ver: la aldea no levanta un mercado por su cuenta. Sí levanta ultramarinos, casa de comidas y refugio, con el estilo del desierto.
 - [ ] **18. Que se viva bien.** Quédate una mañana y una noche.
   Debes ver: cada uno en su sitio, gente en las mesas de la casa de té, y que de noche suben a dormir a las casas de dos pisos.
+
+## 3. Gente del desierto y tormentas de arena (unos 20 minutos)
+
+En una aldea del desierto con zoco, la de la prueba 15 vale.
+
+- [ ] **19. La ropa.** Mira a los vecinos de cerca.
+  Debes ver: seis ropas distintas (turbante, índigo, cuadros, velo, sombrero de paja y fez), y que cada uno lleva siempre la misma. Quien tiene oficio lleva además lo de su oficio. **Dime si alguna no te convence.**
+- [ ] **20. Los guardavientos.** Están junto a la torre de la guardia.
+  Debes ver: dos, o cuatro si la aldea es grande, con turbante y capa. No hay golems bomberos. Prende fuego a algo: van corriendo y lo apagan con arena.
+- [ ] **21. La víspera.** `/time set day` y luego `/busybusiness storm sand 3`
+  Debes ver: uno toca el cuerno junto a la campana y lo anuncia en el chat. Hacia mediodía empiezan a recoger los toldos y después montan paravientos de lona junto a los puestos.
+- [ ] **22. La peor.** `/busybusiness storm sand 3 now` y quédate en la calle.
+  Debes ver: el cielo se pone marrón y casi no se ve, la arena sube y todos corren a casa. Los guardavientos salen con farol y vuelven con los que se pierden. **Dime si ves demasiado o demasiado poco, y si te va a tirones.**
+- [ ] **23. Los remolinos.** En la misma tormenta, espera un par de minutos. Métete en uno.
+  Debes ver: te levanta y te empuja, sin hacerte daño. Se lleva faroles y cosas ligeras. Algún guardavientos clava una estaca delante y el remolino se deshace al llegar.
+- [ ] **24. La recogida.** `/time add 1d`
+  Debes ver: vuelven a colgar los toldos, quitan los paravientos y se llevan la arena a paladas. Tardan casi todo el día. Al final no queda nada.
+- [ ] **25. Las otras dos.** `/busybusiness storm sand 1 now` y, otro día, `2 now`.
+  Debes ver: con la 1, una calima con la aldea abierta. Con la 2, mucho menos alcance de vista, todo cerrado y sin remolinos.
+
+Que los vecinos compran pañuelos la víspera y se los ponen en la calima está comprobado con pruebas automáticas.
 
 ## Decisiones pendientes
 
