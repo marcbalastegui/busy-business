@@ -177,7 +177,7 @@ public final class Premises {
     }
 
     private static Optional<Town.Place> build(ServerLevel level, ShopWorld.VillageEntry v, boolean grocery) {
-        String id = grocery ? GROCERY : EATERY;
+        String id = TownDesign.idFor(grocery ? GROCERY : EATERY, v.life.culture());
         TownDesign d = TownDesign.of(id);
         if (d == null) return Optional.empty();
         int[] s = grocery ? GROCERY_SIZE : EATERY_SIZE;

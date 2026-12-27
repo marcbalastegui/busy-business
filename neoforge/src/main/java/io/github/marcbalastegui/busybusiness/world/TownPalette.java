@@ -35,6 +35,7 @@ import java.util.Map;
  * <li>{@code blocks}: any other block, one by one; from a list, now one and now another.</li>
  * <li>{@code hold}: the ground that is something else until the wild plants of the place have grown, so that no spruce
  * comes up through a roof and no cactus in a yard.</li>
+ * <li>{@code palms}: whether the trees of its streets are palms.</li>
  * </ul>
  */
 public final class TownPalette {
@@ -57,6 +58,9 @@ public final class TownPalette {
     private final Map<Block, List<Instead>> blocks = new HashMap<>(), trees = new HashMap<>();
     /** From the ground to what stands for it, and back. */
     private final Map<Block, Block> hold = new HashMap<>(), held = new HashMap<>();
+    private boolean palms;
+
+    boolean hasPalms() { return palms; }
 
     /** The one of this kind of village; if there is none, everything stays as it was drawn. */
     static TownPalette of(String culture) { return culture == null ? NONE : all.getOrDefault(culture, NONE); }
@@ -88,9 +92,14 @@ public final class TownPalette {
      */
     public static List<String> faults(net.minecraft.server.level.ServerLevel level) {
         List<String> out = new ArrayList<>();
+        for (String culture : List.of("desert", "savanna", "taiga", "snowy")) faults(level, culture, out);
+        return out.stream().distinct().toList();
+    }
+
+    private static void faults(net.minecraft.server.level.ServerLevel level, String culture, List<String> out) {
         java.util.Set<BlockState> drawn = new java.util.HashSet<>();
         var blocks = level.holderLookup(net.minecraft.core.registries.Registries.BLOCK);
-        for (String name : TownLayout.blockNames()) {
+        for (String name : TownLayout.blockNames(culture)) {
             var file = level.getStructureManager().getOrCreate(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "town/" + name))
                     .save(new net.minecraft.nbt.CompoundTag());
             for (var t : file.getList("palette", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
@@ -98,29 +107,27 @@ public final class TownPalette {
             }
         }
         if (drawn.size() < 100) out.add("only " + drawn.size() + " blocks to look at");
-        for (String culture : List.of("desert", "savanna", "taiga", "snowy")) {
-            TownPalette p = all.get(culture);
-            if (p == null) {
-                out.add("no materials for " + culture);
-                continue;
-            }
-            for (BlockState was : drawn) {
-                for (int i = 0; i < 12; i++) {
-                    for (boolean tree : new boolean[] {false, true}) {
-                        BlockState now = p.swap(was, new BlockPos(i * 7, 64, i * 13), tree), early = p.early(now);
-                        String to = culture + ": " + was + " is " + now;
-                        if (BuiltInRegistries.BLOCK.getKey(now.getBlock()).getPath().matches("(stripped_)?oak_.*")) out.add(to);
-                        if (p.isHeld(now)) out.add(to + ", which stands for something else");
-                        if (early.is(net.minecraft.tags.BlockTags.DIRT) || culture.equals("desert") && early.is(net.minecraft.tags.BlockTags.SAND)) out.add(to + ", where wild plants grow");
-                        if (early != now && p.released(early).getBlock() != now.getBlock()) out.add(to + " and does not come back");
-                        for (Property<?> q : was.getProperties()) {
-                            if (now.hasProperty(q) && !now.getValue(q).equals(was.getValue(q))) out.add(to + ", turned another way");
-                        }
+        TownPalette p = all.get(culture);
+        if (p == null) {
+            out.add("no materials for " + culture);
+            return;
+        }
+        for (BlockState was : drawn) {
+            if (was.isAir()) continue; // a block of this name there is not
+            for (int i = 0; i < 12; i++) {
+                for (boolean tree : new boolean[] {false, true}) {
+                    BlockState now = p.swap(was, new BlockPos(i * 7, 64, i * 13), tree), early = p.early(now);
+                    String to = culture + ": " + was + " is " + now;
+                    if (BuiltInRegistries.BLOCK.getKey(now.getBlock()).getPath().matches("(stripped_)?oak_.*")) out.add(to);
+                    if (p.isHeld(now)) out.add(to + ", which stands for something else");
+                    if (early.is(net.minecraft.tags.BlockTags.DIRT) || culture.equals("desert") && early.is(net.minecraft.tags.BlockTags.SAND)) out.add(to + ", where wild plants grow");
+                    if (early != now && p.released(early).getBlock() != now.getBlock()) out.add(to + " and does not come back");
+                    for (Property<?> q : was.getProperties()) {
+                        if (now.hasProperty(q) && !now.getValue(q).equals(was.getValue(q))) out.add(to + ", turned another way");
                     }
                 }
             }
         }
-        return out.stream().distinct().toList();
     }
 
     // ---------------------------------------------------------------- reading them
@@ -144,6 +151,7 @@ public final class TownPalette {
 
     private static TownPalette read(JsonObject j) throws CommandSyntaxException {
         TownPalette p = new TownPalette();
+        p.palms = GsonHelper.getAsBoolean(j, "palms", false);
         if (j.has("wood")) wood(p.blocks, GsonHelper.getAsString(j, "wood"));
         if (j.has("trees")) wood(p.trees, GsonHelper.getAsString(j, "trees"));
         for (var e : GsonHelper.getAsJsonObject(j, "blocks", new JsonObject()).entrySet()) {

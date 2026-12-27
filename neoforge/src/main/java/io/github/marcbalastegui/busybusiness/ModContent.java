@@ -84,6 +84,9 @@ public final class ModContent {
     /** A barrel of the shops and the tavern, only for show: nobody's work block. */
     public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.CaskBlock> CASK = BLOCKS.register("cask",
             () -> new io.github.marcbalastegui.busybusiness.block.CaskBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BARREL)));
+    /** The cloths over the stalls and the terraces of the desert: thin, and they hang from nothing that can be seen. */
+    public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.AwningBlock> AWNING = BLOCKS.register("awning",
+            () -> new io.github.marcbalastegui.busybusiness.block.AwningBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.WHITE_CARPET).noLootTable()));
     public static final DeferredBlock<StoreroomBlock> STOREROOM = BLOCKS.register("storeroom",
             () -> new StoreroomBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BARREL)));
     public static final DeferredBlock<ShopPartBlock> TILL = BLOCKS.register("till",

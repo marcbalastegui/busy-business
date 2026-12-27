@@ -580,6 +580,43 @@ public final class Town {
 
     // ---------------------------------------------------------------- building
 
+    /**
+     * For the game tests: which of the places of this village nobody could go to, if these blocks are all that can be
+     * walked: its desks, seats, stalls, beds and graves, by their name and seen from the bell.
+     */
+    public static List<String> outOfReach(ServerLevel level, ShopWorld.VillageEntry v, java.util.Set<BlockPos> walked) {
+        List<String> out = new ArrayList<>();
+        java.util.function.BiConsumer<String, BlockPos> look = (name, p) -> {
+            for (BlockPos near : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) if (walked.contains(near)) return;
+            out.add(name + " " + p.subtract(v.bell).toShortString());
+        };
+        Places t = v.town;
+        for (TownPlan plan : ShopWorld.get(level).plans) {
+            if (!plan.bell().equals(v.bell)) continue;
+            for (TownPlan.Piece piece : plan.pieces) {
+                Place p = piece.place();
+                TownDesign d = p.design();
+                d.spots().forEach((name, at) -> {
+                    // Those that are on a wall or in a locked room are not walked to.
+                    if (!List.of("bell", "bail", "board", "calendar", "cellar", "bed", "window", "middle", "inside", "fire").contains(name) || d.kind().equals("hall") && name.equals("bed")) {
+                        look.accept(d.kind() + "." + name, p.at(at[0], at[1], at[2]));
+                    }
+                });
+                d.pews().forEach(at -> look.accept("pew", p.at(at[0], at[1], at[2])));
+                d.graves().forEach(at -> look.accept("grave", p.at(at[0], at[1], at[2])));
+            }
+            for (BoundingBox h : plan.houseBoxes()) {
+                for (BlockPos p : BlockPos.betweenClosed(h.minX(), h.minY(), h.minZ(), h.maxX(), h.maxY(), h.maxZ())) {
+                    BlockState s = level.getBlockState(p);
+                    if (s.getBlock() instanceof net.minecraft.world.level.block.BedBlock && s.getValue(net.minecraft.world.level.block.BedBlock.PART)
+                            == net.minecraft.world.level.block.state.properties.BedPart.HEAD) look.accept("a bed", p.immutable());
+                }
+            }
+        }
+        if (t.hall == null) out.add("no town hall");
+        return out;
+    }
+
     /** Every few seconds: the buildings of villages with a player near, the mayor's move, the signs and the fire. */
     static void tick(ServerLevel level, ShopWorld world) {
         if (level.getGameTime() % CHECK_EVERY_TICKS != 0) return;
@@ -638,7 +675,7 @@ public final class Town {
                 built.add("cell");
             });
         }
-        if (t.temple == null && t.hall != null && v.life != null
+        if (t.temple == null && t.hall != null && v.life != null && !TownPlan.isWithout(level, v.bell, "temple")
                 && (anySize || v.life.size() != io.github.marcbalastegui.busybusiness.core.life.VillageLife.Size.VILLAGE)) {
             site(level, v, TEMPLE_W, TEMPLE_D, TEMPLE_H, List.of()).ifPresent(p -> {
                 t.temple = p;
@@ -646,7 +683,7 @@ public final class Town {
                 built.add("temple");
             });
         }
-        if (t.tavern == null && t.hall != null && v.life != null
+        if (t.tavern == null && t.hall != null && v.life != null && !TownPlan.isWithout(level, v.bell, "tavern")
                 && (anySize || v.life.size() != io.github.marcbalastegui.busybusiness.core.life.VillageLife.Size.VILLAGE)) {
             site(level, v, TAVERN_W, TAVERN_D, TAVERN_H, List.of()).ifPresent(p -> {
                 t.tavern = p;

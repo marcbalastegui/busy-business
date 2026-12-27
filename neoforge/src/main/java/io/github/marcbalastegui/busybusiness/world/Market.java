@@ -190,6 +190,7 @@ public final class Market {
         if (v.market != null) return Optional.empty();
         Optional<Town.Place> planned = TownPlan.place(level, v.bell, "market");
         if (planned.isPresent()) return Optional.of(onTheSquare(level, v, planned.get()));
+        if (TownPlan.isWithout(level, v.bell, "market")) return Optional.empty();
         for (int pairs = pairsFor(v); pairs > 0; pairs--) {
             int length = STEP * pairs + 1;
             var found = BuildingSite.find(level, v.bell, WIDTH, length, HEIGHT, ProducerBuildings.taken(level, v));

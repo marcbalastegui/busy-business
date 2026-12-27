@@ -26,6 +26,19 @@ Sirve tu mundo de siempre. La aldea levanta el refugio sola en un par de días d
 - [ ] **14. Cuando pasa.** `/time add 1d`
   Debes ver: salen todos y los animales van donde quieren. No queda nadie en brazos de un bombero.
 
+## 2. Las aldeas del desierto (unos 15 minutos)
+
+Solo salen en terreno que no hayas pisado: las aldeas del desierto que ya tienes se quedan como están.
+
+- [ ] **15. Una nacida con el mundo.** En la semilla `1`: `/tp @s -11152 90 -2176`. Date un paseo por fuera y por dentro.
+  Debes ver: casas de adobe con azotea y toldos, un zoco con sus vendedores, el ayuntamiento de la cúpula verde, el templo de la cúpula de cobre con su torre, la casa de té, la torre de la guardia y palmeras. Nada de tejados en triángulo. **Dime si algún edificio no te convence.**
+- [ ] **16. No hay dos iguales.** Con `/busybusiness layout` y el nombre pones cualquiera donde estés (tapa lo que haya, así que hazlo en un llano vacío y lejos de otra aldea). Son seis:
+  `desert_souk` (zoco), `desert_oasis` (lago, sin zoco), `desert_both` (zoco y lago), `desert_pool` (lago, sin zoco ni templo), `desert_well` (pozo, sin zoco ni casa de té) y `desert_road` (zoco pequeño, sin templo).
+- [ ] **17. Lo que falta, falta.** En una sin zoco, espera un par de días de juego (`/time add 1d`).
+  Debes ver: la aldea no levanta un mercado por su cuenta. Sí levanta ultramarinos, casa de comidas y refugio, con el estilo del desierto.
+- [ ] **18. Que se viva bien.** Quédate una mañana y una noche.
+  Debes ver: cada uno en su sitio, gente en las mesas de la casa de té, y que de noche suben a dormir a las casas de dos pisos.
+
 ## Decisiones pendientes
 
 - **D1. Cuenta de agresiones.** Ahora es por aldea, no caduca, y cada quinta vuelve a ser calabozo (5, 10, 15...).

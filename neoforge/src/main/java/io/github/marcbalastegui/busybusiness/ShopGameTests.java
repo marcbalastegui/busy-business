@@ -5216,11 +5216,135 @@ public final class ShopGameTests {
         });
     }
 
+    /**
+     * The villages of the desert are its own and no two alike (Marc, 27 Dec): some have a souk, some a lake, some both; and
+     * what one does not have, it says so, so that it is not put up later. Elsewhere there is none of theirs.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_desert_layouts", timeoutTicks = 200)
+    public static void theDesertHasVillagesOfItsOwn(GameTestHelper helper) {
+        var own = io.github.marcbalastegui.busybusiness.world.TownStructure.layouts("desert");
+        helper.assertTrue(own.size() >= 6 && own.stream().allMatch(n -> n.startsWith("desert_")), "of the desert: " + own);
+        for (String other : List.of("plains", "savanna", "taiga", "snowy")) {
+            var there = io.github.marcbalastegui.busybusiness.world.TownStructure.layouts(other);
+            helper.assertTrue(there.size() == 12 && there.stream().noneMatch(own::contains), other + ": " + there);
+        }
+        int souks = 0;
+        for (String name : own) {
+            var kinds = io.github.marcbalastegui.busybusiness.world.TownStructure.kinds(name);
+            for (String k : List.of("hall", "cell", "cemetery", "square", "farm", "bakery", "forge", "quarry")) {
+                helper.assertTrue(kinds.getKey().contains(k), name + " has no " + k);
+            }
+            for (String k : List.of("market", "temple", "tavern")) {
+                helper.assertTrue(kinds.getKey().contains(k) != kinds.getValue().contains(k), name + " does not say whether it has a " + k);
+            }
+            if (kinds.getKey().contains("market")) souks++;
+        }
+        helper.assertTrue(souks > 0 && souks < own.size(), souks + " souks in " + own.size());
+        helper.succeed();
+    }
+
+    /** Where somebody can walk from here, up stairs and through doors, no further than this. */
+    private static java.util.Set<BlockPos> walked(net.minecraft.server.level.ServerLevel level, BlockPos from, int reach) {
+        java.util.Set<BlockPos> seen = new java.util.HashSet<>(List.of(from));
+        var next = new java.util.ArrayDeque<BlockPos>(List.of(from));
+        java.util.function.ToDoubleFunction<BlockPos> tall = p -> {
+            var s = level.getBlockState(p);
+            if (s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock) return 0;
+            if (!s.getFluidState().isEmpty()) return 2;
+            var shape = s.getCollisionShape(level, p);
+            return shape.isEmpty() ? 0 : shape.max(net.minecraft.core.Direction.Axis.Y);
+        };
+        java.util.function.Predicate<BlockPos> stands = p -> tall.applyAsDouble(p) <= 0.6 && tall.applyAsDouble(p.above()) == 0
+                && (tall.applyAsDouble(p) >= 0.4 || tall.applyAsDouble(p.below()) > 0.6 && tall.applyAsDouble(p.below()) <= 1);
+        while (!next.isEmpty()) {
+            BlockPos p = next.poll();
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                for (int up = 1; up >= -2; up--) {
+                    BlockPos q = p.relative(d).above(up);
+                    if (seen.contains(q) || !q.closerThan(from, reach) || !stands.test(q)) continue;
+                    if (up == 1 && tall.applyAsDouble(p.above(2)) > 0 || up < 0 && tall.applyAsDouble(p.relative(d).above(1)) > 0) continue;
+                    seen.add(q);
+                    next.add(q);
+                }
+            }
+        }
+        return seen;
+    }
+
+    private static void desertVillage(GameTestHelper helper, String name, int chunk) {
+        var level = helper.getLevel();
+        var at = new net.minecraft.world.level.ChunkPos(chunk, 1800);
+        var middle = at.getMiddleBlockPosition(level.getMinBuildHeight() + 10);
+        var chunks = net.minecraft.world.level.ChunkPos.rangeClosed(at, 9).toList();
+        chunks.forEach(cp -> level.setChunkForced(cp.x, cp.z, true));
+        ShopWorld world = ShopWorld.get(level);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        long from = Math.floorDiv(level.getDayTime(), 24000L) * 24000L + 24000 + 3000, began = level.getGameTime();
+        var step = new Object() { int n; BlockPos bell; ShopWorld.VillageEntry v; };
+        var kinds = io.github.marcbalastegui.busybusiness.world.TownStructure.kinds(name);
+        helper.onEachTick(() -> {
+            long t = level.getGameTime() - began;
+            level.setDayTime(from + t);
+            if (step.n == 0 && t > 60) {
+                level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(middle).inflate(150, 60, 150),
+                        e -> !(e instanceof ServerPlayer)).forEach(net.minecraft.world.entity.Entity::discard);
+                world.villages().keySet().stream().filter(b -> b.closerThan(middle, 200)).toList().forEach(world::forgetVillage);
+                step.bell = io.github.marcbalastegui.busybusiness.world.TownStructure.layOut(level, name, "desert", chunk / 40 % 4, middle);
+                step.n = 1;
+            } else if (step.n == 1 && t > 120) {
+                player.setPos(step.bell.getX() + 0.5, step.bell.getY(), step.bell.getZ() + 3.5);
+                io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, java.util.UUID.randomUUID());
+                step.v = world.villages().get(step.bell);
+                if (step.v == null) return;
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, step.v);
+                step.n = 2;
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(step.n == 2 && level.getGameTime() - began > 400, name + " is not a village yet: " + step.n + ", bell " + step.bell);
+            var wrong = io.github.marcbalastegui.busybusiness.world.Town.outOfReach(level, step.v, walked(level, step.bell.offset(0, -1, 3), 140));
+            helper.assertTrue(wrong.isEmpty(), name + ", " + wrong.size() + " out of reach: " + wrong.stream().limit(12).toList());
+            for (String k : List.of("market", "temple", "tavern")) {
+                boolean has = k.equals("market") ? step.v.market != null : k.equals("temple") ? step.v.town.hasTemple() : step.v.town.hasTavern();
+                helper.assertTrue(has == kinds.getKey().contains(k), name + ", " + k + ": " + has);
+            }
+            int people = level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(step.bell).inflate(110, 40, 110)).size();
+            helper.assertTrue(people > 25, name + ": " + people + " people");
+            for (BlockPos p : BlockPos.betweenClosed(step.bell.offset(-60, -3, -60), step.bell.offset(60, 12, 60))) {
+                var s = level.getBlockState(p);
+                helper.assertTrue(!s.is(Blocks.CLAY) && !s.is(Blocks.GREEN_CONCRETE) && !s.is(Blocks.OAK_PLANKS), name + ": " + s + " at " + p.subtract(step.bell));
+            }
+            level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(middle).inflate(150, 60, 150),
+                    e -> !(e instanceof ServerPlayer)).forEach(net.minecraft.world.entity.Entity::discard);
+            world.forgetVillage(step.bell);
+            chunks.forEach(cp -> level.setChunkForced(cp.x, cp.z, false));
+        });
+    }
+
+    /** One of each of them is a whole village: every place can be walked to, every bed, stall and desk (Marc, 27 Dec). */
+    @GameTest(template = "floor", batch = "busybusiness_desert_souk", timeoutTicks = 1200)
+    public static void theVillageOfTheSouk(GameTestHelper helper) { desertVillage(helper, "desert_souk", 1800); }
+
+    @GameTest(template = "floor", batch = "busybusiness_desert_oasis", timeoutTicks = 1200)
+    public static void theVillageOfTheOasis(GameTestHelper helper) { desertVillage(helper, "desert_oasis", 1840); }
+
+    @GameTest(template = "floor", batch = "busybusiness_desert_both", timeoutTicks = 1200)
+    public static void theVillageOfTheSoukAndTheOasis(GameTestHelper helper) { desertVillage(helper, "desert_both", 1880); }
+
+    @GameTest(template = "floor", batch = "busybusiness_desert_pool", timeoutTicks = 1200)
+    public static void theVillageOfTheOasisWithNoTemple(GameTestHelper helper) { desertVillage(helper, "desert_pool", 1920); }
+
+    @GameTest(template = "floor", batch = "busybusiness_desert_well", timeoutTicks = 1200)
+    public static void theVillageOfTheWell(GameTestHelper helper) { desertVillage(helper, "desert_well", 1960); }
+
+    @GameTest(template = "floor", batch = "busybusiness_desert_road", timeoutTicks = 1200)
+    public static void theVillageOfTheRoad(GameTestHelper helper) { desertVillage(helper, "desert_road", 2000); }
+
     /** Taking a stall down leaves no lamp lying about (Marc, 25 Dec); and no tree of the street stands before the temple. */
     @GameTest(template = "floor", batch = "busybusiness_lamps", timeoutTicks = 200)
     public static void noTreeStandsBeforeTheTemple(GameTestHelper helper) {
         var gone = io.github.marcbalastegui.busybusiness.world.TownStructure.treesNotPlanted();
-        helper.assertTrue(gone.values().stream().allMatch(n -> n > 0 && n < 6), "trees left out in each: " + gone);
+        helper.assertTrue(gone.entrySet().stream().allMatch(e -> e.getValue() < 6 && (e.getValue() > 0 || e.getKey().startsWith("desert_"))), "trees left out in each: " + gone);
         helper.succeed();
     }
 

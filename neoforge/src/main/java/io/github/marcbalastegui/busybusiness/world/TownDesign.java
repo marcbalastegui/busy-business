@@ -53,6 +53,9 @@ record TownDesign(String kind, int[] box, int[] inside, Map<String, int[]> spots
 
     static TownDesign of(String id) { return id == null ? null : all.get(ResourceLocation.parse(id)); }
 
+    /** This building as they have it in this kind of village ({@code grocery_desert}), if there is such a one; if not, itself. */
+    static String idFor(String id, String culture) { return culture != null && all.containsKey(ResourceLocation.parse(id + "_" + culture)) ? id + "_" + culture : id; }
+
     static final class Loader extends SimpleJsonResourceReloadListener {
         Loader() { super(new Gson(), "town_building"); }
 

@@ -95,7 +95,7 @@ public final class TownStructure extends Structure {
         }
         if (high - low > HILLY || wet > 5) return Optional.empty();
         List<Way> ways = new ArrayList<>();
-        for (ResourceLocation id : TownLayout.all()) {
+        for (ResourceLocation id : TownLayout.allFor(culture)) {
             for (int turn = 0; turn < 4; turn++) {
                 for (int[] off : ASIDE) {
                     TownGround g = TownGround.at(id, culture, turn, x + off[0], z + off[1]);
@@ -107,6 +107,12 @@ public final class TownStructure extends Structure {
         }
         if (ways.isEmpty()) return Optional.empty();
         ways.sort(Comparator.comparingDouble(Way::work));
+        if (TownLayout.hasOwn(culture)) {
+            // Few layouts, and some much smaller: first which one, or the small ones would be nearly all there is.
+            List<ResourceLocation> fit = ways.stream().map(w -> w.ground.id()).distinct().sorted().toList();
+            ResourceLocation one = fit.get(c.random().nextInt(fit.size()));
+            ways.removeIf(w -> !w.ground.id().equals(one));
+        }
         TownGround town = ways.get(c.random().nextInt(Math.min(BEST, ways.size()))).ground;
         return Optional.of(new GenerationStub(new BlockPos(town.x(), town.levels()[0], town.z()), b -> {
             b.addPiece(new TownPieces.Ground(town));
@@ -160,6 +166,13 @@ public final class TownStructure extends Structure {
                     out.add(id + " turned " + turn + " has no place, no bell or an unknown building");
                     continue;
                 }
+                for (TownLayout.Spot s : g.layout().blocks()) {
+                    TownLayout.Blk b = TownLayout.blk(s.name());
+                    for (String d : b.designs()) { // eaves and steps go over the pavement, and no further
+                        int[] box = TownDesign.of(d).box();
+                        if (box[0] < -3 || box[2] < -3 || box[3] > b.w() + 2 || box[5] > b.d() + 2) out.add(id + ": " + d + " is not in " + s.name());
+                    }
+                }
                 for (int x = 1000 - 130; x < 1000 + 130; x++) {
                     for (int z = -1000 - 130; z < -1000 + 130; z++) {
                         if ("wsLT".indexOf(g.cell(x, z)) < 0) continue;
@@ -173,6 +186,50 @@ public final class TownStructure extends Structure {
             }
         }
         return out;
+    }
+
+    /**
+     * For trying them out ({@code /busybusiness layout}) and the game tests: this layout here and now, on the ground there
+     * is. Returns where its bell is, or null if there is no such layout or the ground does not suit it.
+     */
+    public static BlockPos layOut(ServerLevel level, String layout, String culture, int turn, BlockPos at) {
+        TownGround g = TownGround.at(ResourceLocation.fromNamespaceAndPath(io.github.marcbalastegui.busybusiness.BusyBusiness.MOD_ID, layout),
+                culture != null ? culture : Neighbours.culture(level, at), turn, at.getX(), at.getZ());
+        if (g == null) return null;
+        List<ChunkPos> chunks = ChunkPos.rangeClosed(new ChunkPos(at), 8).toList();
+        chunks.forEach(c -> Heightmap.primeHeightmaps(level.getChunk(c.x, c.z), java.util.EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG)));
+        if (Double.isInfinite(g.settle((x, z) -> level.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z), level.getMinBuildHeight(), 16))) return null;
+        TownPieces.Ground ground = new TownPieces.Ground(g);
+        List<StructurePiece> pieces = new ArrayList<>(List.of(ground));
+        for (int i = 0; i < g.levels().length; i++) pieces.add(new TownPieces.Block(level.getStructureManager(), g, i));
+        for (ChunkPos c : chunks) {
+            var box = new net.minecraft.world.level.levelgen.structure.BoundingBox(c.getMinBlockX(), level.getMinBuildHeight(), c.getMinBlockZ(),
+                    c.getMaxBlockX(), level.getMaxBuildHeight(), c.getMaxBlockZ());
+            for (StructurePiece p : pieces) {
+                if (p.getBoundingBox().intersects(box)) p.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), box, c, at);
+            }
+        }
+        for (ChunkPos c : chunks) {
+            LevelChunk chunk = level.getChunk(c.x, c.z);
+            ground.release(chunk);
+            // The ground changed under the players' feet: they are sent it again.
+            level.getChunkSource().chunkMap.getPlayers(c, false).forEach(p -> p.connection.send(
+                    new net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null)));
+        }
+        return g.plan().bell();
+    }
+
+    /** The names of the layouts, those of this kind of village or, with null, all. */
+    public static List<String> layouts(String culture) {
+        return (culture == null ? TownLayout.all() : TownLayout.allFor(culture)).stream().map(ResourceLocation::getPath).toList();
+    }
+
+    /** For the game tests: the kinds of building this layout has, and those it does without. */
+    public static Map.Entry<java.util.Set<String>, List<String>> kinds(String layout) {
+        TownLayout l = TownLayout.of(ResourceLocation.fromNamespaceAndPath(io.github.marcbalastegui.busybusiness.BusyBusiness.MOD_ID, layout));
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        for (TownLayout.Spot s : l.blocks()) for (String d : TownLayout.blk(s.name()).designs()) out.add(TownDesign.of(d).kind());
+        return Map.entry(out, l.without());
     }
 
     // ---------------------------------------------------------------- telling the village what it is

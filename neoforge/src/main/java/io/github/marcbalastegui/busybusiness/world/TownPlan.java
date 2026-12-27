@@ -30,6 +30,8 @@ public final class TownPlan {
     List<Piece> pieces = List.of();
     /** Its houses, x, y, z of both corners; and its land, x and z of both corners, where the village builds nothing. */
     List<int[]> houses = List.of(), land = List.of();
+    /** The kinds of building it was laid out without, and does without: no two villages have the same (Marc, 27 Dec). */
+    List<String> without = List.of();
 
     static final class Piece {
         /** The id of its {@link TownDesign}. */
@@ -56,6 +58,11 @@ public final class TownPlan {
     static java.util.Optional<Town.Place> place(ServerLevel level, BlockPos bell, String kind) {
         return ShopWorld.get(level).plans.stream().filter(p -> p.bell().equals(bell)).flatMap(p -> p.pieces.stream())
                 .map(Piece::place).filter(p -> p.design() != null && p.design().kind().equals(kind)).findFirst();
+    }
+
+    /** Whether the village of this bell was laid out to have no building of this kind. */
+    static boolean isWithout(ServerLevel level, BlockPos bell, String kind) {
+        return ShopWorld.get(level).plans.stream().anyMatch(p -> p.without != null && p.without.contains(kind) && p.bell().equals(bell));
     }
 
     /** The kind of the village one of whose buildings is drawn from here, if its plan says it. */

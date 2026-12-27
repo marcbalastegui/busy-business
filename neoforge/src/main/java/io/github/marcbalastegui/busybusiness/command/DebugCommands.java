@@ -237,6 +237,10 @@ public final class DebugCommands {
                 .then(Commands.literal("race").executes(ctx -> race(ctx.getSource())))
                 .then(Commands.literal("kiosk").executes(ctx -> kiosk(ctx.getSource())))
                 .then(Commands.literal("market").executes(ctx -> market(ctx.getSource())))
+                .then(Commands.literal("layout").then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                io.github.marcbalastegui.busybusiness.world.TownStructure.layouts(null), b))
+                        .executes(ctx -> layout(ctx.getSource(), com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "name")))))
                 .then(Commands.literal("region").executes(ctx -> region(ctx.getSource())))
                 .then(Commands.literal("locate").executes(ctx -> locate(ctx.getSource(), null))
                         .then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
@@ -566,6 +570,19 @@ public final class DebugCommands {
     }
 
     /** Puts the market up now in the nearest village, without waiting for it. */
+    /** A village of this layout where one is: it takes the place of whatever stands there. */
+    private static int layout(CommandSourceStack source, String name) {
+        var at = net.minecraft.core.BlockPos.containing(source.getPosition());
+        var bell = io.github.marcbalastegui.busybusiness.world.TownStructure.layOut(source.getLevel(), name,
+                name.startsWith("desert_") ? "desert" : null, source.getLevel().getRandom().nextInt(4), at);
+        if (bell == null) {
+            source.sendFailure(Component.translatable("commands.busybusiness.layout.no", name));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.layout.yes", name, bell.toShortString()), true);
+        return 1;
+    }
+
     private static int market(CommandSourceStack source) {
         var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
         if (village.isEmpty()) {

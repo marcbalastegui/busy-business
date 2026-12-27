@@ -30,8 +30,10 @@ import java.util.function.Function;
  * @param x      where the street map begins
  * @param z      the same
  * @param cells  the street map, a row for each z: w pavement, s street, L lamp and T tree on the pavement, p country path
+ * @param cultures the kinds of village it is for; with none, for those that have no layouts of their own
+ * @param without  the kinds of building ({@link TownDesign#kind}) this village does not have, nor puts up later
  */
-record TownLayout(int radius, List<Spot> blocks, int x, int z, List<String> cells) {
+record TownLayout(int radius, List<Spot> blocks, int x, int z, List<String> cells, List<String> cultures, List<String> without) {
 
     /** A block of buildings: the corner of the ground it takes, and its quarter turns clockwise. */
     record Spot(String name, int x, int z, int turn) {}
@@ -57,7 +59,25 @@ record TownLayout(int radius, List<Spot> blocks, int x, int z, List<String> cell
     static TownLayout of(ResourceLocation id) { return layouts.get(id); }
     /** All of them, always in the same order: the world's seed picks one. */
     static List<ResourceLocation> all() { return List.copyOf(layouts.keySet()); }
-    static java.util.Set<String> blockNames() { return blks.keySet(); }
+
+    /** Those for this kind of village: its own if it has any, and if not those that are nobody's (Marc, 27 Dec: a desert is no plains). */
+    static List<ResourceLocation> allFor(String culture) {
+        List<ResourceLocation> own = new ArrayList<>(), common = new ArrayList<>();
+        layouts.forEach((id, l) -> {
+            if (l.cultures.isEmpty()) common.add(id);
+            else if (l.cultures.contains(culture)) own.add(id);
+        });
+        return own.isEmpty() ? common : own;
+    }
+
+    static boolean hasOwn(String culture) { return layouts.values().stream().anyMatch(l -> l.cultures.contains(culture)); }
+
+    /** The blocks of the villages of this kind. */
+    static java.util.Set<String> blockNames(String culture) {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        for (ResourceLocation id : allFor(culture)) for (Spot s : layouts.get(id).blocks) out.add(s.name());
+        return out;
+    }
     static Blk blk(String name) { return blks.get(name); }
 
     char cell(int cx, int cz) {
@@ -125,7 +145,13 @@ record TownLayout(int radius, List<Spot> blocks, int x, int z, List<String> cell
         List<String> cells = new ArrayList<>();
         j.getAsJsonArray("cells").forEach(e -> cells.add(e.getAsString()));
         int[] corner = ints(j.getAsJsonArray("corner"));
-        return new TownLayout(GsonHelper.getAsInt(j, "radius"), List.copyOf(spots), corner[0], corner[1], List.copyOf(cells));
+        return new TownLayout(GsonHelper.getAsInt(j, "radius"), List.copyOf(spots), corner[0], corner[1], List.copyOf(cells), words(j, "culture"), words(j, "without"));
+    }
+
+    private static List<String> words(JsonObject j, String key) {
+        List<String> out = new ArrayList<>();
+        GsonHelper.getAsJsonArray(j, key, new JsonArray()).forEach(e -> out.add(e.getAsString()));
+        return List.copyOf(out);
     }
 
     private static int[] ints(JsonArray a) {

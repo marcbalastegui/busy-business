@@ -52,7 +52,7 @@ record TownGround(ResourceLocation id, TownLayout layout, String culture, int tu
                 d = w;
                 w = nw;
             }
-            rects.add(new Rect(x + rx, z + rz, w, d, s.name().equals("fields") ? 0 : PAVEMENT));
+            rects.add(new Rect(x + rx, z + rz, w, d, s.name().endsWith("fields") ? 0 : PAVEMENT));
         }
         return new TownGround(id, l, culture, turn, x, z, new int[rects.size()], List.copyOf(rects));
     }
@@ -111,8 +111,13 @@ record TownGround(ResourceLocation id, TownLayout layout, String culture, int tu
      */
     boolean isBeforeTheTemple(int px, int pz) {
         for (int i = 0; i < rects.size(); i++) {
-            TownDesign temple = TownDesign.of("busybusiness:temple"), yard = TownDesign.of("busybusiness:churchyard");
-            if (temple == null || yard == null || !layout.blocks().get(i).name().equals("temple")) continue;
+            TownDesign temple = null, yard = null;
+            for (String id : TownLayout.blk(layout.blocks().get(i).name()).designs()) {
+                TownDesign d = TownDesign.of(id);
+                if (d != null && d.kind().equals("temple")) temple = d;
+                else if (d != null && d.kind().equals("cemetery")) yard = d;
+            }
+            if (temple == null || yard == null) continue;
             Town.Place place = place(i, null);
             int[] d = temple.spots().get("door"), g = yard.spots().get("gate");
             if (d == null || g == null) continue;
@@ -210,6 +215,7 @@ record TownGround(ResourceLocation id, TownLayout layout, String culture, int tu
         TownPlan out = new TownPlan();
         out.radius = layout.radius();
         out.culture = culture;
+        out.without = layout.without();
         out.pieces = new ArrayList<>();
         out.houses = new ArrayList<>();
         out.land = new ArrayList<>();

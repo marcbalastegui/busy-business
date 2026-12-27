@@ -1,0 +1,11 @@
+{
+ "kind": "tavern",
+ "box": [ 0, -1, 0, 14, 11, 10
+ ],
+ "spots": {  "beerman": [ 2, 0, 6  ],  "guest": [ 4, 0, 6  ],  "barman": [ 7, 0, 2  ],  "door": [ 9, 0, 10  ],  "dice": [ 3, 0, 6  ],  "seat0": [ 6, 0, 6  ],  "seat1": [ 8, 0, 6  ],  "seat2": [ 10, 0, 8  ],  "seat3": [ 12, 0, 8  ],  "bar0": [ 6, 0, 4  ],  "bar1": [ 8, 0, 4  ],  "minstrel": [ 12, 0, 2  ],  "middle": [ 7, 0, 5  ],  "board": [ 14, 1, 5  ],  "line": [ 9, 0, 5  ]
+ },
+ "facing": {  "beerman": "east",  "guest": "west",  "barman": "south",  "seat0": "east",  "seat1": "west",  "seat2": "east",  "seat3": "west",  "bar0": "north",  "bar1": "north"
+ },
+ "furnish": [  [ "minecraft:target", 14, 1, 5  ]
+ ]
+}

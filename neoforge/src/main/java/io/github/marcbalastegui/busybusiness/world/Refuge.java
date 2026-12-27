@@ -78,7 +78,8 @@ public final class Refuge {
 
     /** Puts it up, on ground no lower than the streets if there is any. */
     static Optional<Town.Place> build(ServerLevel level, ShopWorld.VillageEntry v) {
-        TownDesign d = TownDesign.of(ID);
+        String id = TownDesign.idFor(ID, v.life.culture());
+        TownDesign d = TownDesign.of(id);
         if (d == null || v.town.refuge != null) return Optional.ofNullable(v.town.refuge);
         var taken = ProducerBuildings.taken(level, v);
         var found = BuildingSite.byTheStreet(level, v.bell, W, D, H, DOOR, Downpours.street(level, v), taken);
@@ -86,7 +87,7 @@ public final class Refuge {
         if (found.isEmpty()) return Optional.empty();
         BuildingSite.Site site = found.get();
         BuildingSite.prepare(level, site, H);
-        Town.Place p = placeOn(site);
+        Town.Place p = placeOn(site, id);
         d.furnish(level, p, v.life.culture());
         BuildingSite.freeTrapped(level, box(p));
         v.town.refuge = p;
@@ -96,8 +97,8 @@ public final class Refuge {
         return Optional.of(p);
     }
 
-    private static Town.Place placeOn(BuildingSite.Site s) {
-        return new Town.Place(StructureTemplate.getZeroPositionWithTransform(s.corner(), Mirror.NONE, s.rotation(), W, D), s.rotation(), ID);
+    private static Town.Place placeOn(BuildingSite.Site s, String id) {
+        return new Town.Place(StructureTemplate.getZeroPositionWithTransform(s.corner(), Mirror.NONE, s.rotation(), W, D), s.rotation(), id);
     }
 
     /** At the top of the steps, or null. For the game tests. */

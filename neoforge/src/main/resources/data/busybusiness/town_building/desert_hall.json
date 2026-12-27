@@ -1,0 +1,11 @@
+{
+ "kind": "hall",
+ "box": [ 0, -1, 1, 16, 15, 14
+ ],
+ "spots": {  "door": [ 8, 0, 16  ],  "desk": [ 8, 0, 5  ],  "mayor": [ 8, 0, 4  ],  "lectern": [ 10, 0, 6  ],  "evidence": [ 1, 0, 2  ],  "board": [ 13, 0, 16  ],  "calendar": [ 5, 1, 15  ],  "bed": [ 9, 7, 5  ]
+ },
+ "facing": {  "evidence": "east",  "board": "south"
+ },
+ "furnish": [  [ "busybusiness:agency_desk", 3, 0, 5  ],  [ "busybusiness:town_hall_desk", 8, 0, 5  ],  [ "busybusiness:bank_desk", 13, 0, 5  ],  [ "minecraft:lectern[facing=south]", 10, 0, 6  ],  [ "busybusiness:evidence_chest[facing=east]", 1, 0, 2  ],  [ "minecraft:sandstone", 5, 1, 14  ],  [ "minecraft:acacia_wall_sign[facing=south]", 5, 1, 15  ],  [ "minecraft:cyan_bed[facing=north,part=foot]", 9, 7, 6  ],  [ "minecraft:cyan_bed[facing=north,part=head]", 9, 7, 5  ],  [ "minecraft:chest[facing=west]", 10, 7, 8  ],  [ "minecraft:bookshelf", 10, 7, 9, 10, 8, 9  ]
+ ]
+}

@@ -1,6 +1,7 @@
 {
   "wood": "birch",
   "trees": "acacia",
+  "palms": true,
   "blocks": {
     "minecraft:calcite": "minecraft:smooth_sandstone",
     "minecraft:stone_bricks": "minecraft:cut_sandstone",
@@ -25,6 +26,7 @@
     "minecraft:oak_planks": "minecraft:birch_planks",
     "minecraft:deepslate_tiles": "minecraft:mud_bricks",
     "minecraft:deepslate_tile_stairs": "minecraft:mud_brick_stairs",
+    "minecraft:gravel": "minecraft:packed_mud",
     "minecraft:grass_block": "minecraft:sand",
     "minecraft:dirt": "minecraft:sandstone",
     "minecraft:coarse_dirt": "minecraft:sand",
@@ -75,6 +77,7 @@
     ]
   },
   "hold": {
-    "minecraft:sand": "minecraft:clay"
+    "minecraft:sand": "minecraft:clay",
+    "minecraft:moss_block": "minecraft:green_concrete"
   }
 }

@@ -111,8 +111,8 @@ public final class TownPieces {
             int x0 = Math.max(box.minX(), boundingBox.minX()), x1 = Math.min(box.maxX(), boundingBox.maxX());
             int z0 = Math.max(box.minZ(), boundingBox.minZ()), z1 = Math.min(box.maxZ(), boundingBox.maxZ());
             for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) column(level, x, z);
-            for (int x = x0 - 2; x <= x1 + 2; x++) {
-                for (int z = z0 - 2; z <= z1 + 2; z++) {
+            for (int x = x0 - 3; x <= x1 + 3; x++) {
+                for (int z = z0 - 3; z <= z1 + 3; z++) {
                     char c = town.cell(x, z);
                     if (c == 'T' && !town.isBeforeTheTemple(x, z)) tree(level, box, new BlockPos(x, town.height(x, z), z));
                     else if (c == 'L' && box.isInside(x, box.minY(), z)) lamp(level, new BlockPos(x, town.height(x, z), z));
@@ -208,7 +208,27 @@ public final class TownPieces {
             level.setBlock(at.above(3), Blocks.LANTERN.defaultBlockState(), QUIET);
         }
 
+        /** Seven leaves across, hanging at the ends: how far from the trunk, how much lower. */
+        private static final int[][] FRONDS = {{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {3, 0, 1}, {1, 1, 0}, {2, 2, 1}};
+
+        private void palm(WorldGenLevel level, BoundingBox box, BlockPos at) {
+            int tall = 5 + RandomSource.create(net.minecraft.util.Mth.getSeed(at)).nextInt(3);
+            BlockState leaves = Blocks.AZALEA_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+            for (int[] f : FRONDS) {
+                for (Rotation r : Rotation.values()) {
+                    BlockPos p = at.offset(new BlockPos(f[0], tall - f[2], f[1]).rotate(r));
+                    if (box.isInside(p) && level.isEmptyBlock(p)) level.setBlock(p, leaves, QUIET);
+                }
+            }
+            if (!box.isInside(at)) return;
+            for (int k = 0; k < tall; k++) level.setBlock(at.above(k), Blocks.JUNGLE_LOG.defaultBlockState(), QUIET);
+        }
+
         private void tree(WorldGenLevel level, BoundingBox box, BlockPos at) {
+            if (town.palette().hasPalms()) {
+                palm(level, box, at);
+                return;
+            }
             int tall = 5;
             RandomSource r = RandomSource.create(net.minecraft.util.Mth.getSeed(at));
             BlockState leaves = town.palette().swap(Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true), at, true);
