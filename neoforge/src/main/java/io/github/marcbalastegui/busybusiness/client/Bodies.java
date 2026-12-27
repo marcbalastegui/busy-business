@@ -16,7 +16,7 @@ public enum Bodies {
     FAT(   14,    1,     12,   8,    5,  5,   new int[][]{{10, 5, 9}, {8, 7, 6}}, false),
     SHORT( 16,    0.86f, 9,    6,    4,  4,   new int[0][],                false),
     TALL(  15,    1.08f, 7,    5,    3,  3,   new int[0][],                false),
-    BROAD( 11,    1.04f, 11,   7,    5,  5,   new int[][]{{9, 1, 5}},      true),
+    BROAD( 11,    1.04f, 11,   7,    5,  5,   new int[][]{{9, 2, 4}},      true),
     ROUND( 14,    0.87f, 11,   8,    5,  4,   new int[][]{{9, 5, 8}, {7, 6, 5}}, false),
     /** The teenagers, all of them, until they have grown into the one that is theirs. */
     TEEN(  0,     0.8f,  7,    5,    3,  3,   new int[0][],                false);
@@ -43,6 +43,12 @@ public enum Bodies {
     }
 
     boolean hasBelly() { return front.length > 0 && !chest; }
+
+    /**
+     * How many rows the shoulders come below the neck. Straight across, those wider than the head had a corner standing up
+     * on each side of the face (Marc, 26 Dec).
+     */
+    int slope() { return width > 9 ? 2 : 0; }
 
     /** Where the arms come out, in pixels from the middle. */
     float shoulder() { return width / 2f + 1; }

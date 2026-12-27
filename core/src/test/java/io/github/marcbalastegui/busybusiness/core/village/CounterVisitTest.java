@@ -55,6 +55,32 @@ class CounterVisitTest {
     }
 
     @Test
+    void whoLeavesEmptyHandedSaysWhy() {
+        for (boolean dear : new boolean[] {false, true}) {
+            Village village = village(1);
+            Shop shop = bakery(dear ? 3.0 : 1.0, dear ? 50 : 0);
+            village.addShop(shop);
+            Village.CounterVisit visit = village.visitCounter(new UUID(0, 0), shop, new Random(1));
+            assertTrue(visit.disappointed() && !visit.boughtSomething());
+            assertEquals(dear ? Diary.Kind.TOO_DEAR : Diary.Kind.SOLD_OUT, visit.why());
+            assertEquals(BREAD, visit.what());
+        }
+    }
+
+    @Test
+    void theDayBeforeAStormTheyTakeMoreAtTheCounter() {
+        int[] units = new int[2];
+        for (int k = 0; k < 2; k++) {
+            Village village = village(1);
+            Shop shop = bakery(0.5, 50);
+            village.addShop(shop);
+            if (k == 1) village.setWeather(io.github.marcbalastegui.busybusiness.core.town.Storms.Weather.WARNED);
+            units[k] = village.visitCounter(new UUID(0, 0), shop, new Random(1)).bought().getOrDefault(BREAD, 0);
+        }
+        assertTrue(units[1] > units[0], units[1] + " and " + units[0]);
+    }
+
+    @Test
     void whatAVillagerLacksIsWhatTheyWouldBuy() {
         Village village = village(1);
         village.addVillager(new Villager(new UUID(0, 9), catalog.profession("minecraft:farmer").orElseThrow(), 100));

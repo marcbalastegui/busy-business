@@ -19,6 +19,7 @@ class StormsTest {
     @Test
     void oneStormASeasonAtMostAndNotOnTheHoliday() {
         int storms = 0, floods = 0, seasons = 0;
+        int[] levels = new int[4];
         for (long seed = 0; seed < 200; seed++) {
             for (int s = 0; s < 8; s++, seasons++) {
                 int first = s * Calendar.SEASON;
@@ -27,6 +28,7 @@ class StormsTest {
                 if (storm.isEmpty()) continue;
                 storms++;
                 if (storm.get().flood()) floods++;
+                levels[storm.get().level()]++;
                 int day = Calendar.dayOfSeason(storm.get().day());
                 assertEquals(s, storm.get().day() / Calendar.SEASON);
                 assertTrue(day >= 9 && day <= 26, "day " + day);
@@ -35,6 +37,11 @@ class StormsTest {
         }
         assertEquals(0.575, storms / (double) seasons, 0.05);
         assertEquals(0.4, floods / (double) storms, 0.06);
+        assertEquals(storms - floods, levels[0], "level 0 is only rain");
+        assertEquals(0.4, levels[1] / (double) floods, 0.08);
+        assertEquals(0.4, levels[2] / (double) floods, 0.08);
+        assertEquals(0.2, levels[3] / (double) floods, 0.08);
+        assertTrue(Storms.spoilt(0) == 0 && Storms.spoilt(1) < Storms.spoilt(2) && Storms.spoilt(2) < Storms.spoilt(3));
     }
 
     private static Village village(Shop shop, int people) {

@@ -143,7 +143,7 @@ public final class TavernLife {
             Room r = room(level, v);
             r.second++;
             boolean forced = now < r.forcedUntil;
-            boolean open = !Pillagers.occupied(v) && !Firefighters.burnsIn(v, v.town::isTavern) && (forced || hour >= FROM && hour < UNTIL && !Feasts.isToday(level, v));
+            boolean open = !Pillagers.occupied(v) && !Downpours.keepsHome(level, v) && !Firefighters.burnsIn(v, v.town::isTavern) && (forced || hour >= FROM && hour < UNTIL && !Feasts.isToday(level, v));
             if (!open) {
                 close(r);
                 r.lost.clear();

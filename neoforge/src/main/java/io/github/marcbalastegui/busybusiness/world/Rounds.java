@@ -271,6 +271,13 @@ public final class Rounds {
 
     static void callAway(Villager mc) { ROUNDS.removeIf(r -> r.who.equals(mc.getUUID()) && isOuting(r.kind)); }
 
+    /** Whatever errand they were on, it is over: they run home. */
+    static void dropAll(Villager mc) {
+        for (Round r : List.copyOf(ROUNDS)) {
+            if (r.who.equals(mc.getUUID()) || mc.getUUID().equals(r.other)) end(r, mc, null, false);
+        }
+    }
+
     /** A grown neighbour who may leave what they are at: nobody waits for them at a desk. */
     static boolean canLeave(ShopWorld.VillageEntry v, Villager mc) {
         UUID id = mc.getUUID();

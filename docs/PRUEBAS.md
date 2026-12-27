@@ -1,6 +1,6 @@
 # Pruebas en el juego
 
-Actualizado el 26 dic 2026. Solo está lo que falta por mirar a mano, en el orden más cómodo para hacerlo de una sentada.
+Actualizado el 27 dic 2026. Solo está lo que falta por mirar a mano, en el orden más cómodo para hacerlo de una sentada.
 
 **Cómo usarlo**: `[x]` si va bien. Si falla, déjala sin marcar y escribe debajo `FALLO:` con lo que has visto.
 
@@ -11,68 +11,39 @@ Actualizado el 26 dic 2026. Solo está lo que falta por mirar a mano, en el orde
 3. Para que no molesten los monstruos: `/gamerule doMobSpawning false`
 4. Para poner la mañana: `/time set day`
 
-## A. Repetir lo arreglado (de día)
+## 1. Tu tienda (unos 10 minutos)
 
-Ya pasadas y quitadas de la lista: escoba, golpes de martillo, balcones, lava en la plaza, pulso ganado, cruces en la calle, encima de los bloques, efectos del camello, camello de día, farolillo, beerman, día de mercado, forma del golem bombero, lava en la taberna y tonos de piel.
+Sirve tu mundo de siempre. Las seis primeras de la lista anterior ya están pasadas.
 
-- [ ] **1. Pasar junto a un puesto.** Mira un rato los puestos con vendedor.
-  Debes ver: nadie se mete detrás del mostrador ni se queda empujando al vendedor. Quien va al otro lado, lo rodea.
-- [ ] **2. Guardar la compra.** Escribe `/busybusiness shopping` tres o cuatro veces y sigue a quien diga el chat.
-  Debes ver: entra por la puerta de la calle de su casa, sube si vive arriba, abre el cofre, mete la zanahoria y lo cierra. El cofre está en su misma planta.
-- [ ] **3. Productoras.** Entra en una entre las 7:00 y las 17:00 (`/time set 2000`).
-  Debes ver: los trabajadores están dentro, casi siempre junto a su bloque. Solo sale uno, siempre el mismo. Con la lupa pone "Transportista: lleva los sacos".
+- [ ] **1. La línea verde.** Con la lupa en la mano, mira un almacén tuyo sin hacer clic. Luego mira el mostrador.
+  Debes ver: una línea verde de puntos entre los dos, mientras lo mires. Si tienes algo sin licencia, la ficha del almacén pone "Sin licencia: no se vende".
+- [ ] **2. Por qué no compran.** Deja el estante sin pan y espera a que entre alguien. Luego pon pan a un precio muy alto.
+  Debes ver: sobre su cabeza sale el motivo. "Quería Pan y no queda", "Pan: le parece caro", "No se fía de esta tienda" o "No le llega el dinero".
+- [ ] **3. Los barriles.** Mira los del ultramarinos y la taberna, y a algún vecino sin oficio que pase por allí.
+  Debes ver: siguen ahí, pero nadie se hace pescador con ellos. El que ya lo era por uno de esos barriles deja de serlo, salvo que ya le hayas comerciado.
+- [ ] **4. Los paraguas.** Pide al gestor el sector **Herramientas**, pon 16 paraguas a la venta y escribe `/busybusiness storm flood 2` por la mañana.
+  Debes ver: viene mucha más gente que otro día, se llevan más comida y algunos compran paraguas. Sin ese sector, el chat te avisa de que no se pueden vender.
 
-## B. Nuevo de esta tanda
+## 2. El temporal (unos 15 minutos)
 
-- [ ] **4. Sacos a los puestos.** De día, quédate cerca del mercado un par de minutos entre las 7:00 y las 11:00 (`/time set 1000`). Hace falta que hayas pasado una noche en la aldea.
-  Debes ver: cada poco llega un transportista con el saco. Trae hasta 16 y puede pasar por tres puestos en el mismo viaje.
-  Vacía un artículo entero de un puesto y espera el siguiente saco. Debes ver: sale en verde lo que deja ("+8 Pan") y, al abrir el puesto, ese artículo vuelve a estar a la venta.
-- [ ] **5. Cuesta con hojas.** Mira la calle que sube junto a la casa de Elma Colmena, bajo el árbol.
-  Debes ver: nadie se queda en fila contra el escalón. Suben por al lado.
-- [ ] **6. Bomberos.** Vacía un cubo de lava en un dormitorio de un piso de arriba.
-  Debes ver: acuden varios (dos en una aldea mediana, hasta cuatro en una grande) y ninguno se queda atascado en un escalón. De cerca, el cinturón, la manguera y el cubo ya no parpadean.
-- [ ] **7. Vendedor de fuera.** Sigue a uno cuando cierra el mercado.
-  Debes ver: sale andando de la aldea. No desaparece mientras lo miras de cerca.
-- [ ] **8. Gestor, banquero y alcalde.** Vale tu mundo de siempre. Acércate al ayuntamiento y entra en las oficinas entre las 6:30 y las 17:30.
-  Debes ver: si faltaba el gestor o el banquero, el chat dice que ha llegado uno nuevo al momento. Los tres están dentro, casi siempre sentados junto a su escritorio. No salen a mediodía.
-- [ ] **9. Quién compra.** Mira las colas de los puestos por la mañana.
-  Debes ver: sobre todo mayores, adolescentes y gente sin oficio. Nadie de las productoras.
-- [ ] **10. Cuerpos.** Mira a la gente de la plaza.
-  Debes ver: gordos, bajitos, altos y delgados, anchos, bajitos rechonchos y normales. Cada vecino tiene siempre el mismo. Los píxeles son cuadrados en todos, con barriga, papada, pecho o pliegues según el cuerpo, y la gema del cinturón mide lo mismo en todos. La ropa les encaja, también sentados y al hacer gestos.
-- [ ] **11. Adolescentes.** Busca a alguien más bajo y delgado que un adulto y míralo con la lupa.
-  Debes ver: pone "Adolescente". No trabajan, no van a la taberna ni le compran al camello. En una aldea nueva hay más que en una que ya tenías.
+Los tres niveles: `/busybusiness storm flood 1`, `2` o `3`. Así llega al día siguiente. Con `now` detrás llega ya y pone la hora justo antes de que suba el agua.
 
-## C. Ultramarinos y casa de comidas
-
-`/busybusiness shops` dice dónde está la puerta de cada local. Si no caben junto a una calle, no se construyen.
-
-- [ ] **C1. Los dos locales.** Quédate un minuto cerca de la campana, en una aldea nueva y en una que ya tuvieras.
-  Debes ver: aparecen los dos edificios, con su puerta a la calle, mostrador, caja y almacén.
-- [ ] **C2. Ultramarinos.** Entra por la mañana (`/time set 1500`) y quédate un par de minutos.
-  Debes ver: el tendero está detrás del mostrador, con el género encima. La gente entra, espera su turno, compra y se va. Tú también puedes comprarle.
-- [ ] **C3. Casa de comidas.** Entra a mediodía (`/time set 5500`) y quédate dos minutos.
-  Debes ver: la gente pide en el mostrador, se sienta en una mesa libre, come con el plato delante y se va. Nadie se sube a las mesas.
-- [ ] **C4. No son tuyos.** Haz clic en la caja y en el almacén de cualquiera de los dos.
-  Debes ver: un mensaje dice cuánto dinero hay en la caja y qué queda en el almacén. No se abren.
-
-## D. Temporales (hace falta una tienda tuya abierta)
-
-Necesitas una empresa del sector de **herramientas** y del de **comida**, cuenta en el banco y un puesto alquilado. Pon un almacén a ras de calle con 64 panes y unos cuantos paraguas (`/give @s busybusiness:umbrella 16`), y ponlos a la venta.
-
-- [ ] **12. Aviso de inundación.** Por la mañana escribe `/busybusiness storm flood` y quédate cerca de la campana. **No pagues al mozo todavía.**
-  Debes ver: un vecino va a la campana, la toca y grita el aviso. En el chat sale un botón dorado para pagar a un mozo.
-- [ ] **13. Vender paraguas.** Ese mismo día, atiende tu mostrador.
-  Debes ver: algún vecino te compra paraguas.
-- [ ] **14. El día de la inundación.** Pasa al día siguiente con `/time add 1d` y ponte en la calle.
-  Debes ver: cielo oscuro y lluvia. Unos corren a casa y los que te compraron paraguas los llevan abiertos. A media mañana sube el agua por las calles, sin entrar en las casas, y un mensaje dice cuánto género has perdido. A mediodía del otro día no queda agua.
-- [ ] **15. Mozo.** Repite `/busybusiness storm flood` y ahora pulsa el botón.
-  Debes ver: cobra 3 esmeraldas y un vecino va a tu tienda. Al día siguiente, con el agua arriba, un mensaje dice que no se ha perdido nada.
+- [ ] **5. Nivel 1.** `/busybusiness storm flood 1 now`
+  Debes ver: un palmo de agua, lluvia fuerte y alguna hoja o farol que sale volando.
+- [ ] **6. Nivel 2.** Otro día, `/busybusiness storm flood 2 now`
+  Debes ver: agua a la cintura, olas, rayos y tejas que se rompen. Los puestos cierran y todos corren a casa, con paraguas o sin él.
+- [ ] **7. Nivel 3.** Otro día, `/busybusiness storm flood 3 now`, y ponte en la plaza.
+  Debes ver: agua por encima de un bloque, olas grandes que te empujan, niebla y rayos cada pocos segundos. **Dime si es bastante, demasiado, y si te va fluido.**
+- [ ] **8. Después.** Pasa al día siguiente (`/time add 1d`) y quédate por la aldea.
+  Debes ver: el agua baja a media mañana y los vecinos arreglan a martillazos lo que se rompió. Todo vuelve a su sitio. Lo que hayas construido tú cerca de tu tienda no se toca.
+- [ ] **9. El mozo.** Con un almacén a ras de calle lleno, `/busybusiness storm flood 3` y pulsa el botón dorado del chat.
+  Debes ver: cobra 3 esmeraldas y va a tu tienda. Al día siguiente no pierdes nada.
 
 ## Decisiones pendientes
 
 - **D1. Cuenta de agresiones.** Ahora es por aldea, no caduca, y cada quinta vuelve a ser calabozo (5, 10, 15...).
 - **D2. Adultos sin oficio.** Unos 30 de cada 100. Son los que se pueden contratar. ¿Menos?
-- **D3. Cifras de los temporales.** Provisionales: frecuencia, 35 % de género perdido y 3 esmeraldas del mozo. Ver `docs/CRISIS.md`.
+- **D3. Cifras de los temporales.** Provisionales: 4 de cada 10 temporales traen riada y, de esas, 40 % de nivel 1, 40 % de nivel 2 y 20 % de nivel 3. Género perdido a ras de calle: 20, 35 y 60 %. Bloques rotos como mucho: 8, 60 y 160. El mozo, 3 esmeraldas.
 - **D4. Cifras del camello.** Provisionales: a cuántos les sienta mal cada sustancia, la ronda nocturna del golem (una de cada dos noches) y los 25 segundos que tarda en huir.
 
 ## Sin repasar

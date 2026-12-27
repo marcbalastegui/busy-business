@@ -119,7 +119,7 @@ public final class Workers {
         Set<UUID> on = new HashSet<>();
         if (time >= OPENS && time < CLOSES) {
             for (ShopWorld.VillageEntry v : world.villages.values()) {
-                if (v.life == null || !level.isLoaded(v.bell) || v.producers.companies().isEmpty() || v.producers.isHoliday() || Pillagers.occupied(v)) continue;
+                if (v.life == null || !level.isLoaded(v.bell) || v.producers.companies().isEmpty() || v.producers.isHoliday() || Pillagers.occupied(v) || Downpours.keepsHome(level, v)) continue;
                 Map<String, BoundingBox> boxes = buildings(level, v);
                 for (ProducerCompany c : v.producers.companies()) {
                     BoundingBox box = boxes.get(c.type().id());

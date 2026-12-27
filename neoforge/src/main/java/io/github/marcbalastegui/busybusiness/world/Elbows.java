@@ -234,7 +234,7 @@ public final class Elbows {
     }
 
     private static void getDown(ServerLevel level, Villager mc) {
-        if (mc.isNoAi() || !isOnBench(level, mc)) return;
+        if (mc.isNoAi() || !isOnBench(level, mc) && !Ways.isFurniture(level, mc.blockPosition())) return;
         BlockPos floor = floorBeside(level, BlockPos.containing(mc.getX(), mc.getY() - 0.1, mc.getZ()), mc.position());
         if (floor == null) return;
         mc.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(floor, 0.5f, 0));

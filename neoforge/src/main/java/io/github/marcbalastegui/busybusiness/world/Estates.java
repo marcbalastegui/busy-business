@@ -22,6 +22,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import io.github.marcbalastegui.busybusiness.ModContent;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.npc.Villager;
@@ -296,7 +297,7 @@ public final class Estates {
             }
         }
         level.setBlockAndUpdate(g.offset(12, 0, 3), Blocks.HAY_BLOCK.defaultBlockState());
-        level.setBlockAndUpdate(g.offset(14, 0, 3), Blocks.BARREL.defaultBlockState());
+        level.setBlockAndUpdate(g.offset(14, 0, 3), ModContent.CASK.get().defaultBlockState());
         level.setBlockAndUpdate(g.offset(14, 0, 1), Blocks.COMPOSTER.defaultBlockState());
     }
 

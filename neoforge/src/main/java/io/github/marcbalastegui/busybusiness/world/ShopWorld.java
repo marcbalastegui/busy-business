@@ -196,7 +196,8 @@ public final class ShopWorld extends SavedData {
 
     /** A storm asked for with the debug command, or -1. */
     public int stormDay = -1;
-    public boolean stormFlood;
+    /** 0 only rain, and 1 to 3 a flood. */
+    public int stormLevel;
     final Map<BlockPos, VillageEntry> villages = new LinkedHashMap<>();
     final Map<BlockPos, ShopEntry> shops = new LinkedHashMap<>();
     /** The villages as a region: who moves, food and news between them (DESIGN.md 6, "Entre aldeas"). */
@@ -293,7 +294,7 @@ public final class ShopWorld extends SavedData {
         }
         if (!plans.isEmpty()) tag.put("towns", plans);
         tag.putInt("stormDay", stormDay);
-        tag.putBoolean("stormFlood", stormFlood);
+        tag.putInt("stormLevel", stormLevel);
         ListTag vs = new ListTag();
         for (VillageEntry v : villages.values()) {
             CompoundTag t = new CompoundTag();
@@ -423,7 +424,7 @@ public final class ShopWorld extends SavedData {
         ShopWorld w = new ShopWorld();
         for (Tag t : tag.getList("towns", Tag.TAG_COMPOUND)) w.towns.add(TownPlan.parse(Nbt.getText((CompoundTag) t, "plan")));
         w.stormDay = tag.contains("stormDay") ? tag.getInt("stormDay") : -1;
-        w.stormFlood = tag.getBoolean("stormFlood");
+        w.stormLevel = tag.contains("stormLevel") ? tag.getInt("stormLevel") : tag.getBoolean("stormFlood") ? 2 : 0;
         if (tag.contains("registry")) w.registry = CompanyRegistry.restore(Nbt.registry(tag.getCompound("registry")));
         if (tag.contains("defaulters")) {
             w.defaulters.restore(Nbt.json(Nbt.getText(tag, "defaulters"), RegisterState.class));

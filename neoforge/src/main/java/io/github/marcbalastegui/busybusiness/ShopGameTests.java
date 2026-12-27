@@ -5454,6 +5454,80 @@ public final class ShopGameTests {
         });
     }
 
+    /**
+     * The worst flood (Marc, 27 Dec): it covers a whole block and more, flowers and all; everybody runs home, umbrella or
+     * not, nobody opens, the wind takes leaves off the trees, and when it has gone all of it is back as it was.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_flood_worst", timeoutTicks = 2400)
+    public static void theWorstFloodBreaksThingsAndTheyMendThem(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos bell = meadow(level, 116600, 12600);
+        List<Villager> people = hamlet(helper, bell, 5, 3000);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 4.5);
+        ShopWorld world = ShopWorld.get(level);
+        Villager out = people.get(1);
+        BlockPos bed = bell.offset(14, 0, 0), flower = bell.offset(-9, 0, 12);
+        for (BlockPos p : BlockPos.betweenClosed(bed.offset(-2, 3, -2), bed.offset(2, 3, 2))) level.setBlockAndUpdate(p, Blocks.OAK_PLANKS.defaultBlockState());
+        var state = Blocks.WHITE_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.EAST);
+        level.setBlock(bed, state.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 2 | 16);
+        level.setBlock(bed.east(), state.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2 | 16);
+        level.setBlockAndUpdate(flower, Blocks.POPPY.defaultBlockState());
+        BlockPos from = bell.offset(-24, 4, -24), to = bell.offset(-8, 4, -8);
+        var leaves = Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true);
+        for (BlockPos p : BlockPos.betweenClosed(from, to)) level.setBlock(p, leaves, 2 | 16);
+        long day = level.getDayTime() / 24000L;
+        var step = new Object() { int n; };
+        helper.succeedWhen(() -> {
+            if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            var v = world.villages().get(bell);
+            helper.assertTrue(v != null && v.village.villagers().size() >= 5, "the village is known");
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                v.village.carryHome(out.getUUID(), "busybusiness:umbrella", 1);
+                io.github.marcbalastegui.busybusiness.world.Downpours.force(level, (int) day, 3);
+                level.setDayTime(day * 24000L + 7800);
+                step.n = 1;
+            }
+            if (step.n == 1) {
+                out.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.HOME, net.minecraft.core.GlobalPos.of(level.dimension(), bed.east()));
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Downpours.keepsHome(level, v), "everybody at home");
+                helper.assertTrue(!level.canSeeSky(out.blockPosition().above()), "though they have an umbrella: " + out.blockPosition().subtract(bell));
+                io.github.marcbalastegui.busybusiness.world.Downpours.sweepAll(level, v);
+                var depth = io.github.marcbalastegui.busybusiness.block.FloodBlock.DEPTH;
+                helper.assertTrue(level.getBlockState(flower).is(ModContent.FLOOD.get()) && level.getBlockState(flower).getValue(depth) == 4, "a whole block over the flower: " + level.getBlockState(flower));
+                helper.assertTrue(level.getBlockState(flower.above()).is(ModContent.FLOOD.get()) && level.getBlockState(flower.above()).getValue(depth) == 2, "and more on top: " + level.getBlockState(flower.above()));
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Wreckage.missing(v) >= 3, "the wind breaks things: " + io.github.marcbalastegui.busybusiness.world.Wreckage.missing(v));
+                level.setDayTime((day + 1) * 24000L + 7600);
+                step.n = 2;
+            }
+            if (step.n == 2) {
+                helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Downpours.keepsHome(level, v) && !level.getLevelData().isRaining(), "it is over");
+                step.n = 3;
+            }
+            int missing = io.github.marcbalastegui.busybusiness.world.Wreckage.missing(v);
+            helper.assertTrue(missing == 0, "still to be put back: " + missing);
+            io.github.marcbalastegui.busybusiness.world.Downpours.sweepAll(level, v);
+            helper.assertTrue(level.getBlockState(flower).is(Blocks.POPPY) && level.getBlockState(flower.above()).isAir(), "the flower as it was: " + level.getBlockState(flower));
+            for (BlockPos p : BlockPos.betweenClosed(from, to)) helper.assertTrue(level.getBlockState(p).is(Blocks.OAK_LEAVES), "the leaves as they were: " + p.subtract(bell));
+            world.stormDay = -1;
+            level.setWeatherParameters(24000, 0, false, false);
+            for (BlockPos p : BlockPos.betweenClosed(from, to)) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (BlockPos p : BlockPos.betweenClosed(bed.offset(-2, 0, -2), bed.offset(2, 3, 2))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+            level.setBlock(flower, Blocks.AIR.defaultBlockState(), 2 | 16);
+            raze(helper, bell);
+        });
+    }
+
+    /** The barrels of the shops are only for show: nobody takes a trade from one (Marc, 27 Dec). */
+    @GameTest(template = "floor")
+    public static void aBarrelOfTheShopsGivesNobodyATrade(GameTestHelper helper) {
+        for (var s : ModContent.CASK.get().getStateDefinition().getPossibleStates()) {
+            helper.assertTrue(net.minecraft.world.entity.ai.village.poi.PoiTypes.forState(s).isEmpty(), "no work block: " + s);
+        }
+        helper.succeed();
+    }
+
     /** In the rain whoever has an umbrella puts it up, and who has none goes home. */
     @GameTest(template = "floor", batch = "busybusiness_umbrellas", timeoutTicks = 1600)
     public static void theyRunFromTheRainOrPutUpAnUmbrella(GameTestHelper helper) {
@@ -5814,7 +5888,7 @@ public final class ShopGameTests {
         ShopWorld world = ShopWorld.get(level);
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         long from = Math.floorDiv(level.getDayTime(), 24000L) * 24000L + 24000, began = level.getGameTime();
-        var step = new Object() { int n, seated, bought; ShopWorld.VillageEntry v; BlockPos grocery, eatery; java.util.Set<String> behind = new java.util.TreeSet<>(); };
+        var step = new Object() { int n, seated, bought; ShopWorld.VillageEntry v; BlockPos grocery, eatery; java.util.Set<String> behind = new java.util.TreeSet<>(); java.util.Map<String, Integer> since = new java.util.HashMap<>(); };
         helper.onEachTick(() -> {
             long t = level.getGameTime() - began;
             level.setDayTime(from + 4600 + t / 2); // lunch lasts for both
@@ -5852,7 +5926,10 @@ public final class ShopGameTests {
             } else if (step.n >= 3 && step.grocery != null && step.eatery != null) {
                 BlockPos by = step.n == 3 ? step.grocery : step.eatery;
                 player.setPos(by.getX() + 0.5, by.getY() + 6, by.getZ() + 0.5);
-                step.behind.addAll(io.github.marcbalastegui.busybusiness.world.Ways.trespassers(level));
+                // Over the edge of a stool on their way is nothing: who stays there is.
+                var now = io.github.marcbalastegui.busybusiness.world.Ways.trespassers(level);
+                step.since.keySet().retainAll(now);
+                for (String who : now) if (step.since.merge(who, 1, Integer::sum) > 60) step.behind.add(who);
                 step.seated = Math.max(step.seated, io.github.marcbalastegui.busybusiness.world.Diners.seated(step.v.bell));
                 if (step.n == 3) {
                     step.bought = step.v.life.stores().all().stream().filter(s -> !s.isEatery()).findFirst().orElseThrow().shop().today().customers();

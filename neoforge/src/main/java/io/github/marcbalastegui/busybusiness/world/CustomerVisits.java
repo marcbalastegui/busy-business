@@ -46,6 +46,8 @@ public final class CustomerVisits {
     static final int CUSTOMER_RADIUS = 32;
     /** On market day they come from further, and so many times as often. */
     private static final int MARKET_RADIUS = 48, MARKET_RUSH = 5;
+    /** The day before a storm they come so many times as often (Marc, 27 Dec). */
+    private static final int STORM_RUSH = 4;
     /** To a grocery they come from this far, and so long may the walk take (seconds). */
     private static final int INDOORS_RADIUS = 72, INDOORS_GIVE_UP = 110, NEIGHBOURS = 10;
     /** Places in the queue, the first at the counter. */
@@ -111,7 +113,7 @@ public final class CustomerVisits {
     static void tick(ServerLevel level, ShopWorld world, boolean daytime) {
         Map<BlockPos, Counter> lively = new java.util.LinkedHashMap<>();
         for (ShopWorld.ShopEntry s : world.shops.values()) {
-            if (daytime && lively(level, s)) {
+            if (daytime && lively(level, s) && !(s.bell != null && Downpours.keepsHome(level, world.villages.get(s.bell)))) {
                 lively.put(s.counter, new Counter(s.counter, s.shop, s.bell, queue(level, s.counter), s));
             }
         }
@@ -140,7 +142,7 @@ public final class CustomerVisits {
             // Along a counter, a place is free once whoever was served has gone from it.
             if (s.isAlong()) waiting += SERVED_LAST.get(s.pos()) instanceof UUID last && level.getEntity(last) instanceof Villager x
                     && s.places().stream().anyMatch(p -> x.position().closerThan(Vec3.atBottomCenterOf(p), 1.1)) ? 1 : 0;
-            if (waiting < s.places().size() && level.random.nextDouble() < arrivalChance * (market ? MARKET_RUSH : s.isIndoors() ? 3 : 1)) send(level, world, s, market);
+            if (waiting < s.places().size() && level.random.nextDouble() < arrivalChance * Math.max(market ? MARKET_RUSH : s.isIndoors() ? 3 : 1, beforeAStorm(world, s) ? STORM_RUSH : 1)) send(level, world, s, market);
         }
     }
 
@@ -299,18 +301,30 @@ public final class CustomerVisits {
             var what = ShopService.item(visit.bought().keySet().iterator().next());
             Gestures.play(level, villager, Gesture.GIVE, 30, net.minecraft.world.item.Items.EMERALD);
             return what;
-        } else if (visit.disappointed()) {
-            Labels.show(level, label, Component.translatable("busybusiness.label.left_empty")
+        } else if (visit.disappointed() && visit.why() != io.github.marcbalastegui.busybusiness.core.village.Diary.Kind.NO_MONEY) {
+            // What they came for and why they go without it (Marc, 27 Dec: "they come and do not buy, why?").
+            String why = visit.why() == null ? "left_empty" : switch (visit.why()) {
+                case TOO_DEAR -> "too_dear";
+                case SOLD_OUT -> "sold_out";
+                case DISTRUST -> "distrust";
+                default -> "left_empty";
+            };
+            Labels.show(level, label, Component.translatable("busybusiness.label." + why, visit.what() == null ? "" : ShopService.item(visit.what()).getDescription())
                     .withStyle(net.minecraft.ChatFormatting.RED));
             level.sendParticles(ParticleTypes.ANGRY_VILLAGER, head.x, head.y, head.z, 2, 0.2, 0.1, 0.2, 0);
             level.playSound(null, villager.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.6f, 1f);
         } else {
-            Labels.show(level, label, Component.translatable("busybusiness.label.no_money")
+            Labels.show(level, label, Component.translatable(visit.why() == null ? "busybusiness.label.no_need" : "busybusiness.label.no_money")
                     .withStyle(net.minecraft.ChatFormatting.GRAY));
             level.playSound(null, villager.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.6f, 1f);
         }
         Gestures.play(level, villager, Gesture.SHRUG);
         return null;
+    }
+
+    private static boolean beforeAStorm(ShopWorld world, Counter s) {
+        ShopWorld.VillageEntry v = s.bell() == null ? null : world.villages.get(s.bell());
+        return v != null && v.village.weather() == io.github.marcbalastegui.busybusiness.core.town.Storms.Weather.WARNED;
     }
 
     /** Sends a villager of the village nearby to the shop, if there is one free. */

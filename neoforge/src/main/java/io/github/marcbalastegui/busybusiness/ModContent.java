@@ -81,6 +81,9 @@ public final class ModContent {
             () -> new io.github.marcbalastegui.busybusiness.block.FloodBlock(BlockBehaviour.Properties.of().replaceable().noCollission().noOcclusion()
                     .instabreak().noLootTable().randomTicks().pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)
                     .isSuffocating((s, l, p) -> false).isViewBlocking((s, l, p) -> false)));
+    /** A barrel of the shops and the tavern, only for show: nobody's work block. */
+    public static final DeferredBlock<io.github.marcbalastegui.busybusiness.block.CaskBlock> CASK = BLOCKS.register("cask",
+            () -> new io.github.marcbalastegui.busybusiness.block.CaskBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BARREL)));
     public static final DeferredBlock<StoreroomBlock> STOREROOM = BLOCKS.register("storeroom",
             () -> new StoreroomBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BARREL)));
     public static final DeferredBlock<ShopPartBlock> TILL = BLOCKS.register("till",

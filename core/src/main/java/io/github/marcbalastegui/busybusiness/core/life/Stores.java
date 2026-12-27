@@ -505,19 +505,20 @@ public final class Stores {
 
     private int canTake(LocalStore s, UUID maker, Good g) {
         boolean out = hasRunOut(s, g);
-        int left = leftToday(maker, g.id()) + (out ? extraLeft(maker, g.id()) : 0);
+        int left = leftToday(maker, g.id()) + (out ? extraLeft(s, maker, g.id()) : 0);
         return left <= 0 ? 0 : (int) Math.min(Math.min(Math.max(missing(s, g), out ? AGAIN : 0), left), s.shop.till() / wholesale(g.id()));
     }
 
     /**
      * Units they can still make today on top of the day's work, for a store that has none left of it (Marc, 26 Dec: he
-     * emptied a stall and it stayed at 0 until the next day). One batch a day of each good.
+     * emptied a stall and it stayed at 0 until the next day). One batch a day of each good
+     * for each store.
      */
-    private int extraLeft(UUID maker, String good) {
-        return makes(maker, good) ? (int) Math.max(0, AGAIN - underWay.getOrDefault(extra(maker, good), 0.0)) : 0;
+    private int extraLeft(LocalStore s, UUID maker, String good) {
+        return makes(maker, good) ? (int) Math.max(0, AGAIN - underWay.getOrDefault(extra(s, maker, good), 0.0)) : 0;
     }
 
-    private static String extra(UUID maker, String good) { return key(maker, good) + "|extra"; }
+    private static String extra(LocalStore s, UUID maker, String good) { return key(maker, good) + "|" + s.id(); }
 
     /** How many units of something that has run out the keeper takes even with plenty of the rest (Marc, 26 Dec). */
     private static final int AGAIN = 8;
@@ -554,7 +555,7 @@ public final class Stores {
             s.shop.stock(g.id(), n);
             int ready = Math.min(n, leftToday(maker, g.id()));
             if (ready > 0) underWay.merge(key(maker, g.id()), (double) -ready, Double::sum);
-            if (n > ready) underWay.merge(extra(maker, g.id()), (double) n - ready, Double::sum);
+            if (n > ready) underWay.merge(extra(s, maker, g.id()), (double) n - ready, Double::sum);
             Optional<ProducerCompany> company = producers == null ? Optional.empty() : producers.company(maker);
             if (company.isPresent()) {
                 producers.recordMade(company.get(), n);

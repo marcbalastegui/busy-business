@@ -37,11 +37,15 @@ final class Tailor {
      *
      * @param part  the piece of the model it belongs to
      * @param u     where its drawing is in the villager's, and v, w0, h0 and d0 the measures it has there
-     * @param row   for what sticks out of the front, the row of that drawing it starts at; -1 for whole boxes
+     * @param row   for what sticks out of the front, the row of that drawing it starts at; -1 for whole boxes, and less for what is
+     *              below the neck, by the rows left out
      * @param grow  how much bigger all round, for clothes
      */
     private record Piece(String part, int u, int v, int w0, int h0, int d0, int row, float x, float y, float z, int w, int h, int d,
                          float grow, boolean mirror) {
+        /** The rows of the drawing that belong to the neck above. */
+        int skip() { return Math.max(0, -1 - row); }
+
         boolean sameDrawing(Piece o) {
             return u == o.u && v == o.v && w0 == o.w0 && h0 == o.h0 && row == o.row && w == o.w && h == o.h && d == o.d;
         }
@@ -55,9 +59,13 @@ final class Tailor {
         out.add(new Piece("hat", 32, 0, 8, 10, 8, -1, -4, -10, -4, 8, 10, 8, 0.51f, false));
         out.add(new Piece("hat_rim", 30, 47, 16, 16, 1, -1, -8, -8, -6, 16, 16, 1, 0, false));
         out.add(new Piece("nose", 24, 0, 2, 4, 2, -1, -1, -1, -6, 2, 4, 2, 0, false));
-        if (b.hasBelly()) out.add(new Piece("head", 0, 0, 8, 10, 8, 8, -3, -0.9f, -4.6f, 6, 2, 2, 0, false)); // the double chin
-        out.add(new Piece("body", 16, 20, 8, 12, 6, -1, x, 0, z, w, 12, d, 0, false));
-        out.add(new Piece("jacket", 0, 38, 8, 20, 6, -1, x, 0, z, w, 20, d, 0.5f, false));
+        int s = b.slope();
+        if (s > 0) {
+            out.add(new Piece("body", 16, 20, 8, s, 6, -1, -4, 0, -3, 8, s, 6, 0, false));
+            out.add(new Piece("jacket", 0, 38, 8, s, 6, -1, -4, 0, -3, 8, s, 6, 0.5f, false));
+        }
+        out.add(new Piece("body", 16, 20, 8, 12 - s, 6, -1 - s, x, s, z, w, 12 - s, d, 0, false));
+        out.add(new Piece("jacket", 0, 38, 8, 20 - s, 6, -1 - s, x, s, z, w, 20 - s, d, 0.5f, false));
         for (int i = 0; i < b.front.length; i++) {
             int[] f = b.front[i];
             // Over the skin and over the clothes, each with its drawing.
@@ -128,8 +136,8 @@ final class Tailor {
         float hip = Math.max(b.leg / 2f, b.width / 4f);
         root.addOrReplaceChild("right_leg", cubes.get("right_leg"), PartPose.offset(-hip, 12, 0));
         root.addOrReplaceChild("left_leg", cubes.get("left_leg"), PartPose.offset(hip, 12, 0));
-        root.addOrReplaceChild("right_arm", cubes.get("right_arm"), PartPose.offset(-b.shoulder(), 2, 0));
-        root.addOrReplaceChild("left_arm", cubes.get("left_arm"), PartPose.offset(b.shoulder(), 2, 0));
+        root.addOrReplaceChild("right_arm", cubes.get("right_arm"), PartPose.offset(-b.shoulder(), 2 + b.slope() / 2f, 0));
+        root.addOrReplaceChild("left_arm", cubes.get("left_arm"), PartPose.offset(b.shoulder(), 2 + b.slope() / 2f, 0));
         return LayerDefinition.create(mesh, SIZE, SIZE);
     }
 
@@ -220,13 +228,14 @@ final class Tailor {
     private static int[] source(Bodies b, Piece p, Side side, int i, int j) {
         if (p.row >= 0) {
             // It goes on with the front it comes out of, column by column and row by row; and round the edges, with the last one.
-            int across = p.part.equals("head") ? 8 : b.width;
             int col = side == Side.RIGHT ? 0 : side == Side.LEFT ? p.w - 1 : i, row = side == Side.TOP ? 0 : side == Side.BOTTOM ? p.h - 1 : j;
-            return new int[] {p.u + p.d0 + fit(col + (across - p.w) / 2, across, p.w0), p.v + p.d0 + Math.min(p.row + row, p.h0 - 1)};
+            return new int[] {p.u + p.d0 + fit(col + (b.width - p.w) / 2, b.width, p.w0), p.v + p.d0 + Math.min(p.row + row, p.h0 - 1)};
         }
         boolean aside = side == Side.RIGHT || side == Side.LEFT;
         int col = fit(i, aside ? p.d : p.w, aside ? p.d0 : p.w0);
-        return new int[] {p.u + side.x(p.w0, p.d0) + col, p.v + (side.flat() ? fit(j, p.d, p.d0) : p.d0 + fit(j, p.h, p.h0))};
+        // The shoulders are of what is in front of them: the drawing of the top is that of the neck.
+        if (p.skip() > 0 && side == Side.TOP) return new int[] {p.u + p.d0 + col, p.v + p.d0 + p.skip()};
+        return new int[] {p.u + side.x(p.w0, p.d0) + col, p.v + (side.flat() ? fit(j, p.d, p.d0) : p.d0 + p.skip() + fit(j, p.h, p.h0))};
     }
 
     /** Which of the n0 columns goes in this one of n: a quarter in from each edge it is let out, or taken in. */
@@ -250,9 +259,9 @@ final class Tailor {
     /** The lights, folds and faces of each body: how much red, green and blue is left. */
     private static float[] light(Bodies b, Piece p, Side side, int i, int j) {
         float l = 1;
+        if (!side.flat()) j += p.skip();
         switch (p.part) {
             case "head" -> {
-                if (p.row >= 0) return grey(side == Side.BOTTOM ? 0.78f : side == Side.FRONT && j == 0 ? 1.04f : 0.9f);
                 if (side == Side.FRONT) {
                     boolean cheek = (i == 1 || i == 6) && (j == 7 || j == 8);
                     if (cheek && b.hasBelly()) return new float[] {1.05f, 0.86f, 0.84f}; // red-cheeked

@@ -392,7 +392,7 @@ public final class Neighbours {
     static boolean isOpen(ServerLevel level, ShopWorld.VillageEntry v, LocalStore s) {
         // Where they rise early, they open and close earlier. One eats later than one buys.
         long time = Math.floorMod(level.getDayTime(), 24000L) + 1000L * v.life.opensEarlier();
-        return !s.isForSale() && s.shop().isOpenForBusiness() && time >= (s.isEatery() ? Diners.OPENS : OPENS) && time < (s.isEatery() ? Diners.CLOSES : CLOSES);
+        return !s.isForSale() && !Downpours.shuts(level, v) && s.shop().isOpenForBusiness() && time >= (s.isEatery() ? Diners.OPENS : OPENS) && time < (s.isEatery() ? Diners.CLOSES : CLOSES);
     }
 
     /** Every tick: keepers stay behind their counters, unless something scares them away. */

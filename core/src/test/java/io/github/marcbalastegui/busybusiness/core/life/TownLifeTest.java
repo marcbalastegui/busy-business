@@ -283,7 +283,7 @@ class TownLifeTest {
         assertTrue(store.shop().stockOf("minecraft:bread") > 0 && store.shop().sells("minecraft:bread"), "bread again");
         // With nothing left to them that day they make one batch more, and only one.
         life.stores().underWay.put(farmer + "|minecraft:bread", 0.0);
-        life.stores().underWay.remove(farmer + "|minecraft:bread|extra");
+        life.stores().underWay.remove(farmer + "|minecraft:bread|" + store.id());
         int extra = 0;
         for (int i = 0; i < 3; i++) {
             store.shop().sell("minecraft:bread", store.shop().stockOf("minecraft:bread"));
@@ -291,6 +291,24 @@ class TownLifeTest {
         }
         assertEquals(8, extra);
     }
+
+    /** Marc, 26 Dec: whatever a player buys up comes back the same day, at every stall, if anybody here makes it. */
+    @Test
+    void everythingBoughtUpComesBackTheSameDay() {
+        onSaleWithProducers(true, true);
+        Producers makers = companies;
+        List<String> gone = new ArrayList<>();
+        for (LocalStore s : life.stores().all()) for (String g : List.copyOf(s.shop().storedGoods())) {
+            if (s.shop().stockOf(g) == 0 || s.isEatery() || makers.companies().stream().noneMatch(c -> c.type().output(g).isPresent())) continue;
+            s.shop().sell(g, s.shop().stockOf(g));
+            gone.add(g);
+            for (var c : makers.companies()) while (life.stores().canRestock(s, c.id())) life.stores().restock(s, c.id(), 16);
+            assertTrue(s.shop().stockOf(g) > 0, g + " again, with " + s.shop().till() + " in the till; gone before " + gone);
+        }
+        assertTrue(gone.size() > 3, "goods " + gone);
+    }
+
+    private Producers companies;
 
     /** A morning in a village with its producers, and how much there is on sale and in the tills then. */
     private long[] onSaleWithProducers(boolean byCarrier, boolean theRestToo) {
@@ -302,6 +320,7 @@ class TownLifeTest {
         }
         Producers producers = new Producers(village, catalog, ProducerTuning.defaults());
         for (var type : catalog.producerTypes()) producers.found(type.id(), 0, random);
+        companies = producers;
         life = new VillageLife(village, catalog, tuning, Names.PLAINS, producers, (id, good) -> 0);
         life.setBeds(64);
         life.setMarketSeed(7);

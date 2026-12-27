@@ -87,6 +87,10 @@ public final class Town {
         Place hall, cemetery, cell, temple, tavern, creepy, track;
         /** How far from its bell the village reaches, if it was laid out in blocks ({@link TownPlan}); if not, 0. */
         int radius;
+        /** What the last storm took, to be put back ({@link Wreckage}); and the plants under the water now. */
+        final Map<BlockPos, BlockState> broken = new java.util.LinkedHashMap<>(), drowned = new HashMap<>();
+        /** Whether its barrels are known to be nobody's work block (not saved: looked at once each time). */
+        boolean casks;
         /** Its houses, and the land where the village puts up nothing else, if it was laid out in blocks. */
         final List<BoundingBox> houses = new ArrayList<>(), land = new ArrayList<>();
         /** What is put in the square for the night of a feast, to take it away ({@link Feasts}). */
@@ -173,6 +177,8 @@ public final class Town {
             t.putInt("tavernFurnished", tavernFurnished);
             t.putBoolean("doors", doors);
             t.putInt("buried", buried);
+            if (!broken.isEmpty()) t.put("broken", Wreckage.save(broken));
+            if (!drowned.isEmpty()) t.put("drowned", Wreckage.save(drowned));
             return t;
         }
 
@@ -200,6 +206,8 @@ public final class Town {
             tavernFurnished = t.getInt("tavernFurnished");
             doors = t.getBoolean("doors");
             if (t.contains("buried")) buried = t.getInt("buried");
+            Wreckage.load(t.getList("broken", 10), broken);
+            Wreckage.load(t.getList("drowned", 10), drowned);
         }
 
         private static List<Integer> numbers(List<BoundingBox> boxes) {
@@ -212,7 +220,7 @@ public final class Town {
             for (int i = 0; i + 5 < n.length; i += 6) out.add(new BoundingBox(n[i], n[i + 1], n[i + 2], n[i + 3], n[i + 4], n[i + 5]));
         }
 
-        boolean isEmpty() { return radius == 0 && hall == null && cemetery == null && fire == null && cell == null && temple == null && tavern == null
+        boolean isEmpty() { return broken.isEmpty() && drowned.isEmpty() && radius == 0 && hall == null && cemetery == null && fire == null && cell == null && temple == null && tavern == null
                 && creepy == null && track == null && grocery == null && eatery == null; }
 
         /** Whether this block is of the creepy man's house, its cellar included. */
@@ -983,9 +991,9 @@ public final class Town {
         int counter = TAVERN_D - 3;
         for (int a = 2; a < TAVERN_W - 1; a++) set(level, p, a, 0, counter, k.corner());
         for (int a = 1; a < TAVERN_W - 1; a++) {
-            set(level, p, a, 0, TAVERN_D - 2, Blocks.BARREL.defaultBlockState()
+            set(level, p, a, 0, TAVERN_D - 2, ModContent.CASK.get().defaultBlockState()
                     .setValue(net.minecraft.world.level.block.BarrelBlock.FACING, Direction.NORTH));
-            if (a % 2 == 1) set(level, p, a, 1, TAVERN_D - 2, Blocks.BARREL.defaultBlockState()
+            if (a % 2 == 1) set(level, p, a, 1, TAVERN_D - 2, ModContent.CASK.get().defaultBlockState()
                     .setValue(net.minecraft.world.level.block.BarrelBlock.FACING, Direction.NORTH));
         }
         // Two tables (a post and a plate) with stools, either side of the door.

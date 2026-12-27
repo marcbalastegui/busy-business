@@ -40,7 +40,7 @@ public final class MagnifierView {
     /** Room at the bottom for the hotbar and the hearts. */
     private static final int HOTBAR = 50;
     /** How long the green line stays, in milliseconds. */
-    private static final long LINK_MS = 10_000;
+    private static final long LINK_MS = 3_000;
     /** Nearer than this to the player's eye (or behind it), a point has no place on the screen. */
     private static final float NEAR = 0.1f;
 

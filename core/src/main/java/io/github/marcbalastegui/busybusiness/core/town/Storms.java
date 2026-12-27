@@ -11,8 +11,14 @@ import java.util.Set;
 public final class Storms {
     private Storms() {}
 
-    /** @param day the date it rains (the water stays until the middle of the next) */
-    public record Storm(int day, boolean flood) {}
+    /**
+     * @param day   the date it rains (the water stays until the middle of the next)
+     * @param level 0 only rain; the floods, from 1 (it covers the feet) and 2 (to the waist) to 3 (Marc, 27 Dec: over
+     *              the doorsteps, with waves, lightning and roofs torn off)
+     */
+    public record Storm(int day, int level) {
+        public boolean flood() { return level > 0; }
+    }
 
     /** What a day is like, for those who live it. */
     public enum Weather {
@@ -27,11 +33,19 @@ public final class Storms {
     /** Chance of a storm in each season, out of 100: spring, summer, autumn, winter; and of it being a flood. */
     private static final int[] CHANCE = {70, 30, 80, 50};
     private static final int FLOOD_CHANCE = 40;
+    /** Of the floods, those of the first level and of the second, out of 100; the rest are the worst. */
+    private static final int FIRST_LEVEL = 40, SECOND_LEVEL = 40;
     /** Days of the season on which it may come: not in the first ones of a new world, nor running into the next season. */
     private static final int FIRST = 9, LAST = 25;
 
-    /** Share of the stock that rots, of what was at the height of the street; and in the neighbours' stores. */
-    public static final double SPOILT = 0.35, SPOILT_IN_STORES = 0.15;
+    /** Share of the stock that rots, of what was at the height of the street, with each level; and in the neighbours' stores. */
+    private static final double[] SPOILT = {0, 0.2, 0.35, 0.6}, SPOILT_IN_STORES = {0, 0.08, 0.15, 0.3};
+
+    public static double spoilt(int level) { return SPOILT[level]; }
+
+    public static double spoiltInStores(int level) { return SPOILT_IN_STORES[level]; }
+
+
     /** Goods the water does nothing to. */
     private static final Set<String> WATERPROOF = Set.of("busybusiness:umbrella", "minecraft:cobblestone", "minecraft:coal",
             "minecraft:iron_ingot", "minecraft:iron_hoe", "minecraft:shears", "minecraft:flint", "minecraft:glass_bottle");
@@ -48,7 +62,8 @@ public final class Storms {
         // Not on the holiday, nor on its eve.
         int holiday = TownTuning.defaults().holidayDay();
         if (on == holiday || on == holiday - 1) on = holiday + 1;
-        return comes ? Optional.of(new Storm(season * Calendar.SEASON + on - 1, flood)) : Optional.empty();
+        int dice = random.nextInt(100), level = !flood ? 0 : dice < FIRST_LEVEL ? 1 : dice < FIRST_LEVEL + SECOND_LEVEL ? 2 : 3;
+        return comes ? Optional.of(new Storm(season * Calendar.SEASON + on - 1, level)) : Optional.empty();
     }
 
     /** What this date is like with that storm about. */

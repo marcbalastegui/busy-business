@@ -22,13 +22,15 @@ Todo lo de este archivo está programado (25 dic 2026). Las cifras son provision
 - **Cuándo**: como mucho una por estación, y no en todas: 70 % en primavera, 30 % en verano, 80 % en otoño y 50 % en invierno. De ellas, 4 de cada 10 son inundación. Nunca en festivo ni la víspera. No hay donde no llueve (desierto, nieve) ni si se apaga la regla del tiempo del juego (`doWeatherCycle`).
 - **Aviso**: el día antes, por la mañana, un vecino libre hace de pregonero: toca la campana y lo anuncia en el chat a quien esté cerca. No es un oficio nuevo. Al dueño de una tienda le llega además un aviso propio, esté donde esté.
 - **Lluvia fuerte**: llueve de amanecer a amanecer, con el cielo oscuro y truenos lejanos, sin rayos. Quien no tiene paraguas corre a casa. Compra menos gente y vienen la mitad de visitantes.
-- **Qué se vende más**: la víspera, comida (llenan la despensa vez y media) y paraguas. El día después, roca para los tejados.
-- **Inundación**: el agua sube a media mañana en las calles bajas, en tres pasos y hasta casi un bloque, y se va a mediodía del día siguiente. Frena un poco al andar. No corre, no rompe nada y no entra en las casas de los vecinos.
-- **Género**: se estropea un 35 % de lo que haya en almacenes que estén a la altura de la calle o más abajo. Un bloque más arriba está a salvo. Roca, carbón, hierro, herramientas y paraguas no se estropean. Los tenderos de la aldea pierden un 15 %.
+- **Qué se vende más**: la víspera, comida (llenan la despensa vez y media) y paraguas, y pasan por las tiendas cuatro veces más a menudo. El día después, roca para los tejados.
+- **Inundación**: el agua sube a media mañana en las calles y se va a mediodía del día siguiente. Hay tres niveles (40, 40 y 20 % de las veces). **1**: un palmo. **2**: casi un bloque, con olas y rayos. **3**: más de un bloque, con olas que empujan, niebla y rayos cada pocos segundos. No entra en las casas de los vecinos.
+- **Todos a casa**: con nivel 2 o 3 los puestos, los talleres y la taberna cierran, la víspera ya a las 15:00, y el que está en la calle corre a casa con paraguas o sin él. Quien no tiene casa va al templo o al ayuntamiento.
+- **Destrozos**: el viento y los rayos se llevan tejas, cristales, faroles, toldos y hojas de la aldea: 8, 60 o 160 bloques como mucho según el nivel. Nunca prenden fuego ni tocan lo que haya a menos de 9 bloques de una tienda. Cuando se va el agua, los vecinos lo arreglan y queda como estaba.
+- **Género**: se estropea un 20, 35 o 60 % (según el nivel) de lo que haya en almacenes a la altura de la calle o más abajo. Un bloque más arriba está a salvo, o dos en el nivel 3. Roca, carbón, hierro, herramientas y paraguas no se estropean. Los tenderos de la aldea pierden un 8, 15 o 30 %.
 - **Subir el género**: basta con un almacén más alto. Lo que caduca pasa solo al de arriba por la noche, si cabe.
 - **Mozo**: el aviso de inundación trae un botón para pagar 3 esmeraldas (de la caja o, si no llega, del bolsillo) y no perder nada. Hay que pagarlo antes de que suba el agua.
-- **Paraguas**: tres lanas, dos panales y dos palos dan dos. Vale unas 2 esmeraldas y va en el sector de herramientas. Lo vende el jugador, no los tenderos. Los peleteros lo hacen por encargo y tienen el suyo. En cada temporal se rompe un tercio.
-- **Para probar**: `/busybusiness storm rain` o `flood` lo pone para mañana, y con `now` detrás, para hoy. `/busybusiness storm` solo dice cómo está.
+- **Paraguas**: tres lanas, dos panales y dos palos dan dos. Vale unas 2 esmeraldas y va en el sector de herramientas. Lo vende el jugador, si tiene ese sector, no los tenderos. Los peleteros lo hacen por encargo y tienen el suyo. En cada temporal se rompe un tercio.
+- **Para probar**: `/busybusiness storm rain` o `flood 1`, `2` o `3` lo pone para mañana, y con `now` detrás, para hoy (la riada pone además la hora justo antes de que suba el agua). `/busybusiness storm` solo dice cómo está.
 
 ## Lo que no hay
 

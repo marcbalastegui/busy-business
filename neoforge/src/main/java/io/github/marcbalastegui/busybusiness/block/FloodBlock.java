@@ -25,7 +25,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * walked through, slowly. It only ever takes the place of air, and goes away by itself.
  */
 public final class FloodBlock extends Block {
-    public static final IntegerProperty DEPTH = IntegerProperty.create("depth", 1, 3);
+    public static final IntegerProperty DEPTH = IntegerProperty.create("depth", 1, 4);
+    /** The whole block: there is more over it. */
+    public static final int FULL = 4;
 
     public FloodBlock(Properties properties) {
         super(properties);
@@ -52,7 +54,8 @@ public final class FloodBlock extends Block {
     @Override
     protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         if (!(entity instanceof LivingEntity)) return;
-        double slow = 1 - 0.1 * state.getValue(DEPTH);
+        double slow = 1 - 0.1 * Math.min(3, state.getValue(DEPTH));
+        io.github.marcbalastegui.busybusiness.world.Surge.push(level, pos, entity);
         entity.makeStuckInBlock(state, new Vec3(slow, 1, slow));
         if (level.isClientSide) return;
         entity.clearFire();
@@ -64,6 +67,6 @@ public final class FloodBlock extends Block {
     /** Left behind in a chunk that was not there when the water went down. */
     @Override
     protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        if (!Downpours.isFlooding(level, pos)) level.removeBlock(pos, false);
+        if (!Downpours.isFlooding(level, pos)) Downpours.dry(level, io.github.marcbalastegui.busybusiness.world.ShopService.villageNear(level, pos).orElse(null), pos);
     }
 }

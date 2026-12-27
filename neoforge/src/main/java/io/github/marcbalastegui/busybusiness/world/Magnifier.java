@@ -97,9 +97,19 @@ public final class Magnifier {
             SENT.remove(player.getUUID()); // the player's side stops drawing by itself
             return;
         }
+        if (player.tickCount % (4 * EVERY) == 0) line(player);
         MagnifierPayload now = new MagnifierPayload(cards(player));
         if (now.equals(SENT.put(player.getUUID(), now))) return;
         PacketDistributor.sendToPlayer(player, now);
+    }
+
+    /** Just looking at a storeroom, a counter or a till draws the green line (Marc, 27 Dec: it took a click nobody guessed). */
+    private static void line(ServerPlayer player) {
+        if (!(lookingAt(player) instanceof BlockHitResult b) || b.getType() != HitResult.Type.BLOCK) return;
+        Block block = player.serverLevel().getBlockState(b.getBlockPos()).getBlock();
+        if (block != ModContent.STOREROOM.get() && block != ModContent.COUNTER.get() && block != ModContent.TILL.get()) return;
+        LinkPayload link = link(player, b.getBlockPos());
+        if (link != null) PacketDistributor.sendToPlayer(player, link);
     }
 
     /** What this player sees through the magnifier now. */
@@ -309,6 +319,9 @@ public final class Magnifier {
         if (units[1] > 0) rows.add(row("soon", text("soon", units[1]).withColor(WARN)));
         if (units[2] > 0) rows.add(row("today", text("today", units[2]).withColor(BAD)));
         rows.add(nextDelivery(level, world, s));
+        // What they have not the licence for is not on sale, however much of it there is.
+        List<String> not = s.shop.storedGoods().stream().filter(g -> s.shop.stockOf(g) > 0 && !s.shop.covers(BusyBusiness.CATALOG.good(g).sector())).sorted().toList();
+        if (!not.isEmpty()) rows.add(new Row("", not, text("no_licence").withColor(BAD)));
         return new Card(-1, pos.immutable(), title, rows);
     }
 

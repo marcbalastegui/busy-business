@@ -88,6 +88,7 @@ public final class Premises {
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null || !level.isLoaded(v.bell) || level.players().stream().noneMatch(p -> !p.isSpectator()
                     && p.blockPosition().closerThan(v.bell, 64))) continue;
+            if (!v.town.casks && Neighbours.inView(level, v.bell, 48)) casks(level, v);
             // One at a time, once a day, and after the town hall has had its choice of the ground.
             int today = ShopService.today(v);
             if (Market.automatic && v.town.hasHall() && v.town.premisesTried != today && Neighbours.inView(level, v.bell, 48)) {
@@ -101,6 +102,30 @@ public final class Premises {
             }
             open(level, v);
             if (v.life.stores().all().stream().noneMatch(s -> StoreTrade.isBusy(s.id())) && v.life.stores().cookAgain(today)) world.setDirty();
+        }
+    }
+
+    /**
+     * The barrels of the shops and the tavern, in a village from before they were only for show: whoever had taken one for a
+     * fisherman's looks for something else (Marc, 27 Dec). One with something in it is left alone.
+     */
+    static void casks(ServerLevel level, ShopWorld.VillageEntry v) {
+        v.town.casks = true;
+        List<BoundingBox> boxes = new ArrayList<>();
+        if (v.town.grocery != null) boxes.add(box(v.town.grocery, true));
+        if (v.town.eatery != null) boxes.add(box(v.town.eatery, false));
+        if (v.town.hasTavern()) boxes.add(v.town.tavernBox());
+        for (BoundingBox b : boxes) {
+            for (BlockPos p : BlockPos.betweenClosed(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ())) {
+                if (!level.isLoaded(p)) {
+                    v.town.casks = false; // another time
+                    continue;
+                }
+                var s = level.getBlockState(p);
+                if (!s.is(Blocks.BARREL) || !(level.getBlockEntity(p) instanceof net.minecraft.world.Container c) || !c.isEmpty()) continue;
+                level.setBlock(p, ModContent.CASK.get().defaultBlockState().setValue(net.minecraft.world.level.block.DirectionalBlock.FACING,
+                        s.getValue(net.minecraft.world.level.block.BarrelBlock.FACING)), Block.UPDATE_ALL);
+            }
         }
     }
 

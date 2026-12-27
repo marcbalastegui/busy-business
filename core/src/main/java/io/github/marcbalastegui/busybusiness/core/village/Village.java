@@ -80,12 +80,20 @@ public final class Village {
     private final Map<UUID, Diary> diaries = new LinkedHashMap<>();
     /** The time diaries write down: that of a visit to a counter; the rest is settled when the day closes. */
     private int clock = Diary.NIGHT;
+    /** The first thing they did not get in the visit to a counter that is going on, and why. */
+    private Diary.Kind why;
+    private String what;
 
     /**
      * What a visit to a counter came to: the units bought of each good, and whether the customer left without
      * something they wanted from this shop (too dear, out of stock, or a shop they no longer trust).
+     *
+     * @param why  what kept them from the first thing they did not get, or null
+     * @param what that thing, or null
      */
-    public record CounterVisit(Map<String, Integer> bought, boolean disappointed) {
+    public record CounterVisit(Map<String, Integer> bought, boolean disappointed, Diary.Kind why, String what) {
+        public CounterVisit(Map<String, Integer> bought, boolean disappointed) { this(bought, disappointed, null, null); }
+
         public boolean boughtSomething() { return !bought.isEmpty(); }
     }
 
@@ -168,6 +176,9 @@ public final class Village {
     }
 
     public Storms.Weather weather() { return weather; }
+
+    /** How much more than usual they want at home of this: the day before a storm, food (at the counters too: Marc, 27 Dec). */
+    private double larder(String good) { return good.equals(FOOD) && weather == Storms.Weather.WARNED ? STORM_LARDER : 1; }
 
     /** Whether this neighbour has an umbrella. */
     public boolean hasUmbrella(UUID id) { return villager(id).filter(v -> v.atHome(UMBRELLA) >= 1).isPresent(); }
@@ -268,6 +279,10 @@ public final class Village {
     }
 
     private void note(Villager v, Diary.Kind kind, String good, int units, Shop shop, long cents) {
+        if (kind.leftEmpty() && why == null) {
+            why = kind;
+            what = good;
+        }
         for (Diary d : diaries.values()) {
             if (d.villager().equals(v.id())) {
                 d.add(new Diary.Entry(clock, kind, good, units, shop == null ? null : shop.id(), cents));
@@ -364,7 +379,7 @@ public final class Village {
     /** The goods this villager is short of at home and has to buy, the most pressing first. */
     public List<String> lacks(UUID villagerId) {
         return villager(villagerId).map(v -> v.wants().stream()
-                .filter(n -> !selfSupplies(v, n.goodId()) && n.targetStock() - v.atHome(n.goodId()) >= 1)
+                .filter(n -> !selfSupplies(v, n.goodId()) && n.targetStock() * larder(n.goodId()) - v.atHome(n.goodId()) >= 1)
                 .sorted(Comparator.comparingInt(Need::priority).reversed()).map(Need::goodId).toList()).orElse(List.of());
     }
 
@@ -440,10 +455,12 @@ public final class Village {
         }
         Map<String, Integer> bought = new HashMap<>();
         Map<String, Double> unserved = new HashMap<>();
+        why = null;
+        what = null;
         goShopping(v, new HashMap<>(), bought, unserved, random, shop);
         bought.forEach((good, n) -> boughtAtCounter.merge(good, (double) n, Double::sum));
         boolean disappointed = unserved.keySet().stream().anyMatch(g -> shop.covers(catalog.good(g).sector()));
-        return new CounterVisit(Map.copyOf(bought), disappointed);
+        return new CounterVisit(Map.copyOf(bought), disappointed, why, what);
     }
 
     /**
@@ -546,8 +563,7 @@ public final class Village {
             String good = need.goodId();
             double have = v.atHome(good);
             // On market day they fill the larder for the week; tools and materials are bought when they are needed.
-            double missing = need.targetStock() * (only == null && good.equals(FOOD)
-                    ? Math.max(stockUp, weather == Storms.Weather.WARNED ? STORM_LARDER : 1) : 1) - have;
+            double missing = need.targetStock() * (only == null && good.equals(FOOD) ? Math.max(stockUp, larder(good)) : larder(good)) - have;
             if (only != null && (selfSupplies(v, good) || !only.covers(catalog.good(good).sector()))) continue;
             if (selfSupplies(v, good)) {
                 // Producers cover their own needs first (the farmer eats their own bread): no shop involved.

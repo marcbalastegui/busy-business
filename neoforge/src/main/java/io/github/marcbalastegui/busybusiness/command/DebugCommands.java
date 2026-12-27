@@ -112,8 +112,12 @@ public final class DebugCommands {
     }
 
     /** A storm tomorrow, or today. */
-    private static int storm(CommandSourceStack source, boolean flood, int in) {
-        io.github.marcbalastegui.busybusiness.world.Downpours.force(source.getLevel(), (int) (source.getLevel().getDayTime() / 24000L) + in, flood);
+    private static int storm(CommandSourceStack source, int strength, int in) {
+        var level = source.getLevel();
+        long day = level.getDayTime() / 24000L;
+        io.github.marcbalastegui.busybusiness.world.Downpours.force(level, (int) day + in, strength);
+        // A flood now is to see the water come up now, not at eleven.
+        if (strength > 0 && in == 0) level.setDayTime(day * 24000L + io.github.marcbalastegui.busybusiness.world.Downpours.NOW);
         return storm(source);
     }
 
@@ -161,10 +165,13 @@ public final class DebugCommands {
                 .then(Commands.literal("village").executes(ctx -> village(ctx.getSource())))
                 .then(Commands.literal("camp").executes(ctx -> camp(ctx.getSource())))
                 .then(Commands.literal("storm").executes(ctx -> storm(ctx.getSource()))
-                        .then(Commands.literal("rain").executes(ctx -> storm(ctx.getSource(), false, 1))
-                                .then(Commands.literal("now").executes(ctx -> storm(ctx.getSource(), false, 0))))
-                        .then(Commands.literal("flood").executes(ctx -> storm(ctx.getSource(), true, 1))
-                                .then(Commands.literal("now").executes(ctx -> storm(ctx.getSource(), true, 0)))))
+                        .then(Commands.literal("rain").executes(ctx -> storm(ctx.getSource(), 0, 1))
+                                .then(Commands.literal("now").executes(ctx -> storm(ctx.getSource(), 0, 0))))
+                        .then(Commands.literal("flood").executes(ctx -> storm(ctx.getSource(), 2, 1))
+                                .then(Commands.literal("now").executes(ctx -> storm(ctx.getSource(), 2, 0)))
+                                .then(Commands.argument("level", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 3))
+                                        .executes(ctx -> storm(ctx.getSource(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "level"), 1))
+                                        .then(Commands.literal("now").executes(ctx -> storm(ctx.getSource(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "level"), 0))))))
                 .then(Commands.literal("fire").executes(ctx -> fire(ctx.getSource())))
                 .then(Commands.literal("estates").executes(ctx -> estates(ctx.getSource())))
                 .then(Commands.literal("assault")
