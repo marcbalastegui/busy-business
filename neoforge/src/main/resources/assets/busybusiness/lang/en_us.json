@@ -101,7 +101,7 @@
   "commands.busybusiness.storm.kind.0": "Heavy rain",
   "commands.busybusiness.storm.kind.1": "Level 1 flood (ankle-deep)",
   "commands.busybusiness.storm.kind.2": "Level 2 flood (almost a block deep)",
-  "commands.busybusiness.storm.kind.3": "Level 3 flood (more than a block deep)",
+  "commands.busybusiness.storm.kind.3": "Level 3 flood (almost two blocks deep)",
   "commands.busybusiness.storm.today": "%s: it is today.",
   "commands.busybusiness.storm.tomorrow": "%s: it comes tomorrow. The village has been told.",
   "commands.busybusiness.storm.in_days": "%s: it comes in %s days.",

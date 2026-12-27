@@ -3,6 +3,9 @@ package io.github.marcbalastegui.busybusiness.world;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -17,9 +20,8 @@ public final class Surge {
     public static final double WIND_X = 0.8, WIND_Z = 0.6;
     /** Blocks from one wave to the next, and ticks each takes to be where the last one was. */
     private static final double APART = 24, EVERY = 76;
-    /** How high each level's are, in blocks; how much of one there has to be to push, and how hard it does. */
-    private static final double[] HIGH = {0, 0.1, 0.75, 1.5};
-    private static final double PUSHES_FROM = 0.35, PUSH = 0.085;
+    /** How high each level's are, in blocks; how hard the current pulls all the time, and a wave as it goes by. */
+    private static final double[] HIGH = {0, 0.1, 0.75, 1.5}, CURRENT = {0, 0, 0.007, 0.014}, PUSH = {0, 0, 0.05, 0.1};
 
     /** The level of the waves now, as each side knows it: 0, none. */
     private static int server;
@@ -42,13 +44,14 @@ public final class Surge {
         return HIGH[Mth.clamp(level, 0, 3)] * crest(x, z, time) + ripple;
     }
 
-    /** Whoever is in the water when one goes by is carried along. On the side that moves them. */
+    /** Whoever and whatever is in the water is carried along. On the side that moves them. */
     public static void push(Level level, BlockPos at, Entity e) {
         int n = level.isClientSide ? client : server;
-        if (n < 2 || !e.isControlledByLocalInstance() || !at.equals(e.blockPosition())) return;
-        double crest = crest(e.getX(), e.getZ(), level.getGameTime());
-        if (crest < PUSHES_FROM) return;
+        if (n < 2 || n > 3 || !e.isControlledByLocalInstance() || !at.equals(e.blockPosition())) return;
+        if (e instanceof Player p && (p.isSpectator() || p.getAbilities().flying) || Downpours.isHomeward(e.getUUID())) return;
+        // The game slows down whatever is in water by a fifth each tick: this much each tick ends up as five times as fast.
+        double much = (CURRENT[n] + PUSH[n] * crest(e.getX(), e.getZ(), level.getGameTime())) * (e instanceof IronGolem || e instanceof AbstractVillager ? 0.35 : 1);
         Vec3 d = e.getDeltaMovement();
-        e.setDeltaMovement(d.x + WIND_X * PUSH * n * crest, d.y, d.z + WIND_Z * PUSH * n * crest);
+        e.setDeltaMovement(d.x + WIND_X * much, d.y, d.z + WIND_Z * much);
     }
 }

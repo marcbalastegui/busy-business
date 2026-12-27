@@ -15,19 +15,24 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * The water of a flood ({@link Downpours}): it is not Minecraft's, so that it runs nowhere, washes nothing away and is
- * walked through, slowly. It only ever takes the place of air, and goes away by itself.
+ * The water of a flood ({@link Downpours}). It runs nowhere and washes nothing away: it only takes the place of air, and
+ * goes away by itself. As deep as a knee it is waded through; from there on it is water like any other to the game, to
+ * swim in and to drown in (Marc, 27 Dec).
  */
 public final class FloodBlock extends Block {
     public static final IntegerProperty DEPTH = IntegerProperty.create("depth", 1, 4);
     /** The whole block: there is more over it. */
     public static final int FULL = 4;
+    /** From here on it is the game's water. */
+    public static final int SWIMS = 3;
 
     public FloodBlock(Properties properties) {
         super(properties);
@@ -39,6 +44,9 @@ public final class FloodBlock extends Block {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) { return Shapes.empty(); }
+
+    @Override
+    protected FluidState getFluidState(BlockState state) { return state.getValue(DEPTH) >= SWIMS ? Fluids.WATER.getSource(false) : super.getFluidState(state); }
 
     @Override
     protected boolean skipRendering(BlockState state, BlockState beside, Direction side) {
@@ -53,9 +61,12 @@ public final class FloodBlock extends Block {
 
     @Override
     protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
+        if (state.getValue(DEPTH) >= SWIMS) {
+            io.github.marcbalastegui.busybusiness.world.Surge.push(level, pos, entity);
+            return;
+        }
         if (!(entity instanceof LivingEntity)) return;
-        double slow = 1 - 0.1 * Math.min(3, state.getValue(DEPTH));
-        io.github.marcbalastegui.busybusiness.world.Surge.push(level, pos, entity);
+        double slow = 1 - 0.1 * state.getValue(DEPTH);
         entity.makeStuckInBlock(state, new Vec3(slow, 1, slow));
         if (level.isClientSide) return;
         entity.clearFire();

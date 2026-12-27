@@ -5478,12 +5478,13 @@ public final class ShopGameTests {
         var leaves = Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true);
         for (BlockPos p : BlockPos.betweenClosed(from, to)) level.setBlock(p, leaves, 2 | 16);
         long day = level.getDayTime() / 24000L;
-        var step = new Object() { int n; };
+        var step = new Object() { int n; long at; };
         helper.succeedWhen(() -> {
             if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
             var v = world.villages().get(bell);
             helper.assertTrue(v != null && v.village.villagers().size() >= 5, "the village is known");
             if (step.n == 0) {
+                step.at = level.getGameTime();
                 io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
                 v.village.carryHome(out.getUUID(), "busybusiness:umbrella", 1);
                 io.github.marcbalastegui.busybusiness.world.Downpours.force(level, (int) day, 3);
@@ -5494,10 +5495,17 @@ public final class ShopGameTests {
                 out.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.HOME, net.minecraft.core.GlobalPos.of(level.dimension(), bed.east()));
                 helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Downpours.keepsHome(level, v), "everybody at home");
                 helper.assertTrue(!level.canSeeSky(out.blockPosition().above()), "though they have an umbrella: " + out.blockPosition().subtract(bell));
+                // On their own feet, and not put there once they were lost: the water used to take them out of the village.
+                if (step.at > 0) {
+                    long took = level.getGameTime() - step.at;
+                    BusyBusiness.LOGGER.info("The worst flood: home after {} ticks", took);
+                    if (took > 640) helper.fail("the water takes them away: " + took);
+                    step.at = 0;
+                }
                 io.github.marcbalastegui.busybusiness.world.Downpours.sweepAll(level, v);
                 var depth = io.github.marcbalastegui.busybusiness.block.FloodBlock.DEPTH;
                 helper.assertTrue(level.getBlockState(flower).is(ModContent.FLOOD.get()) && level.getBlockState(flower).getValue(depth) == 4, "a whole block over the flower: " + level.getBlockState(flower));
-                helper.assertTrue(level.getBlockState(flower.above()).is(ModContent.FLOOD.get()) && level.getBlockState(flower.above()).getValue(depth) == 2, "and more on top: " + level.getBlockState(flower.above()));
+                helper.assertTrue(level.getBlockState(flower.above()).is(ModContent.FLOOD.get()) && level.getBlockState(flower.above()).getValue(depth) == 3, "and more on top: " + level.getBlockState(flower.above()));
                 helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Wreckage.missing(v) >= 3, "the wind breaks things: " + io.github.marcbalastegui.busybusiness.world.Wreckage.missing(v));
                 level.setDayTime((day + 1) * 24000L + 7600);
                 step.n = 2;
@@ -5516,6 +5524,111 @@ public final class ShopGameTests {
             for (BlockPos p : BlockPos.betweenClosed(from, to)) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
             for (BlockPos p : BlockPos.betweenClosed(bed.offset(-2, 0, -2), bed.offset(2, 3, 2))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
             level.setBlock(flower, Blocks.AIR.defaultBlockState(), 2 | 16);
+            raze(helper, bell);
+        });
+    }
+
+    /**
+     * The flood is water like any other (Marc, 27 Dec: slabs and steps were dry, one could neither swim nor drown in it, and
+     * it hardly pushed): it fills slabs, steps, fences, the price board and the holes of the street, carries along whoever is
+     * in it and drowns whoever it covers. It runs nowhere, and leaves everything as it was.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_flood_water", timeoutTicks = 2000)
+    public static void theFloodIsWaterLikeAnyOther(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos bell = meadow(level, 124600, 12600);
+        List<Villager> people = hamlet(helper, bell, 5, 3000);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 4.5);
+        ShopWorld world = ShopWorld.get(level);
+        BlockPos o = bell.offset(-14, 0, 10);
+        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> put = new java.util.LinkedHashMap<>();
+        BlockPos slab = o, stairs = o.offset(2, 0, 0), second = o.offset(3, 1, 0), fence = o.offset(5, 0, 0), board = o.offset(7, 0, 0), low = o.offset(9, -1, 0), hole = o.offset(11, -1, 0),
+                torch = o.offset(13, 0, 0), broken = o.offset(15, 0, 0);
+        put.put(slab, Blocks.SMOOTH_SANDSTONE_SLAB.defaultBlockState());
+        put.put(stairs, Blocks.SANDSTONE_STAIRS.defaultBlockState());
+        put.put(second.below(), Blocks.SANDSTONE.defaultBlockState());
+        put.put(second, Blocks.SANDSTONE_STAIRS.defaultBlockState());
+        put.put(fence, Blocks.OAK_FENCE.defaultBlockState());
+        put.put(board, ModContent.PRICE_BOARD.get().defaultBlockState());
+        put.put(low, Blocks.SMOOTH_SANDSTONE_SLAB.defaultBlockState());
+        put.put(hole, Blocks.AIR.defaultBlockState());
+        put.put(torch, Blocks.TORCH.defaultBlockState());
+        put.put(broken, Blocks.OAK_SLAB.defaultBlockState());
+        BlockPos covered = o.offset(1, -1, 4);
+        put.put(covered, Blocks.AIR.defaultBlockState());
+        // A lane a step lower than the rest, too wide to be a hole.
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) put.put(bell.offset(-20 + x, -1, -24 + z), Blocks.AIR.defaultBlockState());
+        BlockPos lane = bell.offset(-12, -1, -16);
+        put.put(covered.above(4), Blocks.OAK_PLANKS.defaultBlockState());
+        BlockPos post = o.offset(3, 0, 4);
+        for (int i = 0; i < 3; i++) put.put(post.above(i), Blocks.OAK_FENCE.defaultBlockState());
+        put.put(post.above(3), Blocks.LANTERN.defaultBlockState());
+        put.put(o.offset(17, 0, 0), Blocks.CAMPFIRE.defaultBlockState());
+        put.forEach((p, s) -> level.setBlock(p, s, 2 | 16));
+        var step = new Object() { int n; long at; net.minecraft.world.entity.animal.Cat sinks, swims; net.minecraft.world.phys.Vec3 from; };
+        java.util.function.Predicate<BlockPos> wet = p -> level.getFluidState(p).is(net.minecraft.tags.FluidTags.WATER);
+        long day = level.getDayTime() / 24000L;
+        helper.succeedWhen(() -> {
+            if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            var v = world.villages().get(bell);
+            helper.assertTrue(v != null && v.village.villagers().size() >= 5, "the village is known");
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                io.github.marcbalastegui.busybusiness.world.Downpours.force(level, (int) day, 2);
+                level.setDayTime(day * 24000L + 7800);
+                step.at = level.getGameTime();
+                step.n = 1;
+            }
+            if (step.n == 1) {
+                helper.assertTrue(level.getGameTime() > step.at + 45, "a moment");
+                io.github.marcbalastegui.busybusiness.world.Downpours.sweepAll(level, v);
+                for (BlockPos p : List.of(slab, stairs, fence, board, low, low.above(), covered, covered.above(), lane, lane.above(), post, hole, hole.above(), torch, broken)) helper.assertTrue(wet.test(p), "up to the waist, dry at " + p.subtract(o) + " " + level.getBlockState(p));
+                helper.assertTrue(!wet.test(second) && !wet.test(slab.above()), "and no higher");
+                io.github.marcbalastegui.busybusiness.world.Downpours.force(level, (int) day, 3);
+                step.at = level.getGameTime();
+                step.n = 2;
+            }
+            if (step.n == 2) {
+                helper.assertTrue(level.getGameTime() > step.at + 45, "a moment");
+                io.github.marcbalastegui.busybusiness.world.Downpours.sweepAll(level, v);
+                for (BlockPos p : put.keySet()) helper.assertTrue(wet.test(p) || p.equals(second.below()) || p.equals(covered.above(4)) || p.getX() == post.getX() && p.getZ() == post.getZ() && p.getY() > post.getY() + 1, "the worst, dry at " + p.subtract(o) + " " + level.getBlockState(p));
+                for (BlockPos p : List.of(slab, fence, board, low.above(), hole.above(), torch)) helper.assertTrue(wet.test(p.above()), "over their heads, dry over " + p.subtract(o) + " " + level.getBlockState(p.above()));
+                // Water that would run if it could, and a slab broken with the flood in it.
+                level.updateNeighborsAt(slab, Blocks.STONE);
+                level.scheduleTick(slab, net.minecraft.world.level.material.Fluids.WATER, 1);
+                level.destroyBlock(broken, false);
+                step.sinks = net.minecraft.world.entity.EntityType.CAT.create(level);
+                step.swims = net.minecraft.world.entity.EntityType.CAT.create(level);
+                step.sinks.moveTo(bell.getX() - 20.5, bell.getY(), bell.getZ() - 20.5);
+                step.swims.moveTo(bell.getX() - 20.5, bell.getY(), bell.getZ() - 14.5);
+                level.addFreshEntity(step.sinks);
+                level.addFreshEntity(step.swims);
+                step.sinks.removeFreeWill();
+                step.sinks.setAirSupply(20);
+                step.from = step.sinks.position();
+                step.at = level.getGameTime();
+                step.n = 3;
+            }
+            if (step.n == 3) {
+                step.swims.setHealth(step.swims.getMaxHealth());
+                helper.assertTrue(!step.sinks.isAlive(), "it drowns: air " + step.sinks.getAirSupply() + ", health " + step.sinks.getHealth() + ", in water " + step.sinks.isInWater());
+                double far = step.sinks.position().subtract(step.from).horizontalDistance(), ticks = level.getGameTime() - step.at;
+                BusyBusiness.LOGGER.info("The flood: a cat drowned after {} ticks, carried {} blocks; the other has {} air", ticks, far, step.swims.getAirSupply());
+                helper.assertTrue(far > 5, "and is carried along: " + far + " in " + ticks);
+                helper.assertTrue(step.swims.getAirSupply() > 200, "who can swim keeps its head out: " + step.swims.getAirSupply());
+                step.swims.discard();
+                level.setDayTime((day + 1) * 24000L + 7600);
+                step.at = level.getGameTime();
+                step.n = 4;
+            }
+            helper.assertTrue(level.getGameTime() > step.at + 45, "a moment");
+            io.github.marcbalastegui.busybusiness.world.Downpours.sweepAll(level, v);
+            for (BlockPos p : BlockPos.betweenClosed(bell.offset(-56, -1, -56), bell.offset(56, 2, 56))) helper.assertTrue(level.getFluidState(p).isEmpty() && !level.getBlockState(p).is(ModContent.FLOOD.get()), "water left at " + p.subtract(o) + " " + level.getBlockState(p));
+            put.forEach((p, s) -> helper.assertTrue(level.getBlockState(p) == (p.equals(broken) ? Blocks.AIR.defaultBlockState() : s), "as it was: " + level.getBlockState(p) + " for " + s));
+            world.stormDay = -1;
+            level.setWeatherParameters(24000, 0, false, false);
+            put.keySet().forEach(p -> level.setBlock(p, (p.getY() < bell.getY() ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2 | 16));
             raze(helper, bell);
         });
     }

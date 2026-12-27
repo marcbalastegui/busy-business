@@ -4,6 +4,7 @@
   "package": "io.github.marcbalastegui.busybusiness.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "FloodStaysMixin",
     "GolemArmsMixin",
     "JigsawPlacerMixin",
     "LakeMixin",
@@ -17,7 +18,8 @@
   ],
   "client": [
     "GolemBothArmsMixin",
-    "GolemFlowerMixin"
+    "GolemFlowerMixin",
+    "MuddyWaterMixin"
   ],
   "injectors": {
     "defaultRequire": 1

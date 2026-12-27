@@ -101,7 +101,7 @@
   "commands.busybusiness.storm.kind.0": "Pluja forta",
   "commands.busybusiness.storm.kind.1": "Riuada de nivell 1 (un pam d'aigua)",
   "commands.busybusiness.storm.kind.2": "Riuada de nivell 2 (gairebé un bloc d'aigua)",
-  "commands.busybusiness.storm.kind.3": "Riuada de nivell 3 (més d'un bloc d'aigua)",
+  "commands.busybusiness.storm.kind.3": "Riuada de nivell 3 (gairebé dos blocs d'aigua)",
   "commands.busybusiness.storm.today": "%s: és avui.",
   "commands.busybusiness.storm.tomorrow": "%s: arriba demà. El poble ja està avisat.",
   "commands.busybusiness.storm.in_days": "%s: arriba d'aquí a %s dies.",

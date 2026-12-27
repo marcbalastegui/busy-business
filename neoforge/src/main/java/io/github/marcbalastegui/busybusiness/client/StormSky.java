@@ -23,9 +23,12 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
@@ -53,6 +56,7 @@ public final class StormSky {
     private static final int MUD = 0x8A7F5C;
     /** Without news for so many ticks, it is over. */
     private static final int STALE = 260;
+    private static final float MURKY = 9;
 
     private static StormPayload now = StormPayload.NONE;
     private static int heard;
@@ -129,6 +133,10 @@ public final class StormSky {
                 int x = at.getX() - WAVES_NEAR - 1 + i, z = at.getZ() - WAVES_NEAR - 1 + k;
                 for (int y = now.street() + 2; y >= now.street() - 3; y--) {
                     BlockState s = level.getBlockState(p.set(x, y, z));
+                    if (!s.is(ModContent.FLOOD.get()) && s.getFluidState().is(FluidTags.WATER)) { // in a slab, or a pond
+                        high[i][k] = y + 14 / 16f;
+                        break;
+                    }
                     if (s.is(ModContent.FLOOD.get())) {
                         high[i][k] = y + switch (s.getValue(FloodBlock.DEPTH)) { case 1 -> 4; case 2 -> 9; case 3 -> 14; default -> 16; } / 16f;
                         break;
@@ -151,6 +159,16 @@ public final class StormSky {
         }
         water = out;
     }
+
+    /** Whether the game's water has to look like the flood's here: that of the streets, not that of a well or the sea. */
+    public static boolean isMuddy(BlockAndTintGetter level, BlockPos p) {
+        if (now.waves() == 0) return level.getBlockState(p).is(ModContent.FLOOD.get());
+        BlockState s = level.getBlockState(p);
+        return s.is(ModContent.FLOOD.get()) || p.getY() >= now.street() - 3 && p.getY() <= now.street() + 1
+                && s.hasProperty(BlockStateProperties.WATERLOGGED) && s.getValue(BlockStateProperties.WATERLOGGED);
+    }
+
+    public static int mud() { return MUD; }
 
     /** Whether the corner before this block, to the north and west, touches open dry ground. */
     private static boolean still(float[][] high, int i, int k) {
@@ -273,6 +291,12 @@ public final class StormSky {
 
     public static void fog(ViewportEvent.RenderFog event) {
         float much = Mth.lerp((float) event.getPartialTick(), before, rain);
+        if (now.waves() > 0 && event.getType() == FogType.WATER) { // under it one sees no further than this
+            event.setNearPlaneDistance(0);
+            event.setFarPlaneDistance(MURKY);
+            event.setCanceled(true);
+            return;
+        }
         if (much < 0.02f || event.getType() != FogType.NONE || event.getMode() != FogRenderer.FogMode.FOG_TERRAIN) return;
         int worse = Mth.clamp(Mth.ceil(much), 1, 3);
         float from = worse == 1 ? event.getFarPlaneDistance() : SEES[worse - 1], far = Math.min(event.getFarPlaneDistance(), Mth.lerp(much - (worse - 1), from, SEES[worse]));
@@ -282,6 +306,13 @@ public final class StormSky {
     }
 
     public static void colour(ViewportEvent.ComputeFogColor event) {
+        if (now.waves() > 0 && event.getCamera().getFluidInCamera() == FogType.WATER) {
+            float light = light((ClientLevel) event.getCamera().getEntity().level(), (float) event.getPartialTick()) * 0.6f;
+            event.setRed((MUD >> 16 & 255) / 255f * light);
+            event.setGreen((MUD >> 8 & 255) / 255f * light);
+            event.setBlue((MUD & 255) / 255f * light);
+            return;
+        }
         if (rain < 0.02f || event.getCamera().getFluidInCamera() != FogType.NONE) return;
         ClientLevel level = (ClientLevel) event.getCamera().getEntity().level();
         float much = Math.min(1, rain / 3), light = light(level, (float) event.getPartialTick());

@@ -38,6 +38,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BushBlock;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -64,14 +66,14 @@ public final class Downpours {
 
     /** Ticks since the dawn of the day of the storm. */
     private static final int RAINS_FROM = 300, RAINS_UNTIL = 24000,
-            UP_1 = 5000, UP_2 = 6000, UP_3 = 7000, UP_4 = 7300, UP_5 = 7600, SOAKED = 7600,
-            DOWN_4 = 26400, DOWN_3 = 27200, DOWN_2 = 28000, DOWN_1 = 29500, GONE = 31000, SWEPT = 34000;
+            UP_1 = 5000, UP_2 = 6000, UP_3 = 7000, UP_4 = 7200, UP_5 = 7400, UP_6 = 7600, SOAKED = 7600,
+            DOWN_5 = 25600, DOWN_4 = 26400, DOWN_3 = 27200, DOWN_2 = 28000, DOWN_1 = 29500, GONE = 31000, SWEPT = 34000;
     /** From the second level of flood everybody stays at home between these (Marc, 27 Dec); and the eve they shut this early. */
     private static final int HOME_FROM = 2500, HOME_UNTIL = DOWN_2, EVE_SHUTS = 9000, SHUT_FROM = 2;
     /** The hour it jumps to when a flood is asked for now: the water is about to rise. */
     public static final int NOW = 4900;
     /** How deep each level gets: up to 3 within a block, and from there on in the next one too. */
-    private static final int[] DEEPEST = {0, 1, 3, 5};
+    private static final int[] DEEPEST = {0, 1, 3, 6};
     /** Whoever cannot get home while nobody is this near is there after so long. */
     private static final int LOST = 20 * 35, UNSEEN = 20;
     /** The hours of the crier, and ticks between one cry and the next. */
@@ -80,9 +82,12 @@ public final class Downpours {
     /** Chunks looked at each tick while the water moves. */
     private static final int CHUNKS_A_TICK = 2;
     /** Round the bell all is village, and so is this near to a house; how far the water gets in under a roof. */
-    private static final int MIDDLE = 56, OFF = 14, INSIDE = 5;
+    private static final int MIDDLE = 56, OFF = 14, INSIDE = 5, EAVES = 2;
     /** How much lower than the street the ground may be and still be flooded. */
     private static final int LOWER = 6;
+    /** A hole this deep at most, with the street at both ends no further than this, is filled to the brim. */
+    private static final int HOLE = 3, ACROSS = 6;
+    private static final int POST = 6;
     private static final int SHELTERED = 20 * 120;
 
     private record Street(int level, int date, int height) {}
@@ -98,6 +103,8 @@ public final class Downpours {
     private static final Map<UUID, StormPayload> SENT = new HashMap<>();
     /** Whether the rain that falls is ours to stop. */
     private static boolean raining;
+    /** Whether there is water in the streets of any village. */
+    private static volatile boolean up;
 
     // ---------------------------------------------------------------- when
 
@@ -174,6 +181,8 @@ public final class Downpours {
             if (w != v.village.weather() || w != Storms.Weather.FAIR && level.getGameTime() % 200 == 0) v.village.setWeather(w);
         }
         sky(level, world, here);
+        up = storm.filter(s -> s.flood() && stage(s, since(level, s)) > 0).isPresent();
+        if (!up) here.stream().filter(v -> !v.town.drowned.isEmpty()).forEach(v -> drain(level, v));
         Surge.set(storm.filter(s -> stage(s, since(level, s)) > 0).map(Storms.Storm::level).orElse(0));
         for (ShopWorld.VillageEntry v : here) {
             long t = storm.map(s -> since(level, s)).orElse((long) SWEPT);
@@ -355,6 +364,17 @@ public final class Downpours {
         level.playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_HURT, SoundSource.NEUTRAL, 0.7f, 1.1f + level.random.nextFloat() * 0.3f);
     }
 
+    /** Whoever runs home holds on to walls and fences: the water does not take them. */
+    static boolean isHomeward(UUID id) { return SHELTERS.containsKey(id); }
+
+    /** The game's villagers hardly get on in water: these swim for their lives. */
+    private static void swim(Villager mc) {
+        var path = mc.getNavigation().getPath();
+        if (!mc.isInWater() || path == null || path.isDone()) return;
+        var way = path.getNextEntityPos(mc).subtract(mc.position()).multiply(1, 0, 1);
+        if (way.lengthSqr() > 0.01) mc.setDeltaMovement(mc.getDeltaMovement().add(way.normalize().scale(0.03)));
+    }
+
     /** Faster than on any other day. */
     private static void run(Villager mc, BlockPos to) {
         mc.getBrain().eraseMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
@@ -383,6 +403,7 @@ public final class Downpours {
                 if (s.level != level) return s.level.getServer() != level.getServer();
                 ShopWorld.VillageEntry v = world.villages.get(s.bell);
                 if (v == null || !pours && !keepsHome(level, v) || now >= s.until || !(level.getEntity(e.getKey()) instanceof Villager mc) || !Rounds.canGoOn(v, mc)) return true;
+                swim(mc);
                 if (level.canSeeSky(mc.blockPosition().above())) {
                     if (s.until == Long.MAX_VALUE) {
                         run(mc, s.home);
@@ -413,10 +434,10 @@ public final class Downpours {
 
     // ---------------------------------------------------------------- the water
 
-    /** How deep it is now, 0 to 5. */
+    /** How deep it is now, 0 to 6: more than anybody's height. */
     private static int stage(Storms.Storm s, long t) {
         return Math.min(DEEPEST[s.level()], t < UP_1 || t >= GONE ? 0 : t < UP_2 || t >= DOWN_1 ? 1 : t < UP_3 || t >= DOWN_2 ? 2
-                : t < UP_4 || t >= DOWN_3 ? 3 : t < UP_5 || t >= DOWN_4 ? 4 : 5);
+                : t < UP_4 || t >= DOWN_3 ? 3 : t < UP_5 || t >= DOWN_4 ? 4 : t < UP_6 || t >= DOWN_5 ? 5 : 6);
     }
 
     /** Whether there should be water about this place now. */
@@ -441,7 +462,7 @@ public final class Downpours {
             for (int z = -40; z <= 40; z += 2) {
                 p.set(v.bell.getX() + x, 0, v.bell.getZ() + z);
                 if (x * x + z * z > 1600 || !level.isLoaded(p)) continue;
-                int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
+                int y = ground(level, v, p.getX(), p.getZ());
                 p.setY(y);
                 if (Math.abs(y - v.bell.getY()) <= 8 && !v.town.isHouse(p) && !v.town.isBuilding(p)) heights.merge(y, 1, Integer::sum);
             }
@@ -457,7 +478,18 @@ public final class Downpours {
         return best;
     }
 
-    /** How deep it may get here, 0 to 5: shallower towards the edge of the village, which is no straight line. */
+    /** Where one stands in this column: on the ground under the flood, not on top of it. */
+    private static int ground(ServerLevel level, ShopWorld.VillageEntry v, int x, int z) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1, z);
+        while (p.getY() > level.getMinBuildHeight()) {
+            BlockState s = level.getBlockState(p);
+            if (!s.is(ModContent.FLOOD.get()) && !(isSoaked(v, p) && !s.blocksMotion())) break;
+            p.move(Direction.DOWN);
+        }
+        return p.getY() + 1;
+    }
+
+    /** How deep it may get here, 0 to 6: shallower towards the edge of the village, which is no straight line. */
     private static int deepest(ShopWorld.VillageEntry v, int x, int z) {
         double dx = x - v.bell.getX(), dz = z - v.bell.getZ(), in = MIDDLE - Math.sqrt(dx * dx + dz * dz);
         if (in < 9) {
@@ -467,7 +499,7 @@ public final class Downpours {
             }
         }
         in += 2 * Math.sin(x * 0.31) + 2 * Math.cos(z * 0.27);
-        return in <= 0 ? 0 : in < 2.5 ? 1 : in < 5 ? 2 : in < 7 ? 3 : in < 8.5 ? 4 : 5;
+        return in <= 0 ? 0 : in < 2.5 ? 1 : in < 5 ? 2 : in < 7 ? 3 : in < 8.5 ? 4 : in < 10 ? 5 : 6;
     }
 
     private static void sweep(ServerLevel level, ShopWorld.VillageEntry v, Storms.Storm s, int stage) {
@@ -489,37 +521,144 @@ public final class Downpours {
         if (level.getChunkSource().getChunkNow(cx, cz) == null) return;
         for (int x = cx << 4; x < (cx + 1) << 4; x++) {
             for (int z = cz << 4; z < (cz + 1) << 4; z++) {
-                int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-                if (y > street + 1 || y < street - LOWER) continue;
+                int y = ground(level, v, x, z);
+                if (y > street + POST || y < street - LOWER) continue;
                 int here = deepest(v, x, z);
                 if (here == 0) continue;
                 BlockPos p = new BlockPos(x, y, z);
                 int depth = Math.min(stage, here);
+                if (y > street + 2) { // only a lamp post, from top to bottom
+                    boolean post = true;
+                    for (int i = 1; i <= y - street && post; i++) post = soaks(level, v, p.below(i));
+                    if (!post) continue;
+                }
+                // Slabs, steps, fences: the water is in them as well, not only round them (Marc, 27 Dec).
+                for (int i = 1; i <= y - street; i++) {
+                    BlockPos in = p.below(i);
+                    if (soaks(level, v, in)) soak(level, v, in, in.getY() > street + 1 ? 0 : in.getY() > street ? depth - 3 : depth);
+                }
+                if (y > street + 1) continue;
+                // A street a step lower than the square has the same water, once it is up to the knee: it was in steps like the ground.
+                if (y == street - 1 && here == 6 && depth >= FloodBlock.SWIMS || isHole(level, v, x, y, z, street)) {
+                    if (soaks(level, v, p.below())) soak(level, v, p.below(), depth == 0 ? 0 : FloodBlock.FULL);
+                    for (int i = 0; i < street - y; i++) one(level, v, p.above(i), depth == 0 ? 0 : FloodBlock.FULL, i > 0);
+                    p = p.atY(street);
+                    if (one(level, v, p, Math.min(depth, FloodBlock.FULL), true)) one(level, v, p.above(), Math.max(0, depth - 3), true);
+                    continue;
+                }
                 boolean up = y > street; // a step up: only the worst gets there
+                for (int i = 2; y < street && i <= HOLE + 1; i++) if (level.getBlockState(p.above(i)).is(ModContent.FLOOD.get())) dry(level, v, p.above(i));
                 if (!(up ? one(level, v, p, Math.max(0, depth - 3), true) : put(level, v, p, depth))) continue;
-                // And in under the awnings, and through an open door; not into the neighbours' houses.
+                // And in under the awnings; of the neighbours' houses, only under the eaves.
                 for (Direction d : Direction.Plane.HORIZONTAL) {
                     for (int i = 1; i <= INSIDE; i++) {
                         BlockPos q = p.relative(d, i);
-                        if (!level.isLoaded(q) || level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, q.getX(), q.getZ()) <= y
-                                || v.town.isHouse(q) || v.town.isBuilding(q) || up && level.getBlockState(q.below()).isAir()
-                                || !(up ? one(level, v, q, Math.max(0, depth - 3), true) : put(level, v, q, depth))) break;
+                        boolean house = v.town.isHouse(q) || v.town.isBuilding(q);
+                        if (!level.isLoaded(q) || ground(level, v, q.getX(), q.getZ()) <= y
+                                || house && (i > EAVES || soaks(level, v, q.relative(d.getOpposite())) && i > 1) || up && level.getBlockState(q.below()).isAir()
+                                || !up && !house && !pour(level, v, q, depth) || !(up ? one(level, v, q, Math.max(0, depth - 3), true) : put(level, v, q, depth))) break;
                     }
                 }
             }
         }
     }
 
+    /** Whether it is a low place among the streets, and not where the land goes down. */
+    private static boolean isHole(ServerLevel level, ShopWorld.VillageEntry v, int x, int y, int z, int street) {
+        if (y >= street || y < street - HOLE) return false;
+        for (Direction d : new Direction[] {Direction.EAST, Direction.SOUTH}) {
+            int ends = 0;
+            for (int way = -1; way <= 1; way += 2) {
+                for (int i = 1; i <= ACROSS; i++) {
+                    int qx = x + d.getStepX() * i * way, qz = z + d.getStepZ() * i * way;
+                    if (!level.hasChunk(qx >> 4, qz >> 4)) break;
+                    if (ground(level, v, qx, qz) < street) continue;
+                    ends++;
+                    break;
+                }
+            }
+            if (ends == 2) return true;
+        }
+        return false;
+    }
+
+    // ---- what is in the way and lets it in
+
+    private static boolean isSoaked(ShopWorld.VillageEntry v, BlockPos p) {
+        BlockState was = v.town.drowned.get(p);
+        return was != null && was.hasProperty(BlockStateProperties.WATERLOGGED);
+    }
+
+    /** Whether the flood can be in the same place as this block, or is already. */
+    private static boolean soaks(ServerLevel level, ShopWorld.VillageEntry v, BlockPos p) {
+        BlockState s = level.getBlockState(p);
+        return s.hasProperty(BlockStateProperties.WATERLOGGED) && !s.is(BlockTags.LEAVES)
+                && !s.isCollisionShapeFullBlock(level, p) && (!s.getValue(BlockStateProperties.WATERLOGGED) || isSoaked(v, p));
+    }
+
+    /** With water in it or without, as deep as it is there. */
+    private static void soak(ServerLevel level, ShopWorld.VillageEntry v, BlockPos p, int depth) {
+        BlockState s = level.getBlockState(p);
+        boolean wet = depth >= FloodBlock.SWIMS;
+        if (wet == s.getValue(BlockStateProperties.WATERLOGGED)) return;
+        BlockState was = wet ? v.town.drowned.put(p.immutable(), s) : v.town.drowned.remove(p), then = s.setValue(BlockStateProperties.WATERLOGGED, wet);
+        // It puts a fire out, and they light it again.
+        if (s.hasProperty(BlockStateProperties.LIT)) then = then.setValue(BlockStateProperties.LIT, !wet && was != null && was.is(s.getBlock()) && was.getValue(BlockStateProperties.LIT));
+        level.setBlock(p, then, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        ShopWorld.get(level).setDirty();
+    }
+
+    /** What was there before the water, whatever has been done to it since. */
+    static BlockState dryOf(ShopWorld.VillageEntry v, BlockPos p, BlockState now) { return isSoaked(v, p) ? now.setValue(BlockStateProperties.WATERLOGGED, false) : now; }
+
+    /** Somebody has broken a block with the flood in it: that leaves water of the game's, which would stay. */
+    private static void forget(ServerLevel level, ShopWorld.VillageEntry v, BlockPos p) {
+        BlockState s = level.getBlockState(p);
+        if (!isSoaked(v, p) || s.hasProperty(BlockStateProperties.WATERLOGGED)) return;
+        v.town.drowned.remove(p);
+        if (s.is(Blocks.WATER)) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        ShopWorld.get(level).setDirty();
+    }
+
+    /** The water of the flood runs nowhere, not even out of a slab: whether whatever would run here has to wait. */
+    public static boolean holds(Level level, BlockPos p) { return up && level instanceof ServerLevel here && isFlooding(here, p); }
+
+    /** When it has gone, nothing is left with water in it: the hour may have jumped. */
+    private static void drain(ServerLevel level, ShopWorld.VillageEntry v) {
+        for (BlockPos p : List.copyOf(v.town.drowned.keySet())) {
+            if (!isSoaked(v, p) || !level.isLoaded(p)) continue;
+            forget(level, v, p);
+            if (soaks(level, v, p)) soak(level, v, p, 0);
+        }
+    }
+
+    // ----
+
+    /** Down into a hole with something over it. False if there is no bottom to it. */
+    private static boolean pour(ServerLevel level, ShopWorld.VillageEntry v, BlockPos p, int depth) {
+        int deep = 0;
+        for (BlockState s = level.getBlockState(p.below()); s.isAir() || s.is(ModContent.FLOOD.get()); s = level.getBlockState(p.below(deep + 1))) if (++deep > HOLE) return false;
+        if (deep > 0 && soaks(level, v, p.below(deep + 1))) soak(level, v, p.below(deep + 1), depth == 0 ? 0 : FloodBlock.FULL);
+        for (int i = deep; i > 0; i--) one(level, v, p.below(i), depth == 0 ? 0 : FloodBlock.FULL, true);
+        if (deep > 0 && depth == 0) one(level, v, p, 0, true);
+        return true;
+    }
+
     /** This deep, over the ground: past the third part of it, a whole block and what is left in the next one. */
     private static boolean put(ServerLevel level, ShopWorld.VillageEntry v, BlockPos p, int depth) {
+        if (soaks(level, v, p.below())) { // the street is a slab here: a palm of water is in it, not over it
+            soak(level, v, p.below(), depth > 0 ? FloodBlock.FULL : 0);
+            if (depth < FloodBlock.SWIMS) depth = 0;
+        }
         boolean water = one(level, v, p, depth > 3 ? FloodBlock.FULL : depth, false);
         if (water) one(level, v, p.above(), Math.max(0, depth - 3), true);
         return water;
     }
 
-    /** Grass and flowers: the worst flood covers them, and they are there again when it goes. */
-    private static boolean isPlant(BlockState s) {
-        return s.is(BlockTags.SMALL_FLOWERS) || s.is(Blocks.SHORT_GRASS) || s.is(Blocks.FERN);
+    /** Plants, torches and carpets: from the knee up the water covers them, and they are there again when it goes. */
+    private static boolean isCovered(BlockState s) {
+        return !s.hasProperty(BlockStateProperties.WATERLOGGED) && s.getFluidState().isEmpty()
+                && (s.getBlock() instanceof BushBlock || s.is(Blocks.TORCH) || s.is(BlockTags.WOOL_CARPETS));
     }
 
     /** The water leaves this block as it was. */
@@ -531,10 +670,15 @@ public final class Downpours {
 
     /** Only where there is nothing, over ground that holds it. Returns whether there is, or was, water here. */
     private static boolean one(ServerLevel level, ShopWorld.VillageEntry v, BlockPos p, int depth, boolean over) {
+        forget(level, v, p);
         BlockState is = level.getBlockState(p);
         boolean water = is.is(ModContent.FLOOD.get());
+        if (soaks(level, v, p)) {
+            soak(level, v, p, depth);
+            return true;
+        }
         if (!water && !is.isAir()) {
-            if (depth != FloodBlock.FULL && !(over && depth > 0) || !isPlant(is)) return false;
+            if (depth < FloodBlock.SWIMS || !isCovered(is)) return false;
             v.town.drowned.put(p.immutable(), is);
             ShopWorld.get(level).setDirty();
         }
@@ -542,14 +686,14 @@ public final class Downpours {
             if (water) dry(level, v, p);
             return true;
         }
-        if (over && !water) {
+        if (over && (!water || is.getValue(FloodBlock.DEPTH) != depth)) {
             level.setBlock(p, ModContent.FLOOD.get().defaultBlockState().setValue(FloodBlock.DEPTH, depth), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             return true;
         }
         if (!water) {
             BlockState under = level.getBlockState(p.below());
             if (!under.isFaceSturdy(level, p.below(), Direction.UP) && !under.is(Blocks.DIRT_PATH) && !under.is(Blocks.FARMLAND)
-                    && under.getFluidState().isEmpty() && (depth != FloodBlock.FULL || under.isAir())) return false; // so deep, over slabs and steps too
+                    && under.getFluidState().isEmpty() && (depth < FloodBlock.SWIMS || under.isAir())) return false; // so deep, over anything
         } else if (is.getValue(FloodBlock.DEPTH) == depth) return true;
         level.setBlock(p, ModContent.FLOOD.get().defaultBlockState().setValue(FloodBlock.DEPTH, depth), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         return true;

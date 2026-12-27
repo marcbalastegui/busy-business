@@ -119,7 +119,7 @@ public final class Wreckage {
     private static void snap(ServerLevel level, ShopWorld.VillageEntry v, BlockPos p, boolean flies) {
         BlockState s = level.getBlockState(p);
         if (v.town.broken.containsKey(p)) return;
-        v.town.broken.put(p.immutable(), s);
+        v.town.broken.put(p.immutable(), Downpours.dryOf(v, p, s));
         ShopWorld.get(level).setDirty();
         // As it is, without its neighbours having a say: what hangs from it stays, and nothing is dropped.
         level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);

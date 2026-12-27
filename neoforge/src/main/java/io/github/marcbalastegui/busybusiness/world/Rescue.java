@@ -45,7 +45,12 @@ public final class Rescue {
         boolean wet = mc.isInWater() || !mc.onGround() && level.getFluidState(mc.blockPosition().below()).is(FluidTags.WATER);
         if (!wet || !mc.isAlive() || mc.isPassenger()) {
             WET.remove(mc.getUUID());
-            mc.setPathfindingMalus(PathType.WATER, DETOUR);
+            // With a flood in the streets there is no way round it.
+            mc.setPathfindingMalus(PathType.WATER, Downpours.holds(level, bell) ? 0 : DETOUR);
+            return false;
+        }
+        if (Downpours.holds(level, bell)) {
+            mc.setPathfindingMalus(PathType.WATER, 0);
             return false;
         }
         mc.setPathfindingMalus(PathType.WATER, 0); // already in it: any way out will do

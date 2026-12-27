@@ -101,7 +101,7 @@
   "commands.busybusiness.storm.kind.0": "Lluvia fuerte",
   "commands.busybusiness.storm.kind.1": "Riada de nivel 1 (un palmo de agua)",
   "commands.busybusiness.storm.kind.2": "Riada de nivel 2 (casi un bloque de agua)",
-  "commands.busybusiness.storm.kind.3": "Riada de nivel 3 (más de un bloque de agua)",
+  "commands.busybusiness.storm.kind.3": "Riada de nivel 3 (casi dos bloques de agua)",
   "commands.busybusiness.storm.today": "%s: es hoy.",
   "commands.busybusiness.storm.tomorrow": "%s: llega mañana. La aldea ya está avisada.",
   "commands.busybusiness.storm.in_days": "%s: llega dentro de %s días.",
