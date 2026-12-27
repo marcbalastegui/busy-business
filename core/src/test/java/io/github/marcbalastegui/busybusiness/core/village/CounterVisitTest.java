@@ -68,6 +68,21 @@ class CounterVisitTest {
     }
 
     @Test
+    void withTheNewsOfAStormTheyComeBackForAnUmbrella() {
+        String umbrella = io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.UMBRELLA;
+        Village village = village(12);
+        Shop shop = bakery(1.0, 500);
+        shop.setSectors(java.util.Set.of("food", "tools"));
+        shop.stock(umbrella, 20);
+        village.addShop(shop);
+        for (int i = 0; i < 12; i++) village.visitCounter(new UUID(0, i), shop, new Random(i));
+        village.setWeather(io.github.marcbalastegui.busybusiness.core.town.Storms.Weather.WARNED);
+        shop.setPrice(umbrella, io.github.marcbalastegui.busybusiness.core.econ.Money.emeralds(2));
+        for (int i = 0; i < 12; i++) if (village.wantsFrom(new UUID(0, i), shop)) village.visitCounter(new UUID(0, i), shop, new Random(i));
+        assertTrue(shop.stockOf(umbrella) < 20, "sold to those who had been already");
+    }
+
+    @Test
     void theDayBeforeAStormTheyTakeMoreAtTheCounter() {
         int[] units = new int[2];
         for (int k = 0; k < 2; k++) {

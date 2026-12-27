@@ -322,6 +322,9 @@ public final class Magnifier {
         // What they have not the licence for is not on sale, however much of it there is.
         List<String> not = s.shop.storedGoods().stream().filter(g -> s.shop.stockOf(g) > 0 && !s.shop.covers(BusyBusiness.CATALOG.good(g).sector())).sorted().toList();
         if (!not.isEmpty()) rows.add(new Row("", not, text("no_licence").withColor(BAD)));
+        // Nor what has no price.
+        List<String> free = s.shop.storedGoods().stream().filter(g -> s.shop.stockOf(g) > 0 && !not.contains(g) && !s.shop.prices().containsKey(g)).sorted().toList();
+        if (!free.isEmpty()) rows.add(new Row("", free, text("no_price").withColor(BAD)));
         return new Card(-1, pos.immutable(), title, rows);
     }
 

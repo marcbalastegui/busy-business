@@ -19,7 +19,7 @@ Todo lo de este archivo está programado (25 dic 2026). Las cifras son provision
 
 ## Lluvia fuerte e inundaciones (hecho)
 
-- **Cuándo**: como mucho una por estación, y no en todas: 70 % en primavera, 30 % en verano, 80 % en otoño y 50 % en invierno. De ellas, 4 de cada 10 son inundación. Nunca en festivo ni la víspera. No hay donde no llueve (desierto, nieve) ni si se apaga la regla del tiempo del juego (`doWeatherCycle`).
+- **Cuándo**: como mucho una por estación, y no en todas: 70 % en primavera, 30 % en verano, 80 % en otoño y 50 % en invierno. De ellas, 4 de cada 10 son inundación. Nunca en festivo ni la víspera. No hay donde no llueve (desierto, sabana, nieve), salvo que se pida por comando, ni si se apaga la regla del tiempo del juego (`doWeatherCycle`).
 - **Aviso**: el día antes, por la mañana, un vecino libre hace de pregonero: toca la campana y lo anuncia en el chat a quien esté cerca. No es un oficio nuevo. Al dueño de una tienda le llega además un aviso propio, esté donde esté.
 - **Lluvia fuerte**: llueve de amanecer a amanecer, con el cielo oscuro y truenos lejanos, sin rayos. Quien no tiene paraguas corre a casa. Compra menos gente y vienen la mitad de visitantes.
 - **Qué se vende más**: la víspera, comida (llenan la despensa vez y media) y paraguas, y pasan por las tiendas cuatro veces más a menudo. El día después, roca para los tejados.
@@ -29,8 +29,8 @@ Todo lo de este archivo está programado (25 dic 2026). Las cifras son provision
 - **Género**: se estropea un 20, 35 o 60 % (según el nivel) de lo que haya en almacenes a la altura de la calle o más abajo. Un bloque más arriba está a salvo, o dos en el nivel 3. Roca, carbón, hierro, herramientas y paraguas no se estropean. Los tenderos de la aldea pierden un 8, 15 o 30 %.
 - **Subir el género**: basta con un almacén más alto. Lo que caduca pasa solo al de arriba por la noche, si cabe.
 - **Mozo**: el aviso de inundación trae un botón para pagar 3 esmeraldas (de la caja o, si no llega, del bolsillo) y no perder nada. Hay que pagarlo antes de que suba el agua.
-- **Paraguas**: tres lanas, dos panales y dos palos dan dos. Vale unas 2 esmeraldas y va en el sector de herramientas. Lo vende el jugador, si tiene ese sector, no los tenderos. Los peleteros lo hacen por encargo y tienen el suyo. En cada temporal se rompe un tercio.
-- **Para probar**: `/busybusiness storm rain` o `flood 1`, `2` o `3` lo pone para mañana, y con `now` detrás, para hoy (la riada pone además la hora justo antes de que suba el agua). `/busybusiness storm` solo dice cómo está.
+- **Paraguas**: quien tiene uno lo abre con cualquier lluvia, también la normal de Minecraft. tres lanas, dos panales y dos palos dan dos. Vale unas 2 esmeraldas y va en el sector de herramientas. Lo vende el jugador, si tiene ese sector, no los tenderos. Los peleteros lo hacen por encargo y tienen el suyo. En cada temporal se rompe un tercio.
+- **Para probar**: `/busybusiness storm rain` o `flood 1`, `2` o `3` lo pone para mañana, y con `now` detrás, para hoy (la riada pone además la hora justo antes de que suba el agua). `/busybusiness storm` solo dice qué temporal viene, y `storm debug`, los datos por dentro.
 
 ## Lo que no hay
 

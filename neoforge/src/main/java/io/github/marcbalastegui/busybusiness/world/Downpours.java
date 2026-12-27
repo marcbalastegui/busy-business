@@ -128,8 +128,13 @@ public final class Downpours {
         world.setDirty();
     }
 
-    /** Where it never rains, or it snows, there is no storm. */
+    /** Where it never rains, or it snows, there is no storm; unless it is asked for by command (Marc, 27 Dec: it did nothing, and did not say so). */
     private static boolean rainsAt(ServerLevel level, ShopWorld.VillageEntry v) {
+        int asked = ShopWorld.get(level).stormDay;
+        return asked >= 0 && Math.abs(date(level) - asked) <= 1 || itRains(level, v);
+    }
+
+    private static boolean itRains(ServerLevel level, ShopWorld.VillageEntry v) {
         return level.getBiome(v.bell).value().getPrecipitationAt(v.bell) == Biome.Precipitation.RAIN;
     }
 
@@ -179,16 +184,18 @@ public final class Downpours {
         if (storm.isEmpty()) {
             if (!CRIERS.isEmpty()) CRIERS.clear();
             if (!SHELTERS.isEmpty()) SHELTERS.clear();
-            // Whoever nobody saw put it away.
-            if (level.getGameTime() % 200 < 20) here.forEach(v -> umbrellas(level, world, v));
+            // In the game's own rain too; and whoever nobody saw puts it away.
+            if (level.isRaining() || level.getGameTime() % 100 < 20) here.forEach(v -> umbrellas(level, world, v));
             return;
         }
         Storms.Storm s = storm.get();
         long t = since(level, s);
         for (ShopWorld.VillageEntry v : here) {
             if (!rainsAt(level, v) || v.life.occupied()) continue;
-            if (t < 0) warn(level, world, v, s, t + 24000);
-            else {
+            if (t < 0) {
+                warn(level, world, v, s, t + 24000);
+                umbrellas(level, world, v); // it may rain on the eve as well
+            } else {
                 CRIERS.remove(v.bell);
                 umbrellas(level, world, v);
                 if (s.flood() && t >= SOAKED && t < GONE) {
@@ -284,12 +291,13 @@ public final class Downpours {
         }
     }
 
-    /** Umbrellas in a shop that may not sell them (Marc, 27 Dec: he had sixteen, and nobody said why none was sold). */
+    /** Umbrellas in a shop that does not sell them, for want of the licence or of a price (Marc, 27 Dec: nobody said why). */
     private static Optional<Component> unsold(ShopWorld.ShopEntry e) {
         String umbrella = DefaultCatalog.UMBRELLA;
         int n = e.shop.stockOf(umbrella);
-        return n == 0 || e.shop.covers(BusyBusiness.CATALOG.good(umbrella).sector()) ? Optional.empty()
-                : Optional.of(Component.translatable("busybusiness.storm.no_licence", n, e.shop.name()).withStyle(ChatFormatting.YELLOW));
+        boolean licence = e.shop.covers(BusyBusiness.CATALOG.good(umbrella).sector());
+        return n == 0 || licence && e.shop.prices().containsKey(umbrella) ? Optional.empty()
+                : Optional.of(Component.translatable("busybusiness.storm." + (licence ? "no_price" : "no_licence"), n, e.shop.name()).withStyle(ChatFormatting.YELLOW));
     }
 
     /** Who cries it in this village now. */
@@ -301,7 +309,10 @@ public final class Downpours {
 
     public static boolean isBusy(UUID id) { return SHELTERS.containsKey(id) || CRIERS.containsValue(id); }
 
-    /** Those with an umbrella put it up when they are out; the others go home. */
+    /**
+     * Those with an umbrella put it up when they are out, in any rain (Marc, 27 Dec); the others go home, but only from a
+     * storm: it rains so often in Minecraft that the streets would be empty every other day.
+     */
     private static void umbrellas(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {
         boolean pours = pours(level, world), shut = keepsHome(level, v);
         long time = Math.floorMod(level.getDayTime(), 24000L), now = level.getGameTime();
@@ -310,7 +321,8 @@ public final class Downpours {
             if (p.blockPosition().closerThan(v.bell, ShopService.radius(v) + 48)) near.addAll(level.getEntitiesOfClass(Villager.class, new AABB(p.blockPosition()).inflate(56, 24, 56)));
         }
         for (Villager mc : near) {
-            boolean out = pours && mc.isAlive() && !mc.isBaby() && !mc.isSleeping() && level.canSeeSky(mc.blockPosition().above()), has = v.village.hasUmbrella(mc.getUUID());
+            boolean out = mc.isAlive() && !mc.isBaby() && !mc.isSleeping() && (pours ? level.canSeeSky(mc.blockPosition().above())
+                    : level.isRainingAt(mc.blockPosition().above())), has = v.village.hasUmbrella(mc.getUUID());
             ItemStack hand = mc.getMainHandItem();
             if (out && has && hand.isEmpty()) {
                 mc.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModContent.UMBRELLA.get()));
@@ -320,7 +332,7 @@ public final class Downpours {
                 if (!SHELTERS.containsKey(mc.getUUID()) && level.canSeeSky(mc.blockPosition().above())) runHome(level, v, mc, now);
                 continue;
             }
-            if (!out || has || time > 11000 || SHELTERS.containsKey(mc.getUUID())
+            if (!pours || !out || has || time > 11000 || SHELTERS.containsKey(mc.getUUID())
                     || !Rounds.isAvailable(v, mc) && !(Workers.isOnShift(mc.getUUID()) && Rounds.canGoOn(v, mc))) continue;
             BlockPos home = mc.getBrain().getMemory(MemoryModuleType.HOME).filter(g -> g.dimension() == level.dimension()).map(GlobalPos::pos).orElse(null);
             if (home == null || !home.closerThan(mc.blockPosition(), 96)) continue;
@@ -666,6 +678,22 @@ public final class Downpours {
         player.sendSystemMessage(name.isEmpty() ? Component.translatable("busybusiness.storm.porter.done", e.shop.name())
                 : Component.translatable("busybusiness.storm.porter.goes", name, e.shop.name()));
         return true;
+    }
+
+    /** For the player: what is coming, in plain words. */
+    public static Component forecast(ServerLevel level, ShopWorld.VillageEntry v) {
+        ShopWorld world = ShopWorld.get(level);
+        int date = date(level);
+        Optional<Storms.Storm> next = about(level, world, date).filter(s -> s.day() >= date && rainsAt(level, v));
+        for (int i = 0; i < 5 && next.isEmpty() && itRains(level, v); i++) next = ofSeason(level, date + i * 28).filter(s -> s.day() >= date);
+        MutableComponent out = next.map(s -> {
+            Component kind = Component.translatable("commands.busybusiness.storm.kind." + s.level());
+            int in = s.day() - date;
+            return in == 0 ? Component.translatable("commands.busybusiness.storm.today", kind)
+                    : in == 1 ? Component.translatable("commands.busybusiness.storm.tomorrow", kind)
+                    : Component.translatable("commands.busybusiness.storm.in_days", kind, in);
+        }).orElseGet(() -> Component.translatable("commands.busybusiness.storm.none"));
+        return itRains(level, v) ? out : out.append(" ").append(Component.translatable("commands.busybusiness.storm.dry"));
     }
 
     /** For the debug command. */

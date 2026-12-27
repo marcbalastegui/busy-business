@@ -3531,7 +3531,8 @@ public final class ShopGameTests {
                     helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Children.follow(level, v, player), "sent, they do");
                     helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Children.playing(bell).isEmpty(), "and leave the game");
                     v.life.standing().grant(io.github.marcbalastegui.busybusiness.world.ShopService.today(v), player.getUUID(), io.github.marcbalastegui.busybusiness.core.life.Standing.Level.NEIGHBOUR);
-                    player.setPos(bell.getX() + 14.5, bell.getY(), bell.getZ() + 8.5);
+                    // Not so far that whoever was playing at the other end loses sight of them.
+                    player.setPos(bell.getX() + 9.5, bell.getY(), bell.getZ() + 8.5);
                     step.since = now;
                     step.n = 4;
                 }
@@ -5519,6 +5520,60 @@ public final class ShopGameTests {
         });
     }
 
+    /**
+     * A storm asked for by command comes even where it never rains, and the shopkeeper's umbrellas sell once they have a
+     * price (Marc, 27 Dec: in a dry village the command did nothing).
+     */
+    @GameTest(template = "floor", batch = "busybusiness_storm_dry", timeoutTicks = 2400)
+    public static void theyBuyUmbrellasEvenWhereItNeverRains(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos bell = meadow(level, 120600, 12600);
+        List<Villager> people = hamlet(helper, bell, 12, 2000);
+        level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withLevel(level).withPosition(bell.getCenter()), "fillbiome ~-4 ~-4 ~-4 ~4 ~4 ~4 minecraft:desert");
+        helper.assertTrue(!level.getBiome(bell).value().hasPrecipitation(), "a dry place");
+        people.get(1).setVillagerData(people.get(1).getVillagerData().setProfession(ModContent.CLERK.get()));
+        people.get(2).setVillagerData(people.get(2).getVillagerData().setProfession(ModContent.BANKER.get()));
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos counter = bell.offset(6, 0, 6);
+        player.setPos(counter.getX() + 0.5, counter.getY(), counter.getZ() + 2.5);
+        level.setBlockAndUpdate(counter, ModContent.COUNTER.get().defaultBlockState().setValue(io.github.marcbalastegui.busybusiness.block.ShopPartBlock.FACING, net.minecraft.core.Direction.NORTH));
+        level.setBlockAndUpdate(counter.south(), ModContent.STOREROOM.get().defaultBlockState());
+        ((StoreroomBlockEntity) level.getBlockEntity(counter.south())).setItem(0, new ItemStack(ModContent.UMBRELLA.get(), 16));
+        ShopService.registerCounter(level, counter, player.getUUID(), "Tester", null);
+        ShopWorld world = ShopWorld.get(level);
+        var step = new Object() { int n; };
+        helper.succeedWhen(() -> {
+            var v = world.villages().get(bell);
+            var shop = world.shops().get(counter);
+            if (step.n == 0) {
+                helper.assertTrue(AgencyService.register(level, people.get(1), player.getUUID(), name("Seco"), "tools").ok(), "company");
+                helper.assertTrue(BankService.openAccount(level, people.get(2), player).ok(), "account");
+                var stall = TownHallService.rentStall(level, people.get(0), player, counter);
+                helper.assertTrue(stall.ok(), "a stall: " + stall.message().getString());
+                v = world.villages().get(bell);
+                io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                step.n = 1;
+            }
+            if (step.n == 1) {
+                helper.assertTrue(shop.shop != null && shop.shop.hasPremises(), "the shop is on its land");
+                shop.shop.setStaffed(true);
+                io.github.marcbalastegui.busybusiness.world.Downpours.force(level, (int) (level.getDayTime() / 24000L) + 1, 2);
+                step.n = 2;
+            }
+            helper.assertTrue(v.village.weather() == io.github.marcbalastegui.busybusiness.core.town.Storms.Weather.WARNED, "they have heard of it");
+            if (step.n == 2) {
+                shop.shop.setPrice("busybusiness:umbrella", Money.emeralds(2));
+                io.github.marcbalastegui.busybusiness.world.CustomerVisits.arrivalChance = 1;
+                step.n = 3;
+            }
+            helper.assertTrue(((StoreroomBlockEntity) level.getBlockEntity(counter.south())).countItem(ModContent.UMBRELLA.get()) < 16 && shop.shop.till() > 0, "somebody buys one: " + io.github.marcbalastegui.busybusiness.world.CustomerVisits.visitorsAt(counter) + " at the counter");
+            io.github.marcbalastegui.busybusiness.world.CustomerVisits.arrivalChance = 0.08;
+            world.stormDay = -1;
+            raze(helper, bell);
+        });
+    }
+
     /** The barrels of the shops are only for show: nobody takes a trade from one (Marc, 27 Dec). */
     @GameTest(template = "floor")
     public static void aBarrelOfTheShopsGivesNobodyATrade(GameTestHelper helper) {
@@ -5558,13 +5613,27 @@ public final class ShopGameTests {
             wet.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.HOME, net.minecraft.core.GlobalPos.of(level.dimension(), bed.east()));
             if (dry.getMainHandItem().is(ModContent.UMBRELLA.get())) step.up = true;
             helper.assertTrue(step.up, "one puts up the umbrella");
-            helper.assertTrue(wet.getMainHandItem().isEmpty() && !level.canSeeSky(wet.blockPosition().above()), "the other is under a roof: " + wet.blockPosition().subtract(bell));
+            if (step.n < 3) helper.assertTrue(wet.getMainHandItem().isEmpty() && !level.canSeeSky(wet.blockPosition().above()), "the other is under a roof: " + wet.blockPosition().subtract(bell));
             helper.assertTrue(BlockPos.betweenClosedStream(bell.offset(-20, 0, -20), bell.offset(20, 0, 20)).noneMatch(p -> level.getBlockState(p).is(ModContent.FLOOD.get())), "only rain: no water in the streets");
             if (step.n == 1) {
                 level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 1000);
                 step.n = 2;
             }
-            helper.assertTrue(dry.getMainHandItem().isEmpty() && !level.getLevelData().isRaining(), "and it is put away when it stops");
+            if (step.n == 2) {
+                helper.assertTrue(dry.getMainHandItem().isEmpty() && !level.getLevelData().isRaining(), "and it is put away when it stops");
+                world.stormDay = -1;
+                level.setWeatherParameters(0, 6000, true, false); // the game's own rain
+                if (!v.village.hasUmbrella(dry.getUUID())) v.village.carryHome(dry.getUUID(), "busybusiness:umbrella", 1); // the wind may have had it
+                wet.teleportTo(bell.getX() - 6.5, bell.getY(), bell.getZ() + 0.5);
+                step.n = 3;
+            }
+            if (step.n == 3) {
+                helper.assertTrue(dry.getMainHandItem().is(ModContent.UMBRELLA.get()), "in any other rain too");
+                helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Downpours.isBusy(wet.getUUID()), "but nobody runs from it");
+                level.setWeatherParameters(24000, 0, false, false);
+                step.n = 4;
+            }
+            helper.assertTrue(dry.getMainHandItem().isEmpty(), "and away again");
             world.stormDay = -1;
             for (BlockPos p : BlockPos.betweenClosed(bed.offset(-2, 0, -2), bed.offset(2, 3, 2))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
             raze(helper, bell);

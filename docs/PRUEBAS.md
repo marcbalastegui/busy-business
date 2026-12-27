@@ -11,22 +11,17 @@ Actualizado el 27 dic 2026. Solo está lo que falta por mirar a mano, en el orde
 3. Para que no molesten los monstruos: `/gamerule doMobSpawning false`
 4. Para poner la mañana: `/time set day`
 
-## 1. Tu tienda (unos 10 minutos)
+## 1. Los paraguas (unos 5 minutos)
 
-Sirve tu mundo de siempre. Las seis primeras de la lista anterior ya están pasadas.
+Sirve tu mundo de siempre. La línea verde, el motivo de no comprar y los barriles ya están pasados.
 
-- [ ] **1. La línea verde.** Con la lupa en la mano, mira un almacén tuyo sin hacer clic. Luego mira el mostrador.
-  Debes ver: una línea verde de puntos entre los dos, mientras lo mires. Si tienes algo sin licencia, la ficha del almacén pone "Sin licencia: no se vende".
-- [ ] **2. Por qué no compran.** Deja el estante sin pan y espera a que entre alguien. Luego pon pan a un precio muy alto.
-  Debes ver: sobre su cabeza sale el motivo. "Quería Pan y no queda", "Pan: le parece caro", "No se fía de esta tienda" o "No le llega el dinero".
-- [ ] **3. Los barriles.** Mira los del ultramarinos y la taberna, y a algún vecino sin oficio que pase por allí.
-  Debes ver: siguen ahí, pero nadie se hace pescador con ellos. El que ya lo era por uno de esos barriles deja de serlo, salvo que ya le hayas comerciado.
-- [ ] **4. Los paraguas.** Pide al gestor el sector **Herramientas**, pon 16 paraguas a la venta y escribe `/busybusiness storm flood 2` por la mañana.
-  Debes ver: viene mucha más gente que otro día, se llevan más comida y algunos compran paraguas. Sin ese sector, el chat te avisa de que no se pueden vender.
+- [ ] **4. Los paraguas.** Con el sector **Herramientas**, mira tu almacén con la lupa. Después escribe `/busybusiness storm flood 2` por la mañana.
+  Debes ver: en la ficha, "Sin precio: no se vende" junto al paraguas, y en el chat un aviso si sigue sin precio. **Ponles 2 esmeraldas en el mostrador** y quédate al lado: en un par de minutos, alguien compra. Se lo queda la mitad de la aldea, como mucho uno por vecino.
+  El mensaje del comando dice ahora: "Riada de nivel 2: llega mañana. La aldea ya está avisada."
 
 ## 2. El temporal (unos 15 minutos)
 
-Los tres niveles: `/busybusiness storm flood 1`, `2` o `3`. Así llega al día siguiente. Con `now` detrás llega ya y pone la hora justo antes de que suba el agua.
+Los tres niveles: `/busybusiness storm flood 1`, `2` o `3`. Así llega al día siguiente. Con `now` detrás llega ya y pone la hora justo antes de que suba el agua. Funciona en cualquier aldea, también donde no llueve nunca.
 
 - [ ] **5. Nivel 1.** `/busybusiness storm flood 1 now`
   Debes ver: un palmo de agua, lluvia fuerte y alguna hoja o farol que sale volando.

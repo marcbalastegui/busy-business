@@ -118,17 +118,18 @@ public final class DebugCommands {
         io.github.marcbalastegui.busybusiness.world.Downpours.force(level, (int) day + in, strength);
         // A flood now is to see the water come up now, not at eleven.
         if (strength > 0 && in == 0) level.setDayTime(day * 24000L + io.github.marcbalastegui.busybusiness.world.Downpours.NOW);
-        return storm(source);
+        return storm(source, false);
     }
 
-    private static int storm(CommandSourceStack source) {
+    private static int storm(CommandSourceStack source, boolean inside) {
         var v = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
         if (v.isEmpty()) {
             source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
             return 0;
         }
-        String report = io.github.marcbalastegui.busybusiness.world.Downpours.report(source.getLevel(), v.get());
-        source.sendSuccess(() -> Component.literal(report), true);
+        Component report = inside ? Component.literal(io.github.marcbalastegui.busybusiness.world.Downpours.report(source.getLevel(), v.get()))
+                : io.github.marcbalastegui.busybusiness.world.Downpours.forecast(source.getLevel(), v.get());
+        source.sendSuccess(() -> report, true);
         return 1;
     }
 
@@ -164,7 +165,8 @@ public final class DebugCommands {
                 .then(Commands.literal("day").executes(ctx -> day(ctx.getSource())))
                 .then(Commands.literal("village").executes(ctx -> village(ctx.getSource())))
                 .then(Commands.literal("camp").executes(ctx -> camp(ctx.getSource())))
-                .then(Commands.literal("storm").executes(ctx -> storm(ctx.getSource()))
+                .then(Commands.literal("storm").executes(ctx -> storm(ctx.getSource(), false))
+                        .then(Commands.literal("debug").executes(ctx -> storm(ctx.getSource(), true)))
                         .then(Commands.literal("rain").executes(ctx -> storm(ctx.getSource(), 0, 1))
                                 .then(Commands.literal("now").executes(ctx -> storm(ctx.getSource(), 0, 0))))
                         .then(Commands.literal("flood").executes(ctx -> storm(ctx.getSource(), 2, 1))

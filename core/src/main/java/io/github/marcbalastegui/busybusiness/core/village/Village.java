@@ -163,6 +163,8 @@ public final class Village {
      * if they have none; that day fewer go out to buy; the day after, some have a roof to mend.
      */
     public void setWeather(Storms.Weather weather) {
+        // Whoever had done their shopping goes out again when they hear of it.
+        if (weather == Storms.Weather.WARNED && this.weather != weather) visitedToday.clear();
         this.weather = weather;
         for (Villager v : villagers) {
             int kind = Math.floorMod(v.id().hashCode(), 6);

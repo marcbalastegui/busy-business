@@ -305,7 +305,8 @@ public final class CustomerVisits {
             // What they came for and why they go without it (Marc, 27 Dec: "they come and do not buy, why?").
             String why = visit.why() == null ? "left_empty" : switch (visit.why()) {
                 case TOO_DEAR -> "too_dear";
-                case SOLD_OUT -> "sold_out";
+                // There may be plenty of it, but with no price it is not on sale.
+                case SOLD_OUT -> visit.what() != null && s.shop().stockOf(visit.what()) > 0 && !s.shop().prices().containsKey(visit.what()) ? "no_price" : "sold_out";
                 case DISTRUST -> "distrust";
                 default -> "left_empty";
             };
