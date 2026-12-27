@@ -137,7 +137,7 @@ public final class Guardians {
             BlockPos at = roomForAGolem(level, v.town.commanderPost());
             if (at != null) g.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
         }
-        if (g.getTarget() == null && !g.blockPosition().closerThan(door, BEAT)) {
+        if (g.getTarget() == null && !Refuge.isShut(v) && !g.blockPosition().closerThan(door, BEAT)) {
             g.getNavigation().moveTo(door.getX() + 0.5, door.getY(), door.getZ() + 0.5, 0.6);
         }
         // Once a day, the golems the village is short of.

@@ -136,6 +136,9 @@ public final class Town {
 
         /** The village's grocery and its eating house ({@link Premises}), and whether this one has ever opened. */
         Place grocery, eatery;
+        /** Where its golems wait for a flood to pass ({@link Refuge}), and the day it was last tried (not saved). */
+        Place refuge;
+        int refugeTried = Integer.MIN_VALUE;
         boolean eateryOpened;
         /** The day each was last tried, and the day somebody was last asked to keep the eating house (not saved). */
         int groceryTried = Integer.MIN_VALUE, premisesTried = Integer.MIN_VALUE, eateryAsked = Integer.MIN_VALUE;
@@ -164,6 +167,7 @@ public final class Town {
             if (track != null) t.put("track", track.save());
             if (grocery != null) t.put("grocery", grocery.save());
             if (eatery != null) t.put("eatery", eatery.save());
+            if (refuge != null) t.put("refuge", refuge.save());
             t.putBoolean("eateryOpened", eateryOpened);
             if (!feastBlocks.isEmpty()) t.putLongArray("feastBlocks", feastBlocks.stream().map(BlockPos::asLong).toList());
             t.putInt("raceDay", raceDay);
@@ -193,6 +197,7 @@ public final class Town {
             if (t.contains("track")) track = Place.load(t.getCompound("track"));
             if (t.contains("grocery")) grocery = Place.load(t.getCompound("grocery"));
             if (t.contains("eatery")) eatery = Place.load(t.getCompound("eatery"));
+            if (t.contains("refuge")) refuge = Place.load(t.getCompound("refuge"));
             eateryOpened = t.getBoolean("eateryOpened");
             for (long at : t.getLongArray("feastBlocks")) feastBlocks.add(BlockPos.of(at));
             if (t.contains("raceDay")) raceDay = t.getInt("raceDay");
@@ -221,7 +226,7 @@ public final class Town {
         }
 
         boolean isEmpty() { return broken.isEmpty() && drowned.isEmpty() && radius == 0 && hall == null && cemetery == null && fire == null && cell == null && temple == null && tavern == null
-                && creepy == null && track == null && grocery == null && eatery == null; }
+                && creepy == null && track == null && grocery == null && eatery == null && refuge == null; }
 
         /** Whether this block is of the creepy man's house, its cellar included. */
         public boolean isCreepy(BlockPos pos) { return creepy != null && CreepyMan.box(creepy).isInside(pos); }
@@ -386,7 +391,7 @@ public final class Town {
                     || cell != null && cell.box(CELL_W, CELL_H, CELL_D).isInside(pos)
                     || temple != null && temple.box(TEMPLE_W, TEMPLE_H, TEMPLE_D).isInside(pos)
                     || tavern != null && tavern.box(TAVERN_W, TAVERN_H, TAVERN_D).isInside(pos)
-                    || isCreepy(pos) || isPremises(pos);
+                    || isCreepy(pos) || isPremises(pos) || refuge != null && Refuge.box(refuge).isInside(pos);
         }
 
         void taken(List<BoundingBox> out) {
@@ -397,9 +402,9 @@ public final class Town {
             if (tavern != null) out.add(tavern.box(TAVERN_W, TAVERN_H, TAVERN_D));
             if (creepy != null) out.add(CreepyMan.box(creepy));
             if (track != null) out.add(HorseRace.box(track));
-            for (Place p : new Place[] {grocery, eatery}) {
+            for (Place p : new Place[] {grocery, eatery, refuge}) {
                 if (p == null) continue;
-                out.add(Premises.box(p, p == grocery).inflatedBy(1));
+                out.add((p == refuge ? Refuge.box(p) : Premises.box(p, p == grocery)).inflatedBy(1));
                 BlockPos door = p.spot("door", 0, 0, 0), street = door.relative(p.rotation.rotate(Direction.NORTH), 1 + BuildingSite.TO_THE_STREET);
                 out.add(BoundingBox.fromCorners(door, street).inflatedBy(1)); // the way in
             }

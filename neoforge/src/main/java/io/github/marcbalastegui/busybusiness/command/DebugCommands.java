@@ -127,7 +127,8 @@ public final class DebugCommands {
             source.sendFailure(Component.translatable("commands.busybusiness.village.none"));
             return 0;
         }
-        Component report = inside ? Component.literal(io.github.marcbalastegui.busybusiness.world.Downpours.report(source.getLevel(), v.get()))
+        Component report = inside ? Component.literal(io.github.marcbalastegui.busybusiness.world.Downpours.report(source.getLevel(), v.get())
+                + "; golems: " + io.github.marcbalastegui.busybusiness.world.Refuge.report(source.getLevel(), v.get()))
                 : io.github.marcbalastegui.busybusiness.world.Downpours.forecast(source.getLevel(), v.get());
         source.sendSuccess(() -> report, true);
         return 1;

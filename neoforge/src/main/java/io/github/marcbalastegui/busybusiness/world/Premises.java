@@ -99,6 +99,9 @@ public final class Premises {
                     v.town.premisesTried = today;
                     if (missing(v, false)) build(level, v, false);
                 }
+            } else if (Market.automatic && v.town.hasHall() && v.town.refuge == null && v.town.refugeTried != today && Neighbours.inView(level, v.bell, 48)) {
+                v.town.refugeTried = today;
+                Refuge.build(level, v);
             }
             open(level, v);
             if (v.life.stores().all().stream().noneMatch(s -> StoreTrade.isBusy(s.id())) && v.life.stores().cookAgain(today)) world.setDirty();
@@ -156,6 +159,9 @@ public final class Premises {
             out.add(p == null ? Component.translatable("commands.busybusiness.shops.no", name)
                     : Component.translatable("commands.busybusiness.shops.at", name, doorOf(p).toShortString()));
         }
+        Component refuge = Component.translatable("busybusiness.refuge.name");
+        out.add(Refuge.build(level, v).<Component>map(p -> Component.translatable("commands.busybusiness.shops.at", refuge, doorOf(p).toShortString()))
+                .orElse(Component.translatable("commands.busybusiness.shops.no", refuge)));
         v.town.eateryAsked = Integer.MIN_VALUE;
         open(level, v);
         Neighbours.look(level, v);
@@ -193,7 +199,7 @@ public final class Premises {
     }
 
     /** From the door to the street, if it is only a few steps. */
-    private static void path(ServerLevel level, Town.Place p, int door) {
+    static void path(ServerLevel level, Town.Place p, int door) {
         List<BlockPos> way = new ArrayList<>();
         for (int out = 1; out <= BuildingSite.TO_THE_STREET; out++) {
             BlockPos at = BuildingSite.surface(level, p.at(door, 0, -out));

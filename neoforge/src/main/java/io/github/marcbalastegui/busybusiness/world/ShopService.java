@@ -915,6 +915,7 @@ public final class ShopService {
         Hazards.tick(level, world);
         Firefighters.tick(level, world);
         Downpours.tick(level, world);
+        Refuge.tick(level, world);
         OfficeLife.tick(level, world);
         Ambience.tick(level, world);
         Dealer.tick(level, world);

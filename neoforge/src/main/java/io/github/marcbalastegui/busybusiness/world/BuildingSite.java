@@ -59,7 +59,7 @@ final class BuildingSite {
      */
     static Optional<Site> find(ServerLevel level, BlockPos bell, int width, int depth, int height,
                                List<BoundingBox> taken) {
-        return find(level, bell, REACH, width, depth, height, -1, taken);
+        return find(level, bell, REACH, width, depth, height, -1, NO, taken);
     }
 
     /**
@@ -68,7 +68,12 @@ final class BuildingSite {
      * @param door where along the front the door is
      */
     static Optional<Site> byTheStreet(ServerLevel level, BlockPos bell, int width, int depth, int height, int door, List<BoundingBox> taken) {
-        return find(level, bell, FAR_REACH, width, depth, height, door, taken);
+        return byTheStreet(level, bell, width, depth, height, door, NO, taken);
+    }
+
+    /** @param lowest the ground is to be no lower than this */
+    static Optional<Site> byTheStreet(ServerLevel level, BlockPos bell, int width, int depth, int height, int door, int lowest, List<BoundingBox> taken) {
+        return find(level, bell, FAR_REACH, width, depth, height, door, lowest, taken);
     }
 
     /** The first block over the ground, or over whatever there is. */
@@ -100,7 +105,7 @@ final class BuildingSite {
     }
 
     private static Optional<Site> find(ServerLevel level, BlockPos bell, int reach, int width, int depth, int height, int door,
-                                       List<BoundingBox> taken) {
+                                       int lowest, List<BoundingBox> taken) {
         int side = 2 * reach + 1;
         int x0 = bell.getX() - reach, z0 = bell.getZ() - reach;
         int[][] ground = new int[side][side];
@@ -127,7 +132,7 @@ final class BuildingSite {
                     if (!towards && door < 0) continue;
                     if (Math.abs(dx) < w / 2.0 + OFF_THE_BELL && Math.abs(dz) < d / 2.0 + OFF_THE_BELL) continue;
                     int y = level(ground, trunk, i, j, w, d, margin);
-                    if (y == NO) continue;
+                    if (y == NO || y < lowest) continue;
                     Site site = new Site(new BlockPos(x0 + i, y, z0 + j), rotation, w, d);
                     if (door < 0) found.add(new Candidate(site, dx * dx + dz * dz));
                     else if (onAStreet(level, site, door)) found.add(new Candidate(site, Math.sqrt(dx * dx + dz * dz)));

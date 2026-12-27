@@ -167,11 +167,16 @@ public final class OfficeLife {
         while (!next.isEmpty() && out.size() < MOST) {
             BlockPos p = next.poll();
             if (!seen.add(p) || p.distSqr(desk) > REACH * REACH || !level.isLoaded(p) || level.getBlockState(p).getBlock() instanceof DoorBlock
-                    || !p.equals(CustomerVisits.standable(level, p)) || level.canSeeSky(p.above())) continue;
+                    || !p.equals(CustomerVisits.standable(level, p)) || !isRoofed(level, p)) continue;
             out.add(p);
             for (Direction d : Direction.Plane.HORIZONTAL) next.add(p.relative(d));
         }
         return out;
+    }
+
+    /** Whether there is anything over it. Not by the light, that takes its time to know of a new roof: they stayed out of the office. */
+    private static boolean isRoofed(ServerLevel level, BlockPos p) {
+        return level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, p.getX(), p.getZ()) > p.getY() + 1;
     }
 
     /** The chairs by that floor: a stair with nothing over it that leads nowhere. */

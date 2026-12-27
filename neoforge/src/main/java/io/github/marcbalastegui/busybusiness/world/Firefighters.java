@@ -56,7 +56,7 @@ import java.util.UUID;
  * The firefighter golems (Marc, 25 Dec): two in each village and up to four in the big ones, slim, with a red helmet and a wooden
  * bucket. They go to the fire or the lava that is loose, put it out and go back to their place. They are no police:
  * they arrest nobody and see no crime. What is where it should be (campfires, the fire of a hearth, the lava of a
- * forge) they leave alone, and so the lava on somebody's plot. Into the houses and the tavern they go by the door, up the stairs if it
+ * forge) they leave alone, and so the lava on somebody's plot. In a flood they get out whoever is in the water ({@link Refuge}). Into the houses and the tavern they go by the door, up the stairs if it
  * burns there (Marc, 26 Dec); from the street door they only throw when there is no getting in.
  */
 public final class Firefighters {
@@ -108,7 +108,7 @@ public final class Firefighters {
             if (!(level.getEntity(e.getKey()) instanceof IronGolem g) || !g.isAlive()) return true;
             ShopWorld.VillageEntry v = world.villages.get(BlockPos.of(g.getPersistentData().getLong(FIREFIGHTER)));
             if (v == null) return true;
-            boolean may = duty(g, v).target != null || isIndoors(level, v, g.blockPosition());
+            boolean may = duty(g, v).target != null || Refuge.isRescuing(g) || isIndoors(level, v, g.blockPosition());
             if (g.getNavigation() instanceof GroundPathNavigation n) n.setCanOpenDoors(may);
             if (may) Lives.openDoors(level, g);
             Elbows.standsStill(level, g);
@@ -138,7 +138,7 @@ public final class Firefighters {
                 ABOUT.put(g.getUUID(), level);
                 if (!isNamed(g)) g.setCustomName(Component.translatable("busybusiness.firefighter.name")); // it is what it is by its name
                 Duty duty = duty(g, v);
-                if (!found.isEmpty() || duty.target != null || g.getTarget() != null || Contraband.isAsleep(g)) continue;
+                if (!found.isEmpty() || duty.target != null || g.getTarget() != null || Contraband.isAsleep(g) || Refuge.isShut(v)) continue;
                 BlockPos post = post(v);
                 if (!g.blockPosition().closerThan(post, BEAT) || isIndoors(level, v, g.blockPosition())) g.getNavigation().moveTo(post.getX() + 0.5, post.getY(), post.getZ() + 0.5, 0.6);
             }

@@ -49,6 +49,7 @@ public final class Surge {
         int n = level.isClientSide ? client : server;
         if (n < 2 || n > 3 || !e.isControlledByLocalInstance() || !at.equals(e.blockPosition())) return;
         if (e instanceof Player p && (p.isSpectator() || p.getAbilities().flying) || Downpours.isHomeward(e.getUUID())) return;
+        if (e instanceof IronGolem g && Refuge.isHomeward(g)) return;
         // The game slows down whatever is in water by a fifth each tick: this much each tick ends up as five times as fast.
         double much = (CURRENT[n] + PUSH[n] * crest(e.getX(), e.getZ(), level.getGameTime())) * (e instanceof IronGolem || e instanceof AbstractVillager ? 0.35 : 1);
         Vec3 d = e.getDeltaMovement();

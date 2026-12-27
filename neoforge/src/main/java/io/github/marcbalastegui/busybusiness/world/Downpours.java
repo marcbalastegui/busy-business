@@ -367,8 +367,14 @@ public final class Downpours {
     /** Whoever runs home holds on to walls and fences: the water does not take them. */
     static boolean isHomeward(UUID id) { return SHELTERS.containsKey(id); }
 
-    /** The game's villagers hardly get on in water: these swim for their lives. */
-    private static void swim(Villager mc) {
+    /** Where whoever is running home now runs to; null for anybody else. */
+    static BlockPos homeOf(UUID id) {
+        Shelter s = SHELTERS.get(id);
+        return s == null ? null : s.home;
+    }
+
+    /** The game's villagers and golems hardly get on in water: these swim for their lives. */
+    static void swim(net.minecraft.world.entity.Mob mc) {
         var path = mc.getNavigation().getPath();
         if (!mc.isInWater() || path == null || path.isDone()) return;
         var way = path.getNextEntityPos(mc).subtract(mc.position()).multiply(1, 0, 1);
@@ -384,7 +390,7 @@ public final class Downpours {
     }
 
     /** Beside the bed, under the roof. */
-    private static BlockPos indoors(ServerLevel level, BlockPos home) {
+    static BlockPos indoors(ServerLevel level, BlockPos home) {
         for (Direction d : Direction.Plane.HORIZONTAL) {
             BlockPos p = CustomerVisits.standable(level, home.relative(d));
             if (p != null && !level.canSeeSky(p.above())) return p;
@@ -403,6 +409,10 @@ public final class Downpours {
                 if (s.level != level) return s.level.getServer() != level.getServer();
                 ShopWorld.VillageEntry v = world.villages.get(s.bell);
                 if (v == null || !pours && !keepsHome(level, v) || now >= s.until || !(level.getEntity(e.getKey()) instanceof Villager mc) || !Rounds.canGoOn(v, mc)) return true;
+                if (Refuge.isCarried(mc)) {
+                    CustomerVisits.stay(mc);
+                    return false;
+                }
                 swim(mc);
                 if (level.canSeeSky(mc.blockPosition().above())) {
                     if (s.until == Long.MAX_VALUE) {
@@ -452,6 +462,8 @@ public final class Downpours {
      * The height at which people walk in most of the streets round the bell: the water covers that and what is lower.
      * A yard, a step or a floor above it stays dry.
      */
+    static int street(ServerLevel level, ShopWorld.VillageEntry v) { return street(level, v, date(level)); }
+
     private static int street(ServerLevel level, ShopWorld.VillageEntry v, int date) {
         Street known = STREETS.get(v.bell);
         int server = System.identityHashCode(level);

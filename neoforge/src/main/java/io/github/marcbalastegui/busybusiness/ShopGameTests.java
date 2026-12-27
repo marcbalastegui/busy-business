@@ -5634,6 +5634,97 @@ public final class ShopGameTests {
     }
 
     /**
+     * The golems wait for a flood to pass in their refuge (Marc, 27 Dec), over the water; the firefighters get out of it first
+     * the neighbours, to their homes, and the animals, to the refuge. And when it is over they all come out.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_flood_refuge", timeoutTicks = 3000)
+    public static void theGolemsTakeRefugeFromTheFlood(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos bell = meadow(level, 128600, 12600);
+        List<Villager> people = hamlet(helper, bell, 5, 2000);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 4.5);
+        ShopWorld world = ShopWorld.get(level);
+        BlockPos bed = bell.offset(-22, 0, 22);
+        for (BlockPos p : BlockPos.betweenClosed(bed.offset(-2, 3, -2), bed.offset(2, 3, 2))) level.setBlockAndUpdate(p, Blocks.OAK_PLANKS.defaultBlockState());
+        var state = Blocks.WHITE_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.EAST);
+        level.setBlock(bed, state.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 2 | 16);
+        level.setBlock(bed.east(), state.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2 | 16);
+        long day = level.getDayTime() / 24000L;
+        Villager caught = people.get(1);
+        var step = new Object() { int n; long at; net.minecraft.world.entity.animal.Sheep sheep; List<net.minecraft.world.entity.animal.IronGolem> golems = new java.util.ArrayList<>(); };
+        helper.succeedWhen(() -> {
+            if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            var v = world.villages().get(bell);
+            helper.assertTrue(v != null && v.village.villagers().size() >= 5, "the village is known");
+            java.util.function.Supplier<String> how = () -> io.github.marcbalastegui.busybusiness.world.Refuge.report(level, v);
+            if (step.n == 0) {
+                // It is known who is there after a few seconds: only then the firefighter comes.
+                io.github.marcbalastegui.busybusiness.world.Firefighters.keep(level, world, v);
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Firefighters.of(level, v).size() == 1, "a firefighter");
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                var built = io.github.marcbalastegui.busybusiness.world.Premises.buildAll(level, v);
+                BlockPos door = io.github.marcbalastegui.busybusiness.world.Refuge.door(v);
+                if (door == null || door.getY() != bell.getY() + 2) helper.fail("a refuge, over the worst water: " + door + " " + built);
+                for (int i = 0; i < 3; i++) {
+                    var g = EntityType.IRON_GOLEM.create(level);
+                    g.moveTo(bell.getX() + 4.5 - 4 * i, bell.getY(), bell.getZ() + 6.5);
+                    level.addFreshEntity(g);
+                    step.golems.add(g);
+                }
+                step.golems.addAll(io.github.marcbalastegui.busybusiness.world.Firefighters.of(level, v));
+                io.github.marcbalastegui.busybusiness.world.Downpours.force(level, (int) day, 3);
+                level.setDayTime(day * 24000L + 2600);
+                step.at = level.getGameTime();
+                step.n = 1;
+            }
+            if (step.n == 1) {
+                helper.assertTrue(step.golems.stream().allMatch(g -> io.github.marcbalastegui.busybusiness.world.Refuge.isInside(v, g.position())), "they go in before the water comes: " + how.get());
+                BusyBusiness.LOGGER.info("The refuge: all in after {} ticks, {}", level.getGameTime() - step.at, how.get());
+                level.setDayTime(day * 24000L + 7800);
+                step.at = level.getGameTime();
+                step.n = 2;
+            }
+            if (step.n == 2) {
+                helper.assertTrue(level.getGameTime() > step.at + 45, "a moment");
+                io.github.marcbalastegui.busybusiness.world.Downpours.sweepAll(level, v);
+                helper.assertTrue(level.getFluidState(io.github.marcbalastegui.busybusiness.world.Refuge.door(v)).isEmpty(), "dry at the top of the steps");
+                step.golems.forEach(g -> helper.assertTrue(!g.isInWater(), "and dry inside"));
+                caught.moveTo(bell.getX() + 24.5, bell.getY(), bell.getZ() - 23.5);
+                caught.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.HOME, net.minecraft.core.GlobalPos.of(level.dimension(), bed.east()));
+                step.sheep = EntityType.SHEEP.create(level);
+                step.sheep.moveTo(bell.getX() - 24.5, bell.getY(), bell.getZ() - 10.5);
+                level.addFreshEntity(step.sheep);
+                step.at = level.getGameTime();
+                step.n = 3;
+            }
+            if (step.n == 3) {
+                caught.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.HOME, net.minecraft.core.GlobalPos.of(level.dimension(), bed.east()));
+                caught.setAirSupply(caught.getMaxAirSupply());
+                step.sheep.setHealth(step.sheep.getMaxHealth());
+                helper.assertTrue(!level.canSeeSky(caught.blockPosition().above()) && !caught.isPassenger() && caught.blockPosition().closerThan(bed, 5), "the neighbour is brought home: " + how.get());
+                helper.assertTrue(!step.sheep.isPassenger() && io.github.marcbalastegui.busybusiness.world.Refuge.isInside(v, step.sheep.position()), "and the sheep to the refuge: " + how.get());
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Refuge.rescued(bell) >= 1, "in its arms");
+                helper.assertTrue(step.golems.stream().allMatch(g -> io.github.marcbalastegui.busybusiness.world.Refuge.isInside(v, g.position())), "and it goes in too: " + how.get());
+                BusyBusiness.LOGGER.info("The refuge: all safe after {} ticks, {}", level.getGameTime() - step.at, how.get());
+                level.setDayTime((day + 1) * 24000L + 7600);
+                step.at = level.getGameTime();
+                step.n = 4;
+            }
+            helper.assertTrue(step.golems.stream().noneMatch(net.minecraft.world.entity.Entity::isVehicle) && how.get().contains("shut false") && !how.get().contains("sheltering"), "over: " + how.get());
+            helper.assertTrue(!step.sheep.hasRestriction(), "and the sheep goes where it likes");
+            helper.assertTrue(level.getGameTime() > step.at + 45, "a moment");
+            io.github.marcbalastegui.busybusiness.world.Downpours.sweepAll(level, v);
+            for (BlockPos p : BlockPos.betweenClosed(bell.offset(-56, -1, -56), bell.offset(56, 3, 56))) helper.assertTrue(level.getFluidState(p).isEmpty() && !level.getBlockState(p).is(ModContent.FLOOD.get()), "water left at " + p.subtract(bell) + " " + level.getBlockState(p));
+            world.stormDay = -1;
+            level.setWeatherParameters(24000, 0, false, false);
+            step.golems.forEach(net.minecraft.world.entity.Entity::discard);
+            step.sheep.discard();
+            raze(helper, bell);
+        });
+    }
+
+    /**
      * A storm asked for by command comes even where it never rains, and the shopkeeper's umbrellas sell once they have a
      * price (Marc, 27 Dec: in a dry village the command did nothing).
      */
