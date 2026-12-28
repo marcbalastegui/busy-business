@@ -21,6 +21,7 @@
     "GolemBothArmsMixin",
     "GolemFlowerMixin",
     "MuddyWaterMixin",
+    "PostChainAccessor",
     "SoundEngineAccessor"
   ],
   "injectors": {

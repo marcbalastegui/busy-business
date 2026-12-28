@@ -131,6 +131,7 @@ public final class GestureModel extends VillagerModel<Villager> {
     public void setupAnim(Villager villager, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw,
                           float headPitch) {
         super.setupAnim(villager, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
+        nose.visible = !Neighbours.isFaceless(villager);
         boolean sitting = GuardianRenderers.onBench(villager);
         if (sitting) {
             // As a sitting player.

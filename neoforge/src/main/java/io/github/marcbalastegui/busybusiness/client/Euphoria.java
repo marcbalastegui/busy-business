@@ -82,7 +82,7 @@ public final class Euphoria {
         }
         if (amount <= 0) {
             if (heat > 0) reset();
-            Echo.hear(0, 0, 1);
+            Echo.hear(0.6f * Melting.trip(), 0, 1); // with visions, everything sounds far away too
             return;
         }
         float alive = amount * (1 - down);

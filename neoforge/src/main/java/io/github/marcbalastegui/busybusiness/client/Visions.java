@@ -4,152 +4,223 @@ import com.mojang.blaze3d.platform.NativeImage;
 import io.github.marcbalastegui.busybusiness.BusyBusiness;
 import io.github.marcbalastegui.busybusiness.ModContent;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
- * What is not there (DESIGN.md 6, paso 8; Marc, 21 Dec): with visions, a purple villager who stares and is gone when one
- * comes near, or three golems walking in step. They are only on this player's side: the server and the others know
- * nothing of them.
+ * Going mad (Marc, 28 Dec): with visions, first there are odd things, then bad ones, and in the end one is out of one's
+ * mind, until the time is up or one goes through the door. All of it is only on this player's side: the server and the
+ * others know nothing. How the world looks meanwhile is in {@link Melting}; what appears is in {@link Apparitions}; what happens to those who are there, in {@link Neighbours}.
+ * The figures are a proposal.
  */
 public final class Visions {
     private Visions() {}
 
-    private static final int FIRST = 60, BETWEEN = 160, LASTS = 240;
-    private static final double GONE_AT = 5;
+    enum Phase { NONE, ODD, BAD, MAD }
 
-    /** Ids of their own, below zero, which the server never gives. */
-    private static int nextId = -7_000_000;
+    /** How long a whole dose lasts; whoever has less left is already further on. */
+    private static final int DOSE = 20 * 120;
+    /** The parts of it at which it gets bad, and mad. */
+    private static final float BAD_FROM = 0.3f, MAD_FROM = 0.62f;
+    /** In the madness: the ticks until the people of the sky, one's double and the door. */
+    private static final int SKY = 30, DOUBLE = 90, DOOR = 400;
+    private static final int WHITE = 50, BLACK = 14;
+
     private static ClientLevel world;
-    private static final List<LivingEntity> SEEN = new ArrayList<>();
-    /** Which way the golems walk; null for the one who stares. */
-    private static Vec3 march;
-    private static int left, wait = -1, turn;
+    private static Phase phase = Phase.NONE;
+    private static int total, last, inPhase, nextOdd, nextBad;
+    /** They have gone through the door: nothing else until another dose. */
+    private static boolean calm;
+    private static int white, black;
+    private static final List<Integer> ODD = new ArrayList<>(), BAD = new ArrayList<>();
     private static ResourceLocation purple;
 
-    static boolean is(Entity e) { return e.getId() <= -7_000_000; }
+    // Steps behind one's own.
+    private static int following, stepIn = -1;
+    private static double walked;
+    private static Vec3 before = Vec3.ZERO, way = Vec3.ZERO;
+
+    static Phase phase() { return phase; }
+
+    static boolean is(Entity e) { return Apparitions.is(e); }
+
+    /** From 0 to 1, how far on it is. */
+    private static float progress() { return total == 0 ? 0 : Mth.clamp(1 - last / (float) total, 0, 1); }
 
     public static void tick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (mc.level != world) { // another world: the old one took them with it
-            SEEN.clear();
+            Apparitions.forget();
+            Melting.clear();
             world = mc.level;
-            wait = -1;
+            stop();
         }
         if (mc.level == null || player == null || mc.isPaused()) return;
-        if (!player.hasEffect(ModContent.VISIONS)) {
-            vanish();
-            wait = -1;
+        if (white > 0) white--;
+        if (black > 0) black--;
+        Melting.tick(phase == Phase.NONE ? 0 : 0.25f + 0.75f * Mth.clamp(progress() / 0.7f, 0, 1), calm);
+        var effect = player.getEffect(ModContent.VISIONS);
+        if (effect == null || !player.isAlive()) {
+            if (phase != Phase.NONE || calm) {
+                Apparitions.end();
+                stop();
+            }
             return;
         }
-        if (SEEN.isEmpty()) {
-            if (wait < 0) wait = FIRST;
-            if (wait-- > 0) return;
-            if (turn++ % 2 == 0) stare(player);
-            else march(player);
-            wait = SEEN.isEmpty() ? 20 : BETWEEN + player.getRandom().nextInt(BETWEEN);
+        int left = effect.isInfiniteDuration() ? Math.max(1, last - 1) : effect.getDuration();
+        if (total == 0) total = Math.max(left, DOSE);
+        else if (left > last + 5) { // another dose
+            total += left - last;
+            calm = false;
+        }
+        last = left;
+        if (calm) return;
+        Phase now = progress() < BAD_FROM ? Phase.ODD : progress() < MAD_FROM ? Phase.BAD : Phase.MAD;
+        if (now != phase) {
+            phase = now;
+            inPhase = 0;
+            nextOdd = 80;
+            nextBad = 160;
+            if (phase != Phase.ODD) player.playSound(SoundEvents.AMBIENT_CAVE.value(), 0.7f, 0.6f);
+        }
+        inPhase++;
+        steps(player);
+        if (phase != Phase.MAD && --nextOdd <= 0) {
+            odd(player);
+            nextOdd = (phase == Phase.ODD ? 110 : 220) + player.getRandom().nextInt(90);
+        }
+        if (phase == Phase.BAD) {
+            if (inPhase % 60 == 20) Apparitions.crowd(player);
+            if (--nextBad <= 0) nextBad = bad(player) ? 130 + player.getRandom().nextInt(60) : 20;
+        }
+        if (phase == Phase.MAD) {
+            if (inPhase == SKY || inPhase > SKY && inPhase % 500 == 0) Apparitions.sky(player);
+            // Whichever finds no room for itself now tries again a little later.
+            if (inPhase >= DOUBLE && inPhase % 20 == 0 && inPhase < DOOR) Apparitions.twin(player);
+            if (inPhase >= DOOR && inPhase % 20 == 0) Apparitions.door(player);
+        }
+        Apparitions.tick(player);
+        Neighbours.tick(world, player);
+    }
+
+    private static void stop() {
+        phase = Phase.NONE;
+        total = last = inPhase = following = 0;
+        stepIn = -1;
+        calm = false;
+        Neighbours.clear();
+    }
+
+    /** Through the door: everything stops. */
+    static void through(LocalPlayer player) {
+        Apparitions.end();
+        phase = Phase.NONE;
+        Neighbours.clear();
+        calm = true;
+        following = 0;
+        white = WHITE;
+        player.playSound(SoundEvents.WOODEN_DOOR_CLOSE, 1, 0.8f);
+        player.playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.5f, 0.6f);
+    }
+
+    /** Everything goes black for a moment. */
+    static void blink() { black = BLACK; }
+
+    /** The next of a pack of cards, shuffled again when it is over: nothing comes twice in a row for long. */
+    private static int draw(List<Integer> deck, int cards) {
+        if (deck.isEmpty()) {
+            for (int i = 0; i < cards; i++) deck.add(i);
+            Collections.shuffle(deck);
+        }
+        return deck.remove(deck.size() - 1);
+    }
+
+    // ---------------------------------------------------------------- odd things
+
+    private static void odd(LocalPlayer player) {
+        double back = Math.toRadians(player.getYRot() - 90);
+        switch (draw(ODD, 3)) {
+            case 0 -> { // somebody calls from behind
+                Vec3 at = player.getEyePosition().add(Math.cos(back) * 3, 0, Math.sin(back) * 3);
+                sound(at, SoundEvents.VILLAGER_AMBIENT, 0.8f, 0.85f + 0.2f * player.getRandom().nextFloat());
+            }
+            case 1 -> following = 20 * 14;
+            default -> { // the bell, on its own, far away
+                double a = player.getRandom().nextDouble() * Math.PI * 2;
+                sound(player.position().add(Math.cos(a) * 20, 4, Math.sin(a) * 20), SoundEvents.BELL_BLOCK, 2, 0.75f);
+            }
+        }
+    }
+
+    /** Somebody walks behind, and stops when one stops: one step too late. */
+    private static void steps(LocalPlayer player) {
+        Vec3 moved = player.position().subtract(before).multiply(1, 0, 1);
+        before = player.position();
+        if (stepIn >= 0 && stepIn-- == 0) {
+            Vec3 at = player.position().subtract(way.scale(2.5));
+            sound(at, player.level().getBlockState(player.getOnPos()).getSoundType(player.level(), player.getOnPos(), player).getStepSound(), 0.5f, 0.8f);
+        }
+        if (following <= 0) return;
+        following--;
+        double d = moved.length();
+        if (d > 2 || !player.onGround()) return;
+        if (d < 0.02) {
+            if (walked > 0 && stepIn < 0) stepIn = 8;
+            walked = 0;
             return;
         }
-        if (--left <= 0 || SEEN.stream().anyMatch(e -> e.distanceTo(player) < GONE_AT)) {
-            vanish();
-            return;
-        }
-        for (LivingEntity e : SEEN) {
-            if (march == null) {
-                float yaw = (float) Math.toDegrees(Math.atan2(player.getZ() - e.getZ(), player.getX() - e.getX())) - 90f;
-                face(e, yaw);
-                e.setXRot((float) -Math.toDegrees(Math.atan2(player.getEyeY() - e.getEyeY(), Math.sqrt(e.distanceToSqr(player)))));
-            } else {
-                Vec3 to = e.position().add(march);
-                double y = ground(e.getX() + march.x * 4, e.getZ() + march.z * 4);
-                e.lerpTo(to.x, e.getY() + Mth.clamp(y - e.getY(), -0.25, 0.25), to.z, yaw(march), 0, 1);
-                e.setYHeadRot(yaw(march));
-            }
-        }
-        // In step: all three feet at once.
-        if (march != null && left % 14 == 0) sound(SEEN.get(1), SoundEvents.IRON_GOLEM_STEP, 1.4f, 0.6f);
-    }
-
-    /** A purple villager a little off to one side, who does not stop looking. */
-    private static void stare(LocalPlayer player) {
-        double a = Math.toRadians(player.getYRot() + 90 + (player.getRandom().nextBoolean() ? 25 : -25));
-        double d = 10 + player.getRandom().nextInt(6);
-        march = null;
-        if (!appear(EntityType.VILLAGER, player.getX() + Math.cos(a) * d, player.getZ() + Math.sin(a) * d, player)) return;
-        sound(SEEN.get(0), SoundEvents.VILLAGER_AMBIENT, 1.5f, 0.4f);
-    }
-
-    /** Three golems side by side, crossing in front. */
-    private static void march(LocalPlayer player) {
-        double a = Math.toRadians(player.getYRot() + 90);
-        Vec3 ahead = new Vec3(Math.cos(a), 0, Math.sin(a)), across = new Vec3(-ahead.z, 0, ahead.x);
-        if (player.getRandom().nextBoolean()) across = across.scale(-1);
-        Vec3 from = player.position().add(ahead.scale(16)).subtract(across.scale(12));
-        march = across.scale(0.11);
-        for (int i = 0; i < 3; i++) {
-            Vec3 at = from.add(ahead.scale(i * 2.5));
-            if (!appear(EntityType.IRON_GOLEM, at.x, at.z, player)) {
-                vanish();
-                return;
-            }
-            face(SEEN.get(i), yaw(across));
+        way = moved.scale(1 / d);
+        walked += d;
+        if (walked > 1.8) {
+            walked = 0.01;
+            stepIn = 4;
         }
     }
 
-    private static boolean appear(EntityType<? extends LivingEntity> type, double x, double z, LocalPlayer player) {
-        double y = ground(x, z);
-        LivingEntity e = Math.abs(y - player.getY()) > 8 ? null : type.create(world); // underground they would be on the roof
-        if (e == null) return false;
-        e.setId(nextId--);
-        e.setNoGravity(true);
-        e.noPhysics = true;
-        e.moveTo(x, y, z, 0, 0);
-        world.addEntity(e);
-        SEEN.add(e);
-        left = LASTS;
-        return true;
+    private static boolean bad(LocalPlayer player) {
+        return switch (draw(BAD, 3)) {
+            case 0 -> Apparitions.stare(player);
+            case 1 -> Apparitions.march(player);
+            default -> Apparitions.cow(player);
+        };
     }
 
-    private static void vanish() {
-        for (LivingEntity e : SEEN) {
-            for (int i = 0; i < 12; i++) {
-                world.addParticle(ParticleTypes.WITCH, e.getRandomX(0.8), e.getRandomY(), e.getRandomZ(0.8), 0, 0.05, 0);
-            }
-            world.removeEntity(e.getId(), Entity.RemovalReason.DISCARDED);
+    static void sound(Vec3 at, SoundEvent what, float volume, float pitch) {
+        world.playLocalSound(at.x, at.y, at.z, what, SoundSource.NEUTRAL, volume, pitch, false);
+    }
+
+    // ---------------------------------------------------------------- what is seen over it all
+
+    /** The purple: next to nothing at first, and more and more; a good deal more where the shader cannot be had. */
+    static void veil(GuiGraphics g, double seconds, float strength, float partial) {
+        int all = g.guiWidth(), high = g.guiHeight();
+        if (phase != Phase.NONE) {
+            float p = progress();
+            int alpha = (int) ((8 + 95 * Math.pow(p, 1.3) + (3 + 22 * p) * Math.sin(seconds * (0.9 + p))) * strength * (Melting.isBroken() ? 1 : 0.3));
+            if (alpha > 0) g.fill(0, 0, all, high, alpha << 24 | 0x7A2FC0);
         }
-        SEEN.clear();
+        if (black > 0) g.fill(0, 0, all, high, (int) (255 * Mth.clamp((black - partial) / 6, 0, 1)) << 24);
+        if (white > 0) g.fill(0, 0, all, high, (int) (255 * Mth.clamp((white - partial) / 40, 0, 1)) << 24 | 0xFFFFFF);
     }
 
-    private static void face(LivingEntity e, float yaw) {
-        e.setYRot(yaw);
-        e.setYHeadRot(yaw);
-        e.setYBodyRot(yaw);
-    }
-
-    private static float yaw(Vec3 way) { return (float) Math.toDegrees(Math.atan2(way.z, way.x)) - 90f; }
-
-    private static double ground(double x, double z) {
-        return world.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(x), Mth.floor(z));
-    }
-
-    private static void sound(Entity at, net.minecraft.sounds.SoundEvent what, float volume, float pitch) {
-        world.playLocalSound(at.getX(), at.getY(), at.getZ(), what, SoundSource.NEUTRAL, volume, pitch, false);
+    static String report() {
+        return "Visions: %s, %.2f, for %d, trip %.2f, calm %s, white %d, black %d, %s, %s".formatted(phase, progress(), inPhase, Melting.trip(), calm, white, black,
+                Apparitions.report(), Neighbours.report());
     }
 
     /** Minecraft's own villager, in purple: made from whatever texture the player has. */

@@ -60,6 +60,12 @@ public final class BusyBusiness {
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onPlayer);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onRenderLevel);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ChildInBed::onRender);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Melting::world);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Melting::trails);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Melting::angles);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Melting::fov);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Neighbours::beforeCow);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Neighbours::afterCow);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Euphoria::tick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Euphoria::angles);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Euphoria::fov);

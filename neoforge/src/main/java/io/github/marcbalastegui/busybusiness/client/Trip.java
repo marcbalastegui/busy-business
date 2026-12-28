@@ -10,7 +10,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 /**
- * What the dealer's substances do to the eyes (DESIGN.md 6, paso 8). Visions: everything purple. Paranoia: marks of
+ * What the dealer's substances do to the eyes (DESIGN.md 6, paso 8). Visions: more and more purple, and what {@link Visions} says. Paranoia: marks of
  * having been seen that are not true. How strong, as the player has set Minecraft's distortion effects. Euphoria, which
  * is a good deal more, is in {@link Euphoria}.
  */
@@ -30,10 +30,7 @@ public final class Trip {
         double t = seconds(delta.getGameTimeDeltaPartialTick(false));
         // Never clear altogether: what one takes has to be noticed even with the effects off.
         float s = 0.4f + 0.6f * strength();
-        if (mc.player.hasEffect(ModContent.VISIONS)) {
-            int alpha = (int) ((70 + 25 * Math.sin(t * 0.9)) * s);
-            g.fill(0, 0, g.guiWidth(), g.guiHeight(), alpha << 24 | 0x7A2FC0);
-        }
+        Visions.veil(g, t, s, delta.getGameTimeDeltaPartialTick(false));
         Euphoria.veil(g, t, s);
         if (!mc.player.hasEffect(ModContent.PARANOIA)) {
             nextFright = -1;
