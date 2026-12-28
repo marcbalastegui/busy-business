@@ -65,6 +65,10 @@ public final class Simulator {
             printRegion(catalog, tuning);
             return;
         }
+        if (args.length > 0 && args[0].equals("rich")) {
+            RichScenario.print();
+            return;
+        }
         if (args.length > 0 && args[0].equals("hospital")) {
             printHospital(catalog, tuning);
             return;

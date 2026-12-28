@@ -27,7 +27,7 @@ import java.util.stream.StreamSupport;
 /**
  * Development only (the scenePreview run): plays by itself. It makes a new world with the seed given and does, one after
  * the other, the lines of steps.txt in its folder, also those added while it runs: "/command", "wait ticks",
- * "shot name", "hit" and "use" (the nearest villager), "view first|back|front", "jump", "gui on|off" and "quit".
+ * "shot name", "hit" and "use" (the nearest villager), "view first|back|front", "jump", "gui on|off", "sounds" (how many are playing; those of the mod are in the log) and "quit".
  */
 public final class ScenePreview {
     private ScenePreview() {}
@@ -41,6 +41,9 @@ public final class ScenePreview {
             made = true;
             mc.options.pauseOnLostFocus = false;
             mc.options.renderDistance().set(12);
+            mc.getSoundManager().addListener((sound, what, range) -> {
+                if (sound.getLocation().getNamespace().equals(BusyBusiness.MOD_ID)) BusyBusiness.LOGGER.info("Heard: {} {}", sound.getLocation(), sound.getSound().getLocation());
+            });
             mc.createWorldOpenFlows().createFreshLevel("scene-" + System.currentTimeMillis(),
                     new LevelSettings("Scene", GameType.CREATIVE, false, Difficulty.EASY, true, new GameRules(), WorldDataConfiguration.DEFAULT),
                     new WorldOptions(Long.parseLong(System.getProperty("busybusiness.scene")), true, false),
@@ -80,6 +83,7 @@ public final class ScenePreview {
             case "jump" -> net.minecraft.client.KeyMapping.click(mc.options.keyJump.getKey());
             case "gui" -> mc.options.hideGui = w[1].equals("off");
             case "close" -> mc.setScreen(null);
+            case "sounds" -> BusyBusiness.LOGGER.info("{}", mc.getSoundManager().getDebugString());
             case "quit" -> mc.stop();
             default -> { }
         }

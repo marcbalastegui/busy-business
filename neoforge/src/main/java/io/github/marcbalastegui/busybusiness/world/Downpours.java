@@ -121,7 +121,15 @@ public final class Downpours {
 
     static Optional<Now> now(ServerLevel level) { return about(level, ShopWorld.get(level), date(level)).map(s -> new Now(s, since(level, s))); }
 
-    private static int date(ServerLevel level) { return (int) Math.floorDiv(level.getDayTime(), 24000L); }
+    /** It goes on though the clock be set back. */
+    private static int date(ServerLevel level) { return ShopWorld.get(level).dateOf(Math.floorDiv(level.getDayTime(), 24000L)); }
+
+    /** The date the storms go by, and whether it pours. For the tests. */
+    public static int today(ServerLevel level) { return date(level); }
+
+    public static int today(ServerLevel level, ShopWorld world) { return world.dateOf(Math.floorDiv(level.getDayTime(), 24000L)); }
+
+    public static boolean isPouring(ServerLevel level) { return pours(level, ShopWorld.get(level)); }
 
     /** The storm about on this date, the day before and the day after included. */
     public static Optional<Storms.Storm> about(ServerLevel level, ShopWorld world, int date) {
@@ -136,12 +144,13 @@ public final class Downpours {
         return Storms.ofSeason(level.getSeed(), date + 1).map(s -> new Storms.Storm(s.day() - 1, s.level()));
     }
 
-    /** One for this date, whatever the calendar says: for the debug command and the tests. */
+    /** One for this day of the world, whatever the calendar says: for the debug command and the tests. */
     public static void force(ServerLevel level, int date, boolean flood) { force(level, date, flood ? 2 : 0); }
 
     public static void force(ServerLevel level, int date, int strength) {
         ShopWorld world = ShopWorld.get(level);
-        world.stormDay = date;
+        date(level); // if the clock was set back just now, it is known before it is counted from
+        world.stormDay = world.asDate(date);
         world.stormLevel = strength;
         STREETS.clear();
         LAKES.clear();
@@ -176,7 +185,7 @@ public final class Downpours {
     }
 
     /** Ticks since the dawn of the storm. */
-    private static long since(ServerLevel level, Storms.Storm s) { return level.getDayTime() - s.day() * 24000L; }
+    private static long since(ServerLevel level, Storms.Storm s) { return (date(level) - s.day()) * 24000L + Math.floorMod(level.getDayTime(), 24000L); }
 
     /** Whether the whole village stays at home now: nobody sells, works or goes for a walk in a flood like this. */
     public static boolean keepsHome(ServerLevel level, ShopWorld.VillageEntry v) {
@@ -412,6 +421,13 @@ public final class Downpours {
 
     /** Whoever runs home holds on to walls and fences: the water does not take them. */
     static boolean isHomeward(UUID id) { return SHELTERS.containsKey(id); }
+
+    /** Whoever was brought in by a firefighter and was not running home stays where they were left till it is over. */
+    static void keepIn(ServerLevel level, BlockPos bell, Villager mc, BlockPos at) {
+        if (SHELTERS.containsKey(mc.getUUID())) return;
+        Rounds.dropAll(mc);
+        SHELTERS.put(mc.getUUID(), new Shelter(level, bell, at, Long.MAX_VALUE, level.getGameTime()));
+    }
 
     /** Where whoever is running home now runs to; null for anybody else. */
     static BlockPos homeOf(UUID id) {
@@ -849,6 +865,7 @@ public final class Downpours {
      * @param date the day of the world it was, and {@code calendar} the same in the village's calendar
      */
     static void live(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v, List<ShopWorld.ShopEntry> shops, int date, int calendar) {
+        date = world.asDate(date);
         Storms.Weather w = weather(level, world, v, date);
         v.village.setDry(Sandstorms.is(v));
         v.village.setWeather(w);

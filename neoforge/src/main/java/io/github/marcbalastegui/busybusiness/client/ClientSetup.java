@@ -39,7 +39,9 @@ public final class ClientSetup {
     public static void models(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(BackpackLayer.MODEL, BackpackLayer::model);
         for (Bodies b : Bodies.values()) event.registerLayerDefinition(GestureModel.layerOf(b), b == Bodies.USUAL ? GestureModel::layer : () -> Tailor.layer(b));
+        for (CharacterModels c : CharacterModels.values()) event.registerLayerDefinition(c.layer, c.make);
         event.registerLayerDefinition(FirefighterModel.LAYER, FirefighterModel::layer);
+        event.registerLayerDefinition(CommanderModel.LAYER, CommanderModel::layer);
     }
 
     /** The water of a flood is muddy. */

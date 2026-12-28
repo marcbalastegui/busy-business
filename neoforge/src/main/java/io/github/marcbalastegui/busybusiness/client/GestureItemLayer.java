@@ -41,7 +41,8 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
             pose.popPose();
             return;
         }
-        if (gesture == null || !(getParentModel() instanceof GestureModel model)) {
+        boolean loose = getParentModel() instanceof GestureModel g && g.loose;
+        if (gesture == null && !loose || !(getParentModel() instanceof GestureModel model)) {
             super.render(pose, buffers, light, villager, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch);
             return;
         }
@@ -66,6 +67,7 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
         }
         model.rightArm.translateAndRotate(pose);
         switch (gesture) {
+            case null -> inHand(villager, villager.getMainHandItem(), pose, buffers, light); // whose arms are never folded
             case HAMMER -> {
                 // By the grip, the flat face to where the arm goes.
                 pose.translate(-0.0625f, 0.53f, -0.25f);
@@ -97,13 +99,17 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
             default -> {
                 ItemStack held = gesture == Gesture.DRINK || gesture == Gesture.TOAST ? new ItemStack(ModContent.BEER.get())
                         : GestureModel.item(villager).isEmpty() ? villager.getMainHandItem() : GestureModel.item(villager);
-                pose.mulPose(Axis.XP.rotationDegrees(-90));
-                pose.mulPose(Axis.YP.rotationDegrees(180));
-                pose.translate(0.0625f, 0.125f, -0.625f);
-                items.renderItem(villager, held, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, false, pose, buffers, light);
+                inHand(villager, held, pose, buffers, light);
             }
         }
         pose.popPose();
+    }
+
+    private void inHand(Villager villager, ItemStack held, PoseStack pose, MultiBufferSource buffers, int light) {
+        pose.mulPose(Axis.XP.rotationDegrees(-90));
+        pose.mulPose(Axis.YP.rotationDegrees(180));
+        pose.translate(0.0625f, 0.125f, -0.625f);
+        items.renderItem(villager, held, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, false, pose, buffers, light);
     }
 
 }

@@ -31,12 +31,13 @@ import java.util.Set;
  * What a village sounds like (DESIGN.md 6, "VIDA"): the murmur of people together, children at play, laughter in the
  * tavern, the bell at the hours, and a voice of their own for each villager. The sounds that go with a gesture (the
  * hammer, the broom, a laugh) are played by the player's side, in step with the arms: client/GestureSounds. Every
- * sound is one of the mod's own, put together in sounds.json from Minecraft's: another recording only changes that file.
+ * sound is one of the mod's own, put together in sounds.json from Minecraft's or from a recording (sounds/, docs/CREDITS.md):
+ * another one only changes that file.
  */
 public final class Ambience {
     private Ambience() {}
 
-    public enum Kind { MURMUR, CHILDREN, LAUGH, MUGS, BELL, CALL }
+    public enum Kind { MURMUR, CHILDREN, LAUGH, MUGS, BELL, CALL, WHISTLE, WORKS }
 
     /** People are heard this near a player; those this near each other are together. */
     private static final double HEARD = 24, TOGETHER = 8;
@@ -51,6 +52,11 @@ public final class Ambience {
     /** At work in a producer's building they call to each other: heard this near, and one second in so many. A proposal. */
     private static final double CALLS_HEARD = 40;
     private static final int CALLS_ONE_IN = 25;
+    /** The least and the most ticks from one whistle to the next in a village: more often, one gets tired of it (Marc, 28 Dec). A proposal. */
+    private static final int WHISTLE_LEAST = 20 * 120, WHISTLE_MOST = 20 * 240;
+    /** The gears of the mill and the hammers of the forge: heard this near, for so long, and one second in so many. A proposal. */
+    private static final double WORKS_HEARD = 24;
+    private static final int WORKS_LAST = 20 * 9, WORKS_ONE_IN = 20;
     /** For the game tests: they call to each other every second. */
     public static boolean callsAlways;
     /**
@@ -73,6 +79,8 @@ public final class Ambience {
     private static final List<Later> LATER = new ArrayList<>();
     /** When each bell last struck, in the time of day it did: time may stand still. */
     private static final Map<BlockPos, Long> STRUCK = new HashMap<>();
+    /** When somebody may whistle again in each village, and when each building may be heard again, in game time. */
+    private static final Map<BlockPos, Long> WHISTLES = new HashMap<>(), WORKS = new HashMap<>();
     private static final Map<Kind, Integer> COUNT = new EnumMap<>(Kind.class);
 
     /** How many times this has been heard since the game started. */
@@ -111,6 +119,7 @@ public final class Ambience {
             if (level.getNearestPlayer(one.getX(), one.getY(), one.getZ(), CALLS_HEARD, false) == null) continue;
             call(level, one, free.get(level.random.nextInt(free.size())));
         }
+        works(level);
     }
 
     private static boolean isAtEase(Villager mc) {
@@ -207,6 +216,39 @@ public final class Ambience {
         did(Kind.CALL);
     }
 
+    /** One of those at work whistles, once, to the carrier: there is a sack to take to the market. Now and then only. */
+    public static void whistle(ServerLevel level, BlockPos bell, Villager carrier) {
+        if (isWaiting(WHISTLES, level, bell, WHISTLE_MOST)) return;
+        List<Villager> mates = Workers.mates(level, carrier).stream().filter(Ambience::isAtEase)
+                .filter(mc -> level.getNearestPlayer(mc.getX(), mc.getY(), mc.getZ(), CALLS_HEARD, false) != null).toList();
+        if (mates.isEmpty()) return;
+        Villager one = mates.get(level.random.nextInt(mates.size()));
+        WHISTLES.put(bell, level.getGameTime() + WHISTLE_LEAST + level.random.nextInt(WHISTLE_MOST - WHISTLE_LEAST + 1));
+        one.getLookControl().setLookAt(carrier);
+        Gestures.play(level, one, Gesture.WAVE);
+        play(level, one.getEyePosition(), ModContent.WHISTLE.get(), SoundSource.NEUTRAL, 1, 0.96f + level.random.nextFloat() * 0.08f);
+        did(Kind.WHISTLE);
+    }
+
+    /** Not yet. Whatever is further off than it could be is of another world. */
+    private static boolean isWaiting(Map<BlockPos, Long> next, ServerLevel level, BlockPos at, int most) {
+        long left = next.getOrDefault(at, 0L) - level.getGameTime();
+        return left > 0 && left <= most;
+    }
+
+    /** The mill and the forge, while somebody works there. */
+    private static void works(ServerLevel level) {
+        Workers.going(level).forEach((box, type) -> {
+            SoundEvent sound = type.equals("bakery") ? ModContent.MILL.get() : type.equals("forge") ? ModContent.FORGING.get() : null;
+            BlockPos at = box.getCenter();
+            if (sound == null || isWaiting(WORKS, level, at, WORKS_LAST) || !callsAlways && level.random.nextInt(WORKS_ONE_IN) != 0
+                    || level.getNearestPlayer(at.getX(), at.getY(), at.getZ(), WORKS_HEARD, false) == null) return;
+            WORKS.put(at, level.getGameTime() + WORKS_LAST);
+            play(level, Vec3.atCenterOf(at), sound, SoundSource.BLOCKS, 1, 1);
+            did(Kind.WORKS);
+        });
+    }
+
     private static void aloud(ServerLevel level, int ticks, Villager mc, SoundEvent sound, float pitch) {
         later(level, ticks, () -> { if (!mc.isRemoved() && !mc.isSleeping()) play(level, mc.getEyePosition(), sound, SoundSource.NEUTRAL, 1, pitch); });
     }
@@ -292,7 +334,7 @@ public final class Ambience {
     private static void did(Kind kind) { COUNT.merge(kind, 1, Integer::sum); }
 
     /** The names of {@link #demo}. */
-    public static final List<String> DEMOS = List.of("murmur", "children", "laugh", "mugs", "bell", "iron", "stone", "broom", "choir", "call", "voices");
+    public static final List<String> DEMOS = List.of("murmur", "children", "laugh", "mugs", "bell", "iron", "stone", "broom", "choir", "call", "whistle", "mill", "forge", "mortar", "voices");
 
     /** One sound by itself, by the player, to listen to it ({@code /busybusiness sound}). */
     public static boolean demo(ServerLevel level, ServerPlayer player, String which) {
@@ -327,6 +369,10 @@ public final class Ambience {
                 }
             }
             case "choir" -> play(level, at, ModContent.CHOIR.get(), SoundSource.AMBIENT, 1, 1);
+            case "whistle" -> play(level, at, ModContent.WHISTLE.get(), SoundSource.NEUTRAL, 1, 1);
+            case "mill" -> play(level, at, ModContent.MILL.get(), SoundSource.BLOCKS, 1, 1);
+            case "forge" -> play(level, at, ModContent.FORGING.get(), SoundSource.BLOCKS, 1, 1);
+            case "mortar" -> play(level, at, ModContent.MORTAR.get(), SoundSource.NEUTRAL, 1, 1);
             case "call" -> {
                 later(level, 1, () -> play(level, at, ModContent.CALL.get(), SoundSource.NEUTRAL, 1, 0.8f));
                 later(level, 12, () -> play(level, at, ModContent.CALL.get(), SoundSource.NEUTRAL, 1, 1));

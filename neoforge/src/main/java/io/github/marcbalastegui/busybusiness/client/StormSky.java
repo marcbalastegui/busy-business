@@ -75,6 +75,11 @@ public final class StormSky {
     private record Cell(int x, int z, float y, boolean nw, boolean ne, boolean se, boolean sw) {}
 
     private static List<Cell> water = List.of();
+    /** How much of the noise gets to the player: all of it under the open sky. */
+    private static float open = 1;
+    /** The water in the streets and the wind with sand, fainter with a roof over one's head. */
+    private static final StormSounds.Loop RUNS = new StormSounds.Loop(ModContent.FLOOD_RUNS, () -> now.waves() * 0.2 * open),
+            BLOWS = new StormSounds.Loop(ModContent.SAND_BLOWS, () -> dust * 0.3 * open);
 
     public static void set(StormPayload p) {
         now = p;
@@ -99,6 +104,9 @@ public final class StormSky {
         rain = Mth.approach(rain, now.rain(), 0.02f);
         dustBefore = dust;
         dust = Mth.approach(dust, now.dust(), 0.012f);
+        open = mc.level.canSeeSky(BlockPos.containing(mc.gameRenderer.getMainCamera().getPosition())) ? 1 : 0.35f;
+        RUNS.tick(mc);
+        BLOWS.tick(mc);
         sand(mc);
         Surge.client = now.waves();
         if (now.waves() == 0) water = List.of();
@@ -127,10 +135,6 @@ public final class StormSky {
         if (dust < 0.2f) return;
         RandomSource random = mc.level.random;
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
-        boolean out = mc.level.canSeeSky(BlockPos.containing(eye));
-        if (mc.player.tickCount % 80 == 0) {
-            mc.level.playLocalSound(eye.x, eye.y + 3, eye.z, SoundEvents.ELYTRA_FLYING, SoundSource.WEATHER, (out ? 0.17f : 0.06f) * dust, 0.62f - 0.07f * dust + random.nextFloat() * 0.1f, false);
-        }
         // Off the ground, where there is sand to blow.
         for (int i = 0; i < dust * 5; i++) {
             BlockPos p = BlockPos.containing(eye.x + random.nextInt(33) - 16, 0, eye.z + random.nextInt(33) - 16);

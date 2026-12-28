@@ -43,6 +43,7 @@ public final class Workers {
         final UUID company;
         BoundingBox building;
         boolean carrier;
+        String type;
         BlockPos spot, look;
         /** Since when they go there, and until when they stay; 0 on the way. */
         long since, until;
@@ -121,6 +122,20 @@ public final class Workers {
         return out.values();
     }
 
+    /** Those at work in this carrier's building besides them: one of these can call them ({@link Ambience#whistle}). */
+    static List<Villager> mates(ServerLevel level, Villager carrier) {
+        return crews(level).stream().filter(c -> c.contains(carrier)).findFirst().map(c -> c.stream().filter(mc -> mc != carrier).toList()).orElse(List.of());
+    }
+
+    /** The buildings with somebody at work in them now, and what is made in each. */
+    static Map<BoundingBox, String> going(ServerLevel level) {
+        Map<BoundingBox, String> out = new HashMap<>();
+        SHIFTS.forEach((id, s) -> {
+            if (s.level == level && s.kept && level.getEntity(id) instanceof Villager mc && s.building.isInside(mc.blockPosition())) out.put(s.building, s.type);
+        });
+        return out;
+    }
+
     // ---------------------------------------------------------------- who is on
 
     /** Once a second. */
@@ -142,6 +157,7 @@ public final class Workers {
                         Shift s = SHIFTS.compute(w.id(), (id, old) -> old != null && old.level == level && old.company.equals(c.id()) ? old : new Shift(level, v.bell, c.id()));
                         s.building = box;
                         s.carrier = carrier;
+                        s.type = c.type().id();
                         on.add(w.id());
                     }
                 }

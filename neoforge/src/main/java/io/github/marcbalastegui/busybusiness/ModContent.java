@@ -75,7 +75,9 @@ public final class ModContent {
             MUGS = sound("tavern.mugs", 16), HOUR_BELL = sound("village.hour_bell", 112),
             HAMMER_IRON = sound("villager.hammer_iron", 24), HAMMER_STONE = sound("villager.hammer_stone", 20),
             BROOM = sound("villager.broom", 12), CHOIR = sound("temple.choir", 32),
-            CALL = sound("villager.call", 40), ANSWER = sound("villager.answer", 40);
+            CALL = sound("villager.call", 40), ANSWER = sound("villager.answer", 40),
+            WHISTLE = sound("villager.whistle", 40), MILL = sound("works.mill", 24), FORGING = sound("works.forge", 24),
+            FLOOD_RUNS = sound("storm.flood", 16), SAND_BLOWS = sound("storm.sand", 16), MORTAR = sound("villager.mortar", 16);
 
     /** @param range how far it is heard, in blocks: the same as attenuation_distance in sounds.json */
     private static DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> sound(String name, float range) {
@@ -282,12 +284,12 @@ public final class ModContent {
      * The hospital (Marc, 27 Dec). Its people have no work block that anybody could take the trade from: the hospital
      * chooses them ({@code world/Infirmary}).
      */
-    public static final DeferredHolder<VillagerProfession, VillagerProfession> DOCTOR = healer("doctor", SoundEvents.VILLAGER_WORK_LIBRARIAN);
-    public static final DeferredHolder<VillagerProfession, VillagerProfession> NURSE = healer("nurse", SoundEvents.VILLAGER_WORK_SHEPHERD);
-    public static final DeferredHolder<VillagerProfession, VillagerProfession> APOTHECARY = healer("apothecary", SoundEvents.VILLAGER_WORK_CLERIC);
+    public static final DeferredHolder<VillagerProfession, VillagerProfession> DOCTOR = healer("doctor", () -> SoundEvents.VILLAGER_WORK_LIBRARIAN);
+    public static final DeferredHolder<VillagerProfession, VillagerProfession> NURSE = healer("nurse", () -> SoundEvents.VILLAGER_WORK_SHEPHERD);
+    public static final DeferredHolder<VillagerProfession, VillagerProfession> APOTHECARY = healer("apothecary", () -> MORTAR.get());
 
-    private static DeferredHolder<VillagerProfession, VillagerProfession> healer(String name, net.minecraft.sounds.SoundEvent sound) {
-        return PROFESSIONS.register(name, () -> new VillagerProfession(name, poi -> false, poi -> false, ImmutableSet.of(), ImmutableSet.of(), sound));
+    private static DeferredHolder<VillagerProfession, VillagerProfession> healer(String name, java.util.function.Supplier<net.minecraft.sounds.SoundEvent> sound) {
+        return PROFESSIONS.register(name, () -> new VillagerProfession(name, poi -> false, poi -> false, ImmutableSet.of(), ImmutableSet.of(), sound.get()));
     }
 
     public static final DeferredBlock<WorkDeskBlock> APOTHECARY_TABLE = BLOCKS.register("apothecary_table",

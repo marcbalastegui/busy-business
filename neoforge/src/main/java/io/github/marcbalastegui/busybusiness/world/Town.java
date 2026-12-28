@@ -524,7 +524,7 @@ public final class Town {
         if (v.life == null) return;
         // Once: the village and the world go a day at a time together. (At the dawn after a batch of days the world's
         // day is not written down yet, so it could not be worked out again there.)
-        if (!v.life.calendarKnown()) v.life.setCalendarOffset((int) (worldDay(level, v) - ShopService.today(v)));
+        if (!v.life.calendarKnown()) v.life.setCalendarOffset(ShopWorld.get(level).asDate(worldDay(level, v)) - ShopService.today(v));
         Traditions.give(level, v);
         if (!v.life.marketKnown()) v.life.setMarketSeed(level.getSeed() ^ v.bell.asLong());
         v.suppliers.setHoliday(v.life::isHoliday);

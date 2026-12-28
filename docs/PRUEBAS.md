@@ -1,6 +1,6 @@
 # Pruebas en el juego
 
-Actualizado el 27 dic 2026. Solo está lo que falta por mirar a mano, en el orden más cómodo para hacerlo de una sentada.
+Actualizado el 28 dic 2026. Solo está lo que falta por mirar a mano, en el orden más cómodo para hacerlo de una sentada.
 
 **Cómo usarlo**: `[x]` si va bien. Si falla, déjala sin marcar y escribe debajo `FALLO:` con lo que has visto.
 
@@ -13,12 +13,32 @@ Actualizado el 27 dic 2026. Solo está lo que falta por mirar a mano, en el orde
 
 La aldea del desierto está en esa misma semilla: `/tp @s -11152 90 -2176`. **Tiene que ser un mundo nuevo**: los ya creados conservan la puerta vieja de la iglesia y las telarañas.
 
-Aquí están solo las que fallaron, ya arregladas, y la 26, que es nueva.
+Aquí están solo las que fallaron, ya arregladas, y de la 26 a la 31, que son nuevas.
 
 ## 1. La riada (unos 5 minutos)
 
 - [ ] **12. El agua.** `/busybusiness storm flood 3 now` y date una vuelta, también fuera de la aldea.
   Debes ver: el agua a la misma altura en toda la aldea, también en las terrazas, y hasta unos 110 bloques de la campana. En el borde baja poco a poco, sin cortarse de golpe. **Dime si te va a tirones cuando sube.**
+- [ ] **27. Los bomberos.** En la misma riada, sigue a un golem bombero.
+  Debes ver: no entra a refugiarse. Lleva en brazos a su casa a los vecinos que pilla el agua, luego a los que siguen en la calle y luego a los animales. Si no queda nadie, da vueltas por las calles. Los golems policía sí esperan en el refugio. **Con el nivel 3 anda por el fondo y el agua lo tapa: dime si te parece bien.**
+- [ ] **28. La lluvia no vuelve.** Después de esa riada: `/time add 1d` y `/time set noon`, varias veces.
+  Debes ver: deja de llover y no vuelve. Puede quedar un poco de agua en la calle, que se va sola en menos de un minuto.
+
+## Los sonidos nuevos (unos 5 minutos)
+
+Activa los subtítulos en Opciones, Accesibilidad: así ves también el nombre de lo que suena.
+
+- [ ] **29. De uno en uno.** `/busybusiness sound choir`, y luego `whistle`, `mill`, `forge` y `mortar`.
+  Debes oír: el coro con eco de iglesia y sin aplausos, un solo silbido, engranajes de madera, martillazos y un mortero. **Dime cuál está alto, bajo o no te gusta, y si el coro tiene ya bastante eco.**
+- [ ] **30. En su sitio.** Quédate cerca de una productora por la mañana, unos minutos, y luego entra en el templo.
+  Debes oír: algún silbido suelto cuando sale un saco hacia el mercado, nunca dos seguidos. En la panadería, los engranajes. En el templo, el coro, que se apaga al salir.
+- [ ] **31. Los temporales.** Durante la riada de la 12, sal a la calle y entra en una casa. Lo mismo en el desierto con `/busybusiness storm sand 3 now`.
+  Debes oír: el agua corriendo y el viento con arena, más flojos bajo techo. Se apagan poco a poco cuando acaba.
+
+## El comandante golem nuevo (unos 3 minutos)
+
+- [ ] **32. En la comisaría.** Mira al golem de la puerta de la comisaría. Luego pégale dos o tres veces en creativo.
+  Debes ver: hierro azulado, yelmo con cresta, enredaderas por el lado izquierdo, y media cabeza más alto que los demás golems. Al andar no se le separan las piezas. Al pegarle le salen grietas oscuras, y ninguna fuera de sitio. En una riada, al entrar en el refugio la cresta roza el dintel de la puerta: dime si molesta.
 
 ## 2. La aldea del desierto (unos 5 minutos)
 
@@ -39,6 +59,13 @@ Aquí están solo las que fallaron, ya arregladas, y la 26, que es nueva.
   Debes ver: el vecino va detrás de él hasta la puerta de su casa y entra. Si se queda atrás, el guardavientos vuelve a por él.
 - [ ] **24. La recogida.** `/time add 1d`
   Debes ver: quitan antes los paravientos y después cuelgan los toldos, con sus faroles. Nadie se queda encerrado.
+
+## 4. Personajes nuevos por fuera (unos 10 minutos)
+
+- [ ] **33. Beerman, creepy y gibberish.** Entra en la taberna, usa `/busybusiness gibberish` y luego `/busybusiness creepy`.
+  Debes ver: los tres con su cuerpo. El beerman deja la jarra para echar un pulso o tirar un dardo y luego la recupera. El gibberish suelta el bastón al saludar. Fíjate en el pulso: que la mano del beerman llegue a la tuya y que la barriga no atraviese la mesa.
+- [ ] **34. Ropa de los oficios.** Mira al alcalde, y a un oficio con gorro en una aldea del desierto y en una de nieve.
+  Debes ver: el alcalde de burdeos y oro. Nadie con dos gorros a la vez.
 
 ## Decisiones pendientes
 

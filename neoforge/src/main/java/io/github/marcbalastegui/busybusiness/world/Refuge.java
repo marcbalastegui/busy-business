@@ -10,6 +10,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.IronGolem;
@@ -37,8 +38,9 @@ import java.util.UUID;
 /**
  * The golems' refuge (Marc, 27 Dec: they stood in the worst flood as if nothing were the matter): a hall with its floor over
  * the water, open at the front, for no golem opens a door. From the hour the village shuts because of a flood, its golems and
- * the commander wait in there. The firefighters first get out whoever the water has caught: the neighbours to their homes and
- * the animals to the refuge, in their arms; when there is nobody left they come in too. The figures are a proposal.
+ * the commander wait in there. The firefighters do not (Marc, 28 Dec): they get out whoever the water has caught, the
+ * neighbours to their homes and the animals to the refuge, in their arms; they take home whoever has been out in the storm
+ * for too long, and between one and the next they go up and down the streets. The figures are a proposal.
  */
 public final class Refuge {
     private Refuge() {}
@@ -57,9 +59,11 @@ public final class Refuge {
     /** How much lower than the streets a golem still goes for them. */
     private static final int TOO_LOW = 2;
     /** Blocks a tick it gets on in the water, and how far ahead of who is carried along it goes to meet them. */
-    private static final double PACE = 0.1, AHEAD = 18;
+    private static final double PACE = 0.22, AHEAD = 18;
     /** Ticks after somebody until giving up, until they are tried again, and with them in its arms until they are just there. */
     private static final int CHASE = 400, AGAIN = 300, TOO_LONG = 900;
+    /** Ticks a neighbour may be running home before they are fetched; and how far from the bell the firefighters look for them. */
+    private static final int STRAYS = 20 * 12, ROUND = 36;
     /** Whoever cannot get in while nobody is this near is there after so long. */
     private static final int LOST = 20 * 45, UNSEEN = 24;
     /** How far a golem's way is thought out. */
@@ -169,7 +173,7 @@ public final class Refuge {
         });
     }
 
-    /** Whether it is on its way in, or after somebody: the water does not take it along. */
+    /** Whether it is on its way in, on its round or after somebody: the water does not take it along. */
     static boolean isHomeward(IronGolem g) { return find(g).filter(s -> s.running).isPresent(); }
 
     /** Whether this firefighter is after somebody or has them in its arms: then it opens the doors on its way. */
@@ -195,10 +199,16 @@ public final class Refuge {
         Set<UUID> taken = new HashSet<>();
         for (IronGolem g : Firefighters.of(level, v)) if (g != golem) find(g).filter(s -> s.who != null).ifPresent(s -> taken.add(s.who.getUUID()));
         boolean room = v.town.refuge != null && SAVED.getOrDefault(v.bell, Set.of()).size() < ANIMALS;
-        return level.getEntitiesOfClass(Mob.class, new AABB(v.bell).inflate(LOOKS, 16, LOOKS), m -> m.isAlive() && m.isInWater() && !m.isPassenger() && !m.isVehicle()
-                        && !m.isLeashed() && !m.isNoAi() && !taken.contains(m.getUUID()) && !refused.containsKey(m.getUUID()) && isFlood(level, m.blockPosition())
-                        && !isGone(level, v, m) && (m instanceof Villager mc ? isOut(level, mc) && homeOf(level, mc) != null : room && m instanceof Animal && !m.canBreatheUnderwater() && m.getBbWidth() < 1))
+        Optional<Mob> wet = level.getEntitiesOfClass(Mob.class, new AABB(v.bell).inflate(LOOKS, 16, LOOKS), m -> m.isAlive() && isCaught(level, m) && !m.isPassenger() && !m.isVehicle()
+                        && !m.isLeashed() && !m.isNoAi() && !taken.contains(m.getUUID()) && !refused.containsKey(m.getUUID())
+                        && !isGone(level, v, m) && (m instanceof Villager mc ? isOut(level, mc) && shelterOf(level, v, mc) != null : room && m instanceof Animal && !m.canBreatheUnderwater() && m.getBbWidth() < 1))
                 .stream().min(Comparator.comparingDouble(m -> golem.distanceToSqr(m) + (m instanceof Villager ? 0 : 100000)));
+        if (wet.filter(Villager.class::isInstance).isPresent()) return wet;
+        // Then whoever does not get home by themselves, and the animals last.
+        Optional<Mob> stray = Downpours.outFor(level, v, STRAYS).stream().filter(m -> !m.isPassenger() && !m.isVehicle() && !m.isLeashed() && !m.isNoAi() && !taken.contains(m.getUUID())
+                        && !refused.containsKey(m.getUUID()) && !isGone(level, v, m) && shelterOf(level, v, m) != null)
+                .map(Mob.class::cast).min(Comparator.comparingDouble(golem::distanceToSqr));
+        return stray.isPresent() ? stray : wet;
     }
 
     /** Carried out of the village, or over ground so low that a golem would not get up from it again: it walks on the bottom. */
@@ -211,6 +221,15 @@ public final class Refuge {
     /** Under a roof they are safe, though their feet be wet. */
     private static boolean isOut(ServerLevel level, Mob m) { return level.canSeeSky(m.blockPosition().above()); }
 
+    /** In the flood, or on top of something with the flood all round and nowhere to go: there they bob in and out of it. */
+    private static boolean isCaught(ServerLevel level, Mob m) {
+        BlockPos p = m.blockPosition();
+        if (isFlood(level, p)) return true;
+        if (m instanceof Villager && !isOut(level, m)) return false;
+        for (Direction d : Direction.Plane.HORIZONTAL) if (!isFlood(level, p.relative(d))) return false;
+        return true;
+    }
+
     private static boolean isFlood(ServerLevel level, BlockPos p) {
         return level.getBlockState(p).is(ModContent.FLOOD.get()) || level.getBlockState(p.below()).is(ModContent.FLOOD.get());
     }
@@ -219,6 +238,20 @@ public final class Refuge {
     private static BlockPos homeOf(ServerLevel level, Villager mc) {
         BlockPos home = Downpours.homeOf(mc.getUUID());
         return home == null ? null : Downpours.indoors(level, home);
+    }
+
+    /** That, or their bed if they were at something else when the water took them; and with no bed, the refuge. Or null. */
+    private static BlockPos shelterOf(ServerLevel level, ShopWorld.VillageEntry v, Villager mc) {
+        BlockPos home = homeOf(level, mc);
+        if (home == null) home = mc.getBrain().getMemory(MemoryModuleType.HOME).filter(g -> g.dimension() == level.dimension() && level.isLoaded(g.pos()))
+                .map(g -> Downpours.indoors(level, g.pos())).orElse(null);
+        return home != null ? home : floor(level, v);
+    }
+
+    /** Somewhere on the floor of the refuge, or null. */
+    private static BlockPos floor(ServerLevel level, ShopWorld.VillageEntry v) {
+        Town.Place p = v.town.refuge;
+        return p == null ? null : p.at(2 + level.random.nextInt(9), FLOOR, 4 + level.random.nextInt(4));
     }
 
     /** What a golem does in a flood. */
@@ -238,6 +271,9 @@ public final class Refuge {
         private int place = -1;
         private long away;
         private int ticks;
+        /** Where a firefighter goes on its round, and since when. */
+        private BlockPos beat;
+        private long set;
 
         Shelter(IronGolem golem, BlockPos bell) {
             this.golem = golem;
@@ -306,7 +342,8 @@ public final class Refuge {
                     golem.getNavigation().stop();
                 });
             }
-            if (who == null) wait(level, v);
+            if (who == null && Firefighters.is(golem)) patrol(level, v);
+            else if (who == null) wait(level, v);
             else if (isHolding()) bring(level, v);
             else fetch(level, v);
         }
@@ -320,7 +357,7 @@ public final class Refuge {
         private void fetch(ServerLevel level, ShopWorld.VillageEntry v) {
             long now = level.getGameTime();
             // Out by themselves, or taken by another: all the better.
-            if (!who.isAlive() || who.isPassenger() || !who.isInWater() && !isFlood(level, who.blockPosition()) || who instanceof Villager && !isOut(level, who) || who.level() != level) {
+            if (!who.isAlive() || who.isPassenger() || !isCaught(level, who) && !Downpours.isOutFor(level, who.getUUID(), STRAYS) || who instanceof Villager && !isOut(level, who) || who.level() != level) {
                 who = null;
                 away = now;
                 return;
@@ -328,7 +365,7 @@ public final class Refuge {
             golem.getLookControl().setLookAt(who, 30, 30);
             Vec3 way = who.position().subtract(golem.position());
             if (way.horizontalDistance() < 2.4 && Math.abs(way.y) < 3) {
-                to = who instanceof Villager mc ? homeOf(level, mc) : floor(level, v);
+                to = who instanceof Villager mc ? shelterOf(level, v, mc) : floor(level, v);
                 if (to == null || !who.startRiding(golem, true)) {
                     refuse(now);
                     return;
@@ -349,11 +386,19 @@ public final class Refuge {
                 seenAt = who.position();
                 seen = now;
             }
-            Vec3 lead = drift.scale(Math.min(way.horizontalDistance() / PACE, 200));
+            Vec3 lead = drift.scale(meets(way, drift));
             if (lead.length() > AHEAD) lead = lead.normalize().scale(AHEAD);
             BlockPos under = BlockPos.containing(who.position().add(lead));
             for (int i = 0; i < 4 && level.getBlockState(under.below()).getCollisionShape(level, under.below()).isEmpty(); i++) under = under.below();
+            if (under.getY() < Downpours.street(level, v) - TOO_LOW) under = who.blockPosition().atY(Downpours.street(level, v)); // not down the hillside ahead of them
             if (ticks % 10 == 0 || golem.getNavigation().isDone() && ticks % 4 == 0) walk(under, 1, 1.3);
+        }
+
+        /** Ticks until it can be where they will be by then, if it sets out now; it does not run after them, it cuts them off. */
+        private static int meets(Vec3 way, Vec3 drift) {
+            int t = 0;
+            while (t < 200 && way.add(drift.scale(t)).horizontalDistance() > PACE * t + 1) t += 4;
+            return t;
         }
 
         private void refuse(long now) {
@@ -382,16 +427,31 @@ public final class Refuge {
             refused.put(m.getUUID(), now + AGAIN);
             m.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
             RESCUED.merge(bell, 1, Integer::sum);
-            if (!(m instanceof Villager)) {
+            if (m instanceof Villager mc) Downpours.keepIn(level, bell, mc, to);
+            else {
                 SAVED.computeIfAbsent(bell, k -> new HashSet<>()).add(m.getUUID());
                 m.restrictTo(BlockPos.containing(middle(v.town.refuge, 5, 6)), 4);
             }
         }
 
-        /** Somewhere on the floor of the refuge for an animal, or null. */
-        private BlockPos floor(ServerLevel level, ShopWorld.VillageEntry v) {
-            Town.Place p = v.town.refuge;
-            return p == null ? null : p.at(2 + level.random.nextInt(9), FLOOR, 4 + level.random.nextInt(4));
+        /** Nobody in danger that it knows of: up and down the streets, to see. */
+        private void patrol(ServerLevel level, ShopWorld.VillageEntry v) {
+            if (beat != null && (golem.blockPosition().atY(0).closerThan(beat.atY(0), 3) || level.getGameTime() - set > CHASE)) beat = null;
+            if (beat == null) {
+                if (ticks % 10 != 0) return;
+                beat = Downpours.outdoors(level, v, v.bell.offset(level.random.nextInt(2 * ROUND + 1) - ROUND, 0, level.random.nextInt(2 * ROUND + 1) - ROUND));
+                set = level.getGameTime();
+                if (beat == null) return;
+                walk(beat, 1, 1);
+                // Onto a roof, or into somebody's yard: another.
+                if (golem.getNavigation().getPath() == null || !golem.getNavigation().getPath().canReach()) {
+                    // Down where there is no way up again: back in the street, if nobody sees it.
+                    if (level.getGameTime() - away > LOST && golem.blockPosition().getY() < Downpours.street(level, v) - 1 && level.getNearestPlayer(golem, UNSEEN) == null) {
+                        golem.teleportTo(beat.getX() + 0.5, beat.getY(), beat.getZ() + 0.5);
+                    }
+                    beat = null;
+                } else away = level.getGameTime();
+            } else if (golem.getNavigation().isDone() && ticks % 20 == 0) walk(beat, 1, 1);
         }
 
         private void wait(ServerLevel level, ShopWorld.VillageEntry v) {
@@ -436,6 +496,6 @@ public final class Refuge {
     public static String report(ServerLevel level, ShopWorld.VillageEntry v) {
         return "shut " + SHUT.contains(v.bell) + ", rescued " + rescued(v.bell) + ", " + golems(level, v).stream().map(g -> (Firefighters.is(g) ? "firefighter " : "golem ")
                 + g.blockPosition().subtract(v.bell).toShortString() + (isInside(v, g.position()) ? " in" : " out") + (g.getNavigation().getPath() == null ? "" : g.getNavigation().getPath().canReach() ? " on its way" : " no way")
-                + find(g).map(s -> (s.running ? " sheltering" : " idle") + (s.who == null ? "" : (s.isHolding() ? " carries " : " after ") + s.who.getType().toShortString())).orElse("")).toList();
+                + find(g).map(s -> (s.running ? " sheltering" : " idle") + (s.who == null ? "" : (s.isHolding() ? " carries " : " after ") + s.who.getType().toShortString()) + (s.refused.isEmpty() ? "" : " gave up " + s.refused.size())).orElse("")).toList();
     }
 }

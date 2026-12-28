@@ -44,15 +44,23 @@ public final class GestureModel extends VillagerModel<Villager> {
 
     final ModelPart rightArm;
     private final ModelPart leftArm, folded, head, rightLeg, leftLeg;
+    /** Whoever has a body of their own never folds the arms: between gestures they are as their model has them. */
+    final boolean loose;
+    /** What they carry then, or null. */
+    private final ModelPart prop;
 
-    public GestureModel(ModelPart root) {
+    public GestureModel(ModelPart root) { this(root, false); }
+
+    GestureModel(ModelPart root, boolean loose) {
         super(root);
+        this.loose = loose;
         rightArm = root.getChild("right_arm");
         leftArm = root.getChild("left_arm");
         folded = root.getChild("arms");
         head = root.getChild("head");
         rightLeg = root.getChild("right_leg");
         leftLeg = root.getChild("left_leg");
+        prop = rightArm.hasChild("prop") ? rightArm.getChild("prop") : null;
     }
 
     public static LayerDefinition layer() {
@@ -130,11 +138,13 @@ public final class GestureModel extends VillagerModel<Villager> {
         }
         Doing d = doing(villager);
         boolean keeper = io.github.marcbalastegui.busybusiness.world.Windkeepers.isNamed(villager);
-        folded.visible = d == null && !keeper;
-        rightArm.visible = leftArm.visible = d != null || keeper;
+        folded.visible = d == null && !keeper && !loose;
+        rightArm.visible = leftArm.visible = d != null || keeper || loose;
+        if (prop != null) prop.visible = d == null && villager.getMainHandItem().isEmpty();
         rightArm.yScale = 1;
         if (d == null) {
             if (keeper) keeper(villager, limbSwing, limbSwingAmount, ageInTicks);
+            else if (loose) rest(limbSwing, limbSwingAmount);
             return;
         }
         float now = villager.level().getGameTime() + ageInTicks - villager.tickCount;
@@ -154,8 +164,11 @@ public final class GestureModel extends VillagerModel<Villager> {
             case POINT -> set(rightArm, -Mth.HALF_PI + head.xRot, head.yRot, 0);
             case LAUGH -> {
                 float shake = Mth.sin(t * 1.2f);
-                set(rightArm, -0.8f + 0.06f * shake, -0.65f, 0);
-                set(leftArm, -0.8f + 0.06f * shake, 0.65f, 0);
+                // The hands on the belly, and in front of it if it is a big one.
+                boolean fat = rightArm.x < -6;
+                float up = fat ? -1.15f : -0.8f, across = fat ? 0.4f : 0.65f;
+                set(rightArm, up + 0.06f * shake, -across, 0);
+                set(leftArm, up + 0.06f * shake, across, 0);
                 headX = -0.35f + 0.12f * shake;
             }
             case SHRUG -> {
@@ -268,6 +281,15 @@ public final class GestureModel extends VillagerModel<Villager> {
         head.zRot += headZ * in;
     }
 
+    /** At rest and walking: what is carried hardly moves. */
+    private void rest(float limbSwing, float limbSwingAmount) {
+        float step = Mth.cos(limbSwing * 0.6662F) * limbSwingAmount * 0.7f;
+        var right = rightArm.getInitialPose();
+        var left = leftArm.getInitialPose();
+        set(rightArm, right.xRot - step * (prop != null ? 0.15f : 1), right.yRot, right.zRot);
+        set(leftArm, left.xRot + step, left.yRot, left.zRot);
+    }
+
     /** The windkeepers never fold their arms: they hang, or hold what they carry. */
     private void keeper(Villager villager, float limbSwing, float limbSwingAmount, float ageInTicks) {
         float step = Mth.cos(limbSwing * 0.6662F) * limbSwingAmount * 0.7f;
@@ -296,7 +318,7 @@ public final class GestureModel extends VillagerModel<Villager> {
         Bodies b = Bodies.of(villager);
         var m = new org.joml.Vector3f((float) from.x, (float) from.y, (float) from.z)
                 .rotateY((float) Math.toRadians(Mth.rotLerp(part, villager.yBodyRotO, villager.yBodyRot) - 180)).mul(-1, -1, 1).div(0.9375f * b.size)
-                .add(b.shoulder() / 16f, 1.501f - 2 / 16f, 0);
+                .add(loose ? -rightArm.x / 16 : b.shoulder() / 16f, 1.501f - (loose ? rightArm.y : 2) / 16f, 0);
         float length = m.length();
         if (length < 0.1f || length > 2) return;
         m.div(length);
@@ -306,7 +328,12 @@ public final class GestureModel extends VillagerModel<Villager> {
 
     private static void set(ModelPart arm, float x, float y, float z) { arm.setRotation(x, y, z); }
 
-    private static void ease(ModelPart arm, float in, int side) {
+    private void ease(ModelPart arm, float in, int side) {
+        if (loose) {
+            var rest = arm.getInitialPose();
+            arm.setRotation(Mth.lerp(in, rest.xRot, arm.xRot), Mth.lerp(in, rest.yRot, arm.yRot), Mth.lerp(in, rest.zRot, arm.zRot));
+            return;
+        }
         arm.setRotation(Mth.lerp(in, FOLDED_X, arm.xRot), Mth.lerp(in, side * FOLDED_Y, arm.yRot), Mth.lerp(in, 0, arm.zRot));
     }
 }

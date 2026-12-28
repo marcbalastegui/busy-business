@@ -360,7 +360,7 @@ public final class Rounds {
      */
     private static void carriers(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {
         Workers.readyCarriers(level, v).forEach((mc, company) -> {
-            if (level.random.nextInt(SHORT_ONE_IN) == 0) sack(level, v, openStalls(level, world, v), Map.of(mc, company));
+            if (level.random.nextInt(SHORT_ONE_IN) == 0 && sack(level, v, openStalls(level, world, v), Map.of(mc, company)) != null) Ambience.whistle(level, v.bell, mc);
         });
     }
 

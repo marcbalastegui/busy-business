@@ -265,28 +265,10 @@
     "subtitle": "subtitles.busybusiness.choir",
     "sounds": [
       {
-        "name": "minecraft:mob/allay/idle_without_item1",
-        "volume": 0.6,
-        "pitch": 0.5,
-        "attenuation_distance": 32
-      },
-      {
-        "name": "minecraft:mob/allay/idle_without_item2",
-        "volume": 0.6,
-        "pitch": 0.55,
-        "attenuation_distance": 32
-      },
-      {
-        "name": "minecraft:mob/allay/idle_without_item3",
-        "volume": 0.6,
-        "pitch": 0.6,
-        "attenuation_distance": 32
-      },
-      {
-        "name": "minecraft:mob/allay/idle_without_item4",
-        "volume": 0.6,
-        "pitch": 0.65,
-        "attenuation_distance": 32
+        "name": "busybusiness:choir",
+        "volume": 1.0,
+        "attenuation_distance": 32,
+        "stream": true
       }
     ]
   },
@@ -345,6 +327,64 @@
         "volume": 0.9,
         "pitch": 0.9,
         "attenuation_distance": 40
+      }
+    ]
+  },
+  "villager.whistle": {
+    "subtitle": "subtitles.busybusiness.whistle",
+    "sounds": [
+      {
+        "name": "busybusiness:whistle",
+        "volume": 0.55,
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "works.mill": {
+    "subtitle": "subtitles.busybusiness.mill",
+    "sounds": [
+      {
+        "name": "busybusiness:mill",
+        "volume": 0.8,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "works.forge": {
+    "subtitle": "subtitles.busybusiness.forge",
+    "sounds": [
+      {
+        "name": "busybusiness:forge",
+        "volume": 0.45,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "storm.flood": {
+    "subtitle": "subtitles.busybusiness.flood",
+    "sounds": [
+      {
+        "name": "busybusiness:flood",
+        "volume": 0.6
+      }
+    ]
+  },
+  "storm.sand": {
+    "subtitle": "subtitles.busybusiness.sandstorm",
+    "sounds": [
+      {
+        "name": "busybusiness:sandstorm",
+        "volume": 0.8
+      }
+    ]
+  },
+  "villager.mortar": {
+    "subtitle": "subtitles.busybusiness.mortar",
+    "sounds": [
+      {
+        "name": "busybusiness:mortar",
+        "volume": 1.0,
+        "attenuation_distance": 16
       }
     ]
   }

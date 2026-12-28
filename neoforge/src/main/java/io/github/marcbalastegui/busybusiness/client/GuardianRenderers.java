@@ -26,8 +26,6 @@ import java.util.List;
 public final class GuardianRenderers {
     private GuardianRenderers() {}
 
-    private static final ResourceLocation COMMANDER =
-            ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/commander_golem.png");
     private static final ResourceLocation GOOD_PILLAGER =
             ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/good_pillager.png");
 
@@ -74,53 +72,75 @@ public final class GuardianRenderers {
         return e.getVehicle() instanceof net.minecraft.world.entity.decoration.ArmorStand seat && seat.isInvisible();
     }
 
-    /** The iron golems: the commander wears his sash and badge, and the firefighters are of another make. */
+    /** The iron golems: the commander and the firefighters are each of another make. */
     public static final class Golems extends IronGolemRenderer {
-        private final net.minecraft.client.model.IronGolemModel<IronGolem> big, slim;
+        private final net.minecraft.client.model.IronGolemModel<IronGolem> usual, slim, commander;
 
         public Golems(EntityRendererProvider.Context context) {
             super(context);
-            big = model;
+            usual = model;
             slim = new net.minecraft.client.model.IronGolemModel<>(context.bakeLayer(FirefighterModel.LAYER));
-            // The cracks and the poppy are drawn for the big one.
+            commander = new net.minecraft.client.model.IronGolemModel<>(context.bakeLayer(CommanderModel.LAYER));
+            // The cracks and the poppy are drawn for the usual one.
             List<RenderLayer<IronGolem, net.minecraft.client.model.IronGolemModel<IronGolem>>> wrapped = new ArrayList<>();
             for (RenderLayer<IronGolem, net.minecraft.client.model.IronGolemModel<IronGolem>> layer : layers) {
                 wrapped.add(new RenderLayer<>(this) {
                     @Override
                     public void render(PoseStack pose, MultiBufferSource buffers, int light, IronGolem golem, float limbSwing,
                                        float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-                        if (!isFirefighter(golem)) layer.render(pose, buffers, light, golem, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch);
+                        if (!isFirefighter(golem) && !isCommander(golem)) layer.render(pose, buffers, light, golem, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch);
                     }
                 });
             }
             layers.clear();
             layers.addAll(wrapped);
+            layers.add(new RenderLayer<>(this) { // the commander's own cracks
+                @Override
+                public void render(PoseStack pose, MultiBufferSource buffers, int light, IronGolem golem, float limbSwing,
+                                   float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
+                    ResourceLocation cracks = CommanderModel.CRACKS.get(golem.getCrackiness());
+                    if (cracks != null && isCommander(golem) && !golem.isInvisible()) renderColoredCutoutModel(getParentModel(), cracks, pose, buffers, light, golem, -1);
+                }
+            });
         }
 
         private static boolean isFirefighter(IronGolem golem) { return io.github.marcbalastegui.busybusiness.world.Firefighters.isNamed(golem); }
 
+        private static boolean isCommander(IronGolem golem) { return named(golem, "busybusiness.commander.name"); }
+
         @Override
         public void render(IronGolem golem, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
-            model = isFirefighter(golem) ? slim : big;
+            model = isFirefighter(golem) ? slim : isCommander(golem) ? commander : usual;
             super.render(golem, yaw, partialTick, pose, buffers, light);
         }
 
+        /** Over the crest. */
         @Override
-        protected float getShadowRadius(IronGolem golem) { return isFirefighter(golem) ? 0.45f : super.getShadowRadius(golem); }
+        protected void renderNameTag(IronGolem golem, Component name, PoseStack pose, MultiBufferSource buffers, int light, float partialTick) {
+            pose.pushPose();
+            if (isCommander(golem)) pose.translate(0, 0.5, 0);
+            super.renderNameTag(golem, name, pose, buffers, light, partialTick);
+            pose.popPose();
+        }
+
+        @Override
+        protected float getShadowRadius(IronGolem golem) { return isFirefighter(golem) ? 0.45f : isCommander(golem) ? 0.95f : super.getShadowRadius(golem); }
 
         @Override
         public ResourceLocation getTextureLocation(IronGolem golem) {
-            return isFirefighter(golem) ? FirefighterModel.TEXTURE : named(golem, "busybusiness.commander.name") ? COMMANDER : super.getTextureLocation(golem);
+            return isFirefighter(golem) ? FirefighterModel.TEXTURE : isCommander(golem) ? CommanderModel.TEXTURE : super.getTextureLocation(golem);
         }
     }
 
     /** The villagers: each with the model of their body, and the clothes cut to it. */
     public static final class Villagers extends VillagerRenderer {
         private final java.util.Map<Bodies, GestureModel> models = new java.util.EnumMap<>(Bodies.class);
+        private final java.util.Map<CharacterModels, GestureModel> characters = new java.util.EnumMap<>(CharacterModels.class);
 
         public Villagers(EntityRendererProvider.Context context) {
             super(context);
             for (Bodies b : Bodies.values()) models.put(b, new GestureModel(context.bakeLayer(GestureModel.layerOf(b))));
+            for (CharacterModels c : CharacterModels.values()) characters.put(c, new GestureModel(context.bakeLayer(c.layer), true));
             this.model = models.get(Bodies.USUAL);
             List<RenderLayer<Villager, VillagerModel<Villager>>> wrapped = new ArrayList<>();
             for (RenderLayer<Villager, VillagerModel<Villager>> layer : layers) {
@@ -136,7 +156,8 @@ public final class GuardianRenderers {
 
         @Override
         public void render(Villager villager, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
-            model = models.get(Bodies.of(villager));
+            CharacterModels character = CharacterModels.of(villager);
+            model = character != null ? characters.get(character) : models.get(Bodies.of(villager));
             super.render(villager, yaw, partialTick, pose, buffers, light);
         }
 
@@ -175,7 +196,8 @@ public final class GuardianRenderers {
         @Override
         protected float getShadowRadius(Villager villager) {
             Bodies b = Bodies.of(villager);
-            return super.getShadowRadius(villager) * b.size * b.width / 8;
+            CharacterModels character = CharacterModels.of(villager);
+            return super.getShadowRadius(villager) * (character != null ? character.shadow : b.size * b.width / 8);
         }
 
         @Override

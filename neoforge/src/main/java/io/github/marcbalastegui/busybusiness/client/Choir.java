@@ -22,8 +22,8 @@ public final class Choir {
     private static final int LEFT_AFTER = Temple.EVERY + 20;
     /** Ticks to come in and to die away. */
     private static final int FADE = 40;
-    /** The silence between one piece and the next, in ticks. Short, for today's loose notes: longer with a real piece. */
-    private static final int REST_MIN = 80, REST_MAX = 160;
+    /** The silence between one piece and the next, in ticks. */
+    private static final int REST_MIN = 20 * 20, REST_MAX = 20 * 45;
 
     private static BlockPos altar;
     private static int sinceNews;

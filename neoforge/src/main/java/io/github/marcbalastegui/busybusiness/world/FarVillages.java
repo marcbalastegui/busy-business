@@ -48,7 +48,7 @@ public final class FarVillages {
     private static final int EVERY = 100;
 
     /** The world's date, as the calendar counts it. */
-    static int date(ServerLevel level) { return (int) (level.getDayTime() / 24000L); }
+    static int date(ServerLevel level) { return ShopWorld.get(level).dateOf(level.getDayTime() / 24000L); }
 
     /** The villages Minecraft would put within reach of this one, not known yet, are heard of. */
     static void lookAround(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {

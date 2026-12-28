@@ -546,6 +546,10 @@ public final class Rites {
                 priest.getNavigation().stop();
                 return;
             }
+            if (!last || left > 3) {
+                BusyBusiness.LOGGER.info("The {} is held {} blocks short, with {} places to go: {} ticks on the way, {} without getting nearer, {} waiting",
+                        r.kind, Math.round(left), r.way.size(), t, r.stuck, r.waited);
+            }
             priest.getNavigation().stop();
             around(r, v, priest);
             next(r, Stage.RITE);
@@ -674,8 +678,8 @@ public final class Rites {
         for (UUID id : r.people) {
             if (!(level.getEntity(id) instanceof Villager mc)) continue;
             boolean there = stand(r, mc, r.spots.get(id));
-            // Squeezed by the others, near enough is there.
-            if ((there || t > 80 && mc.position().closerThan(Vec3.atBottomCenterOf(r.spots.get(id)), 1.5)) && pray) Gestures.hold(level, mc, Gesture.PRAY);
+            // Squeezed by the others, near enough is there; but not up on a bench.
+            if ((there || t > 80 && !level.getBlockState(mc.getOnPos()).is(BlockTags.LOGS) && mc.position().closerThan(Vec3.atBottomCenterOf(r.spots.get(id)), 1.5)) && pray) Gestures.hold(level, mc, Gesture.PRAY);
         }
         if (r.kind != Kind.SERMON) {
             own(level, priest);

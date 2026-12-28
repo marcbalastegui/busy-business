@@ -200,6 +200,26 @@ public final class ShopWorld extends SavedData {
     public int stormDay = -1;
     /** 0 only rain, and 1 to 3 a flood. */
     public int stormLevel;
+    /** The world's day as last seen, or -1; and how many days its clock has been set back in all. */
+    private long seenDay = -1;
+    private long setBack;
+
+    /**
+     * The date this day of the world is, on a calendar that never goes back. {@code /time set noon} takes the world to its
+     * first day: the storm of that day came again and again (Marc, 28 Dec), and the far villages and the estates stood still
+     * till the world was where it had been. The villages of the world count the days they live, and need none of this.
+     */
+    public int dateOf(long day) {
+        if (day != seenDay) {
+            if (day < seenDay) setBack += seenDay - day;
+            seenDay = day;
+            setDirty();
+        }
+        return (int) (day + setBack);
+    }
+
+    /** The same for another day of the world, as it counts them now. */
+    public int asDate(long day) { return (int) (day + setBack); }
     final Map<BlockPos, VillageEntry> villages = new LinkedHashMap<>();
     final Map<BlockPos, ShopEntry> shops = new LinkedHashMap<>();
     /** The villages as a region: who moves, food and news between them (DESIGN.md 6, "Entre aldeas"). */
@@ -297,6 +317,8 @@ public final class ShopWorld extends SavedData {
         if (!plans.isEmpty()) tag.put("towns", plans);
         tag.putInt("stormDay", stormDay);
         tag.putInt("stormLevel", stormLevel);
+        tag.putLong("seenDay", seenDay);
+        tag.putLong("setBack", setBack);
         ListTag vs = new ListTag();
         for (VillageEntry v : villages.values()) {
             CompoundTag t = new CompoundTag();
@@ -428,6 +450,8 @@ public final class ShopWorld extends SavedData {
         for (Tag t : tag.getList("towns", Tag.TAG_COMPOUND)) w.towns.add(TownPlan.parse(Nbt.getText((CompoundTag) t, "plan")));
         w.stormDay = tag.contains("stormDay") ? tag.getInt("stormDay") : -1;
         w.stormLevel = tag.contains("stormLevel") ? tag.getInt("stormLevel") : tag.getBoolean("stormFlood") ? 2 : 0;
+        w.seenDay = tag.contains("seenDay") ? tag.getLong("seenDay") : -1;
+        w.setBack = tag.getLong("setBack");
         if (tag.contains("registry")) w.registry = CompanyRegistry.restore(Nbt.registry(tag.getCompound("registry")));
         if (tag.contains("defaulters")) {
             w.defaulters.restore(Nbt.json(Nbt.getText(tag, "defaulters"), RegisterState.class));
