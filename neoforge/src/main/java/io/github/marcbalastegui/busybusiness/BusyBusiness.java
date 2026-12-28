@@ -57,6 +57,11 @@ public final class BusyBusiness {
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onTick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.DartsTurn::onClick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.DartsTurn::onTick);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Eyelids::onTick);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Eyelids::render);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Eyelids::renderOver);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Eyelids::walk);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Eyelids::onClick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onHand);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onPlayer);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onRenderLevel);
@@ -147,6 +152,8 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Travellers::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Travellers::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.TavernGames::onAttack);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Brawl::onAttack);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Brawl::onHurt);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.TavernGames::onLeftClick);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> io.github.marcbalastegui.busybusiness.world.TavernGames.clear());
         // The great feasts, the horse race and the traditions.

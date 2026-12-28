@@ -83,6 +83,9 @@ public final class TavernGames {
     /** By the village's bell. */
     private static final Map<BlockPos, Walk> WALKS = new HashMap<>();
 
+    /** He stops where he is. */
+    static void halt(BlockPos bell) { WALKS.remove(bell); }
+
     static boolean isWalking(BlockPos bell) { return WALKS.containsKey(bell); }
 
     /** The blocks he goes through to get there; none if he cannot. */
@@ -182,6 +185,7 @@ public final class TavernGames {
         WALKS.clear();
         ArmWrestle.clear();
         Barkeep.clear();
+        Brawl.clear();
     }
 
     // ---------------------------------------------------------------- the dice
@@ -345,6 +349,7 @@ public final class TavernGames {
         DARTS.put(v.bell, d);
         turn(player, true);
         Tavern.beermanOf(level, v).ifPresent(him -> {
+            Gestures.stop(level, him); // no drink halfway
             him.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.ARROW)); // his mug is put away (client/GestureModel)
             send(level, v, him, v.town.dartsLine(), () -> {
                 d.there = true;

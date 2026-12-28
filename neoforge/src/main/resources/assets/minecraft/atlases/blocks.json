@@ -19,6 +19,18 @@
     {
       "type": "single",
       "resource": "busybusiness:prop/coffin"
+    },
+    {
+      "type": "single",
+      "resource": "busybusiness:prop/bottle"
+    },
+    {
+      "type": "single",
+      "resource": "busybusiness:prop/tongs"
+    },
+    {
+      "type": "single",
+      "resource": "busybusiness:prop/peel"
     }
   ]
 }

@@ -56,15 +56,17 @@ enum CharacterModels {
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition root = root(mesh, CubeListBuilder.create()
                 .texOffs(56, 18).addBox(-4, -10, -4, 8, 10, 8)
-                .texOffs(88, 18).addBox(-2, -3.6f, -7, 4, 4, 3) // nose
-                .texOffs(0, 41).addBox(-5.5f, -1.2f, -5, 11, 3, 10), PartPose.ZERO); // scarf
+                .texOffs(88, 18).addBox(-2, -3.6f, -7, 4, 4, 3), PartPose.ZERO); // nose
+        // Apart: he takes it off to clean a bottle with it.
+        root.getChild("head").addOrReplaceChild("scarf", CubeListBuilder.create().texOffs(0, 41).addBox(-5.5f, -1.2f, -5, 11, 3, 10), PartPose.ZERO);
         root.addOrReplaceChild("body", CubeListBuilder.create()
                 .texOffs(48, 0).addBox(-6, 0, -4, 12, 5, 8) // chest
                 .texOffs(0, 18).addBox(-8, 4, -7, 16, 11, 12), PartPose.ZERO); // belly and apron
         root.addOrReplaceChild("right_leg", CubeListBuilder.create().texOffs(0, 0).addBox(-3, 0, -3, 6, 12, 6), PartPose.offset(-3.6f, 12, 0));
         root.addOrReplaceChild("left_leg", CubeListBuilder.create().texOffs(24, 0).addBox(-3, 0, -3, 6, 12, 6), PartPose.offset(3.6f, 12, 0));
-        root.addOrReplaceChild("right_arm", CubeListBuilder.create().texOffs(42, 41).addBox(-4, -2, -2.5f, 5, 12, 5), PartPose.offsetAndRotation(-7, 2.5f, 0, -1, 0, 0))
-                .addOrReplaceChild("prop", CubeListBuilder.create().texOffs(82, 41).addBox(-3, -6, -5, 6, 8, 6), PartPose.offsetAndRotation(-1.5f, 9, -1, 1, 0, 0)); // mug
+        PartDefinition right = root.addOrReplaceChild("right_arm", CubeListBuilder.create().texOffs(42, 41).addBox(-4, -2, -2.5f, 5, 12, 5), PartPose.offsetAndRotation(-7, 2.5f, 0, -1, 0, 0));
+        right.addOrReplaceChild("rag", CubeListBuilder.create().texOffs(10, 43).addBox(-2, 0, -0.5f, 4, 6, 1), PartPose.offsetAndRotation(-1.5f, 8.5f, -2.5f, 0.35f, 0, 0)); // the scarf's own cloth
+        right.addOrReplaceChild("prop", CubeListBuilder.create().texOffs(82, 41).addBox(-3, -6, -5, 6, 8, 6), PartPose.offsetAndRotation(-1.5f, 9, -1, 1, 0, 0)); // mug
         root.addOrReplaceChild("left_arm", CubeListBuilder.create().texOffs(62, 41).addBox(-1, -2, -2.5f, 5, 12, 5), PartPose.offsetAndRotation(7, 2.5f, 0, 0.06f, 0, -0.2f));
         return LayerDefinition.create(mesh, 128, 128);
     }

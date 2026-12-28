@@ -263,6 +263,10 @@ public final class DebugCommands {
                 .then(Commands.literal("townhall").executes(ctx -> townHall(ctx.getSource(), false))
                         .then(Commands.literal("all").executes(ctx -> townHall(ctx.getSource(), true))))
                 .then(Commands.literal("shops").executes(ctx -> shops(ctx.getSource())))
+                .then(Commands.literal("breakdown").then(Commands.argument("type", com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                BusyBusiness.CATALOG.producerTypes().stream().map(t -> t.id()), b))
+                        .executes(ctx -> breakdown(ctx.getSource(), com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "type")))))
                 .then(Commands.literal("found").then(Commands.argument("type",
                                 com.mojang.brigadier.arguments.StringArgumentType.word())
                         .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
@@ -723,6 +727,22 @@ public final class DebugCommands {
             source.sendSuccess(() -> io.github.marcbalastegui.busybusiness.world.Neighbours.describe(v, s), false);
         }
         return v.life.people().size();
+    }
+
+    /** The producer of this type in the nearest village breaks down now, or is mended if it was broken. */
+    private static int breakdown(CommandSourceStack source, String type) {
+        var village = ShopService.villageNear(source.getLevel(), BlockPos.containing(source.getPosition()));
+        var company = village.flatMap(v -> v.producers.ofType(type));
+        if (company.isEmpty()) {
+            source.sendFailure(Component.translatable(village.isEmpty() ? "commands.busybusiness.village.none" : "commands.busybusiness.breakdown.no"));
+            return 0;
+        }
+        var producers = village.get().producers;
+        boolean broken = producers.breakDown(company.get(), !producers.inBreakdown(company.get()));
+        io.github.marcbalastegui.busybusiness.world.ShopWorld.get(source.getLevel()).setDirty();
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.breakdown." + (broken ? "yes" : "over"),
+                io.github.marcbalastegui.busybusiness.world.ProducerBuildings.name(company.get())), false);
+        return 1;
     }
 
     /** Founds a producer now in the nearest village with a company, however small it is. */

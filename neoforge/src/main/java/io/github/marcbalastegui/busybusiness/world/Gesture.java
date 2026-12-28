@@ -12,7 +12,11 @@ public enum Gesture {
     /** Carrying something with somebody, and walking backwards. */
     BEAR(100),
     /** From the dish to the mouth. */
-    EAT(60);
+    EAT(60),
+    /** The beerman: a bottle comes down on somebody; and he cleans one with the cloth from his neck. */
+    SMASH(32), WIPE(140),
+    /** Both fists in the dough; and the long shovel, or the tongs, into the oven and out. */
+    KNEAD(100), PEEL(80);
 
     /** How long it lasts when nobody says otherwise, in ticks. */
     public final int ticks;

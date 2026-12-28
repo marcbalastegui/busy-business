@@ -2218,6 +2218,152 @@ public final class ShopGameTests {
     }
 
     /**
+     * Whoever hits the beerman (Marc, 28 Dec): if he misses, he goes after them out of the tavern; if not, they wake up
+     * beside their bed, or in the street without one, with all they had. And he goes back to his bar, one and the same.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_brawl", timeoutTicks = 3000)
+    public static void whoeverHitsTheBeermanGetsABottle(GameTestHelper helper) {
+        var level = helper.getLevel();
+        level.setDayTime(6000);
+        BlockPos bell = meadow(level, 72600, 12600);
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, true);
+        }
+        io.github.marcbalastegui.busybusiness.world.Market.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Neighbours.peopleChange = false;
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+        List<Villager> people = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.setVillagerData(x.getVillagerData().setProfession(i == 0 ? ModContent.MAYOR.get() : VillagerProfession.NITWIT));
+            x.moveTo(bell.getX() - 8 + i * 0.8, bell.getY(), bell.getZ() - 3);
+            level.addFreshEntity(x);
+            people.add(x);
+        }
+        ShopWorld world = ShopWorld.get(level);
+        BlockPos bed = bell.offset(6, 0, 12);
+        var step = new Object() { int n; long at; Villager him; };
+        helper.onEachTick(() -> {
+            if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
+            var v = world.villages().get(bell);
+            if (v == null) return;
+            long now = level.getGameTime();
+            var bar = step.n == 0 ? null : net.minecraft.world.phys.Vec3.atBottomCenterOf(v.town.barSpot());
+            var guest = step.n == 0 ? null : net.minecraft.world.phys.Vec3.atBottomCenterOf(v.town.barSpot().relative(v.town.barLooks(), 2));
+            if (step.n == 0) {
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, v);
+                var built = io.github.marcbalastegui.busybusiness.world.Town.build(level, v);
+                helper.assertTrue(built.contains("hall") && built.contains("fire"), "the town hall and the fire go up: " + built);
+                step.him = io.github.marcbalastegui.busybusiness.world.Tavern.stand(level, v);
+                player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                player.getInventory().clearContent();
+                player.getInventory().add(new net.minecraft.world.item.ItemStack(Items.EMERALD, 20));
+                var front = net.minecraft.world.phys.Vec3.atBottomCenterOf(v.town.barSpot().relative(v.town.barLooks(), 2));
+                player.teleportTo(front.x, front.y, front.z);
+                io.github.marcbalastegui.busybusiness.world.Brawl.lands = 0;
+                step.at = now;
+                step.n = 1;
+                return;
+            }
+            Villager him = step.him;
+            helper.assertTrue(him.isAlive(), "he is there: step " + step.n);
+            helper.assertTrue(now < step.at + 900, "step " + step.n + ": he " + him.position() + ", they " + player.position() + ", after them " + io.github.marcbalastegui.busybusiness.world.Brawl.isOn(bell));
+            switch (step.n) {
+                case 1 -> { // over the bar, and he misses
+                    if (now < step.at + 60) return;
+                    player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                    player.attack(him);
+                    helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Brawl.isOn(bell), "not to who plays in creative");
+                    player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                    io.github.marcbalastegui.busybusiness.world.Brawl.lands = 1; // it would land, but he is behind the bar
+                    player.attack(him);
+                    helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Brawl.isOn(bell) && him.getMainHandItem().is(Items.GLASS_BOTTLE), "he takes a bottle");
+                    helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Tavern.act(player, bell.asLong(), "beer") == 0, "and serves nothing");
+                    step.at = now;
+                    step.n = 2;
+                }
+                case 2 -> {
+                    if (now < step.at + 20) return;
+                    io.github.marcbalastegui.busybusiness.world.Brawl.lands = 0;
+                    helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Brawl.isOn(bell) && !io.github.marcbalastegui.busybusiness.world.Brawl.isOut(player.getUUID()), "he has missed");
+                    player.teleportTo(bell.getX() + 0.5, bell.getY(), bell.getZ() + 4.5);
+                    step.n = 3;
+                }
+                case 3 -> { // out of the tavern after them
+                    if (him.distanceTo(player) > 2.5) return;
+                    helper.assertTrue(!v.town.isTavern(him.blockPosition()), "in the street");
+                    long beermen = java.util.stream.StreamSupport.stream(level.getAllEntities().spliterator(), false).filter(x -> x.isAlive()
+                            && x.getPersistentData().contains(io.github.marcbalastegui.busybusiness.world.Tavern.BEERMAN) && x.getPersistentData().getLong(io.github.marcbalastegui.busybusiness.world.Tavern.BEERMAN) == bell.asLong()).count();
+                    helper.assertTrue(beermen == 1, "one beerman: " + beermen);
+                    var foot = Blocks.RED_BED.defaultBlockState();
+                    level.setBlockAndUpdate(bed, foot);
+                    level.setBlockAndUpdate(bed.relative(foot.getValue(net.minecraft.world.level.block.BedBlock.FACING)),
+                            foot.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD));
+                    player.setRespawnPosition(level.dimension(), bed, 0, false, false);
+                    io.github.marcbalastegui.busybusiness.world.Brawl.lands = 1;
+                    step.at = now;
+                    step.n = 4;
+                }
+                case 4 -> {
+                    if (!io.github.marcbalastegui.busybusiness.world.Brawl.isOut(player.getUUID())) return;
+                    helper.assertTrue(him.position().subtract(player.position()).horizontalDistance() < 1.4, "right beside them: " + him.position().subtract(player.position()));
+                    helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Brawl.isOn(bell) && him.getMainHandItem().isEmpty(), "the bottle is in pieces");
+                    player.hurt(level.damageSources().generic(), 5);
+                    step.at = now;
+                    step.n = 5;
+                }
+                case 5 -> {
+                    if (io.github.marcbalastegui.busybusiness.world.Brawl.isOut(player.getUUID())) return;
+                    helper.assertTrue(player.blockPosition().closerThan(bed, 3), "beside their bed: " + player.position());
+                    helper.assertTrue(player.isAlive() && player.getHealth() == player.getMaxHealth(), "unhurt: " + player.getHealth());
+                    helper.assertTrue(player.getInventory().countItem(Items.EMERALD) == 20, "with all they had");
+                    step.at = now;
+                    step.n = 6;
+                }
+                case 6 -> { // back at his bar, and as if nothing had happened
+                    if (!him.position().closerThan(bar, 0.2)) return;
+                    player.setRespawnPosition(level.dimension(), null, 0, false, false);
+                    player.teleportTo(guest.x, guest.y, guest.z);
+                    helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Tavern.act(player, bell.asLong(), "beer") == 1, "he serves again");
+                    io.github.marcbalastegui.busybusiness.world.Brawl.lands = 0;
+                    player.attack(him);
+                    helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Brawl.isOn(bell), "at him again");
+                    step.at = now;
+                    step.n = 7;
+                }
+                case 7 -> { // they get away
+                    if (now < step.at + 20) return;
+                    player.teleportTo(v.town.beermanSpot().getX() + 45, bell.getY(), v.town.beermanSpot().getZ());
+                    if (now < step.at + 25) return;
+                    helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Brawl.isOn(bell), "he gives up");
+                    if (!him.position().closerThan(bar, 0.2)) return;
+                    player.teleportTo(guest.x, guest.y, guest.z);
+                    io.github.marcbalastegui.busybusiness.world.Brawl.lands = 1;
+                    player.attack(him);
+                    step.at = now;
+                    step.n = 8;
+                }
+                case 8 -> { // and without a bed
+                    if (io.github.marcbalastegui.busybusiness.world.Brawl.isOn(bell) || io.github.marcbalastegui.busybusiness.world.Brawl.isOut(player.getUUID())) return;
+                    helper.assertTrue(!v.town.isTavern(player.blockPosition()) && player.blockPosition().closerThan(v.town.tavernDoor(), 9), "in the street: " + player.position());
+                    io.github.marcbalastegui.busybusiness.world.Brawl.lands = 0.6;
+                    people.forEach(net.minecraft.world.entity.Entity::discard);
+                    him.discard();
+                    world.forgetVillage(bell);
+                    for (int x = -5; x <= 5; x++) {
+                        for (int z = -5; z <= 5; z++) level.setChunkForced((bell.getX() >> 4) + x, (bell.getZ() >> 4) + z, false);
+                    }
+                    step.n = 9;
+                    helper.succeed();
+                }
+                default -> { }
+            }
+        });
+    }
+
+    /**
      * The living tavern (DESIGN.md 6, "VIDA"): the regulars walk in and sit on the stools, the minstrel sings; the dice
      * are seen on the table before what they come to is told, and the darts score where they land.
      */
@@ -6760,6 +6906,87 @@ public final class ShopGameTests {
             step.n = 4;
             step.said = String.join("; ", faults);
             helper.fail(faults.isEmpty() ? "and the fire" : step.said);
+        });
+    }
+
+    /**
+     * The people of the producers at their chores in a whole town (Marc, 29 Dec): the round of each of the four, two at the same
+     * thing, the cart loaded sack by sack, noon sitting down, and a breakdown with the ovens out.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_chores", timeoutTicks = 9000)
+    public static void theProducersPeopleGoRoundTheirChores(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var at = new net.minecraft.world.level.ChunkPos(1700, 1500);
+        var middle = at.getMiddleBlockPosition(level.getMinBuildHeight() + 10);
+        var chunks = net.minecraft.world.level.ChunkPos.rangeClosed(at, 9).toList();
+        chunks.forEach(cp -> level.setChunkForced(cp.x, cp.z, true));
+        ShopWorld world = ShopWorld.get(level);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        long day = Math.floorDiv(level.getDayTime(), 24000L) * 24000L + 24000, began = level.getGameTime();
+        var done = io.github.marcbalastegui.busybusiness.world.Workers.done();
+        var step = new Object() { int n, loaded, seated, lit; long since; ShopWorld.VillageEntry v; };
+        java.util.function.IntSupplier fires = () -> {
+            int lit = 0;
+            for (BlockPos p : BlockPos.betweenClosed(step.v.bell.offset(-90, -8, -90), step.v.bell.offset(90, 12, 90))) {
+                var s = level.getBlockState(p);
+                if ((s.is(Blocks.SMOKER) || s.is(Blocks.BLAST_FURNACE)) && s.getValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT)) lit++;
+            }
+            return lit;
+        };
+        helper.onEachTick(() -> {
+            long t = level.getGameTime() - began, here = level.getGameTime() - step.since;
+            if (step.n < 3) level.setDayTime(day + 1000 + Math.min(t, 4700)); // the morning
+            else level.setDayTime(day + (step.n == 3 ? 5800 + Math.min(here, 900) : 7000 + Math.min(here, 3000)));
+            if (step.n == 0 && t > 60) {
+                wholeTown(level, at);
+                step.n = 1;
+            } else if (step.n == 1 && t > 120) {
+                var bell = io.github.marcbalastegui.busybusiness.world.TownStructure.bellNear(level, middle);
+                if (bell == null) return;
+                player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
+                io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, java.util.UUID.randomUUID());
+                step.v = world.villages().get(bell);
+                if (step.v == null) return;
+                io.github.marcbalastegui.busybusiness.world.Neighbours.start(level, step.v);
+                done.clear();
+                step.since = level.getGameTime();
+                step.n = 2;
+            } else if (step.n == 2 && here == 2400) {
+                for (String type : List.of("forge", "farm")) {
+                    var c = step.v.producers.ofType(type);
+                    if (c.isEmpty()) continue;
+                    var one = step.v.producers.workers(c.get()).stream().map(w -> level.getEntity(w.id())).filter(java.util.Objects::nonNull).findFirst();
+                    one.ifPresent(e -> io.github.marcbalastegui.busybusiness.world.Workers.load(level, step.v.bell, type, e.position(), 3, () -> step.loaded++));
+                }
+            } else if (step.n == 2 && here == 4300) {
+                step.lit = fires.getAsInt();
+                step.since = level.getGameTime();
+                step.n = 3;
+            } else if (step.n == 3) {
+                step.seated = Math.max(step.seated, io.github.marcbalastegui.busybusiness.world.Workers.seated(level));
+                if (here < 900) return;
+                step.v.producers.companies().forEach(c -> step.v.producers.breakDown(c, true));
+                step.since = level.getGameTime();
+                step.n = 4;
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(step.n == 4 && level.getGameTime() - step.since > 1500, "not yet: " + step.n + " " + done);
+            BusyBusiness.LOGGER.info("The chores: {}; {} sacks on the carts, {} seated at noon, {} ovens lit and {} in the breakdown", done, step.loaded, step.seated, step.lit, fires.getAsInt());
+            var missing = new java.util.ArrayList<String>();
+            for (var e : java.util.Map.of("forge", "coal iron anvil cool store", "bakery", "flour knead bake bread store", "quarry", "pick cut chisel stack", "farm", "fill water reap bale store").entrySet()) {
+                for (String x : (e.getValue() + " eats").split(" ")) if (!done.containsKey(e.getKey() + " " + x)) missing.add(e.getKey() + " " + x);
+                if (!done.containsKey(e.getKey() + " mends")) missing.add(e.getKey() + " mends");
+            }
+            helper.assertTrue(missing.isEmpty(), "never done: " + missing + " of " + done);
+            helper.assertTrue(done.keySet().stream().anyMatch(x -> x.endsWith("helps")) && done.keySet().stream().anyMatch(x -> x.endsWith("hand to hand")), "together: " + done);
+            helper.assertTrue(done.keySet().stream().anyMatch(x -> x.endsWith("looks on")), "round what has broken: " + done);
+            helper.assertTrue(step.loaded == 6, "sacks on the carts: " + step.loaded);
+            helper.assertTrue(step.seated >= 10, "sitting at noon: " + step.seated);
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Workers.seated(level) == 0, "and up again");
+            helper.assertTrue(done.entrySet().stream().filter(e -> e.getKey().endsWith(" eats")).allMatch(e -> e.getValue() <= 8), "once each: " + done);
+            helper.assertTrue(step.lit > 5 && fires.getAsInt() == 0, "the ovens: " + step.lit + ", and in the breakdown " + fires.getAsInt());
+            chunks.forEach(cp -> level.setChunkForced(cp.x, cp.z, false));
         });
     }
 

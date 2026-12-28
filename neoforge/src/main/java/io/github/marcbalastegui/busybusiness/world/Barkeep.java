@@ -91,7 +91,7 @@ public final class Barkeep {
     }
 
     /** Out of the door and some steps from it. */
-    private static BlockPos street(ServerLevel level, ShopWorld.VillageEntry v) {
+    static BlockPos street(ServerLevel level, ShopWorld.VillageEntry v) {
         BlockPos door = v.town.tavernDoor();
         for (int far = 7; far >= 2; far--) {
             for (Direction d : Direction.Plane.HORIZONTAL) {

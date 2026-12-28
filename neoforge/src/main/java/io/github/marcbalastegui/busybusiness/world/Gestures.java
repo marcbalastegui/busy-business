@@ -213,18 +213,19 @@ public final class Gestures {
             if (random.nextInt(15) == 0 && !Barkeep.isServing(BlockPos.of(data.getLong(Tavern.BEERMAN)))
                     && !TavernGames.isPlaying(BlockPos.of(data.getLong(Tavern.BEERMAN)))) {
                 if (random.nextInt(3) == 0) play(level, mc, Gesture.DRINK);
-                else play(level, mc, Gesture.WORK, 100, Items.GLASS_BOTTLE); // the mugs are not going to wash themselves
+                else play(level, mc, Gesture.WIPE); // the bottles are not going to wash themselves
             }
             return;
         }
-        if (mc.isBaby() || mc.isNoAi() || mc.isPassenger() || OfficeLife.isGoing(mc.getUUID()) || Workers.isGoing(mc.getUUID())) return;
+        if (mc.isBaby() || mc.isNoAi() || mc.isPassenger() || OfficeLife.isGoing(mc.getUUID())
+                || Workers.isKept(mc.getUUID())) return; // those have their own chores
         if (Neighbours.isIdleAtStall(mc)) {
             if (Neighbours.isCook(mc.getUUID())) { // something is always on the fire
                 if (random.nextInt(3) == 0) play(level, mc, Gesture.WORK, 70, random.nextBoolean() ? Items.BOWL : Items.BEEF);
             } else if (random.nextInt(25) == 0) play(level, mc, Gesture.SWEEP);
             return;
         }
-        if (!mc.getBrain().isActive(Activity.WORK) && !Workers.isKept(mc.getUUID())) return;
+        if (!mc.getBrain().isActive(Activity.WORK)) return;
         VillagerProfession trade = mc.getVillagerData().getProfession();
         if (mc.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)) return;
         GlobalPos site = mc.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null);

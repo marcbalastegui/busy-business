@@ -413,7 +413,7 @@ public final class Travellers {
         mule.removeFreeWill();
         p.level.addFreshEntity(mule);
         p.mule = mule;
-        p.cart = new Cart(p.level, at, towards);
+        p.cart = new Cart(p.level, at, towards, false);
     }
 
     /** The mule stays where it is for the night. */

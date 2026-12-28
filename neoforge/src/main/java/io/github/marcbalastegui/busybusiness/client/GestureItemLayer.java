@@ -66,7 +66,67 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
             pose.popPose();
             return;
         }
+        if (gesture == Gesture.WIPE) {
+            if (GestureModel.wiping(villager, partialTick)) {
+                model.leftArm.translateAndRotate(pose);
+                pose.translate(0.07f, 0.62f, -0.12f);
+                pose.mulPose(Axis.XP.rotation(-model.leftArm.xRot)); // upright, whatever the arm does
+                pose.mulPose(Axis.ZP.rotationDegrees(180));
+                Props.draw(Props.bottle(), pose, buffers, light);
+            }
+            pose.popPose();
+            return;
+        }
+        boolean hot = GestureModel.item(villager).is(Items.IRON_INGOT);
+        if (gesture == Gesture.PEEL) {
+            // Along the right side, level, and in and out with the arms.
+            float t = GestureModel.since(villager) + partialTick, push = GestureModel.push(t);
+            boolean out = t % 40 >= 20;
+            pose.translate(-0.34f, 0.62f, hot ? 0.15f - 0.6f * push : 0.2f - 1.1f * push); // the bakers stand back from the oven
+            pose.mulPose(Axis.ZP.rotationDegrees(180));
+            if (hot) {
+                pose.translate(0, 0, -0.35f);
+                tongs(pose, buffers, light, out);
+            } else {
+                Props.draw(Props.peel(), pose, buffers, light);
+                pose.translate(0, 0.06f, -0.5f);
+                if (GestureModel.item(villager).is(Items.BREAD)) {
+                    if (out) {
+                        pose.mulPose(Axis.XP.rotationDegrees(90));
+                        pose.scale(1.2f, 1.2f, 1.2f);
+                        pose.translate(0, -0.12f, 0);
+                        items.renderItem(villager, GestureModel.item(villager), ItemDisplayContext.GROUND, false, pose, buffers, light);
+                    }
+                } else if (!out) Props.draw(Props.DOUGH, pose, buffers, light);
+            }
+            pose.popPose();
+            return;
+        }
+        if (hot && gesture == Gesture.HOLD) {
+            pose.translate(0, 0.4f, -0.55f);
+            pose.mulPose(Axis.ZP.rotationDegrees(180));
+            tongs(pose, buffers, light, true);
+            pose.popPose();
+            return;
+        }
+        if (hot && gesture == Gesture.HAMMER) {
+            // The other hand keeps the iron on the anvil.
+            pose.pushPose();
+            pose.translate(0.2f, 0.36f, -0.55f);
+            pose.mulPose(Axis.YP.rotationDegrees(14));
+            pose.mulPose(Axis.ZP.rotationDegrees(180));
+            tongs(pose, buffers, light, true);
+            pose.popPose();
+        }
         model.rightArm.translateAndRotate(pose);
+        if (GestureModel.armed(villager) && (gesture == null || gesture == Gesture.SMASH)) {
+            // By the neck, the rest of it out before the fist.
+            pose.translate(-0.09f, 0.58f, -0.26f);
+            pose.mulPose(Axis.XP.rotationDegrees(90));
+            Props.draw(Props.bottle(), pose, buffers, light);
+            pose.popPose();
+            return;
+        }
         switch (gesture) {
             case null -> {
                 // The beerman at the board, his next dart ready; or whoever's arms are never folded.
@@ -77,6 +137,10 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
                 } else inHand(villager, villager.getMainHandItem(), pose, buffers, light);
             }
             case HAMMER -> {
+                if (GestureModel.item(villager).is(Items.IRON_PICKAXE)) {
+                    inHand(villager, GestureModel.item(villager), pose, buffers, light);
+                    break;
+                }
                 // By the grip, the flat face to where the arm goes.
                 pose.translate(-0.0625f, 0.53f, -0.25f);
                 Props.draw(Props.HAMMER, pose, buffers, light);
@@ -111,6 +175,12 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
             }
         }
         pose.popPose();
+    }
+
+    /** With the iron in them or without; it shines by itself. */
+    private static void tongs(PoseStack pose, MultiBufferSource buffers, int light, boolean iron) {
+        Props.draw(Props.tongs(), pose, buffers, light);
+        if (iron) Props.draw(Props.HOT_IRON, pose, buffers, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
     }
 
     private void inHand(Villager villager, ItemStack held, PoseStack pose, MultiBufferSource buffers, int light) {

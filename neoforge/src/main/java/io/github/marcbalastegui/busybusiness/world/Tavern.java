@@ -81,6 +81,9 @@ public final class Tavern {
     private static final double CHEAT_CAUGHT = 0.15;
     private static final Map<UUID, Long> CHEATS = new HashMap<>();
 
+    /** The drinking they were at is off. */
+    static void forget(UUID player) { CONTESTS.remove(player); }
+
     private static int[] roll(Random random) { return new int[] {1 + random.nextInt(6), 1 + random.nextInt(6)}; }
 
     private static int sum(int[] dice) { return dice[0] + dice[1]; }
@@ -100,6 +103,8 @@ public final class Tavern {
     }
 
     private static java.util.List<Villager> beermen(ServerLevel level, ShopWorld.VillageEntry v) {
+        Villager abroad = Brawl.abroad(level, v);
+        if (abroad != null) return java.util.List.of(abroad);
         return level.getEntitiesOfClass(Villager.class, new AABB(v.town.beermanSpot()).inflate(16),
                 x -> x.isAlive() && x.getPersistentData().contains(BEERMAN));
     }
@@ -140,6 +145,7 @@ public final class Tavern {
         if (event.getHand() != InteractionHand.MAIN_HAND || !(event.getEntity() instanceof ServerPlayer player)
                 || player.isSpectator()) return;
         long bell = target.getPersistentData().getLong(BEERMAN);
+        if (Brawl.isOn(BlockPos.of(bell))) return; // he is in no mood to talk
         Contest c = CONTESTS.get(player.getUUID());
         if (c != null && c.kind.equals("drink")) {
             drinkMenu(player, bell, c);
@@ -184,7 +190,7 @@ public final class Tavern {
         ShopWorld world = ShopWorld.get(level);
         ShopWorld.VillageEntry v = world.villages.get(BlockPos.of(bell));
         Optional<Villager> him = v == null ? Optional.empty() : beermanOf(level, v);
-        if (him.isEmpty() || him.get().distanceTo(player) > 8 || Barkeep.isOut(v.bell)) return 0;
+        if (him.isEmpty() || him.get().distanceTo(player) > 8 || Barkeep.isOut(v.bell) || Brawl.isOn(v.bell)) return 0;
         Random random = new Random(player.getUUID().getLeastSignificantBits() ^ level.getGameTime());
         Contest c = CONTESTS.get(player.getUUID());
         if (java.util.Set.of("arm", "drink", "dice", "darts").contains(what) && (TavernGames.isPlaying(v.bell) || TavernGames.isPlaying(player.getUUID()))) {

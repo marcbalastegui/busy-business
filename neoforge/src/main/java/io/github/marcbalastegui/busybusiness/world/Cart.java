@@ -39,6 +39,8 @@ final class Cart {
     record Part(BlockState block, float x, float y, float z, float w, float h, float d, float tilt, boolean cargo) {}
 
     static final List<Part> PARTS = parts();
+    /** How many of them are goods. */
+    static final int CARGO = (int) PARTS.stream().filter(Part::cargo).count();
 
     private static List<Part> parts() {
         BlockState planks = Blocks.SPRUCE_PLANKS.defaultBlockState();
@@ -69,12 +71,12 @@ final class Cart {
     }
 
     private final List<Display.BlockDisplay> displays = new ArrayList<>();
-    private final List<Display.BlockDisplay> cargo = new ArrayList<>();
+    private final List<Display.BlockDisplay> cargo = new ArrayList<>(), toCome = new ArrayList<>();
     private Vec3 at;
     private float yaw;
 
-    /** A cart behind these mules, which are about to go towards {@code to}. */
-    Cart(ServerLevel level, Vec3 mules, Vec3 to) {
+    /** A cart behind these mules, which are about to go towards {@code to}; empty until it is loaded, or full. */
+    Cart(ServerLevel level, Vec3 mules, Vec3 to, boolean empty) {
         Vec3 ahead = new Vec3(to.x - mules.x, 0, to.z - mules.z);
         ahead = ahead.lengthSqr() < 0.01 ? new Vec3(0, 0, 1) : ahead.normalize();
         at = mules.subtract(ahead.scale(SHAFT));
@@ -85,10 +87,27 @@ final class Cart {
             d.load(tag(part)); // a display's block and shape can only be set this way
             d.getPersistentData().putBoolean(Carters.TAG, true);
             d.moveTo(at.x, at.y + LIFT, at.z, yaw, 0);
+            if (empty && part.cargo) {
+                toCome.add(d);
+                continue;
+            }
             level.addFreshEntity(d);
             displays.add(d);
             if (part.cargo) cargo.add(d);
         }
+    }
+
+    /** How many things it still has room for. */
+    int room() { return toCome.size(); }
+
+    /** The next of its things goes up. */
+    void load(ServerLevel level) {
+        if (toCome.isEmpty()) return;
+        Display.BlockDisplay d = toCome.remove(0);
+        d.moveTo(at.x, at.y + LIFT, at.z, yaw, 0);
+        level.addFreshEntity(d);
+        displays.add(d);
+        cargo.add(d);
     }
 
     private static CompoundTag tag(Part p) {
@@ -140,6 +159,7 @@ final class Cart {
 
     /** What it carried is in the storeroom now: it goes back empty. */
     void unload() {
+        toCome.clear();
         cargo.forEach(net.minecraft.world.entity.Entity::discard);
         displays.removeAll(cargo);
         cargo.clear();

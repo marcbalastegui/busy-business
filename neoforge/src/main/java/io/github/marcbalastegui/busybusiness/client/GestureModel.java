@@ -43,11 +43,18 @@ public final class GestureModel extends VillagerModel<Villager> {
     private static final Map<Integer, Doing> DOING = new HashMap<>();
 
     final ModelPart rightArm;
-    private final ModelPart leftArm, folded, head, rightLeg, leftLeg;
+    final ModelPart leftArm;
+    private final ModelPart folded, head, rightLeg, leftLeg;
     /** Whoever has a body of their own never folds the arms: between gestures they are as their model has them. */
     final boolean loose;
     /** What they carry then, or null. */
     private final ModelPart prop;
+    /** The beerman's cloth, round his neck and in his hand, or null. */
+    private final ModelPart scarf, rag;
+    /** The beermen with a mug in hand: from when they drink until they clean a bottle. */
+    private static final java.util.Set<Integer> MUGS = new java.util.HashSet<>();
+    /** Until his hand is at his neck, and from when it goes back there. */
+    private static final float TAKES = 12;
 
     public GestureModel(ModelPart root) { this(root, false); }
 
@@ -63,6 +70,8 @@ public final class GestureModel extends VillagerModel<Villager> {
         rightLeg = root.getChild("right_leg");
         leftLeg = root.getChild("left_leg");
         prop = rightArm.hasChild("prop") ? rightArm.getChild("prop") : null;
+        scarf = head.hasChild("scarf") ? head.getChild("scarf") : null;
+        rag = rightArm.hasChild("rag") ? rightArm.getChild("rag") : null;
     }
 
     public static LayerDefinition layer() {
@@ -86,6 +95,8 @@ public final class GestureModel extends VillagerModel<Villager> {
         if (level == null) return;
         long now = level.getGameTime();
         DOING.values().removeIf(d -> now >= d.until || now < d.from);
+        if (p.ticks() > 0 && p.gesture() == Gesture.DRINK) MUGS.add(p.entity());
+        if (p.gesture() == Gesture.WIPE || p.gesture() == Gesture.SMASH) MUGS.remove(p.entity());
         Doing before = DOING.get(p.entity());
         long from = before != null && before.gesture == p.gesture() ? before.from : now;
         DOING.put(p.entity(), new Doing(p.gesture(), from, now + p.ticks(), new ItemStack(p.item())));
@@ -118,6 +129,22 @@ public final class GestureModel extends VillagerModel<Villager> {
         return d == null ? 0 : villager.level().getGameTime() - d.from;
     }
 
+    /** Whether the beerman has the cloth in one hand and the bottle in the other. */
+    static boolean wiping(Villager villager, float part) {
+        Doing d = doing(villager);
+        if (d == null || d.gesture != Gesture.WIPE) return false;
+        float now = villager.level().getGameTime() + part;
+        return now - d.from >= TAKES && d.until - now >= TAKES;
+    }
+
+    /** Whether he goes about with a bottle to hit somebody with. */
+    static boolean armed(Villager villager) {
+        return villager.getMainHandItem().is(net.minecraft.world.item.Items.GLASS_BOTTLE) && CharacterModels.of(villager) == CharacterModels.BEERMAN;
+    }
+
+    /** How far into the oven the long shovel is, from 0 to 1: in and out in two seconds. */
+    static float push(float t) { return 0.5f - 0.5f * Mth.cos(t * Mth.TWO_PI / 40); }
+
     private static Doing doing(Villager villager) {
         Doing d = DOING.get(villager.getId());
         if (d == null || villager.isSleeping()) return null;
@@ -143,8 +170,17 @@ public final class GestureModel extends VillagerModel<Villager> {
         folded.visible = d == null && !keeper && !loose;
         rightArm.visible = leftArm.visible = d != null || keeper || loose;
         if (prop != null) prop.visible = d == null && villager.getMainHandItem().isEmpty()
-                && villager.getOffhandItem().isEmpty() && !villager.isPassenger(); // not at a game: he had his mug and his dart by turns
+                && villager.getOffhandItem().isEmpty() && !villager.isPassenger()
+                && (scarf == null || MUGS.contains(villager.getId())); // not at a game: he had his mug and his dart by turns
         rightArm.yScale = 1;
+        if (scarf != null) {
+            rag.visible = wiping(villager, ageInTicks - villager.tickCount);
+            scarf.visible = !rag.visible;
+            // Without his mug the arm hangs as the other one; with the bottle it is up.
+            if (armed(villager)) restX = -2.3f;
+            else restX = MUGS.contains(villager.getId()) ? rightArm.getInitialPose().xRot : 0.06f;
+            restZ = restX == 0.06f ? 0.2f : 0;
+        }
         if (d == null) {
             if (keeper) keeper(villager, limbSwing, limbSwingAmount, ageInTicks);
             else if (loose) rest(limbSwing, limbSwingAmount);
@@ -202,7 +238,7 @@ public final class GestureModel extends VillagerModel<Villager> {
                 float beat = (t % 16) / 16;
                 float up = beat < 0.7f ? Mth.sin(beat / 0.7f * Mth.HALF_PI) : 1 - (beat - 0.7f) / 0.3f;
                 set(rightArm, -0.75f - 1.5f * up, -0.15f, 0);
-                set(leftArm, -0.7f, 0.35f, 0);
+                set(leftArm, d.item.is(net.minecraft.world.item.Items.IRON_INGOT) ? -1.2f : -0.7f, 0.35f, 0); // with the tongs, over the anvil
                 headX = 0.25f;
             }
             case PRAY -> {
@@ -272,6 +308,39 @@ public final class GestureModel extends VillagerModel<Villager> {
                 set(leftArm, 0, 0, -0.5f);
                 headZ = -0.3f;
             }
+            case SMASH -> {
+                // Further back, down on the head, and it stays there a moment.
+                float back = Mth.clamp(t / 8, 0, 1), down = Mth.clamp((t - 12) / 4, 0, 1);
+                set(rightArm, Mth.lerp(down, Mth.lerp(back, -2.3f, -2.9f), -0.95f), 0, 0);
+                set(leftArm, -0.5f, 0, -0.35f);
+                headX = 0.25f * down;
+            }
+            case WIPE -> {
+                float left = d.until - now;
+                if (t < TAKES || left < TAKES) {
+                    set(rightArm, -2.25f, -0.75f, 0); // to his neck
+                    headZ = -0.12f;
+                } else {
+                    // The bottle still before the belly, the cloth round and round it.
+                    float rub = t * 0.55f;
+                    set(rightArm, -1.3f + 0.12f * Mth.sin(rub), -0.42f + 0.1f * Mth.cos(rub), 0);
+                    set(leftArm, -1.2f, 0.42f, 0);
+                    headX = 0.3f;
+                }
+            }
+            case KNEAD -> {
+                // One fist and the other, with the weight of the shoulders.
+                float push = Mth.sin(t * Mth.TWO_PI / 22);
+                set(rightArm, -1.05f - 0.22f * push, -0.25f, 0);
+                set(leftArm, -1.05f + 0.22f * push, 0.25f, 0);
+                headX = 0.38f + 0.05f * Math.abs(push);
+            }
+            case PEEL -> {
+                float push = push(t);
+                set(rightArm, -0.75f - 0.35f * push, 0.05f, 0);
+                set(leftArm, -1.0f - 0.35f * push, 0.75f - 0.25f * push, 0);
+                headX = 0.12f;
+            }
             case GIVE -> set(rightArm, -1.3f, -0.15f, 0);
             case HOLD, BEAR -> {
                 set(rightArm, -0.95f, -0.3f, 0);
@@ -284,12 +353,16 @@ public final class GestureModel extends VillagerModel<Villager> {
         head.zRot += headZ * in;
     }
 
+    /** The beerman's right arm between gestures. */
+    private float restX, restZ;
+
     /** At rest and walking: what is carried hardly moves. */
     private void rest(float limbSwing, float limbSwingAmount) {
         float step = Mth.cos(limbSwing * 0.6662F) * limbSwingAmount * 0.7f;
         var right = rightArm.getInitialPose();
         var left = leftArm.getInitialPose();
-        set(rightArm, right.xRot - step * (prop != null ? 0.15f : 1), right.yRot, right.zRot);
+        if (scarf != null) set(rightArm, restX - step * (restX == 0.06f ? 1 : 0.15f), 0, restZ);
+        else set(rightArm, right.xRot - step * (prop != null ? 0.15f : 1), right.yRot, right.zRot);
         set(leftArm, left.xRot + step, left.yRot, left.zRot);
     }
 
@@ -333,6 +406,10 @@ public final class GestureModel extends VillagerModel<Villager> {
 
     private void ease(ModelPart arm, float in, int side) {
         if (loose) {
+            if (scarf != null && arm == rightArm) {
+                arm.setRotation(Mth.lerp(in, restX, arm.xRot), Mth.lerp(in, 0, arm.yRot), Mth.lerp(in, restZ, arm.zRot));
+                return;
+            }
             var rest = arm.getInitialPose();
             arm.setRotation(Mth.lerp(in, rest.xRot, arm.xRot), Mth.lerp(in, rest.yRot, arm.yRot), Mth.lerp(in, rest.zRot, arm.zRot));
             return;

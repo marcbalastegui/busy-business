@@ -91,6 +91,25 @@ Activa los subtítulos en Opciones, Accesibilidad: así ves también el nombre d
   Debes ver: la finca cerca de ese punto (hasta unos 40 bloques), y que la segunda vez no te cobra.
 - [ ] **42. El ataúd.** `/busybusiness priest burial` y sigue el entierro hasta el cementerio.
   Debes ver: un vecino en cada punta todo el camino, también en las esquinas y en la puerta.
+- [ ] **46. El botellazo.** Pega al beerman en la barra, en supervivencia y con una cama tuya. Si falla, sal corriendo. Repítelo en creativo, y escribe algo en el chat justo antes del golpe.
+  Debes ver: en creativo no reacciona. En supervivencia sale de la barra, llega pegado a ti, levanta la botella y golpea; a dos bloques no te da. Con la pantalla en negro no se ve el chat. Si acierta, se cierran los ojos y despiertas junto a tu cama con todo. Si falla, te sigue hasta un minuto, también por la calle, y luego vuelve a su barra.
+- [ ] **47. El trapo.** Quédate un rato mirando al beerman en la barra.
+  Debes ver: se quita el pañuelo del cuello, limpia una botella y se lo pone otra vez. La jarra solo sale después de beber. La botella es verde lisa hasta que tenga su textura.
+
+## 7. Trabajadores de las productoras (unos 15 minutos)
+
+En una aldea grande con forja, panadería, cantera y granja abiertas.
+
+- [ ] **48. Las rondas.** `/time set 2000` y quédate un par de minutos en cada una.
+  Debes ver: nadie quieto frente a su puesto. Forja: carbón, hierro del horno con tenazas, yunque, enfriar en el caldero y guardar. Panadería: harina, amasar, hornear con la pala, sacar el pan y guardar. Cantera: picar, cortar, tallar y apilar. Granja: llenar el cubo, regar, segar, atar y guardar.
+- [ ] **49. Entre dos.** En las mismas productoras, fíjate en las parejas.
+  Debes ver: a ratos uno ayuda al otro, y a veces le pasa la carga en mano.
+- [ ] **50. El descanso.** `/time set 5800`.
+  Debes ver: los de cada productora se sientan juntos en el suelo y comen. Hacia las 6800 se levantan y siguen.
+- [ ] **51. La avería.** `/busybusiness breakdown bakery` (también `forge`, `quarry` y `farm`). El mismo comando la arregla.
+  Debes ver: humo, los hornos apagados, uno arreglando y los demás mirando o barriendo. Al repetir el comando, vuelven al trabajo.
+- [ ] **52. Cargar el carro.** Al amanecer, delante de una productora que tenga reparto ese día.
+  Debes ver: el carro espera en la puerta y los trabajadores le suben los sacos antes de salir. Si no llegan, sale igual, como mucho en 100 segundos.
 
 ## Decisiones pendientes
 

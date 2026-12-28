@@ -153,6 +153,12 @@ public final class Producers {
                 && today < c.breakdownStart + tuning.breakdownDays();
     }
 
+    /** Breaks down today, announced or not, or is mended at once: to try it out. Returns whether it is broken now. */
+    public boolean breakDown(ProducerCompany c, boolean broken) {
+        c.breakdownStart = broken ? today : -1;
+        return inBreakdown(c);
+    }
+
     /** Units a day it makes when all goes well: what it can commit to in contracts. */
     public double capacity(ProducerCompany c, String goodId) { return output(c, goodId, false); }
 

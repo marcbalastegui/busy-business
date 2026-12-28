@@ -442,6 +442,12 @@ public final class CustomerVisits {
         villager.getNavigation().stop();
     }
 
+    /** An animal or a carter that waits where it is. */
+    static void stayPut(net.minecraft.world.entity.Mob mob) {
+        mob.getNavigation().stop();
+        mob.setDeltaMovement(0, mob.getDeltaMovement().y, 0);
+    }
+
     /** Gives the villager back to its own routine. */
     static void release(Villager villager) {
         if (villager == null) return;

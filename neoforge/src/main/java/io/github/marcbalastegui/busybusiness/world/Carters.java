@@ -49,6 +49,8 @@ public final class Carters {
     static final int GIVE_UP_SECONDS = 60;
     /** Seconds spent unloading at the storeroom. */
     static final int UNLOAD_SECONDS = 3;
+    /** Seconds the cart waits for its load, and how many of them for the first sack. */
+    static final int LOAD_SECONDS = 100, FIRST_SACK_SECONDS = 60;
     /** Seconds walking away before leaving. */
     static final int LEAVE_SECONDS = 8;
 
@@ -60,7 +62,7 @@ public final class Carters {
     /** ...this many seconds, and then it catches up at once (it was stuck somewhere). */
     static final int WAIT_FOR_MULES = 4;
 
-    private enum Phase { SCOUTING, COMING, UNLOADING, LEAVING }
+    private enum Phase { SCOUTING, LOADING, COMING, UNLOADING, LEAVING }
 
     private static final class Trip {
         final ServerLevel level;
@@ -77,6 +79,10 @@ public final class Carters {
         Phase phase = Phase.SCOUTING;
         int seconds;
         int waited;
+        /** From where the company's people can load the cart, and which company it is; none if it comes from elsewhere. */
+        List<BlockPos> doors = List.of();
+        BlockPos bell;
+        String company = "";
 
         Trip(ServerLevel level, BlockPos counter, WanderingTrader carter, List<Mule> mules, BlockPos dropAt,
              BlockPos target, List<BlockPos> starts) {
@@ -100,6 +106,7 @@ public final class Carters {
         }
 
         void leave() {
+            if (bell != null) Workers.stopLoading(bell, company);
             carter.discard();
             mules.forEach(Entity::discard);
             if (cart != null) cart.discard();
@@ -137,7 +144,14 @@ public final class Carters {
 
     /** Every tick: the carts roll behind their mules. */
     static void steer(ServerLevel level) {
-        for (Trip t : TRIPS.values()) if (t.level == level && t.cart != null) t.cart.follow(level, t.team());
+        for (Trip t : TRIPS.values()) {
+            if (t.level != level || t.cart == null) continue;
+            if (t.phase == Phase.LOADING) {
+                CustomerVisits.stayPut(t.carter);
+                t.mules.forEach(CustomerVisits::stayPut);
+            }
+            t.cart.follow(level, t.team());
+        }
     }
 
     /** Sends a carter with the goods. False if there is nowhere for him to come from or to go to. */
@@ -149,14 +163,15 @@ public final class Carters {
         BlockPos before = StaffService.behindNow(level, s.counter).isPresent() ? besideTheQueue(level, s.counter) : null;
         BlockPos dropAt = before != null ? before : besideTheRoom(level, room);
         if (dropAt == null) return why("nowhere to stand by the storeroom");
-        List<BlockPos> starts = startPoints(level, s, dropAt);
+        List<BlockPos> starts = startPoints(level, s, dropAt), doors = List.of();
         if (!s.cartCompany.isEmpty()) {
             // Two mules and a cart need more room than a man with one: the places that have it first, at the shop's
             // level (a flat roof has room too). Before those, the company's own door.
             int level0 = dropAt.getY();
             starts.sort(java.util.Comparator.comparing(p -> !roomForTheCart(level, p)
                     || Math.abs(p.getY() - level0) > 1));
-            starts.addAll(0, atItsDoor(level, world, s, dropAt).stream().filter(p -> roomForTheCart(level, p)).toList());
+            doors = atItsDoor(level, world, s, dropAt).stream().filter(p -> roomForTheCart(level, p)).toList();
+            starts.addAll(0, doors);
         }
         if (starts.isEmpty()) return why("no open ground round " + dropAt.toShortString());
         WanderingTrader carter = EntityType.WANDERING_TRADER.create(level);
@@ -185,7 +200,9 @@ public final class Carters {
             // It comes into the world once he has found his way: unseen mules would push him about meanwhile.
             mule.getPersistentData().putBoolean(TAG, true);
         }
-        TRIPS.put(s.counter, new Trip(level, s.counter, carter, mules, dropAt, before != null ? s.counter : room, starts));
+        Trip trip = new Trip(level, s.counter, carter, mules, dropAt, before != null ? s.counter : room, starts);
+        trip.doors = doors;
+        TRIPS.put(s.counter, trip);
         return true;
     }
 
@@ -285,7 +302,7 @@ public final class Carters {
     /** Moves a trip on. True when it is over (the goods are in and he has gone, or something went wrong). */
     private static boolean step(ServerLevel level, ShopWorld world, ShopWorld.ShopEntry s, Trip t) {
         boolean lost = s == null || !t.carter.isAlive() || t.mules.stream().anyMatch(m -> !m.isAlive());
-        if (lost || !watched(level, s) && (t.phase == Phase.COMING || t.phase == Phase.SCOUTING)) {
+        if (lost || !watched(level, s) && (t.phase == Phase.COMING || t.phase == Phase.LOADING || t.phase == Phase.SCOUTING)) {
             if (s != null) ShopService.unloadCart(level, world, s);
             return true;
         }
@@ -314,7 +331,18 @@ public final class Carters {
                     }
                     if (t.mules.size() > 1) {
                         var first = path.getNodeCount() > 3 ? path.getNodePos(3) : t.dropAt;
-                        t.cart = new Cart(level, t.team(), Vec3.atBottomCenterOf(first));
+                        ShopWorld.VillageEntry v = s.bell == null ? null : world.villages.get(s.bell);
+                        boolean loads = t.doors.contains(t.home) && v != null && Workers.hasPeople(level, v, s.cartCompany);
+                        t.cart = new Cart(level, t.team(), Vec3.atBottomCenterOf(first), loads);
+                        if (loads) {
+                            // Its people bring it the sacks (Marc, 29 Dec), and it waits for them.
+                            t.phase = Phase.LOADING;
+                            t.bell = s.bell;
+                            t.company = s.cartCompany;
+                            Workers.load(level, t.bell, t.company, t.cart.position(), t.cart.room(), () -> t.cart.load(level));
+                            t.carter.getNavigation().stop();
+                            return false;
+                        }
                     }
                     t.carter.getNavigation().moveTo(path, 0.6);
                 } else {
@@ -327,6 +355,14 @@ public final class Carters {
                     t.home = t.starts.get(0);
                     t.carter.moveTo(Vec3.atBottomCenterOf(t.home));
                 }
+            }
+            case LOADING -> {
+                t.carter.getLookControl().setLookAt(t.cart.position());
+                if (t.cart.room() > 0 && t.seconds < (t.cart.room() == Cart.CARGO ? FIRST_SACK_SECONDS : LOAD_SECONDS)) return false;
+                Workers.stopLoading(t.bell, t.company);
+                while (t.cart.room() > 0) t.cart.load(level); // nobody came with the rest: it goes all the same
+                t.phase = Phase.COMING;
+                t.seconds = 0;
             }
             case COMING -> {
                 if (t.toSomebody() && StaffService.behindNow(level, t.counter).isEmpty()) {

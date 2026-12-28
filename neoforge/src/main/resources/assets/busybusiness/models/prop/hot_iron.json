@@ -1,0 +1,81 @@
+{
+  "texture_size": [
+    32,
+    32
+  ],
+  "textures": {
+    "0": "minecraft:block/shroomlight",
+    "particle": "minecraft:block/shroomlight"
+  },
+  "elements": [
+    {
+      "name": "bar",
+      "from": [
+        6.9,
+        7,
+        -7
+      ],
+      "to": [
+        9.1,
+        9,
+        1
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            2.1999999999999993,
+            2
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            2.1999999999999993,
+            2
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            8,
+            2
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            2.1999999999999993,
+            8
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            2.1999999999999993,
+            8
+          ],
+          "texture": "#0"
+        }
+      }
+    }
+  ]
+}

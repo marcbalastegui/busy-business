@@ -63,6 +63,9 @@ public final class GestureSounds {
                 SoundEvent sound = who.getVillagerData().getProfession().workSound();
                 if (sound != null && t % 50 == 10) play(who, sound, SoundSource.NEUTRAL, 0.35f, 0.95f + random.nextFloat() * 0.1f);
             }
+            case WIPE -> {
+                if (t > 12 && t % 11 == 4) play(who, SoundEvents.WOOL_HIT, SoundSource.NEUTRAL, 0.15f, 1.5f + random.nextFloat() * 0.2f);
+            }
             default -> {}
         }
     }

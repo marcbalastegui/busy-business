@@ -238,7 +238,7 @@ public final class Town {
         /** Where the beerman waits on his customers: behind the bar; in the mod's own tavern, at the open end of it. */
         public BlockPos barSpot() { return tavern.spot("barman", 1, 0, TAVERN_D - 3); }
 
-        Direction barLooks() { return tavern.facing("barman", Direction.NORTH); }
+        public Direction barLooks() { return tavern.facing("barman", Direction.NORTH); }
 
         /** Where the beerman sits to play: at the table by the door. */
         public BlockPos beermanSpot() { return tavern.spot("beerman", TAVERN_W / 2, 0, 2); }
@@ -322,7 +322,7 @@ public final class Town {
         BoundingBox tavernBox() { return tavern.box(TAVERN_W, TAVERN_H, TAVERN_D); }
 
         /** Whether this block is in the tavern. */
-        boolean isTavern(BlockPos pos) { return tavern != null && tavern.box(TAVERN_W, TAVERN_H, TAVERN_D).isInside(pos); }
+        public boolean isTavern(BlockPos pos) { return tavern != null && tavern.box(TAVERN_W, TAVERN_H, TAVERN_D).isInside(pos); }
 
 
         boolean isCemetery(BlockPos pos) { return cemetery != null && cemetery.box(CEMETERY_W, 2, CEMETERY_D).isInside(pos); }
@@ -1735,7 +1735,7 @@ public final class Town {
                     && level.getEntity(seat.getFirstPassenger().getId()) != seat.getFirstPassenger()) seat.ejectPassengers();
             if (seat.getFirstPassenger() instanceof Villager mc
                     && GATHERINGS.values().stream().noneMatch(g -> g.seats.containsKey(mc.getUUID()))
-                    && !TavernLife.isHere(mc.getUUID()) && !OfficeLife.isIn(mc.getUUID()) && !Travellers.is(mc) && !mc.getPersistentData().contains(Tavern.BEERMAN)) mc.stopRiding();
+                    && !TavernLife.isHere(mc.getUUID()) && !OfficeLife.isIn(mc.getUUID()) && !Workers.isAtTable(mc.getUUID()) && !Travellers.is(mc) && !mc.getPersistentData().contains(Tavern.BEERMAN)) mc.stopRiding();
             // A player whose bench is broken is on their feet too.
             if (seat.getFirstPassenger() instanceof ServerPlayer player && seat.tickCount > 1) {
                 BlockPos under = BlockPos.containing(seat.getX(), seat.getY() - 0.5, seat.getZ());
