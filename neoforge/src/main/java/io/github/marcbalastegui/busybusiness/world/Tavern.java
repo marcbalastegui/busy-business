@@ -286,20 +286,23 @@ public final class Tavern {
                 TavernGames.darts(level, v, player);
             }
             case "contact" -> {
-                Optional<Estates.Entry> estate = nearestStranger(world, v, player.getUUID());
+                // Whom he spoke of and nobody has found yet, he tells of again, and for nothing.
+                Optional<Estates.Entry> told = unfound(world, v, player.getUUID());
+                Optional<Estates.Entry> estate = told.isPresent() ? told : nearestStranger(world, v, player.getUUID());
                 if (estate.isEmpty()) {
                     say(player, Component.translatable("busybusiness.beerman.no_contact"));
                     return 0;
                 }
-                if (!charge(v, player, ROUND)) return 0;
+                if (told.isEmpty() && !charge(v, player, ROUND)) return 0;
                 Estate x = estate.get().estate;
                 x.introduce(player.getUUID());
                 world.setDirty();
-                int dx = x.x() - v.bell.getX(), dz = x.z() - v.bell.getZ();
-                int dir = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 2 : 0);
+                BlockPos built = estate.get().origin;
+                int tx = built != null ? built.getX() : x.x(), tz = built != null ? built.getZ() : x.z();
+                int dx = tx - v.bell.getX(), dz = tz - v.bell.getZ();
                 int far = (int) Math.round(Math.hypot(dx, dz) / 50.0) * 50;
                 say(player, Component.translatable("busybusiness.beerman.contact_given", x.name(),
-                        Component.translatable("busybusiness.direction." + dir), far,
+                        Component.translatable("busybusiness.towards." + towards(dx, dz)), far, tx, tz,
                         new ItemStack(ShopService.item(x.kind().good)).getHoverName()));
             }
             default -> {
@@ -352,6 +355,19 @@ public final class Tavern {
         level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.2f);
         TavernLife.cheers(level, player.blockPosition());
         ShopWorld.get(level).setDirty();
+    }
+
+    /** Which of the eight winds it lies to, from 0, the north, round by the east: with only four one went past it (Marc, 28 Dec). */
+    public static int towards(double dx, double dz) {
+        return Math.floorMod((int) Math.round(Math.toDegrees(Math.atan2(dx, -dz)) / 45), 8);
+    }
+
+    /** The estate he has already sent this player to, if nobody has been there: it is built when somebody comes near. */
+    private static Optional<Estates.Entry> unfound(ShopWorld world, ShopWorld.VillageEntry v, UUID player) {
+        return world.estates.values().stream()
+                .filter(e -> e.estate.exclusive() && e.estate.knows(player) && e.origin == null)
+                .filter(e -> Math.hypot(e.estate.x() - v.bell.getX(), e.estate.z() - v.bell.getZ()) <= 1500)
+                .min(Comparator.comparingDouble(e -> Math.hypot(e.estate.x() - v.bell.getX(), e.estate.z() - v.bell.getZ())));
     }
 
     /** The nearest exclusive estate that does not know the player yet, within the region's reach. */

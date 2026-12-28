@@ -142,7 +142,8 @@ public final class GestureModel extends VillagerModel<Villager> {
         boolean keeper = io.github.marcbalastegui.busybusiness.world.Windkeepers.isNamed(villager);
         folded.visible = d == null && !keeper && !loose;
         rightArm.visible = leftArm.visible = d != null || keeper || loose;
-        if (prop != null) prop.visible = d == null && villager.getMainHandItem().isEmpty();
+        if (prop != null) prop.visible = d == null && villager.getMainHandItem().isEmpty()
+                && villager.getOffhandItem().isEmpty() && !villager.isPassenger(); // not at a game: he had his mug and his dart by turns
         rightArm.yScale = 1;
         if (d == null) {
             if (keeper) keeper(villager, limbSwing, limbSwingAmount, ageInTicks);

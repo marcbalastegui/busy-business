@@ -2200,6 +2200,10 @@ public final class ShopGameTests {
                 helper.assertTrue(!step.estate.knows(player.getUUID()), "the estate does not know them");
                 helper.assertTrue(T.act("contact") == 1, "a round for a contact");
                 helper.assertTrue(step.estate.knows(player.getUUID()), "now it does");
+                int paid = player.getInventory().countItem(Items.EMERALD);
+                helper.assertTrue(T.act("contact") == 1 && player.getInventory().countItem(Items.EMERALD) == paid, "told again for nothing until it is found");
+                int[][] winds = {{0, -9}, {9, -9}, {9, 0}, {9, 9}, {0, 9}, {-9, 9}, {-9, 0}, {-9, -9}};
+                for (int i = 0; i < 8; i++) helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Tavern.towards(winds[i][0], winds[i][1]) == i, "which way: " + i);
                 io.github.marcbalastegui.busybusiness.world.Tavern.armForTest(player, b, true);
                 step.n = 1;
                 return;
@@ -2297,13 +2301,18 @@ public final class ShopGameTests {
                 step.at = now;
                 step.n = 3;
             } else if (step.n == 3) {
-                player.swinging = now % 20 < 5; // a click a second
+                if (now % 20 == 0) io.github.marcbalastegui.busybusiness.world.TavernGames.throwDart(player); // a click a second
+                player.swinging = now % 20 == 10; // and with the left hand, nothing
+                if (now < step.at + 120) helper.assertTrue(him.get().getOffhandItem().is(Items.ARROW), "his mug is put away: " + (now - step.at));
+                if (now > step.at + 40) helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Gestures.of(him.get()).filter(g -> g == io.github.marcbalastegui.busybusiness.world.Gesture.DRINK).isEmpty() || him.get().getOffhandItem().isEmpty(), "he does not drink while he plays");
                 if (now < step.at + 60) return;
                 int left = player.getInventory().countItem(Items.EMERALD);
                 boolean back = him.get().position().closerThan(net.minecraft.world.phys.Vec3.atBottomCenterOf(v.town.barSpot()), 0.2);
                 helper.assertTrue(now < step.at + 700, "the darts end, and he goes back: " + left + " of " + step.had + ", " + him.get().position());
                 if (now < step.at + 250 || !back) return;
                 helper.assertTrue(left >= step.had - 1 && left <= step.had + 1, "the darts are paid: " + left + " of " + step.had);
+                helper.assertTrue(him.get().getOffhandItem().isEmpty() && him.get().getMainHandItem().isEmpty(), "his mug again");
+                helper.assertTrue(people.stream().allMatch(x -> !x.isAlive() || x.getHealth() == x.getMaxHealth()), "nobody sits in the way of the darts");
                 step.had = left;
                 helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Tavern.act(player, bell.asLong(), "arm") == 1, "arm wrestling");
                 step.at = now;
@@ -2376,6 +2385,43 @@ public final class ShopGameTests {
         }
         helper.assertTrue(won[0] == 200 && won[2] == 0 && won[3] == 0 && won[4] == 0, "in time, feints too, hammering, asleep, asleep once ahead: " + java.util.Arrays.toString(won));
         helper.succeed();
+    }
+
+    /** A dart pricks whoever gets in its way, but for who threw it, and nobody dies of one; what it was for scores nothing. */
+    @GameTest(template = "floor", batch = "busybusiness_dart_pricks", timeoutTicks = 200)
+    public static void aDartPricksWhoeverGetsInItsWay(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
+        java.util.function.IntFunction<Villager> stand = i -> {
+            Villager x = EntityType.VILLAGER.create(level);
+            x.moveTo(at.getX() + 0.5 + i, at.getY(), at.getZ() + 0.5);
+            x.setNoAi(true);
+            x.setNoGravity(true);
+            level.addFreshEntity(x);
+            return x;
+        };
+        Villager thrower = stand.apply(0), hit = stand.apply(4), weak = stand.apply(-4);
+        weak.setHealth(2);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 4.5);
+        float[] least = {20};
+        helper.onEachTick(() -> least[0] = Math.min(least[0], player.getHealth()));
+        var told = new java.util.ArrayList<Integer>();
+        var from = thrower.getEyePosition();
+        helper.runAfterDelay(5, () -> {
+            for (Villager x : List.of(hit, weak)) io.github.marcbalastegui.busybusiness.world.TavernGames.flyForTest(level, thrower, from, x.getEyePosition(), at.above(40), told::add);
+        });
+        // Whoever has just come into the world cannot be hurt for three seconds.
+        helper.runAfterDelay(80, () -> io.github.marcbalastegui.busybusiness.world.TavernGames.flyForTest(level, thrower, from, player.getEyePosition(), at.above(40), told::add));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(told.equals(List.of(0, 0, 0)), "all hit somebody: " + told);
+            helper.assertTrue(hit.getHealth() == hit.getMaxHealth() - io.github.marcbalastegui.busybusiness.world.DartEntity.HURTS, "pricked: " + hit.getHealth());
+            helper.assertTrue(least[0] == 20 - io.github.marcbalastegui.busybusiness.world.DartEntity.HURTS, "the player too: " + least[0]);
+            helper.assertTrue(thrower.getHealth() == thrower.getMaxHealth(), "not who threw it");
+            helper.assertTrue(weak.isAlive() && weak.getHealth() == 2, "nobody dies of a dart: " + weak.getHealth());
+            List.of(thrower, hit, weak).forEach(net.minecraft.world.entity.Entity::discard);
+        });
     }
 
     /** What a dart is worth: ten in the middle, one at the corner. */
@@ -3192,7 +3238,7 @@ public final class ShopGameTests {
             people.add(x);
         }
         ShopWorld world = ShopWorld.get(level);
-        var step = new Object() { final java.util.Set<java.util.UUID> guests = new java.util.HashSet<>(); int n, most, came; boolean carried; net.minecraft.world.phys.Vec3 altar; };
+        var step = new Object() { final java.util.Set<java.util.UUID> guests = new java.util.HashSet<>(); int n, most, came, steps, same; boolean carried, up; double near = 9, far; net.minecraft.world.phys.Vec3 altar; };
         helper.onEachTick(() -> {
             if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
             var v = world.villages().get(bell);
@@ -3253,6 +3299,20 @@ public final class ShopGameTests {
                     step.carried |= !level.getEntitiesOfClass(net.minecraft.world.entity.Display.class, new net.minecraft.world.phys.AABB(him.get().blockPosition()).inflate(6),
                             x -> him.get().position().distanceTo(step.altar) > 12 && x.getY() > him.get().getY() + 0.5).isEmpty();
                     helper.assertTrue(level.getBlockState(plot.stone()).isAir(), "no stone on the way");
+                    // Once it is up there is one at each end of it all the way, and it is never left behind.
+                    var up = level.getEntitiesOfClass(net.minecraft.world.entity.Display.class, new net.minecraft.world.phys.AABB(him.get().blockPosition()).inflate(16),
+                            x -> x.getPersistentData().contains(BusyBusiness.MOD_ID + ":coffin")).stream().findFirst().orElse(null);
+                    if (in.size() > 1 && level.getEntity(in.get(0)) instanceof Villager a && level.getEntity(in.get(1)) instanceof Villager b && up != null
+                            && (step.up || up.getY() > Math.min(a.getY(), b.getY()) + 0.5)) {
+                        step.up = true;
+                        if (++step.steps > 20) {
+                            var one = a.position().subtract(up.position()).multiply(1, 0, 1);
+                            var two = b.position().subtract(up.position()).multiply(1, 0, 1);
+                            step.near = Math.min(step.near, Math.min(one.length(), two.length()));
+                            step.far = Math.max(step.far, Math.max(one.length(), two.length()));
+                            if (one.dot(two) > 0) step.same++;
+                        }
+                    }
                 }
                 if (stage == io.github.marcbalastegui.busybusiness.world.Rites.Stage.RITE) {
                     helper.assertTrue(him.get().blockPosition().closerThan(plot.stone(), 4), "by the grave: " + him.get().blockPosition() + " " + plot);
@@ -3260,6 +3320,8 @@ public final class ShopGameTests {
                 }
                 if (kind != null) return;
                 helper.assertTrue(step.carried, "the coffin was carried");
+                BusyBusiness.LOGGER.info("The coffin: {} ticks up, its bearers from {} to {} from its middle, {} at the same end", step.steps, step.near, step.far, step.same);
+                helper.assertTrue(step.steps > 100 && step.same == 0 && step.near > 1 && step.far < 2.2, "one at each end: " + step.steps + " ticks, " + step.near + " to " + step.far + ", " + step.same + " at the same end");
                 helper.assertTrue(step.most >= 6, "they pray by the grave: " + step.most);
                 helper.assertTrue(level.getBlockState(plot.stone()).is(Blocks.MOSSY_STONE_BRICKS), "the stone is there: " + level.getBlockState(plot.stone()));
                 helper.assertTrue(level.getBlockState(plot.gate()).getOptionalValue(net.minecraft.world.level.block.FenceGateBlock.OPEN).orElse(true) == false, "and the gate shut");

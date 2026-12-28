@@ -55,6 +55,8 @@ public final class BusyBusiness {
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Choir::tick);
             if (System.getProperty("busybusiness.scene") != null) NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ScenePreview::onTick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onTick);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.DartsTurn::onClick);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.DartsTurn::onTick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onHand);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onPlayer);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onRenderLevel);

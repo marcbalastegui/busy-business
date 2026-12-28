@@ -624,6 +624,13 @@ public final class Rounds {
             CustomerVisits.stay(mc);
             CustomerVisits.look(mc, r.to);
             if (r.turn == -1) {
+                if (r.kind == Kind.SACK && !isBeside(mc, r.to)) {
+                    // Somebody has pushed them away while they waited: up to the counter again before handing it over.
+                    r.met = -1;
+                    r.nearest = Double.MAX_VALUE;
+                    r.since = now;
+                    return;
+                }
                 if (mustWait(r)) {
                     Gestures.hold(r.level, mc, Gesture.CARRY);
                     r.until = now + 50;

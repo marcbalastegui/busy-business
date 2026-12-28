@@ -210,7 +210,8 @@ public final class Gestures {
             return;
         }
         if (data.contains(Tavern.BEERMAN)) {
-            if (random.nextInt(15) == 0 && !Barkeep.isServing(BlockPos.of(data.getLong(Tavern.BEERMAN)))) {
+            if (random.nextInt(15) == 0 && !Barkeep.isServing(BlockPos.of(data.getLong(Tavern.BEERMAN)))
+                    && !TavernGames.isPlaying(BlockPos.of(data.getLong(Tavern.BEERMAN)))) {
                 if (random.nextInt(3) == 0) play(level, mc, Gesture.DRINK);
                 else play(level, mc, Gesture.WORK, 100, Items.GLASS_BOTTLE); // the mugs are not going to wash themselves
             }

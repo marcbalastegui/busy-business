@@ -1,5 +1,6 @@
 package io.github.marcbalastegui.busybusiness.client;
 
+import net.minecraft.world.item.Items;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import io.github.marcbalastegui.busybusiness.ModContent;
@@ -67,7 +68,14 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
         }
         model.rightArm.translateAndRotate(pose);
         switch (gesture) {
-            case null -> inHand(villager, villager.getMainHandItem(), pose, buffers, light); // whose arms are never folded
+            case null -> {
+                // The beerman at the board, his next dart ready; or whoever's arms are never folded.
+                if (villager.getMainHandItem().is(Items.ARROW) && CharacterModels.of(villager) == CharacterModels.BEERMAN) {
+                    pose.translate(-0.0625f, 0.6f, 0);
+                    pose.mulPose(Axis.XP.rotation(-model.rightArm.xRot));
+                    DartRenderer.inHand(pose, buffers, light);
+                } else inHand(villager, villager.getMainHandItem(), pose, buffers, light);
+            }
             case HAMMER -> {
                 // By the grip, the flat face to where the arm goes.
                 pose.translate(-0.0625f, 0.53f, -0.25f);

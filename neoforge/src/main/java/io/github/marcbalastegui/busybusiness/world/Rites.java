@@ -74,6 +74,8 @@ public final class Rites {
     private static final double PACE = 0.42, CATCH_UP = 0.6;
     /** The first behind him, and from one row to the next; how far to each side; and the coffin's place. */
     private static final double FIRST = 2.2, ROW = 1.7, SIDE = 0.7, COFFIN = 3.6, BEARER = 1.55;
+    /** The bearers take it from this near to its ends, and walk so much a tick at most. */
+    private static final double TAKES = 1.6, BEARS = 0.28;
     /** The coffin is drawn this much bigger than its model: a grown-up fits in it (Marc, 25 Dec). */
     private static final float COFFIN_SIZE = 1.35f;
     /** He waits for whoever is this far from their place, but not for ever; and they give up this far (blocks). */
@@ -102,6 +104,8 @@ public final class Rites {
         double nearest = Double.MAX_VALUE;
         int stuck, waited;
         Entity coffin;
+        /** The two have it between them: from then on they and it keep to his steps, one at each end. */
+        boolean lifted;
         BlockPos stone, look;
         Direction side;
 
@@ -585,6 +589,11 @@ public final class Rites {
             if (!(r.level.getEntity(r.people.get(i)) instanceof Villager mc)) continue;
             own(r.level, mc);
             boolean burial = r.kind == Kind.BURIAL, bearer = burial && i < 2;
+            if (bearer && r.lifted) {
+                Gestures.hold(r.level, mc, i == 0 ? Gesture.BEAR : Gesture.HOLD, Items.AIR);
+                worst = Math.max(worst, bear(mc, ends(r.trail)[i], ends(r.trail)[1 - i], i == 0));
+                continue;
+            }
             int n = burial ? i - 2 : i;
             double back = bearer ? COFFIN + (i == 0 ? -BEARER : BEARER) : (burial ? COFFIN + BEARER + ROW : FIRST) + n / 2 * ROW;
             // The one in front goes backwards, facing it: their hands are before them, not behind.
@@ -827,16 +836,45 @@ public final class Rites {
         r.coffin.moveTo(at.x, at.y, at.z, yaw, 0);
     }
 
-    /** Between its two bearers, at the height of their hands. */
+    /**
+     * Where its two ends are on his way: the front one so far behind him, and the other as far from that as it is long,
+     * in a straight line, so that they do not bunch up where the way turns.
+     */
+    private static Vec3[] ends(List<Vec3> trail) {
+        Vec3 front = along(trail, COFFIN - BEARER)[0], back = front;
+        double all = length(trail);
+        for (double d = COFFIN; d <= Math.min(all, COFFIN + 4 * BEARER); d += 0.1) {
+            back = along(trail, d)[0];
+            if (back.subtract(front).horizontalDistance() >= 2 * BEARER) break;
+        }
+        return new Vec3[] {front, back};
+    }
+
+    /** A step of who carries it, to their end and no other way: finding their own, both came to the same end (Marc, 28 Dec). How far they still are. */
+    private static double bear(Villager mc, Vec3 end, Vec3 other, boolean first) {
+        mc.getNavigation().stop();
+        mc.setDeltaMovement(Vec3.ZERO);
+        Vec3 left = end.subtract(mc.position());
+        double far = left.length();
+        mc.setPos(far <= BEARS ? end : mc.position().add(left.scale(BEARS / far)));
+        Vec3 way = first ? end.subtract(other) : other.subtract(end);
+        if (way.horizontalDistance() > 0.1) Oddfolk.turn(mc, (float) Math.toDegrees(Math.atan2(-way.x, way.z)));
+        return Math.max(0, far - BEARS);
+    }
+
+    /** Between its two ends, at the height of their hands. */
     private static void carry(Rite r) {
         if (r.coffin == null || r.people.size() < 2 || !(r.level.getEntity(r.people.get(0)) instanceof Villager a)
                 || !(r.level.getEntity(r.people.get(1)) instanceof Villager b)) return;
+        Vec3[] ends = ends(r.trail);
+        if (!r.lifted) {
+            // It leaves the floor when each of them has an end of it.
+            if (ends[0].distanceTo(ends[1]) < 2 * BEARER - 0.2 || a.position().distanceTo(ends[0]) > TAKES || b.position().distanceTo(ends[1]) > TAKES) return;
+            r.lifted = true;
+        }
         Vec3 way = a.position().subtract(b.position());
-        double apart = way.horizontalDistance();
-        // It leaves the floor when the two of them have it between them.
-        if (apart > 2 * BEARER + 1.5 || apart < 1 || length(r.trail) < COFFIN + BEARER) return;
-        Vec3 at = a.position().lerp(b.position(), 0.5).add(0, 0.75, 0);
-        lay(r, at, (float) Math.toDegrees(Math.atan2(-way.x, way.z)), 3);
+        if (way.horizontalDistance() < 1) return; // the first steps, each to their end
+        lay(r, a.position().lerp(b.position(), 0.5).add(0, 0.75, 0), (float) Math.toDegrees(Math.atan2(-way.x, way.z)), 3);
     }
 
     /** One left behind when the game was closed. */

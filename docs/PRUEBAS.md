@@ -85,6 +85,13 @@ Activa los subtítulos en Opciones, Accesibilidad: así ves también el nombre d
 - [ ] **39. Luto.** Quédate un rato con los vecinos después de un entierro.
   Debes ver: nadie de los que han ido se ríe ni baila en todo el día; la familia, tampoco al día siguiente.
 
+- [ ] **40. Dardos.** Juega con el beerman, tira con clic derecho y ponte luego delante de su tiro.
+  Debes ver: un dardo por clic, la diana entera, el dardo en su mano en vez de la jarra, y un corazón menos si te da.
+- [ ] **41. Contactos.** Pídele un contacto, ve a las coordenadas que te diga y vuelve a pedírselo antes de ir.
+  Debes ver: la finca cerca de ese punto (hasta unos 40 bloques), y que la segunda vez no te cobra.
+- [ ] **42. El ataúd.** `/busybusiness priest burial` y sigue el entierro hasta el cementerio.
+  Debes ver: un vecino en cada punta todo el camino, también en las esquinas y en la puerta.
+
 ## Decisiones pendientes
 
 - **D1. Cuenta de agresiones.** Ahora es por aldea, no caduca, y cada quinta vuelve a ser calabozo (5, 10, 15...).

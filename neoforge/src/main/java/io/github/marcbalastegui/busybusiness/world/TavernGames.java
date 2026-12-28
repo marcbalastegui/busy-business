@@ -23,6 +23,10 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import io.github.marcbalastegui.busybusiness.network.DartsPayload;
+import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -316,8 +320,7 @@ public final class TavernGames {
         final UUID player;
         int mine, his, thrown, landed, hisThrown, hisLanded;
         long next, ends;
-        boolean swinging;
-        int swingTime;
+        boolean clicked;
         /** Whether he is at the line. */
         boolean there;
 
@@ -340,7 +343,24 @@ public final class TavernGames {
         PLAYING.put(v.bell, player.getUUID());
         Darts d = new Darts(level, v.bell, player.getUUID());
         DARTS.put(v.bell, d);
-        Tavern.beermanOf(level, v).ifPresent(him -> send(level, v, him, v.town.dartsLine(), () -> d.there = true));
+        turn(player, true);
+        Tavern.beermanOf(level, v).ifPresent(him -> {
+            him.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.ARROW)); // his mug is put away (client/GestureModel)
+            send(level, v, him, v.town.dartsLine(), () -> {
+                d.there = true;
+                him.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.ARROW));
+            });
+        });
+    }
+
+    /** It is the player's turn to throw, or no longer: their right click is for that (client/DartsTurn). */
+    private static void turn(ServerPlayer player, boolean theirs) {
+        if (player.connection != null && player.connection.hasChannel(DartsPayload.TYPE)) PacketDistributor.sendToPlayer(player, new DartsPayload(theirs));
+    }
+
+    /** The player clicks to throw one. */
+    public static void throwDart(ServerPlayer player) {
+        for (Darts d : DARTS.values()) if (d.player.equals(player.getUUID())) d.clicked = true;
     }
 
     /** Every tick. */
@@ -368,6 +388,12 @@ public final class TavernGames {
     private static void over(Darts d) {
         DARTS.remove(d.bell);
         PLAYING.remove(d.bell);
+        if (d.level.getServer().getPlayerList().getPlayer(d.player) instanceof ServerPlayer player) turn(player, false);
+        ShopWorld.VillageEntry v = ShopWorld.get(d.level).villages.get(d.bell);
+        if (v != null && v.town.hasTavern()) Tavern.beermanOf(d.level, v).ifPresent(him -> {
+            him.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            him.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+        });
         goBack(d.level, d.bell);
     }
 
@@ -377,16 +403,15 @@ public final class TavernGames {
         BlockPos board = v.town.dartboard();
         Vec3 middle = Vec3.atCenterOf(board);
         if (d.there) Oddfolk.turn(him, yawTo(him.position(), middle));
-        boolean swung = player.swinging && (!d.swinging || player.swingTime < d.swingTime);
-        d.swinging = player.swinging;
-        d.swingTime = player.swingTime;
+        boolean clicked = d.clicked;
+        d.clicked = false;
         if (d.thrown < EACH) {
             if (now > d.ends || player.getEyePosition().distanceTo(middle) > TOO_FAR) {
                 Tavern.say(player, Component.translatable("busybusiness.beerman.darts_left"));
                 over(d);
                 return;
             }
-            if (!swung || now < d.next) return;
+            if (!clicked || now < d.next) return;
             if (player.getEyePosition().distanceTo(middle) < LINE) {
                 player.displayClientMessage(Component.translatable("busybusiness.beerman.darts_back"), true);
                 return;
@@ -394,13 +419,16 @@ public final class TavernGames {
             d.thrown++;
             d.next = now + BETWEEN;
             double hand = HAND + PER_DRINK * Drinks.lately(player);
-            fly(level, false, player.getEyePosition().subtract(0, 0.1, 0), player.getEyePosition().add(player.getLookAngle()
+            fly(level, player, player.getEyePosition().subtract(0, 0.1, 0), player.getEyePosition().add(player.getLookAngle()
                     .scale(player.getEyePosition().distanceTo(middle))), hand, board, points -> {
                 d.mine += points;
                 d.landed++;
                 player.displayClientMessage(Component.translatable("busybusiness.beerman.darts_yours", points, d.mine, EACH - d.landed), true);
             });
-            if (d.thrown == EACH) d.next = now + 30;
+            if (d.thrown == EACH) {
+                d.next = now + 30;
+                turn(player, false);
+            }
             return;
         }
         if (d.hisThrown < EACH) {
@@ -408,12 +436,16 @@ public final class TavernGames {
             d.hisThrown++;
             d.next = now + 34;
             Gestures.play(level, him, Gesture.THROW, Gesture.THROW.ticks, Items.ARROW);
-            Ambience.later(level, RELEASE, () -> fly(level, true, him.getEyePosition().subtract(0, 0.05, 0), middle, HIS_HAND, board, points -> {
-                d.his += points;
-                d.hisLanded++;
-                player.displayClientMessage(Component.translatable("busybusiness.beerman.darts_his", points, d.his, d.mine), true);
-                if (d.hisLanded == EACH) d.next = level.getGameTime() + 20;
-            }));
+            boolean last = d.hisThrown == EACH;
+            Ambience.later(level, RELEASE, () -> {
+                if (last) him.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+                fly(level, him, him.getEyePosition().subtract(0, 0.05, 0), middle, HIS_HAND, board, points -> {
+                    d.his += points;
+                    d.hisLanded++;
+                    player.displayClientMessage(Component.translatable("busybusiness.beerman.darts_his", points, d.his, d.mine), true);
+                    if (d.hisLanded == EACH) d.next = level.getGameTime() + 20;
+                });
+            });
             return;
         }
         if (d.hisLanded < EACH || now < d.next) return;
@@ -441,11 +473,11 @@ public final class TavernGames {
     }
 
     /** A dart from here to about there. What it scores is told when it lands: 10 in the middle, less further out. */
-    private static void fly(ServerLevel level, boolean beermans, Vec3 from, Vec3 aim, double hand, BlockPos board, IntConsumer scored) {
+    private static void fly(ServerLevel level, Entity thrower, Vec3 from, Vec3 aim, double hand, BlockPos board, IntConsumer scored) {
         Vec3 way = aim.subtract(from).normalize();
         Vec3 side = way.cross(new Vec3(0, 1, 0)).normalize(), up = side.cross(way);
         Vec3 to = aim.add(side.scale(level.random.nextGaussian() * hand)).add(up.scale(level.random.nextGaussian() * hand));
-        DartEntity dart = new DartEntity(level, from, beermans, board, scored);
+        DartEntity dart = new DartEntity(level, from, thrower, board, scored);
         Vec3 v = to.subtract(from).normalize().scale(1.4);
         dart.shoot(v.x, v.y, v.z, 1.4f, 0);
         level.addFreshEntity(dart);
@@ -455,6 +487,11 @@ public final class TavernGames {
 
     /** How many points a hit here is worth, of a block of side 1 with its middle at 0. Public for the tests. */
     public static int points(double off) { return (int) Math.max(1, Math.round(10 * (1 - off / 0.55))); }
+
+    /** For the game tests: a dart from here straight to there, thrown by nobody of the two; what it scores is told. */
+    public static void flyForTest(ServerLevel level, Entity thrower, Vec3 from, Vec3 aim, BlockPos board, IntConsumer scored) {
+        fly(level, thrower, from, aim, 0, board, scored);
+    }
 
     // While they throw, the left hand's click neither breaks nor hits.
 
