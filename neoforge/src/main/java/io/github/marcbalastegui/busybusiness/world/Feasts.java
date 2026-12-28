@@ -162,7 +162,7 @@ public final class Feasts {
         Set<UUID> seated = Town.seated(v.bell);
         for (Person x : v.life.people()) {
             if (x.isChild() || seated.contains(x.id()) || !(level.getEntity(x.id()) instanceof Villager mc) || !mc.isAlive()
-                    || mc.isSleeping() || StaffService.hasTag(mc) || !mc.blockPosition().closerThan(fire, ShopService.radius(v))) continue;
+                    || mc.isSleeping() || StaffService.hasTag(mc) || Mourning.isMourning(mc) || !mc.blockPosition().closerThan(fire, ShopService.radius(v))) continue;
             dancers.add(mc.getUUID());
         }
         // As many as fit with room to move.

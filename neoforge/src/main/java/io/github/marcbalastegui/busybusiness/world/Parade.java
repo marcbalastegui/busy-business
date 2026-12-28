@@ -269,7 +269,7 @@ public final class Parade {
         long hour = Math.floorMod(m.level.getDayTime(), 24000L);
         m.level.getEntitiesOfClass(Villager.class, new AABB(drum.blockPosition()).inflate(CHILD_HEARS, 6, CHILD_HEARS), x -> x != lute && x != drum
                         && (x.isBaby() || x.distanceTo(drum) < HEARS)
-                        && !m.gone.contains(x.getUUID()) && !m.people.contains(x.getUUID())
+                        && !Mourning.isMourning(x) && !m.gone.contains(x.getUUID()) && !m.people.contains(x.getUUID())
                         && (x.isBaby() ? Children.isFree(v, x) : Rounds.canLeave(v, x) && (hour >= SHOPS_SHUT || !Neighbours.isKeeper(v, x.getUUID())))).stream()
                 .sorted(Comparator.comparingDouble(x -> x.distanceToSqr(drum))).limit(Math.min(2, MOST - m.people.size())).forEach(x -> {
                     m.people.add(x.getUUID());

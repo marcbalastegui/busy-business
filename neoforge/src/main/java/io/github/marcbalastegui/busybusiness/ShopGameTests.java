@@ -3192,7 +3192,7 @@ public final class ShopGameTests {
             people.add(x);
         }
         ShopWorld world = ShopWorld.get(level);
-        var step = new Object() { int n, most, came; boolean carried; net.minecraft.world.phys.Vec3 altar; };
+        var step = new Object() { final java.util.Set<java.util.UUID> guests = new java.util.HashSet<>(); int n, most, came; boolean carried; net.minecraft.world.phys.Vec3 altar; };
         helper.onEachTick(() -> {
             if (step.n == 0) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
             var v = world.villages().get(bell);
@@ -3247,6 +3247,7 @@ public final class ShopGameTests {
                 helper.assertTrue(kind == io.github.marcbalastegui.busybusiness.world.Rites.Kind.BURIAL, "the burial begins");
                 step.n = 3;
             } else if (step.n == 3) {
+                step.guests.addAll(in);
                 var plot = io.github.marcbalastegui.busybusiness.world.Town.graves(level, v);
                 if (stage == io.github.marcbalastegui.busybusiness.world.Rites.Stage.WALK) {
                     step.carried |= !level.getEntitiesOfClass(net.minecraft.world.entity.Display.class, new net.minecraft.world.phys.AABB(him.get().blockPosition()).inflate(6),
@@ -3263,6 +3264,24 @@ public final class ShopGameTests {
                 helper.assertTrue(level.getBlockState(plot.stone()).is(Blocks.MOSSY_STONE_BRICKS), "the stone is there: " + level.getBlockState(plot.stone()));
                 helper.assertTrue(level.getBlockState(plot.gate()).getOptionalValue(net.minecraft.world.level.block.FenceGateBlock.OPEN).orElse(true) == false, "and the gate shut");
                 helper.assertTrue(him.get().isNoAi() && him.get().position().closerThan(step.altar, 0.1), "he is back at the altar");
+                // Nobody who was there laughs or dances that day; the family not the next one either; whoever did not go, does.
+                var name = v.life.graves().get(0).name();
+                java.util.function.Predicate<Villager> laughs = x -> {
+                    io.github.marcbalastegui.busybusiness.world.Gestures.play(level, x, io.github.marcbalastegui.busybusiness.world.Gesture.WAVE);
+                    io.github.marcbalastegui.busybusiness.world.Gestures.play(level, x, io.github.marcbalastegui.busybusiness.world.Gesture.LAUGH);
+                    return io.github.marcbalastegui.busybusiness.world.Gestures.of(x).orElse(null) == io.github.marcbalastegui.busybusiness.world.Gesture.LAUGH;
+                };
+                java.util.function.Predicate<Villager> family = x -> v.life.person(x.getUUID()).filter(p -> name.endsWith(" " + p.surname())).isPresent();
+                var awake = people.stream().filter(x -> x.isAlive() && !x.isSleeping()).toList();
+                helper.assertTrue(step.guests.size() >= 6, "who was there: " + step.guests.size());
+                helper.assertTrue(awake.stream().anyMatch(family), "some family");
+                for (Villager x : awake) {
+                    helper.assertTrue(laughs.test(x) != (step.guests.contains(x.getUUID()) || family.test(x)), "who laughs after a burial: there " + step.guests.contains(x.getUUID()) + ", family " + family.test(x));
+                }
+                level.setDayTime(24000 + 5000);
+                for (Villager x : awake) helper.assertTrue(laughs.test(x) != family.test(x), "the next day: family " + family.test(x));
+                level.setDayTime(48000 + 5000);
+                for (Villager x : awake) helper.assertTrue(laughs.test(x), "and then it is over");
                 step.most = 0;
                 level.setDayTime(8590);
                 io.github.marcbalastegui.busybusiness.world.Feasts.force(level, v);

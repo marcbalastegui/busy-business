@@ -61,7 +61,7 @@ public final class Gestures {
 
     /** @param item what they hold meanwhile: only drawn, they do not have it */
     static void play(ServerLevel level, Villager mc, Gesture gesture, int ticks, Item item) {
-        if (!mc.isAlive() || mc.isSleeping()) return;
+        if (!mc.isAlive() || mc.isSleeping() || Mourning.isMerry(gesture) && Mourning.isMourning(mc)) return;
         DOING.put(mc.getUUID(), new Doing(level, gesture, level.getGameTime() + ticks));
         BENCH.remove(mc.getUUID());
         send(level, mc, new GesturePayload(mc.getId(), gesture, ticks, item));

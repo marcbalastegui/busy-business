@@ -82,6 +82,9 @@ Activa los subtítulos en Opciones, Accesibilidad: así ves también el nombre d
 - [ ] **38. Las rayas en la cabeza.** Mira de cerca a los vecinos altos y a los adolescentes cuando rezan o agachan la cabeza.
   Debes ver: sin rayas negras parpadeando entre la cabeza y la chaqueta.
 
+- [ ] **39. Luto.** Quédate un rato con los vecinos después de un entierro.
+  Debes ver: nadie de los que han ido se ríe ni baila en todo el día; la familia, tampoco al día siguiente.
+
 ## Decisiones pendientes
 
 - **D1. Cuenta de agresiones.** Ahora es por aldea, no caduca, y cada quinta vuelve a ser calabozo (5, 10, 15...).

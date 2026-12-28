@@ -254,6 +254,10 @@ public final class Rites {
         RITES.put(v.bell, r);
         switch (kind) {
             case BURIAL -> {
+                for (UUID id : r.people) if (level.getEntity(id) instanceof Villager mc) Mourning.begin(level, mc, Mourning.GUEST);
+                for (Person p : v.life.people()) {
+                    if (family.contains(p.surname()) && level.getEntity(p.id()) instanceof Villager mc) Mourning.begin(level, mc, Mourning.FAMILY);
+                }
                 grave(r, v);
                 // Beside the altar, on the floor.
                 Direction out = outwards(v);

@@ -287,7 +287,7 @@ public final class TavernLife {
         if (r == null || r.level != level) return Optional.empty();
         List<Villager> free = new ArrayList<>();
         for (Regular x : r.regulars) {
-            if (x.in && level.getEntity(x.id) instanceof Villager mc && Gestures.of(mc).isEmpty()) free.add(mc);
+            if (x.in && level.getEntity(x.id) instanceof Villager mc && Gestures.of(mc).isEmpty() && !Mourning.isMourning(mc)) free.add(mc);
         }
         return free.isEmpty() ? Optional.empty() : Optional.of(free.get(level.random.nextInt(free.size())));
     }
