@@ -87,7 +87,6 @@ public final class Drinks {
 
     /** Too much: the player falls down for a few seconds. */
     public static void fall(ServerPlayer player) {
-        player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 20 * 6));
         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20 * 8, 4));
         player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 20 * 10));
     }

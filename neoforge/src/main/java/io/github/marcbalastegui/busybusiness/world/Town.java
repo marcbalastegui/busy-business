@@ -804,7 +804,7 @@ public final class Town {
                 case "savanna" -> new Palette(Blocks.STONE_BRICKS, Blocks.COBBLESTONE, Blocks.ORANGE_TERRACOTTA,
                         Blocks.STRIPPED_ACACIA_LOG, Blocks.ACACIA_PLANKS, Blocks.ACACIA_SLAB, Blocks.ACACIA_DOOR,
                         Blocks.ACACIA_WALL_SIGN, Blocks.STONE_BRICKS, Blocks.STONE_BRICK_SLAB, Blocks.COBBLESTONE);
-                case "taiga" -> new Palette(Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.SPRUCE_PLANKS,
+                case "taiga", "west" -> new Palette(Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.SPRUCE_PLANKS,
                         Blocks.STRIPPED_SPRUCE_LOG, Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_SLAB, Blocks.SPRUCE_DOOR,
                         Blocks.SPRUCE_WALL_SIGN, Blocks.MOSSY_STONE_BRICKS, Blocks.STONE_BRICK_SLAB, Blocks.COBBLESTONE);
                 case "snowy" -> new Palette(Blocks.STONE_BRICKS, Blocks.COBBLESTONE, Blocks.WHITE_TERRACOTTA,
@@ -1251,7 +1251,7 @@ public final class Town {
             BlockPos spot = v.town.hall.spot("mayor", v.town.hallW() / 2, 0, DESK_ROW - 1);
             mayor.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0, 0);
             mayor.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), MobSpawnType.STRUCTURE, null);
-            mayor.setVillagerData(mayor.getVillagerData().setType(VillagerType.byBiome(level.getBiome(desk)))
+            mayor.setVillagerData(mayor.getVillagerData().setType(Neighbours.looks(level.getBiome(desk)))
                     .setProfession(ModContent.MAYOR.get()).setLevel(1));
             mayor.setVillagerXp(1); // keeps the trade even if the desk were lost
             level.addFreshEntity(mayor);
@@ -1651,7 +1651,7 @@ public final class Town {
         Block log = switch (v.life.culture()) {
             case "desert" -> Blocks.STRIPPED_JUNGLE_LOG;
             case "savanna" -> Blocks.ACACIA_LOG;
-            case "taiga", "snowy" -> Blocks.SPRUCE_LOG;
+            case "taiga", "snowy", "west" -> Blocks.SPRUCE_LOG;
             default -> Blocks.OAK_LOG;
         };
         for (int side = 0; side < 4; side++) {

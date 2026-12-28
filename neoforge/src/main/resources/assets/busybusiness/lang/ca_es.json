@@ -530,7 +530,7 @@
   "busybusiness.book.previous": "La setmana anterior: %s",
   "busybusiness.book.movement": "Moviment: %s %s",
   "busybusiness.book.cash": "A la caixa %s · al banc %s",
-  "busybusiness.book.shop": "— %s —",
+  "busybusiness.book.shop": "· %s ·",
   "busybusiness.book.sale": "%s × %s: %s (a %s; llotja %s)",
   "busybusiness.book.received": "Rebut: %s × %s",
   "busybusiness.book.received_missed": "Rebut: %s × %s (en faltaren %s)",

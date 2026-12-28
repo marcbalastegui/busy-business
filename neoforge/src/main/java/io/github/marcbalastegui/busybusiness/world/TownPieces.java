@@ -131,6 +131,7 @@ public final class TownPieces {
             int height = town.height(x, z), want = built ? height : town.blend(x, z, natural);
             BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos(x, natural - 1, z);
             BlockState top = level.getBlockState(at);
+            boolean isWest = "west".equals(town.culture()); // green or red, the slopes round it are of the land it stands on
             if (!built && natural >= want && !top.getFluidState().isEmpty()) return; // a pond by the village stays
             if (built || want != natural) {
                 for (int y = natural + 1; y >= want; y--) level.setBlock(at.setY(y), Blocks.AIR.defaultBlockState(), QUIET);
@@ -138,7 +139,7 @@ public final class TownPieces {
                     BlockState s = level.getBlockState(at.setY(want - k));
                     boolean solid = !s.canBeReplaced() && s.getFluidState().isEmpty();
                     if (k > 3 && solid) break;
-                    if (k == 1) level.setBlock(at, top.is(BlockTags.SAND) && !built ? top : built ? lawn(at) : of(Blocks.GRASS_BLOCK, at), QUIET);
+                    if (k == 1) level.setBlock(at, !built && (top.is(BlockTags.SAND) || isWest && !top.canBeReplaced() && top.getFluidState().isEmpty()) ? top : built ? lawn(at) : of(Blocks.GRASS_BLOCK, at), QUIET);
                     else if (!solid || k == 2 && s.is(Blocks.GRASS_BLOCK)) level.setBlock(at, of(Blocks.DIRT, at), QUIET);
                 }
             }
@@ -357,6 +358,7 @@ public final class TownPieces {
             m.moveTo(at.getX() + 0.5, at.getY() + up, at.getZ() + 0.5, 0, 0);
             m.setPersistenceRequired();
             m.finalizeSpawn(level, level.getCurrentDifficultyAt(at), MobSpawnType.STRUCTURE, null);
+            if (m instanceof net.minecraft.world.entity.npc.Villager mc) mc.setVillagerData(mc.getVillagerData().setType(Neighbours.looks(level.getBiome(at))));
             level.addFreshEntityWithPassengers(m);
         }
     }

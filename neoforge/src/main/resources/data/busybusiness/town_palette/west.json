@@ -1,0 +1,70 @@
+{
+  "wood": "spruce",
+  "trees": "acacia",
+  "blocks": {
+    "minecraft:stone_bricks": "minecraft:spruce_planks",
+    "minecraft:mossy_stone_bricks": "minecraft:spruce_planks",
+    "minecraft:chiseled_stone_bricks": "minecraft:stripped_birch_log",
+    "minecraft:stone": "minecraft:spruce_planks",
+    "minecraft:stone_brick_stairs": "minecraft:spruce_stairs",
+    "minecraft:stone_brick_slab": "minecraft:spruce_slab",
+    "minecraft:stone_slab": "minecraft:spruce_slab",
+    "minecraft:stone_brick_wall": "minecraft:spruce_fence",
+    "minecraft:calcite": "minecraft:birch_planks",
+    "minecraft:mud_bricks": "minecraft:red_terracotta",
+    "minecraft:deepslate_tiles": "minecraft:dark_oak_planks",
+    "minecraft:deepslate_tile_stairs": "minecraft:dark_oak_stairs",
+    "minecraft:mossy_cobblestone": "minecraft:cobblestone",
+    "minecraft:mossy_cobblestone_wall": "minecraft:cobblestone_wall",
+    "minecraft:gravel": "minecraft:packed_mud",
+    "minecraft:grass_block": "minecraft:coarse_dirt",
+    "minecraft:podzol": "minecraft:coarse_dirt",
+    "minecraft:flowering_azalea_leaves": "minecraft:acacia_leaves",
+    "minecraft:potted_azalea_bush": "minecraft:potted_cactus",
+    "minecraft:short_grass": [
+      "minecraft:air",
+      "minecraft:dead_bush"
+    ],
+    "minecraft:fern": "minecraft:dead_bush",
+    "minecraft:cornflower": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:dead_bush"
+    ],
+    "minecraft:pink_tulip": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:dead_bush"
+    ],
+    "minecraft:red_tulip": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:dead_bush"
+    ],
+    "minecraft:oxeye_daisy": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:dead_bush"
+    ],
+    "minecraft:azure_bluet": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:dead_bush"
+    ],
+    "minecraft:poppy": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:dead_bush"
+    ],
+    "minecraft:dandelion": [
+      "minecraft:air",
+      "minecraft:air",
+      "minecraft:dead_bush"
+    ]
+  },
+  "hold": {
+    "minecraft:dirt": "minecraft:brown_concrete",
+    "minecraft:coarse_dirt": "minecraft:clay",
+    "minecraft:rooted_dirt": "minecraft:light_gray_concrete"
+  }
+}

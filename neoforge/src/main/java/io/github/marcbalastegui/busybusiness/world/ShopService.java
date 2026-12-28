@@ -879,6 +879,7 @@ public final class ShopService {
         Elbows.steer(level); // nobody walks into anybody
         Gestures.steer(level); // whoever hammers stands before the anvil
         Labels.tick(level);
+        Ways.steer(level);
         if (level.getGameTime() % CHECK_EVERY_TICKS != 0) return;
         ShopWorld world = ShopWorld.get(level);
         TownStructure.tick();

@@ -290,7 +290,7 @@ public final class Feasts {
     static Villager minstrel(ServerLevel level, ShopWorld.VillageEntry v, BlockPos at, BlockPos fire, net.minecraft.world.item.Item plays) {
         Villager x = EntityType.VILLAGER.create(level);
         if (x == null) return null;
-        x.setVillagerData(x.getVillagerData().setType(VillagerType.byBiome(level.getBiome(at))).setProfession(VillagerProfession.NITWIT));
+        x.setVillagerData(x.getVillagerData().setType(Neighbours.looks(level.getBiome(at))).setProfession(VillagerProfession.NITWIT));
         x.setCustomName(Component.translatable("busybusiness.minstrel.name"));
         x.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(plays));
         x.setNoAi(true);
@@ -353,6 +353,7 @@ public final class Feasts {
             case "desert" -> SoundEvents.NOTE_BLOCK_GUITAR;
             case "savanna" -> SoundEvents.NOTE_BLOCK_XYLOPHONE;
             case "snowy" -> SoundEvents.NOTE_BLOCK_CHIME;
+            case "west" -> SoundEvents.NOTE_BLOCK_BANJO;
             default -> SoundEvents.NOTE_BLOCK_FLUTE;
         }).value();
     }

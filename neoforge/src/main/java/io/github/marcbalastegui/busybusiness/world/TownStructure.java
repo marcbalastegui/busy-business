@@ -73,7 +73,7 @@ public final class TownStructure extends Structure {
         int x = c.chunkPos().getMiddleBlockX(), z = c.chunkPos().getMiddleBlockZ(), sea = c.chunkGenerator().getSeaLevel();
         var biome = biome(c.chunkGenerator(), c.randomState(), c.chunkPos());
         if (!c.validBiome().test(biome)) return Optional.empty();
-        String culture = Neighbours.culture(biome);
+        String culture = culture(biome, c.seed(), c.chunkPos());
         Map<Long, Integer> known = new HashMap<>();
         IntBinaryOperator exact = (a, b) -> known.computeIfAbsent(BlockPos.asLong(a, 0, b), k -> c.chunkGenerator()
                 .getBaseHeight(a, b, Heightmap.Types.WORLD_SURFACE_WG, c.heightAccessor(), c.randomState()));
@@ -120,6 +120,15 @@ public final class TownStructure extends Structure {
         }));
     }
 
+    /** Of the villages of the savanna, one in this many is of the west (a figure of ours: Marc has not said); in the badlands all are. */
+    private static final int WEST = 2;
+
+    /** The kind of village that begins in this chunk: its biome's, but the west is found in the savanna too (Marc, 27 Dec: it is no biome's). */
+    private static String culture(Holder<Biome> biome, long seed, ChunkPos chunk) {
+        String own = Neighbours.culture(biome);
+        return own.equals("savanna") && RandomSource.create(net.minecraft.util.Mth.getSeed(chunk.x, 77, chunk.z) ^ seed).nextInt(WEST) == 0 ? "west" : own;
+    }
+
     /** The biome that decides whether a village begins in this chunk, and what it is built with. */
     private static Holder<Biome> biome(ChunkGenerator generator, RandomState random, ChunkPos chunk) {
         return generator.getBiomeSource().getNoiseBiome(QuartPos.fromBlock(chunk.getMiddleBlockX()),
@@ -132,7 +141,7 @@ public final class TownStructure extends Structure {
     /** The kind a village begun in this chunk would be; empty if its biome has none. Quick: the ground is not looked at. */
     Optional<String> cultureAt(ServerLevel level, ChunkPos chunk) {
         var biome = biome(level.getChunkSource().getGenerator(), level.getChunkSource().randomState(), chunk);
-        return biomes().contains(biome) ? Optional.of(Neighbours.culture(biome)) : Optional.empty();
+        return biomes().contains(biome) ? Optional.of(culture(biome, level.getSeed(), chunk)) : Optional.empty();
     }
 
     /**

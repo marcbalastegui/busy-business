@@ -201,7 +201,7 @@ public final class Guardians {
 
     /** Clothes as they are worn where he has come to live (Marc, 27 Dec). */
     private static void dress(ServerLevel level, Villager x, BlockPos bell) {
-        VillagerType type = VillagerType.byBiome(level.getBiome(bell));
+        VillagerType type = Neighbours.looks(level.getBiome(bell));
         if (x.getVillagerData().getType() != type) x.setVillagerData(x.getVillagerData().setType(type));
     }
 

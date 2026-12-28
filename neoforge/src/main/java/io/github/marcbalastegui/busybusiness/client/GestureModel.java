@@ -58,6 +58,8 @@ public final class GestureModel extends VillagerModel<Villager> {
         leftArm = root.getChild("left_arm");
         folded = root.getChild("arms");
         head = root.getChild("head");
+        // A hair wider than the coat of the thin ones, which came to the very same plane: the two flickered when they bowed (Marc, 28 Dec).
+        head.xScale = 1.015f;
         rightLeg = root.getChild("right_leg");
         leftLeg = root.getChild("left_leg");
         prop = rightArm.hasChild("prop") ? rightArm.getChild("prop") : null;

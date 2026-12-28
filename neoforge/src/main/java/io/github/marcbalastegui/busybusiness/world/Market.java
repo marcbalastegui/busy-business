@@ -163,7 +163,7 @@ public final class Market {
     private record Wood(Block slab, Block wallSign, Block sign) {
         static Wood of(ServerLevel level, Site s) {
             return switch (s.designId == null ? "taiga" : culture(level, s.origin)) {
-                case "taiga", "snowy" -> new Wood(Blocks.SPRUCE_SLAB, Blocks.SPRUCE_WALL_SIGN, Blocks.SPRUCE_SIGN);
+                case "taiga", "snowy", "west" -> new Wood(Blocks.SPRUCE_SLAB, Blocks.SPRUCE_WALL_SIGN, Blocks.SPRUCE_SIGN);
                 case "savanna" -> new Wood(Blocks.ACACIA_SLAB, Blocks.ACACIA_WALL_SIGN, Blocks.ACACIA_SIGN);
                 case "desert" -> new Wood(Blocks.SMOOTH_SANDSTONE_SLAB, Blocks.BIRCH_WALL_SIGN, Blocks.BIRCH_SIGN);
                 default -> new Wood(Blocks.OAK_SLAB, Blocks.OAK_WALL_SIGN, Blocks.OAK_SIGN);

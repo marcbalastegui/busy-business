@@ -127,11 +127,17 @@ public final class Neighbours {
     static String culture(ServerLevel level, BlockPos bell) { return culture(level.getBiome(bell)); }
 
     static String culture(net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome) {
+        if (biome.is(BiomeTags.IS_BADLANDS)) return "west";
         if (biome.is(BiomeTags.HAS_VILLAGE_DESERT)) return "desert";
         if (biome.is(BiomeTags.HAS_VILLAGE_SAVANNA)) return "savanna";
         if (biome.is(BiomeTags.HAS_VILLAGE_SNOWY)) return "snowy";
         if (biome.is(BiomeTags.HAS_VILLAGE_TAIGA)) return "taiga";
         return Names.PLAINS;
+    }
+
+    /** How those of this place dress: as the biome says, but in the badlands the game would have them dressed for the desert. */
+    static net.minecraft.world.entity.npc.VillagerType looks(net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome) {
+        return biome.is(BiomeTags.IS_BADLANDS) ? net.minecraft.world.entity.npc.VillagerType.SAVANNA : net.minecraft.world.entity.npc.VillagerType.byBiome(biome);
     }
 
     /** What the core cannot see by itself: the beds, and who may leave their trade for a store. */

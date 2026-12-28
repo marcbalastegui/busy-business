@@ -148,13 +148,13 @@ public final class HorseRace {
         Block fence = switch (v.life.culture()) {
             case "desert" -> Blocks.BIRCH_FENCE;
             case "savanna" -> Blocks.ACACIA_FENCE;
-            case "taiga", "snowy" -> Blocks.SPRUCE_FENCE;
+            case "taiga", "snowy", "west" -> Blocks.SPRUCE_FENCE;
             default -> Blocks.OAK_FENCE;
         };
         Block gate = switch (v.life.culture()) {
             case "desert" -> Blocks.BIRCH_FENCE_GATE;
             case "savanna" -> Blocks.ACACIA_FENCE_GATE;
-            case "taiga", "snowy" -> Blocks.SPRUCE_FENCE_GATE;
+            case "taiga", "snowy", "west" -> Blocks.SPRUCE_FENCE_GATE;
             default -> Blocks.OAK_FENCE_GATE;
         };
         Block boards = Town.Palette.of(v).roof();
@@ -285,7 +285,7 @@ public final class HorseRace {
         if (!wanted || !there.isEmpty()) return;
         Villager x = EntityType.VILLAGER.create(level);
         if (x == null) return;
-        x.setVillagerData(x.getVillagerData().setType(VillagerType.byBiome(level.getBiome(at))).setProfession(VillagerProfession.LIBRARIAN));
+        x.setVillagerData(x.getVillagerData().setType(Neighbours.looks(level.getBiome(at))).setProfession(VillagerProfession.LIBRARIAN));
         x.setCustomName(Component.translatable("busybusiness.race.judge"));
         x.setCustomNameVisible(true);
         x.setNoAi(true);

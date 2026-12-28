@@ -42,6 +42,12 @@ public final class Ways {
         }
         STALLS.put(level.dimension(), stalls);
         FURNITURE.put(level.dimension(), furniture);
+    }
+
+    /** Four times a second: whoever is behind a counter that is not theirs is on the way out at once. */
+    static void steer(ServerLevel level) {
+        if (level.getGameTime() % 5 != 0) return;
+        Set<BlockPos> stalls = STALLS.getOrDefault(level.dimension(), Set.of()), furniture = FURNITURE.getOrDefault(level.dimension(), Set.of());
         for (BlockPos p : stalls) if (level.isLoaded(p)) comeOut(level, p, stalls, furniture);
     }
 
@@ -51,8 +57,12 @@ public final class Ways {
                 && !x.isPassenger() && !x.isNoAi() && !x.isSleeping())) {
             if (Neighbours.hasStall(mc.getUUID()) || StaffService.hasTag(mc)) continue;
             BlockPos out = outside(level, p, stalls, furniture);
-            if (out != null) mc.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.WALK_TARGET,
+            if (out == null) continue;
+            // What they were at sets its own target too, and after a way that failed they wait: so they are set walking here as well.
+            mc.getBrain().eraseMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
+            mc.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.WALK_TARGET,
                     new net.minecraft.world.entity.ai.memory.WalkTarget(out, 0.5f, 0));
+            if (!out.equals(mc.getNavigation().getTargetPos())) mc.getNavigation().moveTo(out.getX() + 0.5, out.getY(), out.getZ() + 0.5, 0.5);
         }
     }
 

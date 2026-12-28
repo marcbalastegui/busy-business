@@ -39,7 +39,13 @@ public final class Names {
             "taiga", style("Anouk Boris Cedra Danil Elka Fedor Greta Hanno Ilsa Janek Katia Lev Milena Nikol Olga Pavel "
                             + "Rada Stani Tanya Uliana Vadim Yelka Zoran Alisa Bogdan Dasha Goran Irina Marek Sonya",
                     "Abetal Pinoch Musgar Setal Resinar Osmar Bayal Helechar Cornamus Humedal Tocones Lenar Zarpar "
-                            + "Neblinar Alcesio Raigosa Turbal Grosell Hongal Serbal"));
+                            + "Neblinar Alcesio Raigosa Turbal Grosell Hongal Serbal"),
+            // The people of the west (Marc, 27 Dec), which is no biome's.
+            "west", style("Abel Benita Cleto Delia Eliseo Fermina Gaspar Honoria Isaura Jacinto Lucinda Macario Nicasia Olegario "
+                            + "Perla Remigio Socorro Tobias Ursina Virgilio Amparo Baldomero Carmelo Dorotea Evaristo Ines Leandro "
+                            + "Matilda Rufino Zenon",
+                    "Herrada Polvareda Lazo Espuela Rancher Minero Carreta Barranco Coyotera Galope Vaquero Montura Pepita "
+                            + "Tranquera Chaparro Yunquera Cantera Alforja Potrero Riendas"));
 
     /** Village names (DESIGN.md 6: "nombres propios para aldeas"), two halves in the biome's style. */
     private static final Map<String, List<List<String>>> PLACES = Map.of(
@@ -52,7 +58,9 @@ public final class Names {
             "snowy", List.of(List.of("Nev", "Hiel", "Frost", "Glac", "Blanc", "Isk", "Vind", "Skar", "Norr", "Kald"),
                     List.of("heim", "vik", "dal", "fjord", "holm", "ness", "berg", "stad", "lund", "mark")),
             "taiga", List.of(List.of("Pin", "Abet", "Bor", "Kedr", "Sosn", "Mus", "Lis", "Ryab", "Yel", "Tuman"),
-                    List.of("ovka", "ar", "ograd", "ino", "ovo", "osk", "ets", "ava", "evo", "yar")));
+                    List.of("ovka", "ar", "ograd", "ino", "ovo", "osk", "ets", "ava", "evo", "yar")),
+            "west", List.of(List.of("Polvo", "Barranco", "Arroyo", "Cerro", "Pozo", "Rancho", "Mesa", "Paso", "Llano", "Cruce"),
+                    List.of(" Seco", " Rojo", " Quemado", " del Coyote", " Perdido", " del Cuervo", " Hondo", " de la Plata", " Largo", " del Yunque")));
 
     /** A village's name, the same for the same seed. */
     public static String place(String culture, long seed) {

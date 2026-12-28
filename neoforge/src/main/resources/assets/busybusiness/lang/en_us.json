@@ -530,7 +530,7 @@
   "busybusiness.book.previous": "The week before: %s",
   "busybusiness.book.movement": "Movement: %s %s",
   "busybusiness.book.cash": "In the till %s · in the bank %s",
-  "busybusiness.book.shop": "— %s —",
+  "busybusiness.book.shop": "· %s ·",
   "busybusiness.book.sale": "%s × %s: %s (at %s; market %s)",
   "busybusiness.book.received": "Received: %s × %s",
   "busybusiness.book.received_missed": "Received: %s × %s (%s missing)",

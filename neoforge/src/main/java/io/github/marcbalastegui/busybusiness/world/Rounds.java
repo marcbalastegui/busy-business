@@ -551,23 +551,42 @@ public final class Rounds {
             walk(mc, r.stand, 0);
             return false;
         }
-        int near = r.kind == Kind.SACK ? 3 : 2;
-        if (r.to.closerToCenterThan(mc.position(), near)) return true;
+        // A sack is handed over at the counter itself, no further than a block from it (Marc, 28 Dec: they left it from afar).
+        if (r.kind == Kind.SACK ? isBeside(mc, r.to) : r.to.closerToCenterThan(mc.position(), 2)) return true;
         if (r.kind == Kind.SACK && r.level.getGameTime() - r.since > BLOCKED && r.level.getGameTime() % 20 == 0) {
-            // The way through the stalls ends at another counter: the sack is for them, then.
+            // The way through the stalls ends at another counter: the sack is for them, then, but they still walk up to it.
             for (CustomerVisits.Counter c : Neighbours.counters(r.level, ShopWorld.get(r.level))) {
-                if (!r.bell.equals(c.bell()) || !c.pos().closerToCenterThan(mc.position(), 4)) continue;
+                if (!r.bell.equals(c.bell()) || c.pos().equals(r.to) || !c.pos().closerToCenterThan(mc.position(), 4)) continue;
                 ShopWorld.VillageEntry v = ShopWorld.get(r.level).villages.get(r.bell);
                 if (r.maker != null && (v == null || storeAt(v, c).filter(s -> v.life.stores().canRestock(s, r.maker)).isEmpty())) continue; // nothing for them in it
                 r.to = c.pos();
                 r.store = c.shop().id();
-                return true;
+                r.stand = besides(r.level, c);
+                r.nearest = Double.MAX_VALUE;
+                r.since = r.level.getGameTime();
+                break;
             }
         }
         Lives.openDoors(r.level, mc);
-        walk(mc, r.stand, 1);
+        if (r.kind == Kind.SACK) {
+            // Straight to the place, and not to one near it, where they went before.
+            var now = mc.getBrain().getMemory(MemoryModuleType.WALK_TARGET);
+            if (now.isPresent() && !now.get().getTarget().currentBlockPosition().equals(r.stand)) mc.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+        }
+        walk(mc, r.stand, r.kind == Kind.SACK ? 0 : 1);
         return false;
     }
+
+    /** Whether they stand at one of the blocks round this one. */
+    static boolean isBeside(net.minecraft.world.entity.Entity who, BlockPos p) {
+        BlockPos at = who.blockPosition();
+        return Math.abs(at.getX() - p.getX()) <= 1 && Math.abs(at.getZ() - p.getZ()) <= 1 && Math.abs(at.getY() - p.getY()) <= 1;
+    }
+
+    /** How far the furthest sack was handed over from its counter, in blocks (for the game tests). */
+    public static int furthestSack() { return furthestSack; }
+
+    private static int furthestSack;
 
     /** Who is on their way somewhere now. */
     static void onTheWay(ServerLevel level, java.util.function.Consumer<Villager> to) {
@@ -610,9 +629,17 @@ public final class Rounds {
                     r.until = now + 50;
                     return;
                 }
+                if (r.kind == Kind.SACK && r.maker != null && counterOf(r).isEmpty()) {
+                    end(r, mc, null, false); // the keeper has gone: there is nobody to give it to
+                    return;
+                }
                 r.turn = 0;
-                if (r.kind == Kind.SACK) unload(r);
-                if (r.kind == Kind.SACK) keeperAt(r).ifPresent(k -> Gestures.play(r.level, k, Gesture.WAVE));
+                if (r.kind == Kind.SACK) {
+                    furthestSack = Math.max(furthestSack, Math.max(Math.abs(mc.getBlockX() - r.to.getX()), Math.abs(mc.getBlockZ() - r.to.getZ())));
+                    unload(r);
+                    // Out of their hands into the keeper's.
+                    keeperAt(r).ifPresent(k -> Gestures.play(r.level, k, Gesture.CARRY, 40));
+                }
                 Gestures.play(r.level, mc, Gesture.GIVE, 40, r.with);
                 r.level.playSound(null, mc.blockPosition(), SoundEvents.WOOL_PLACE, SoundSource.NEUTRAL, 0.6f, 0.8f);
             }

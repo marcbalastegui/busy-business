@@ -67,6 +67,21 @@ Activa los subtítulos en Opciones, Accesibilidad: así ves también el nombre d
 - [ ] **34. Ropa de los oficios.** Mira al alcalde, y a un oficio con gorro en una aldea del desierto y en una de nieve.
   Debes ver: el alcalde de burdeos y oro. Nadie con dos gorros a la vez.
 
+## 5. Aldea del oeste (unos 10 minutos)
+
+- [ ] **35. Pasear por ella.** Mundo nuevo con **semilla `3`**, creativo, y `/tp @s -5700 95 6474`. Para ver los otros trazados, en un llano grande: `/busybusiness layout west_main`, `west_cattle`, `west_camp` o `west_stop`.
+  Debes ver: una calle mayor ancha de tierra con aceras de tablas y fachadas altas a los lados, el saloon y la oficina del sheriff. Entra en los edificios: que se pueda pasar por todas las puertas y que nadie se quede atascado. La gente lleva todavía ropa de la sabana.
+
+## 6. Entregas y borrachera (unos 10 minutos)
+
+- [ ] **36. El transportista.** En una aldea grande, por la mañana, sigue a un vecino que lleve un saco. Luego mira llegar un pedido a tu tienda, con dependiente y sin él.
+  Debes ver: el saco se entrega pegado al mostrador, y el vendedor lo coge. En tu tienda, con dependiente se lo da a él; sin dependiente, va hasta el almacén y lo abre a un bloque.
+- [ ] **37. Sin ceguera.** Bebe seis tragos seguidos.
+  Debes ver: vas muy borracho y lento, pero la pantalla ya no se queda negra.
+
+- [ ] **38. Las rayas en la cabeza.** Mira de cerca a los vecinos altos y a los adolescentes cuando rezan o agachan la cabeza.
+  Debes ver: sin rayas negras parpadeando entre la cabeza y la chaqueta.
+
 ## Decisiones pendientes
 
 - **D1. Cuenta de agresiones.** Ahora es por aldea, no caduca, y cada quinta vuelve a ser calabozo (5, 10, 15...).

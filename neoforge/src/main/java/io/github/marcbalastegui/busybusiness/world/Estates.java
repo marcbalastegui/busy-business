@@ -327,7 +327,7 @@ public final class Estates {
             hasForeman = true;
             VillagerProfession job = e.estate.kind() == Estate.Kind.CATTLE ? VillagerProfession.BUTCHER : VillagerProfession.FARMER;
             v.setVillagerData(v.getVillagerData().setProfession(job).setLevel(foreman ? 3 : 1)
-                    .setType(VillagerType.byBiome(level.getBiome(g))));
+                    .setType(Neighbours.looks(level.getBiome(g))));
             BlockPos at = spots[Math.min(foreman ? 0 : i, spots.length - 1)];
             BlockPos foot = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at);
             // The foreman looks out from the door; the hands, at the field.

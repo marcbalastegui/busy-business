@@ -69,7 +69,8 @@ public final class Carters {
         final List<Mule> mules;
         /** The producers' cart, once it has set off; null for a carter with a single mule. */
         Cart cart;
-        final BlockPos dropAt;
+        /** Where he stands to hand the goods over, and what he has to be beside: the counter with its assistant, or the storeroom. */
+        BlockPos dropAt, target;
         /** Places to set off from, best first: the carter tries them, unseen, until one has a way through. */
         final List<BlockPos> starts;
         BlockPos home;
@@ -78,15 +79,18 @@ public final class Carters {
         int waited;
 
         Trip(ServerLevel level, BlockPos counter, WanderingTrader carter, List<Mule> mules, BlockPos dropAt,
-             List<BlockPos> starts) {
+             BlockPos target, List<BlockPos> starts) {
             this.level = level;
             this.counter = counter;
             this.carter = carter;
             this.mules = mules;
             this.dropAt = dropAt;
+            this.target = target;
             this.starts = starts;
             this.home = starts.get(0);
         }
+
+        boolean toSomebody() { return target.equals(counter); }
 
         /** The middle of the mules: the goods, or what pulls the cart. */
         Vec3 team() {
@@ -141,13 +145,9 @@ public final class Carters {
         var rooms = ShopService.storeroomsOf(level, world, s);
         if (rooms.isEmpty()) return why("no storeroom");
         BlockPos room = rooms.get(0).getBlockPos();
-        // A spot beside the storeroom, at its level if there is one (not on top of a boundary stone).
-        BlockPos dropAt = null;
-        for (Direction d : Direction.Plane.HORIZONTAL) {
-            BlockPos p = CustomerVisits.standable(level, room.relative(d));
-            if (p != null && (dropAt == null || p.getY() == room.getY())) dropAt = p;
-            if (p != null && p.getY() == room.getY()) break;
-        }
+        // To the assistant, if there is one (Marc, 28 Dec); to the storeroom himself, if not.
+        BlockPos before = StaffService.behindNow(level, s.counter).isPresent() ? besideTheQueue(level, s.counter) : null;
+        BlockPos dropAt = before != null ? before : besideTheRoom(level, room);
         if (dropAt == null) return why("nowhere to stand by the storeroom");
         List<BlockPos> starts = startPoints(level, s, dropAt);
         if (!s.cartCompany.isEmpty()) {
@@ -185,8 +185,32 @@ public final class Carters {
             // It comes into the world once he has found his way: unseen mules would push him about meanwhile.
             mule.getPersistentData().putBoolean(TAG, true);
         }
-        TRIPS.put(s.counter, new Trip(level, s.counter, carter, mules, dropAt, starts));
+        TRIPS.put(s.counter, new Trip(level, s.counter, carter, mules, dropAt, before != null ? s.counter : room, starts));
         return true;
+    }
+
+    /** A spot beside the storeroom, at its level if there is one (not on top of a boundary stone). */
+    private static BlockPos besideTheRoom(ServerLevel level, BlockPos room) {
+        BlockPos out = null;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos p = CustomerVisits.standable(level, room.relative(d));
+            if (p != null && (out == null || p.getY() == room.getY())) out = p;
+            if (p != null && p.getY() == room.getY()) break;
+        }
+        return out;
+    }
+
+    /** At the end of the counter, on the customers' side but out of their way; or null if there is no room. */
+    private static BlockPos besideTheQueue(ServerLevel level, BlockPos counter) {
+        List<BlockPos> queue = CustomerVisits.queue(level, counter);
+        if (queue.isEmpty()) return null;
+        BlockPos first = queue.get(0);
+        int x = first.getX() - counter.getX(), z = first.getZ() - counter.getZ();
+        for (int side : new int[] {1, -1}) {
+            BlockPos p = CustomerVisits.standable(level, first.offset(z * side, 0, -x * side));
+            if (p != null && Math.abs(p.getY() - counter.getY()) <= 1) return p;
+        }
+        return first;
     }
 
     /**
@@ -305,8 +329,18 @@ public final class Carters {
                 }
             }
             case COMING -> {
+                if (t.toSomebody() && StaffService.behindNow(level, t.counter).isEmpty()) {
+                    // Nobody to give it to any more: to the storeroom, then.
+                    var rooms = ShopService.storeroomsOf(level, world, s);
+                    BlockPos room = rooms.isEmpty() ? null : rooms.get(0).getBlockPos(), by = room == null ? null : besideTheRoom(level, room);
+                    if (by != null) {
+                        t.target = room;
+                        t.dropAt = by;
+                    }
+                }
                 if (!waitForMules(t)) walk(t.carter, t.dropAt, 0.6);
-                if (t.carter.blockPosition().closerThan(t.dropAt, 1.8)) {
+                if (Rounds.isBeside(t.carter, t.target)) { // no further than a block from it (Marc, 28 Dec)
+                    furthest = Math.max(furthest, Math.sqrt(t.carter.blockPosition().distSqr(t.target)));
                     t.phase = Phase.UNLOADING;
                     t.seconds = 0;
                     t.carter.getNavigation().stop();
@@ -317,18 +351,21 @@ public final class Carters {
                 }
             }
             case UNLOADING -> {
-                t.carter.getLookControl().setLookAt(Vec3.atCenterOf(t.dropAt));
+                t.carter.getLookControl().setLookAt(Vec3.atCenterOf(t.target));
                 Vec3 at = (t.cart != null ? t.cart.position() : t.team()).add(0, 1.0, 0);
                 for (String good : s.onCart.keySet()) {
                     level.sendParticles(new ItemParticleOption(ParticleTypes.ITEM,
                             new ItemStack(ShopService.item(good))), at.x, at.y, at.z, 4, 0.3, 0.2, 0.3, 0.05);
                 }
+                var taker = t.toSomebody() ? StaffService.behindNow(level, t.counter) : java.util.Optional.<net.minecraft.world.entity.npc.Villager>empty();
                 if (t.seconds == 1) {
-                    level.playSound(null, t.dropAt, SoundEvents.BARREL_OPEN, SoundSource.BLOCKS, 0.7f, 1f);
+                    if (t.toSomebody()) t.carter.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                    else level.playSound(null, t.target, SoundEvents.BARREL_OPEN, SoundSource.BLOCKS, 0.7f, 1f);
+                    taker.ifPresent(k -> Gestures.play(level, k, Gesture.CARRY, 20 * UNLOAD_SECONDS));
                 }
                 if (t.seconds >= UNLOAD_SECONDS) {
                     // What he leaves, over the storeroom (Marc, 15 Dec: it has to be seen).
-                    Vec3 label = Vec3.atCenterOf(t.dropAt).add(0, 1.6, 0);
+                    Vec3 label = Vec3.atCenterOf(t.target).add(0, 1.6, 0);
                     for (var e : s.onCart.entrySet()) {
                         Labels.show(level, label, Component.translatable("busybusiness.label.delivered", e.getValue(),
                                 ShopService.item(e.getKey()).getDescription())
@@ -337,8 +374,8 @@ public final class Carters {
                     }
                     ShopService.unloadCart(level, world, s);
                     if (t.cart != null) t.cart.unload();
-                    level.playSound(null, t.dropAt, SoundEvents.BARREL_CLOSE, SoundSource.BLOCKS, 0.7f, 1f);
-                    level.playSound(null, t.dropAt, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.6f, 0.8f);
+                    if (!t.toSomebody()) level.playSound(null, t.target, SoundEvents.BARREL_CLOSE, SoundSource.BLOCKS, 0.7f, 1f);
+                    level.playSound(null, t.target, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.6f, 0.8f);
                     t.phase = Phase.LEAVING;
                     t.seconds = 0;
                 }
@@ -404,6 +441,11 @@ public final class Carters {
                 + ", furthest mule " + (int) Math.ceil(t.mules.stream().mapToDouble(m -> m.distanceTo(t.carter)).max().orElse(0))
                 + ", from " + t.home.toShortString();
     }
+
+    /** The furthest a carter has stood from what he was unloading at, and whether this one goes to the assistant (for the game tests). */
+    public static double furthest;
+
+    public static boolean goesToSomebody(BlockPos counter) { return TRIPS.containsKey(counter) && TRIPS.get(counter).toSomebody(); }
 
     /** The phase of the trip to this counter, or null (for the game tests). */
     public static String phase(BlockPos counter) {

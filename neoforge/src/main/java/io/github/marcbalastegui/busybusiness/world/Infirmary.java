@@ -194,7 +194,7 @@ public final class Infirmary {
                 if (mc == null) continue;
                 mc.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
                 mc.finalizeSpawn(level, level.getCurrentDifficultyAt(at), MobSpawnType.STRUCTURE, new AgeableMob.AgeableMobGroupData(false));
-                mc.setVillagerData(mc.getVillagerData().setType(VillagerType.byBiome(level.getBiome(at))).setProfession(trade).setLevel(1));
+                mc.setVillagerData(mc.getVillagerData().setType(Neighbours.looks(level.getBiome(at))).setProfession(trade).setLevel(1));
                 if (!level.addFreshEntity(mc)) continue;
             }
             mc.setVillagerXp(1); // there is no work block to keep the trade by

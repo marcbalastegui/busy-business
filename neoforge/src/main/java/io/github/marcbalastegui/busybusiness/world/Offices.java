@@ -90,7 +90,7 @@ public final class Offices {
         if (mc == null) return false;
         mc.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
         mc.finalizeSpawn(level, level.getCurrentDifficultyAt(at), MobSpawnType.STRUCTURE, new AgeableMob.AgeableMobGroupData(false));
-        mc.setVillagerData(mc.getVillagerData().setType(VillagerType.byBiome(level.getBiome(at))).setProfession(trade).setLevel(1));
+        mc.setVillagerData(mc.getVillagerData().setType(Neighbours.looks(level.getBiome(at))).setProfession(trade).setLevel(1));
         mc.setVillagerXp(1); // keeps the trade even if the desk were lost
         if (!level.addFreshEntity(mc)) return false;
         poi.take(h -> h.is(desk), (h, p) -> p.equals(free.get()), free.get(), 1);

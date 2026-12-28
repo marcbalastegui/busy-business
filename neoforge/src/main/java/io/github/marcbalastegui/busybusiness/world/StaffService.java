@@ -330,6 +330,16 @@ public final class StaffService {
         });
     }
 
+    /** The assistant who is behind this counter now, if there is one. */
+    static Optional<Villager> behindNow(ServerLevel level, BlockPos counter) {
+        BlockPos spot = behind(level, counter).orElse(null);
+        if (spot == null) return Optional.empty();
+        return POSTS.entrySet().stream().filter(e -> e.getValue().level == level && spot.equals(e.getValue().spot))
+                .map(e -> level.getEntity(e.getKey()) instanceof Villager mc && !mc.isSleeping()
+                        && mc.position().distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(spot)) < 1.5 ? mc : null)
+                .filter(java.util.Objects::nonNull).findFirst();
+    }
+
     /** Test hook: where the assistant works now, if they are at work. */
     public static Optional<BlockPos> postOf(Villager villager) {
         return Optional.ofNullable(POSTS.get(villager.getUUID())).map(p -> p.spot);
