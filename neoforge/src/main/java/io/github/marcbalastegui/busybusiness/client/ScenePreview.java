@@ -27,7 +27,7 @@ import java.util.stream.StreamSupport;
 /**
  * Development only (the scenePreview run): plays by itself. It makes a new world with the seed given and does, one after
  * the other, the lines of steps.txt in its folder, also those added while it runs: "/command", "wait ticks",
- * "shot name", "hit" and "use" (the nearest villager), "view first|back|front", "jump", "gui on|off", "sounds" (how many are playing; those of the mod are in the log) and "quit".
+ * "shot name", "hit" and "use" (the nearest villager), "view first|back|front", "jump", "hold" and "let" (forward|back|sprint|jump), "gui on|off", "sounds" (how many are playing; those of the mod are in the log) and "quit".
  */
 public final class ScenePreview {
     private ScenePreview() {}
@@ -81,9 +81,23 @@ public final class ScenePreview {
             case "view" -> mc.options.setCameraType(w[1].equals("back") ? CameraType.THIRD_PERSON_BACK : w[1].equals("front") ? CameraType.THIRD_PERSON_FRONT
                     : CameraType.FIRST_PERSON);
             case "jump" -> net.minecraft.client.KeyMapping.click(mc.options.keyJump.getKey());
+            case "hold", "let" -> {
+                var key = switch (w[1]) {
+                    case "jump" -> mc.options.keyJump;
+                    case "sprint" -> mc.options.keySprint;
+                    case "back" -> mc.options.keyDown;
+                    default -> mc.options.keyUp;
+                };
+                net.minecraft.client.KeyMapping.set(key.getKey(), w[0].equals("hold"));
+            }
             case "gui" -> mc.options.hideGui = w[1].equals("off");
             case "close" -> mc.setScreen(null);
-            case "sounds" -> BusyBusiness.LOGGER.info("{}", mc.getSoundManager().getDebugString());
+            case "sounds" -> {
+                BusyBusiness.LOGGER.info("{}", mc.getSoundManager().getDebugString());
+                Echo.report();
+                BusyBusiness.LOGGER.info("{}", Euphoria.report());
+                BusyBusiness.LOGGER.info("{}", Drunkenness.report());
+            }
             case "quit" -> mc.stop();
             default -> { }
         }

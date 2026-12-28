@@ -82,6 +82,16 @@ Activa los subtítulos en Opciones, Accesibilidad: así ves también el nombre d
 - [ ] **38. Las rayas en la cabeza.** Mira de cerca a los vecinos altos y a los adolescentes cuando rezan o agachan la cabeza.
   Debes ver: sin rayas negras parpadeando entre la cabeza y la chaqueta.
 
+## 7. Euforia (unos 5 minutos)
+
+- [ ] **39. Me voy a caer.** En la aldea, en supervivencia: `/effect give @s busybusiness:euphoria 90`. Con auriculares si puedes. Anda, corre y quédate quieto.
+  Debes ver y oír: el cuerpo se vence hacia un lado o hacia delante cada vez más rápido y se endereza de golpe; con la tecla contraria, a tiempo, lo evitas. Todo suena más alto y con eco, y tus pasos, muy cerca. Cada 15 o 20 segundos, un segundo de caída sin moverte. La imagen late y deja colores. En los últimos 10 segundos se queda gris y sorda, y después todo vuelve a la normalidad. **Dime si marea demasiado, si cuesta mucho corregir y si el eco se pasa o se queda corto.**
+
+## 8. Borracho (unos 5 minutos)
+
+- [ ] **40. En el suelo.** En la aldea, en supervivencia: `/effect give @s busybusiness:drunk 200 3` (el 3 es lo más borracho; con 0, un poco). Salta varias veces y luego corre un buen rato sin parar.
+  Debes ver: al saltar acabas en el suelo cuatro de cada cinco veces (con 0, una de cada cinco) y te levantas despacio a los dos segundos. Correr tarda en arrancar y, si sigues mucho rato, tropiezas. Cada poco se te cierran los párpados a medias. Al máximo, a la quinta vez (un minuto, más o menos) te duermes: todo negro, y despiertas junto a tu cama con tus cosas y con resaca. Sin cama, en el calabozo o con un golem persiguiéndote, no te duermes. **Dime si te duermes demasiado pronto.**
+
 ## Decisiones pendientes
 
 - **D1. Cuenta de agresiones.** Ahora es por aldea, no caduca, y cada quinta vuelve a ser calabozo (5, 10, 15...).

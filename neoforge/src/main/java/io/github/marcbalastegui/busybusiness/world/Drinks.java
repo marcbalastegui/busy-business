@@ -87,8 +87,16 @@ public final class Drinks {
 
     /** Too much: the player falls down for a few seconds. */
     public static void fall(ServerPlayer player) {
+        Tumbles.down(player, Tumbles.DOWN * 3 / 2);
         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20 * 8, 4));
         player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 20 * 10));
+    }
+
+    /** Asleep till it was over: nothing drunk counts any more, and what is left is the hangover. */
+    static void sleptItOff(ServerPlayer player) {
+        player.getPersistentData().remove(DRANK);
+        player.removeEffect(ModContent.DRUNK);
+        player.addEffect(new MobEffectInstance(ModContent.HANGOVER, HANGOVER_TICKS));
     }
 
     /** A drunkenness that was strong ends in a hangover. */

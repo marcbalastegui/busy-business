@@ -877,6 +877,7 @@ public final class ShopService {
         Rites.steer(level, ShopWorld.get(level)); // a burial, a procession, a sermon
         Temple.steer(level, ShopWorld.get(level)); // where they are devout, the evening prayer
         Elbows.steer(level); // nobody walks into anybody
+        Tumbles.steer(level); // the drunk, on the ground and up again
         Gestures.steer(level); // whoever hammers stands before the anvil
         Labels.tick(level);
         Ways.steer(level);

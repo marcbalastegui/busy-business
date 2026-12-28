@@ -1483,6 +1483,7 @@
   "busybusiness.dealer.good.thief_cloak": "Posa-te-la: de nit et veuen a la meitat de distància.",
   "busybusiness.dealer.good.fake_emerald": "Posa-les tu a mà a la casella del pagament, o porta-les a la mà a la taverna i a les finques. Al cap de pocs dies se n'adonen.",
   "busybusiness.drunk.seen": "T'han vist borratxo. No els ha fet gràcia.",
+  "busybusiness.drunk.carried": "T'havies adormit. Algú t'ha portat fins al teu llit.",
   "commands.busybusiness.dealer.yes": "El camell és a %s durant 5 minuts.",
   "commands.busybusiness.dealer.no": "No hi ha cap racó per al camell en aquest poble.",
   "item.busybusiness.fake_seal": "Segell fals",
