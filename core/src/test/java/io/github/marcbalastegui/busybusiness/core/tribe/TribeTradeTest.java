@@ -237,6 +237,21 @@ class TribeTradeTest {
         assertTrue(TribeScenario.best(tuning, Way.VARIED, new Outside(0, 1), 1, YEAR).profit() < 1900);
     }
 
+    /** What the barter reckons with is what things are worth outside; the salt is not in the game yet. */
+    @Test
+    void worthTheSameAsOutside() {
+        var catalog = io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.create();
+        for (Ware w : Ware.defaults()) assertEquals(catalog.good(w.good()).baseValue(), w.worth(), w.good());
+        for (Wish w : Wish.defaults()) if (!w.good().equals(Wish.SALT)) assertEquals(catalog.good(w.good()).baseValue(), w.worth(), w.good());
+    }
+
+    @Test
+    void soldToVillagersItPaysAndLessThanABakery() {
+        double small = TribeScenario.bestShop(tuning, 8, 1, YEAR, 2).profit(), usual = TribeScenario.bestShop(tuning, 16, 1, YEAR, 2).profit();
+        assertTrue(usual > 300 && usual < 900, "a week: " + usual / 100);
+        assertTrue(small < usual, "few people buy little: " + small / 100);
+    }
+
     @Test
     void goingRoundAndRoundDoesNotGrow() {
         for (Way way : Way.values()) {

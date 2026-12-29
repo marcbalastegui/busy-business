@@ -20,11 +20,11 @@ public record Ware(String good, long worth, int aWeek) {
 
     public static List<Ware> defaults() {
         return List.of(
-                new Ware("minecraft:cocoa_beans", Money.emeralds(0.4), 14),
-                new Ware("minecraft:feather", Money.emeralds(0.2), 14),
-                new Ware("minecraft:melon_slice", Money.emeralds(0.15), 20),
-                new Ware("minecraft:red_dye", Money.emeralds(0.4), 6),
-                new Ware("minecraft:blue_dye", Money.emeralds(0.4), 6),
+                new Ware(DefaultCatalog.COCOA, Money.emeralds(0.4), 14),
+                new Ware(DefaultCatalog.FEATHER, Money.emeralds(0.2), 14),
+                new Ware(DefaultCatalog.MELON, Money.emeralds(0.15), 20),
+                new Ware(DefaultCatalog.RED_DYE, Money.emeralds(0.4), 6),
+                new Ware(DefaultCatalog.BLUE_DYE, Money.emeralds(0.4), 6),
                 new Ware(DefaultCatalog.OINTMENT, Money.emeralds(0.7), 4));
     }
 }

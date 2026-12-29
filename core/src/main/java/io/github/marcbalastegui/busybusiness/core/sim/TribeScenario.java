@@ -1,16 +1,30 @@
 package io.github.marcbalastegui.busybusiness.core.sim;
 
+import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
+import io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog;
 import io.github.marcbalastegui.busybusiness.core.econ.Money;
+import io.github.marcbalastegui.busybusiness.core.econ.Tuning;
+import io.github.marcbalastegui.busybusiness.core.life.HospitalTuning;
+import io.github.marcbalastegui.busybusiness.core.shop.Shop;
+import io.github.marcbalastegui.busybusiness.core.shop.ShopDayLedger;
 import io.github.marcbalastegui.busybusiness.core.tribe.Deal;
 import io.github.marcbalastegui.busybusiness.core.tribe.TribeTrade;
 import io.github.marcbalastegui.busybusiness.core.tribe.TribeTuning;
 import io.github.marcbalastegui.busybusiness.core.tribe.Ware;
 import io.github.marcbalastegui.busybusiness.core.tribe.Wish;
+import io.github.marcbalastegui.busybusiness.core.village.Village;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * A player who barters with the tribe and sells outside what they get: is it worth the trip, without leaving a bakery
@@ -74,7 +88,7 @@ public final class TribeScenario {
             if (d % every != 0) continue;
             double before = sold - spent - trips;
             if (way != Way.LIVES) trips += 2 * road * CARTER;
-            for (Deal deal; (deal = best(tribe, way, outside, wishes, worth)) != null; ) {
+            for (Deal deal; (deal = best(tribe, way, outside, wishes, worth, g -> true)) != null; ) {
                 if (!tribe.accept(PLAYER, deal)) throw new IllegalStateException("they went back on " + deal);
                 long in = deal.takes() * worth.get(deal.good()), out = deal.gives() * worth.get(deal.ware());
                 got += in;
@@ -92,14 +106,19 @@ public final class TribeScenario {
                 tribe.trust(PLAYER), friendly, back);
     }
 
-    /** The deal that leaves the most for what is given, or null when none leaves anything. */
-    private static Deal best(TribeTrade tribe, Way way, Outside outside, List<Wish> wishes, Map<String, Long> worth) {
+    /**
+     * The deal that leaves the most for what is given, or null when none leaves anything.
+     *
+     * @param wants of what the tribe has, what the player would take
+     */
+    private static Deal best(TribeTrade tribe, Way way, Outside outside, List<Wish> wishes, Map<String, Long> worth, Predicate<String> wants) {
         Deal best = null;
         double most = way == Way.FLOOD ? 0 : outside.cost() * (1 + 1e-9);
         for (Wish w : wishes) {
             if (way == Way.ONE_THING && w != wishes.get(0)) continue;
             for (int n = 1; n <= 2 * w.aWeek(); n++) {
                 for (Deal deal : tribe.offer(PLAYER, w.good(), n)) {
+                    if (!wants.test(deal.ware())) continue;
                     double leaves = outside.sells() * deal.gives() * worth.get(deal.ware()) / (deal.takes() * w.worth());
                     if (leaves <= most) continue;
                     most = leaves;
@@ -119,6 +138,113 @@ public final class TribeScenario {
             if (best == null || r.profit() > best.profit()) best = r;
         }
         return best;
+    }
+
+    // ---------------------------------------------------------------- sold in a village, one by one
+
+    /**
+     * @param factor  what they ask in their shop, over the base value
+     * @param profit  a week, in cents, the trips and what they brought to the tribe paid
+     * @param revenue a week, in cents
+     * @param sold    units a week, of each thing
+     * @param lost    units a week that went bad in the storeroom
+     */
+    public record ShopYear(int every, double factor, double profit, double revenue, Map<String, Double> sold, double lost) {}
+
+    /**
+     * The same, but what the tribe gives is sold in a shop of a village, to whoever wants it and can pay for it. The
+     * villagers get what they need from other shops, at its price: these are things they can do without.
+     */
+    public static ShopYear shop(TribeTuning tuning, int adults, double factor, int road, int every, int days, long seed) {
+        Catalog catalog = DefaultCatalog.create();
+        Random random = new Random(seed);
+        Village village = Scenario.buildVillage(catalog, Tuning.defaults(), random, LifeScenario.villageOf(adults));
+        Shop others = new Shop("Lo de siempre", DefaultCatalog.FOOD), mine = new Shop("Cosas de la tribu", DefaultCatalog.FOOD);
+        others.setSectors(Set.of(DefaultCatalog.FOOD, DefaultCatalog.MATERIALS, DefaultCatalog.TOOLS));
+        mine.setSectors(Set.of(DefaultCatalog.FOOD, DefaultCatalog.MATERIALS, DefaultCatalog.REMEDIES));
+        village.addShop(others);
+        village.addShop(mine);
+        Set<String> usual = new TreeSet<>();
+        village.villagers().forEach(v -> v.needs().forEach(n -> usual.add(n.goodId())));
+        for (String good : usual) others.setPrice(good, catalog.good(good).baseValue());
+
+        List<Wish> wishes = Wish.defaults();
+        List<Ware> wares = Ware.defaults();
+        TribeTrade tribe = new TribeTrade(tuning, wishes, wares);
+        Map<String, Long> worth = new HashMap<>();
+        Map<String, Integer> enough = new HashMap<>();
+        wishes.forEach(w -> worth.put(w.good(), w.worth()));
+        for (Ware w : wares) {
+            worth.put(w.good(), w.worth());
+            enough.put(w.good(), w.aWeek());
+            mine.setPrice(w.good(), Math.max(1, Math.round(catalog.good(w.good()).baseValue() * factor)));
+        }
+        HospitalTuning remedies = HospitalTuning.defaults();
+        Map<String, Double> sold = new TreeMap<>();
+        double revenue = 0, spent = 0, lost = 0;
+        for (int d = 1; d <= days; d++) {
+            tribe.nextDay();
+            if (d % every == 0) {
+                spent += 2 * road * CARTER;
+                // Not what they still have plenty of.
+                for (Deal deal; (deal = best(tribe, Way.VARIED, new Outside(Outside.NORMAL.cost(), factor), wishes, worth,
+                        g -> mine.stockOf(g) < enough.get(g))) != null; ) {
+                    if (!tribe.accept(PLAYER, deal)) throw new IllegalStateException("they went back on " + deal);
+                    spent += deal.takes() * worth.get(deal.good()) * Outside.NORMAL.cost();
+                    mine.stock(deal.ware(), deal.gives());
+                }
+            }
+            for (String good : usual) others.stock(good, Math.max(0, 200 - others.stockOf(good)));
+            village.setRemedies(false, remedies.remedyDays(), remedies.remedyPurse());
+            int before = 0, after = 0;
+            for (Ware w : wares) before += mine.stockOf(w.good());
+            village.simulateDay(random);
+            for (Ware w : wares) after += mine.stockOf(w.good());
+            others.closeDay();
+            ShopDayLedger page = mine.closeDay();
+            revenue += page.totalRevenue();
+            lost += before - after - page.totalUnitsSold();
+            page.unitsSold().forEach((g, n) -> sold.merge(g, (double) n, Double::sum));
+        }
+        double weeks = days / 7.0;
+        sold.replaceAll((g, n) -> n / weeks);
+        return new ShopYear(every, factor, (revenue - spent) / weeks, revenue / weeks, sold, lost / weeks);
+    }
+
+    /** Of who has found out what to ask and how often to go. */
+    public static ShopYear bestShop(TribeTuning tuning, int adults, int road, int days, int seeds) {
+        List<double[]> tries = new ArrayList<>();
+        for (int every : new int[] {7, 10, 14, 21}) for (double factor : new double[] {1, 1.1, 1.25, 1.5}) tries.add(new double[] {every, factor});
+        // Each run has a random of its own: at the same time or one by one, the result is the same.
+        return tries.parallelStream().map(t -> averageShop(tuning, adults, t[1], road, (int) t[0], days, seeds))
+                .max(Comparator.comparingDouble(ShopYear::profit)).orElseThrow();
+    }
+
+    private static ShopYear averageShop(TribeTuning tuning, int adults, double factor, int road, int every, int days, int seeds) {
+        double p = 0, r = 0, l = 0;
+        Map<String, Double> sold = new TreeMap<>();
+        for (int seed = 1; seed <= seeds; seed++) {
+            ShopYear y = shop(tuning, adults, factor, road, every, days, seed);
+            p += y.profit() / seeds;
+            r += y.revenue() / seeds;
+            l += y.lost() / seeds;
+            y.sold().forEach((g, n) -> sold.merge(g, n / seeds, Double::sum));
+        }
+        return new ShopYear(every, factor, p, r, sold, l);
+    }
+
+    private static void printShops(TribeTuning tuning, int days) {
+        System.out.printf("%nVendido de verdad en la tienda de una aldea, a quien lo quiera y le sobre dinero: camino de 1 día, media de 5 semillas%n");
+        System.out.printf("%-14s %8s %7s %7s %7s %8s   %s%n", "", "visita", "precio", "gana", "vende", "se echa", "unidades a la semana (y lo que hace la tribu)");
+        for (int adults : new int[] {8, 16, 32, 48}) {
+            ShopYear y = bestShop(tuning, adults, 1, days, 5);
+            StringBuilder units = new StringBuilder();
+            for (Ware w : Ware.defaults()) {
+                units.append(String.format("%s %.1f (%d)  ", w.good().substring(w.good().indexOf(':') + 1), y.sold().getOrDefault(w.good(), 0.0), w.aWeek()));
+            }
+            System.out.printf("%-14s %8s %7s %7.2f %7.2f %8.1f   %s%n", adults + " adultos", "cada " + y.every(), "x" + y.factor(), y.profit() / 100,
+                    y.revenue() / 100, y.lost(), units);
+        }
     }
 
     static void print() {
@@ -169,5 +295,6 @@ public final class TribeScenario {
             }
             System.out.println();
         }
+        printShops(tuning, days);
     }
 }
