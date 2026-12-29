@@ -44,6 +44,14 @@ public final class ClientSetup {
         event.registerLayerDefinition(CommanderModel.LAYER, CommanderModel::layer);
     }
 
+    /** The tremor has no icon: it is seen in the hands. */
+    public static void effects(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent event) {
+        event.registerMobEffect(new net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions() {
+            @Override public boolean isVisibleInInventory(net.minecraft.world.effect.MobEffectInstance instance) { return false; }
+            @Override public boolean isVisibleInGui(net.minecraft.world.effect.MobEffectInstance instance) { return false; }
+        }, ModContent.TREMOR.get());
+    }
+
     /** The water of a flood is muddy. */
     public static void colours(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Block event) {
         event.register((state, level, pos, tint) -> 0x8A7F5C, ModContent.FLOOD.get());

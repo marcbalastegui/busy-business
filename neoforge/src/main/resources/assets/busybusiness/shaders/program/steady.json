@@ -1,0 +1,17 @@
+{
+    "blend": { "func": "add", "srcrgb": "one", "dstrgb": "zero" },
+    "vertex": "blit",
+    "fragment": "busybusiness:steady",
+    "attributes": [ "Position" ],
+    "samplers": [ { "name": "DiffuseSampler" } ],
+    "uniforms": [
+        { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "OutSize", "type": "float", "count": 2, "values": [ 1.0, 1.0 ] },
+        { "name": "Sharp", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Focus", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Heart", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Shake", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "ShakeX", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "ShakeY", "type": "float", "count": 1, "values": [ 0.0 ] }
+    ]
+}
