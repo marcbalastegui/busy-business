@@ -77,6 +77,10 @@ public final class Simulator {
             TribeScenario.print();
             return;
         }
+        if (args.length > 0 && args[0].equals("companions")) {
+            CompanionScenario.print();
+            return;
+        }
         if (args.length > 0 && args[0].equals("hospital")) {
             printHospital(catalog, tuning);
             return;
