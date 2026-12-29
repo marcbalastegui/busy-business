@@ -97,6 +97,7 @@ public final class ScenePreview {
                 Echo.report();
                 BusyBusiness.LOGGER.info("{}", Euphoria.report());
                 BusyBusiness.LOGGER.info("{}", Drunkenness.report());
+                BusyBusiness.LOGGER.info("{}", SteadyHand.report());
                 BusyBusiness.LOGGER.info("{}, {} pictures a second", Visions.report(), mc.getFps());
             }
             case "quit" -> mc.stop();

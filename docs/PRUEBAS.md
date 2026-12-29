@@ -98,6 +98,11 @@ Activa los subtítulos en Opciones, Accesibilidad: así ves también el nombre d
   El mundo entero cambia poco a poco: los colores se avivan y corren por las cosas, las casas y el suelo respiran y ondulan, salen dibujos en el suelo y las paredes, el cielo se vuelve una espiral de colores y todo lo que se mueve deja estela. Al acabar, se va en unos segundos.
   Además debes ver y oír, al principio: alguien te llama por detrás, pasos que se paran un momento después que tú, una campana lejos, y vecinos que te miran cuando no los miras y disimulan. Después: vecinos sin cara, vacas con la cabeza del revés, vecinos que se hacen polvo al acercarte, el aldeano morado y los tres golems. Al final: gente cabeza abajo por el cielo, tu doble, que te imita con retraso hasta que deja de hacerlo y viene andando, y una puerta que llama. Si la cruzas, se acaba todo. **Dime si da tiempo a dudar al principio, si el doble impresiona, si encuentras la puerta, y si la imagen marea o va a tirones.**
 
+## 11. Mano firme (unos 4 minutos)
+
+- [ ] **70. Pulso de cirujano.** En la aldea, en supervivencia y con sonido, con un arco y flechas: `/effect give @s busybusiness:steady_hand 60`. Anda un poco, quédate quieto mirando algo y dispara a un blanco lejano. Luego espera a que se acabe.
+  Debes ver y oír: todo muy nítido y sin balanceo al andar. Si te quedas quieto un par de segundos, te concentras: lo que miras se acerca, lo de alrededor se borra y se oscurece, y late despacio el corazón. Las flechas van exactas adonde miras y la ganzúa no se rompe. En los últimos 10 segundos, los primeros tics; después, 20 segundos con las manos temblando de verdad: la mira se mueve, y la ganzúa abre la mitad y se rompe el doble. Agachado tiembla menos. **Dime si la concentración entra demasiado pronto y si el temblor molesta o se queda corto.**
+
 ## Decisiones pendientes
 
 - **D1. Cuenta de agresiones.** Ahora es por aldea, no caduca, y cada quinta vuelve a ser calabozo (5, 10, 15...).

@@ -72,6 +72,14 @@ public final class BusyBusiness {
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Euphoria::walk);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Euphoria::eyes);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Euphoria::onSound);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.SteadyHand::tick);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.SteadyHand::aim);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.SteadyHand::hand);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.SteadyHand::turn);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.SteadyHand::onSound);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.SteadyHand::fov);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.SteadyHand::eyes);
+            modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::effects);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Echo::onSource);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Echo::onStream);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.Echo::onLoad);
@@ -132,6 +140,7 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Contraband::onUseItem);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Contraband::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Contraband::onExpired);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Contraband::onShoot);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Tavern::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Tavern::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Temple::onEntityInteract);

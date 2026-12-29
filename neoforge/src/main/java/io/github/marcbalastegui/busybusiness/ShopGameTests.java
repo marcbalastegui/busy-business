@@ -6899,4 +6899,49 @@ public final class ShopGameTests {
             level.setBlock(bed.north(), Blocks.AIR.defaultBlockState(), 18);
         });
     }
+
+    /** A steady hand (Marc, 29 Dec): the lockpick holds and arrows go where one looks; then the hands shake, and it is worse than without it. */
+    @GameTest(template = "floor", batch = "busybusiness_steady_hand", timeoutTicks = 100)
+    public static void aSteadyHandAndTheShakingAfterIt(GameTestHelper helper) {
+        var level = helper.getLevel();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        BlockPos at = meadow(level, 111400, 12600);
+        player.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-20, 0, 45), at.offset(20, 11, 45))) level.setBlock(p, Blocks.BRICKS.defaultBlockState(), 18);
+        double usual = io.github.marcbalastegui.busybusiness.world.Contraband.breaks(player), opens = io.github.marcbalastegui.busybusiness.world.Contraband.opens(player);
+        double before = worstShot(level, player);
+        helper.assertTrue(before > 1, "with any hand, arrows fall short of the cross: " + before);
+        var steady = new net.minecraft.world.effect.MobEffectInstance(ModContent.STEADY_HAND, 200);
+        player.addEffect(steady);
+        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Contraband.breaks(player) == 0, "it does not break");
+        double after = worstShot(level, player);
+        BusyBusiness.LOGGER.info("Worst shot at 45 blocks: {} with any hand, {} with a steady one", before, after);
+        helper.assertTrue(after < 0.15, "on the cross: " + after);
+        player.removeEffect(ModContent.STEADY_HAND);
+        io.github.marcbalastegui.busybusiness.world.Contraband.onExpired(new net.neoforged.neoforge.event.entity.living.MobEffectEvent.Expired(player, steady));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(player.hasEffect(ModContent.TREMOR) && !player.hasEffect(net.minecraft.world.effect.MobEffects.CONFUSION), "the hands shake, and no nausea");
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Contraband.breaks(player) > usual
+                    && io.github.marcbalastegui.busybusiness.world.Contraband.opens(player) < opens, "worse with the lock");
+        });
+    }
+
+    /** How far from the cross the worst of some arrows ends, in blocks, on a wall 45 blocks away: strong and weak shots, high and low. */
+    private static double worstShot(net.minecraft.server.level.ServerLevel level, ServerPlayer player) {
+        double worst = 0;
+        for (int i = 0; i < 24; i++) {
+            player.setYRot(-6 + i % 5 * 3);
+            player.setYHeadRot(player.getYRot());
+            player.setXRot(1 - i % 7);
+            var arrow = new net.minecraft.world.entity.projectile.Arrow(level, player, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+            arrow.shootFromRotation(player, player.getXRot(), player.getYRot(), 0, i % 3 == 0 ? 2.2f : 3, 1);
+            var cross = player.pick(120, 1, false).getLocation();
+            level.addFreshEntity(arrow);
+            for (int t = 0; t < 80 && arrow.getDeltaMovement().length() > 0.1; t++) arrow.tick();
+            worst = Math.max(worst, arrow.position().distanceTo(cross));
+            arrow.discard();
+        }
+        return worst;
+    }
 }

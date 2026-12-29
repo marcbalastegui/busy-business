@@ -205,9 +205,15 @@ public final class ModContent {
     /** Euphoria: faster, higher, in colours, and twice as hungry. */
     public static final DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect> EUPHORIA =
             MOB_EFFECTS.register("euphoria", io.github.marcbalastegui.busybusiness.world.EuphoriaEffect::new);
-    /** A steady hand: the lockpick does not break. */
+    /** A steady hand: the lockpick does not break and arrows go straight, all a little slower; seen by client/SteadyHand. */
     public static final DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect> STEADY_HAND =
-            MOB_EFFECTS.register("steady_hand", () -> new net.minecraft.world.effect.MobEffect(net.minecraft.world.effect.MobEffectCategory.BENEFICIAL, 0xD8B070) {});
+            MOB_EFFECTS.register("steady_hand", () -> new net.minecraft.world.effect.MobEffect(net.minecraft.world.effect.MobEffectCategory.BENEFICIAL, 0xD8B070) {}
+                    .addAttributeModifier(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED,
+                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "steady_slow"),
+                            -0.1, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    /** What a steady hand leaves behind: hands that shake. It has no icon: it is seen in the hands. */
+    public static final DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect> TREMOR =
+            MOB_EFFECTS.register("tremor", () -> new net.minecraft.world.effect.MobEffect(net.minecraft.world.effect.MobEffectCategory.HARMFUL, 0x9AA39A) {});
 
     public static final DeferredItem<Item> HERB_SMOKE = ITEMS.register("herb_smoke",
             () -> new io.github.marcbalastegui.busybusiness.item.SubstanceItem(new Item.Properties().stacksTo(16), VISIONS,

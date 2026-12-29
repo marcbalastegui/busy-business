@@ -18,6 +18,7 @@
   ],
   "client": [
     "ChannelAccessor",
+    "FirmViewMixin",
     "GolemBothArmsMixin",
     "GolemFlowerMixin",
     "MuddyWaterMixin",
