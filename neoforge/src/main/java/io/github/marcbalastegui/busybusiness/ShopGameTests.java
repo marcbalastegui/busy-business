@@ -4596,12 +4596,18 @@ public final class ShopGameTests {
 
     @GameTest(template = "floor", batch = "busybusiness_18", timeoutTicks = 1600)
     public static void theCarterBringsTheDeliveryWhenSomeoneIsWatching(GameTestHelper helper) {
-        carterDelivers(helper, "");
+        carterDelivers(helper, "", false);
     }
 
     @GameTest(template = "floor", batch = "busybusiness_25", timeoutTicks = 1600)
     public static void aProducersCartComesWithTwoMules(GameTestHelper helper) {
-        carterDelivers(helper, "bakery");
+        carterDelivers(helper, "bakery", false);
+    }
+
+    /** The mules shod by the farrier go faster, and neither they nor the cart are left behind. */
+    @GameTest(template = "floor", batch = "busybusiness_shod_mules", timeoutTicks = 1600)
+    public static void theCartWithShodMulesGoesFaster(GameTestHelper helper) {
+        carterDelivers(helper, "bakery", true);
     }
 
     /** With an assistant behind the counter, the carter gives the goods to them and does not go to the storeroom (Marc, 28 Dec). */
@@ -4656,7 +4662,7 @@ public final class ShopGameTests {
     }
 
     /** A delivery from a carter with his mule or, from a producer company, with its cart and two mules. */
-    private static void carterDelivers(GameTestHelper helper, String company) {
+    private static void carterDelivers(GameTestHelper helper, String company, boolean shod) {
         var level = helper.getLevel();
         level.setDayTime(1000);
         freshVillage(helper, 4, 4);
@@ -4697,6 +4703,8 @@ public final class ShopGameTests {
         entry.shop.stock("minecraft:bread", 10);
         entry.onCart.put("minecraft:bread", 10);
         entry.cartCompany = company;
+        if (shod) io.github.marcbalastegui.busybusiness.world.Farrier.shoeMules(level, ShopWorld.get(level), entry.bell, entry.owner);
+        double[] speed = {0};
         java.util.Set<String> trips = new java.util.TreeSet<>();
         io.github.marcbalastegui.busybusiness.world.Carters.startDistances = new int[] {5}; // the floor is 9 by 9
         boolean[] seen = {false, false};
@@ -4708,6 +4716,7 @@ public final class ShopGameTests {
             if ("UNLOADING".equals(phase)) seen[1] = true;
             if (phase != null && !phase.equals("SCOUTING")) {
                 trips.add(io.github.marcbalastegui.busybusiness.world.Carters.describe(counter));
+                speed[0] = Math.max(speed[0], io.github.marcbalastegui.busybusiness.world.Carters.pace(counter));
             }
         });
         helper.succeedWhen(() -> {
@@ -4720,6 +4729,7 @@ public final class ShopGameTests {
             helper.assertTrue(room.countItem(Items.BREAD) == before + 10,
                     "the bread is in the storeroom: " + room.countItem(Items.BREAD));
             helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Carters.onTheWay(counter), "and he has gone");
+            helper.assertTrue(Math.abs(speed[0] - (shod ? 0.78 : 0.6)) < 0.001, "how fast he goes: " + speed[0]);
             helper.assertTrue(trips.stream().allMatch(t -> t.startsWith(company.isEmpty() ? "1 mules, no cart"
                     : "2 mules, cart ")), "with what he should: " + trips);
             for (String t : trips) {
@@ -5577,11 +5587,11 @@ public final class ShopGameTests {
         ShopWorld world = ShopWorld.get(level);
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         long from = Math.floorDiv(level.getDayTime(), 24000L) * 24000L + 24000 + 3000, began = level.getGameTime();
-        var step = new Object() { int n; BlockPos bell; ShopWorld.VillageEntry v; };
+        var step = new Object() { int n; BlockPos bell; ShopWorld.VillageEntry v; long worn; boolean seen; Smithy smithy; };
         var kinds = io.github.marcbalastegui.busybusiness.world.TownStructure.kinds(name);
         helper.onEachTick(() -> {
             long t = level.getGameTime() - began;
-            level.setDayTime(from + t);
+            level.setDayTime(from + t + step.worn);
             if (step.n == 0 && t > 60) {
                 level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(middle).inflate(150, 60, 150),
                         e -> !(e instanceof ServerPlayer)).forEach(net.minecraft.world.entity.Entity::discard);
@@ -5599,23 +5609,115 @@ public final class ShopGameTests {
         });
         helper.succeedWhen(() -> {
             helper.assertTrue(step.n == 2 && level.getGameTime() - began > 400, name + " is not a village yet: " + step.n + ", bell " + step.bell);
-            var wrong = io.github.marcbalastegui.busybusiness.world.Town.outOfReach(level, step.v, walked(level, step.bell.offset(0, -1, 3), 140));
-            helper.assertTrue(wrong.isEmpty(), name + ", " + wrong.size() + " out of reach: " + wrong.stream().limit(12).toList());
-            for (String k : List.of("market", "temple", "tavern")) {
-                boolean has = k.equals("market") ? step.v.market != null : k.equals("temple") ? step.v.town.hasTemple() : step.v.town.hasTavern();
-                helper.assertTrue(has == kinds.getKey().contains(k), name + ", " + k + ": " + has);
+            if (!step.seen) {
+                var wrong = io.github.marcbalastegui.busybusiness.world.Town.outOfReach(level, step.v, walked(level, step.bell.offset(0, -1, 3), 140));
+                helper.assertTrue(wrong.isEmpty(), name + ", " + wrong.size() + " out of reach: " + wrong.stream().limit(12).toList());
+                for (String k : List.of("market", "temple", "tavern")) {
+                    boolean has = k.equals("market") ? step.v.market != null : k.equals("temple") ? step.v.town.hasTemple() : step.v.town.hasTavern();
+                    helper.assertTrue(has == kinds.getKey().contains(k), name + ", " + k + ": " + has);
+                }
+                int people = level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(step.bell).inflate(110, 40, 110)).size();
+                helper.assertTrue(people > 25, name + ": " + people + " people");
+                for (BlockPos p : BlockPos.betweenClosed(step.bell.offset(-60, -3, -60), step.bell.offset(60, 12, 60))) {
+                    var s = level.getBlockState(p);
+                    helper.assertTrue(!s.is(Blocks.CLAY) && !s.is(Blocks.GREEN_CONCRETE) && !s.is(Blocks.OAK_PLANKS), name + ": " + s + " at " + p.subtract(step.bell));
+                }
             }
-            int people = level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(step.bell).inflate(110, 40, 110)).size();
-            helper.assertTrue(people > 25, name + ": " + people + " people");
-            for (BlockPos p : BlockPos.betweenClosed(step.bell.offset(-60, -3, -60), step.bell.offset(60, 12, 60))) {
-                var s = level.getBlockState(p);
-                helper.assertTrue(!s.is(Blocks.CLAY) && !s.is(Blocks.GREEN_CONCRETE) && !s.is(Blocks.OAK_PLANKS), name + ": " + s + " at " + p.subtract(step.bell));
+            step.seen = true;
+            if (culture.equals("west")) {
+                if (step.smithy == null) step.smithy = new Smithy(helper, name, step.v, player);
+                try {
+                    step.smithy.check();
+                } finally {
+                    step.worn = step.smithy.worn;
+                }
             }
             level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(middle).inflate(150, 60, 150),
                     e -> !(e instanceof ServerPlayer)).forEach(net.minecraft.world.entity.Entity::discard);
             world.forgetVillage(step.bell);
             chunks.forEach(cp -> level.setChunkForced(cp.x, cp.z, false));
         });
+    }
+
+    /** The farrier of the west, step by step: he shoes the horse left at the front, goes back, the shoes wear out; and the mules. */
+    private static final class Smithy {
+        private static final net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> SPEED = net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED;
+        final GameTestHelper helper;
+        final String name;
+        final ShopWorld.VillageEntry v;
+        final ServerPlayer player;
+        final net.minecraft.world.entity.animal.horse.Horse horse;
+        final double usual;
+        int n;
+        long worn;
+
+        Smithy(GameTestHelper helper, String name, ShopWorld.VillageEntry v, ServerPlayer player) {
+            this.helper = helper;
+            this.name = name;
+            this.v = v;
+            this.player = player;
+            helper.assertTrue(v.town.hasStable(), name + " has no stable");
+            var level = helper.getLevel();
+            BlockPos door = io.github.marcbalastegui.busybusiness.world.Farrier.door(v);
+            player.setPos(door.getX() + 0.5, door.getY(), door.getZ() + 0.5);
+            horse = net.minecraft.world.entity.EntityType.HORSE.create(level);
+            horse.moveTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(door));
+            horse.setPersistenceRequired();
+            level.addFreshEntity(horse);
+            usual = horse.getAttributeValue(SPEED);
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            player.getInventory().add(new ItemStack(Items.EMERALD, 20));
+        }
+
+        double share() { return horse.getAttributeValue(SPEED) / usual; }
+
+        int emeralds() { return player.getInventory().countItem(Items.EMERALD); }
+
+        void check() {
+            var level = helper.getLevel();
+            ShopWorld world = ShopWorld.get(level);
+            long bell = v.bell.asLong();
+            var him = io.github.marcbalastegui.busybusiness.world.Farrier.him(level, v).orElse(null);
+            helper.assertTrue(him != null, name + ": no farrier at " + io.github.marcbalastegui.busybusiness.world.Farrier.where(v));
+            BlockPos spot = io.github.marcbalastegui.busybusiness.world.Farrier.where(v).orElseThrow();
+            if (n == 0) {
+                boolean anvil = net.minecraft.core.Direction.Plane.HORIZONTAL.stream().anyMatch(d -> level.getBlockState(spot.relative(d)).is(Blocks.ANVIL));
+                helper.assertTrue(anvil, name + ": no anvil by " + spot);
+                player.setPos(him.getX(), him.getY(), him.getZ());
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Farrier.horse(player, bell) == 0 && emeralds() == 20, "a horse that is nobody's is not shod");
+                horse.tameWithName(player);
+                n = 1;
+            }
+            if (n == 1) {
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Farrier.horse(player, bell) == 1, name + ": he does not set to it, the horse at " + horse.blockPosition() + " tame " + horse.isTamed() + ", he at " + him.blockPosition() + "; way " + io.github.marcbalastegui.busybusiness.world.Farrier.reaches(level, him, horse));
+                helper.assertTrue(emeralds() == 20 - io.github.marcbalastegui.busybusiness.world.Farrier.HORSE_PRICE, "it is paid for: " + emeralds());
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Farrier.horse(player, bell) == 0, "one at a time");
+                n = 2;
+            }
+            if (n == 2) {
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Farrier.left(level, horse) > 0 && !io.github.marcbalastegui.busybusiness.world.Farrier.isAtWork(v.bell), name + ": he is at " + him.blockPosition() + ", the horse at " + horse.blockPosition());
+                helper.assertTrue(Math.abs(share() - 1.2) < 0.001, "how much faster: " + share());
+                helper.assertTrue(him.blockPosition().equals(spot), "he goes back to the anvil: " + him.blockPosition());
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Farrier.horse(player, bell) == 0 && emeralds() == 20 - io.github.marcbalastegui.busybusiness.world.Farrier.HORSE_PRICE, "not twice");
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Farrier.mules(player, bell) == 0, "with no shop here there are no mules");
+                BlockPos counter = spot.above(40);
+                ShopService.registerCounter(level, counter, player.getUUID(), "Tester", null);
+                var shop = world.shops().get(counter);
+                shop.bell = v.bell;
+                shop.shop = new io.github.marcbalastegui.busybusiness.core.shop.Shop("Smithy", "food");
+                int go = io.github.marcbalastegui.busybusiness.world.Farrier.mules(player, bell);
+                world.shops().remove(counter);
+                helper.assertTrue(go == 1 && emeralds() == 20 - io.github.marcbalastegui.busybusiness.world.Farrier.HORSE_PRICE - io.github.marcbalastegui.busybusiness.world.Farrier.MULES_PRICE, "the mules are paid for: " + go + ", " + emeralds());
+                n = 3;
+            }
+            if (n == 3) {
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Farrier.pace(level, world, v.bell, player.getUUID()) > 1.29 && !io.github.marcbalastegui.busybusiness.world.Farrier.isAtWork(v.bell), "the mules are shod");
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Farrier.pace(level, world, v.bell, java.util.UUID.randomUUID()) == 1, "only those of whoever paid");
+                worn = 24000L * 3;
+                n = 4;
+            }
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Farrier.left(level, horse) == 0 && Math.abs(share() - 1) < 0.001, "the shoes wear out: " + io.github.marcbalastegui.busybusiness.world.Farrier.left(level, horse) + ", " + share());
+        }
     }
 
     /** One of each of them is a whole village: every place can be walked to, every bed, stall and desk (Marc, 27 Dec). */

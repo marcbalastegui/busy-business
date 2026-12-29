@@ -137,6 +137,9 @@ public final class GestureModel extends VillagerModel<Villager> {
         return now - d.from >= TAKES && d.until - now >= TAKES;
     }
 
+    /** Whether he hammers with what he carries: the farrier. */
+    static boolean ownHammer(Villager villager) { return of(villager) == Gesture.HAMMER && CharacterModels.of(villager) == CharacterModels.FARRIER; }
+
     /** Whether he goes about with a bottle to hit somebody with. */
     static boolean armed(Villager villager) {
         return villager.getMainHandItem().is(net.minecraft.world.item.Items.GLASS_BOTTLE) && CharacterModels.of(villager) == CharacterModels.BEERMAN;
@@ -170,7 +173,7 @@ public final class GestureModel extends VillagerModel<Villager> {
         boolean keeper = io.github.marcbalastegui.busybusiness.world.Windkeepers.isNamed(villager);
         folded.visible = d == null && !keeper && !loose;
         rightArm.visible = leftArm.visible = d != null || keeper || loose;
-        if (prop != null) prop.visible = d == null && villager.getMainHandItem().isEmpty()
+        if (prop != null) prop.visible = (d == null || ownHammer(villager)) && villager.getMainHandItem().isEmpty()
                 && villager.getOffhandItem().isEmpty() && !villager.isPassenger()
                 && (scarf == null || MUGS.contains(villager.getId())); // not at a game: he had his mug and his dart by turns
         rightArm.yScale = 1;

@@ -141,6 +141,7 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
                     inHand(villager, GestureModel.item(villager), pose, buffers, light);
                     break;
                 }
+                if (GestureModel.ownHammer(villager)) break;
                 // By the grip, the flat face to where the arm goes.
                 pose.translate(-0.0625f, 0.53f, -0.25f);
                 Props.draw(Props.HAMMER, pose, buffers, light);

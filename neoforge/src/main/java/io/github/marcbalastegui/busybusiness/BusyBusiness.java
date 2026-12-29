@@ -188,6 +188,8 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.HorseRace::onEntityInteract);
         // The vagrant, the nomad, the gibberish man and the creepy man; their mats; the errands.
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Oddfolk::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Farrier::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> io.github.marcbalastegui.busybusiness.world.Farrier.clear());
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Oddfolk::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Gibberish::onUseBlock);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Gibberish::onWakeUp);

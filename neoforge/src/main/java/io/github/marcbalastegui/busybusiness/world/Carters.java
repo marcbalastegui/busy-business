@@ -83,6 +83,8 @@ public final class Carters {
         List<BlockPos> doors = List.of();
         BlockPos bell;
         String company = "";
+        /** How fast he walks: more with the mules well shod ({@link Farrier}). */
+        double pace = 0.6;
 
         Trip(ServerLevel level, BlockPos counter, WanderingTrader carter, List<Mule> mules, BlockPos dropAt,
              BlockPos target, List<BlockPos> starts) {
@@ -202,6 +204,9 @@ public final class Carters {
         }
         Trip trip = new Trip(level, s.counter, carter, mules, dropAt, before != null ? s.counter : room, starts);
         trip.doors = doors;
+        double shod = Farrier.pace(level, world, s.bell, s.owner);
+        trip.pace *= shod;
+        if (shod > 1) mules.forEach(Farrier::shod);
         TRIPS.put(s.counter, trip);
         return true;
     }
@@ -344,7 +349,7 @@ public final class Carters {
                             return false;
                         }
                     }
-                    t.carter.getNavigation().moveTo(path, 0.6);
+                    t.carter.getNavigation().moveTo(path, t.pace);
                 } else {
                     t.starts.remove(0);
                     if (t.starts.isEmpty()) {
@@ -374,7 +379,7 @@ public final class Carters {
                         t.dropAt = by;
                     }
                 }
-                if (!waitForMules(t)) walk(t.carter, t.dropAt, 0.6);
+                if (!waitForMules(t)) walk(t.carter, t.dropAt, t.pace);
                 if (Rounds.isBeside(t.carter, t.target)) { // no further than a block from it (Marc, 28 Dec)
                     furthest = Math.max(furthest, Math.sqrt(t.carter.blockPosition().distSqr(t.target)));
                     t.phase = Phase.UNLOADING;
@@ -417,7 +422,7 @@ public final class Carters {
                 }
             }
             case LEAVING -> {
-                if (!waitForMules(t)) walk(t.carter, t.home, 0.6);
+                if (!waitForMules(t)) walk(t.carter, t.home, t.pace);
                 if (t.seconds >= LEAVE_SECONDS) {
                     Vec3 gone = t.carter.position().add(0, 0.5, 0);
                     level.sendParticles(ParticleTypes.POOF, gone.x, gone.y, gone.z, 6, 0.3, 0.4, 0.3, 0.02);
@@ -468,6 +473,9 @@ public final class Carters {
     public static boolean onTheWay(BlockPos counter) {
         return TRIPS.containsKey(counter);
     }
+
+    /** How fast he walks (for the game tests); 0 with no trip. */
+    public static double pace(BlockPos counter) { return TRIPS.containsKey(counter) ? TRIPS.get(counter).pace : 0; }
 
     /** Mules, parts of the cart and where the carter set off from (for the game tests), or null with no trip. */
     public static String describe(BlockPos counter) {

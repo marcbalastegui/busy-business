@@ -39,6 +39,10 @@ public final class GuardianRenderers {
     /** Whether over a drawing of his own he wears what is worn there: the good pillager, but on the plains his is that of the plains (Marc, 27 Dec). */
     static boolean dressesAsThere(Villager x) { return x.getVillagerData().getType() != net.minecraft.world.entity.npc.VillagerType.PLAINS && isGoodPillager(x); }
 
+    private static final String FARRIER = "busybusiness.farrier.name";
+    /** One plain colour, until his own is drawn: no other fits his body. */
+    private static final ResourceLocation CLAY = ResourceLocation.withDefaultNamespace("textures/block/terracotta.png");
+
     /** The villagers with a whole texture of their own, by the key of their name, once the art is there. */
     private static final java.util.Map<String, ResourceLocation> OWN = java.util.Map.of(
             "busybusiness.good_pillager.name", GOOD_PILLAGER,
@@ -47,7 +51,8 @@ public final class GuardianRenderers {
             "busybusiness.gibberish.name", ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/gibberish_man.png"),
             "busybusiness.creepy.name", ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/creepy_man.png"),
             "busybusiness.dealer.name", ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/dealer.png"),
-            "busybusiness.beerman.name", ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/beerman.png"));
+            "busybusiness.beerman.name", ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/beerman.png"),
+            FARRIER, ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/farrier.png"));
     private static final java.util.Map<ResourceLocation, Boolean> THERE = new java.util.HashMap<>();
 
     /** The villager's own texture, if they have one and it has been drawn. */
@@ -58,7 +63,7 @@ public final class GuardianRenderers {
         ResourceLocation tex = OWN.get(t.getKey());
         if (tex == null) return null;
         return THERE.computeIfAbsent(tex, x -> net.minecraft.client.Minecraft.getInstance().getResourceManager()
-                .getResource(x).isPresent()) ? tex : null;
+                .getResource(x).isPresent()) ? tex : t.getKey().equals(FARRIER) ? CLAY : null;
     }
 
     /** From a standing villager's feet to their seat, in blocks: the hips (12 pixels) less half a leg, as drawn. */

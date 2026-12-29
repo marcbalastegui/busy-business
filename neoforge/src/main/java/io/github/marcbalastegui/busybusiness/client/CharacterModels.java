@@ -21,7 +21,8 @@ import java.util.function.Supplier;
 enum CharacterModels {
     BEERMAN("beerman", 1.6f, CharacterModels::beerman),
     CREEPY("creepy", 1, CharacterModels::creepy),
-    GIBBERISH("gibberish", 1.2f, CharacterModels::gibberish);
+    GIBBERISH("gibberish", 1.2f, CharacterModels::gibberish),
+    FARRIER("farrier", 1.5f, CharacterModels::farrier);
 
     final ModelLayerLocation layer;
     /** How much bigger than the villagers' their shadow is. */
@@ -83,6 +84,24 @@ enum CharacterModels {
         root.addOrReplaceChild("left_leg", CubeListBuilder.create().texOffs(16, 0).addBox(-2, 0, -2, 4, 12, 4), PartPose.offset(2.2f, 12, 0));
         root.addOrReplaceChild("right_arm", CubeListBuilder.create().texOffs(104, 0).addBox(-3, -2, -2, 4, 17, 4), PartPose.offsetAndRotation(-5.5f, 2, 0, -0.12f, 0, 0.05f));
         root.addOrReplaceChild("left_arm", CubeListBuilder.create().texOffs(0, 26).addBox(-1, -2, -2, 4, 17, 4), PartPose.offsetAndRotation(5.5f, 2, 0, -0.12f, 0, -0.05f));
+        return LayerDefinition.create(mesh, 128, 64);
+    }
+
+    /** Low and wide, with one arm far bigger than the other. */
+    private static LayerDefinition farrier() {
+        MeshDefinition mesh = new MeshDefinition();
+        PartDefinition root = root(mesh, CubeListBuilder.create()
+                .texOffs(46, 0).addBox(-4, -10, -4, 8, 10, 8)
+                .texOffs(118, 0).addBox(-1, -3, -6, 2, 4, 2) // nose
+                .texOffs(46, 18).addBox(-4, -3, -5.05f, 8, 3, 1), PartPose.offset(0, 5, -3)); // moustache
+        root.addOrReplaceChild("body", CubeListBuilder.create().texOffs(0, 0).addBox(-7, -15, -4.5f, 14, 15, 9), PartPose.offsetAndRotation(0, 18, 0, 0.12f, 0, 0));
+        root.addOrReplaceChild("right_leg", CubeListBuilder.create().texOffs(0, 24).addBox(-2.5f, 0, -2.5f, 5, 7, 5), PartPose.offset(-3.5f, 17, 0));
+        root.addOrReplaceChild("left_leg", CubeListBuilder.create().texOffs(20, 24).addBox(-2.5f, 0, -2.5f, 5, 7, 5), PartPose.offset(3.5f, 17, 0));
+        root.addOrReplaceChild("right_arm", CubeListBuilder.create().texOffs(78, 0).addBox(-6, -2, -3, 6, 14, 6), PartPose.offsetAndRotation(-7, 5, 0, -0.1f, 0, 0.1f))
+                .addOrReplaceChild("prop", CubeListBuilder.create()
+                        .texOffs(40, 24).addBox(-4, 8.5f, -14, 2, 2, 12)
+                        .texOffs(68, 24).addBox(-5.5f, 5.5f, -18, 5, 8, 5), PartPose.ZERO); // hammer
+        root.addOrReplaceChild("left_arm", CubeListBuilder.create().texOffs(102, 0).addBox(0, -2, -2, 4, 12, 4), PartPose.offsetAndRotation(7, 5, 0, -0.1f, 0, -0.12f));
         return LayerDefinition.create(mesh, 128, 64);
     }
 

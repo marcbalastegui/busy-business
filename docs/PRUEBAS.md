@@ -72,6 +72,13 @@ Activa los subtítulos en Opciones, Accesibilidad: así ves también el nombre d
 - [ ] **35. Pasear por ella.** Mundo nuevo con **semilla `3`**, creativo, y `/tp @s -5700 95 6474`. Para ver los otros trazados, en un llano grande: `/busybusiness layout west_main`, `west_cattle`, `west_camp` o `west_stop`.
   Debes ver: una calle mayor ancha de tierra con aceras de tablas y fachadas altas a los lados, el saloon y la oficina del sheriff. Entra en los edificios: que se pueda pasar por todas las puertas y que nadie se quede atascado. La gente lleva todavía ropa de la sabana.
 
+- [ ] **53. El herrador.** En un mundo creativo nuevo, en un llano: `/busybusiness layout west_main`. Quédate cerca de la campana medio minuto (en espectador no funciona) y pon `/busybusiness farrier`: te dice dónde está. Ve a verlo de día.
+  Debes ver: está en la cuadra, junto al yunque. A ratos martillea hierro al rojo con su martillo grande. Mientras no tenga textura, es de color arcilla.
+- [ ] **54. Herrar el caballo.** En supervivencia, con 4 esmeraldas. Deja un caballo tuyo a la entrada de la cuadra, baja, habla con él y pulsa "Herrar el caballo". Corre antes y después para comparar. Luego `/time add 3d`.
+  Debes ver: calienta el hierro, va hasta el caballo, le clava las herraduras y vuelve al yunque. El caballo corre un 20 % más. A los tres días se gastan y te avisa. Si te lo llevas a medias, te devuelve el dinero. **Dime si se nota la diferencia y si el precio te cuadra.**
+- [ ] **55. Herrar las mulas.** Con una tienda tuya en esa aldea y 10 esmeraldas: "Herrar las mulas del reparto". Espera al reparto de la mañana.
+  Debes ver: el transportista y las mulas van un 30 % más deprisa durante siete días, sin dejar atrás el carro.
+
 ## 6. Entregas y borrachera (unos 10 minutos)
 
 - [ ] **36. El transportista.** En una aldea grande, por la mañana, sigue a un vecino que lleve un saco. Luego mira llegar un pedido a tu tienda, con dependiente y sin él.

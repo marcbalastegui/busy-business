@@ -155,6 +155,7 @@ public final class DebugCommands {
         io.github.marcbalastegui.busybusiness.world.Downpours.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Temple.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Infirmary.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Farrier.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Tavern.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Dealer.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Forgery.register(dispatcher);
@@ -202,6 +203,8 @@ public final class DebugCommands {
                                 .then(Commands.literal("surly").executes(ctx -> wild(ctx.getSource(), true)))))
                 .then(Commands.literal("nomad").executes(ctx -> nomad(ctx.getSource())))
                 .then(Commands.literal("gibberish").executes(ctx -> gibberish(ctx.getSource())))
+                .then(Commands.literal("farrier").executes(ctx -> farrier(ctx.getSource()))
+                        .then(Commands.literal("shoe").executes(ctx -> shoe(ctx.getSource()))))
                 .then(Commands.literal("creepy").executes(ctx -> creepy(ctx.getSource(), null))
                         .then(Commands.argument("secret", com.mojang.brigadier.arguments.StringArgumentType.word())
                                 .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
@@ -409,6 +412,25 @@ public final class DebugCommands {
         var v = living(source);
         if (v.isEmpty()) return 0;
         io.github.marcbalastegui.busybusiness.world.Gibberish.bring(source.getLevel(), v.get(), source.getPlayerOrException());
+        return 1;
+    }
+
+    /** He sets to the player's horse, as when told by chat. */
+    private static int shoe(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var v = living(source);
+        return v.isEmpty() ? 0 : io.github.marcbalastegui.busybusiness.world.Farrier.horse(source.getPlayerOrException(), v.get().bell.asLong());
+    }
+
+    /** Where the farrier of this village is. */
+    private static int farrier(CommandSourceStack source) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        var at = io.github.marcbalastegui.busybusiness.world.Farrier.where(v.get());
+        if (at.isEmpty()) {
+            source.sendFailure(Component.translatable("commands.busybusiness.farrier.no"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.farrier.yes", at.get().toShortString()), false);
         return 1;
     }
 

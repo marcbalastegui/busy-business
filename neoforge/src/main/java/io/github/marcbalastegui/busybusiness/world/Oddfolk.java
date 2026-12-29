@@ -63,6 +63,8 @@ public final class Oddfolk {
         public Map<String, Gibberish.Mission> missions = new HashMap<>();
         /** The creepy man of each village, by its bell. */
         public Map<String, CreepyMan.House> houses = new HashMap<>();
+        /** Until when the mules that bring the goods to a player's shops are well shod, by bell and player ({@link Farrier}). */
+        public Map<String, Long> mules = new HashMap<>();
     }
 
     static void tick(ServerLevel level, ShopWorld world) {
@@ -72,6 +74,7 @@ public final class Oddfolk {
         Nomads.tick(level, world);
         Gibberish.tick(level, world);
         CreepyMan.tick(level, world);
+        Farrier.tick(level, world);
     }
 
     /** They do not come back from the save: what is saved brings them. */
@@ -94,6 +97,7 @@ public final class Oddfolk {
                 case "vagrant" -> Vagabonds.talk(level, player, target);
                 case "nomad" -> Nomads.talk(level, player);
                 case "gibberish" -> Gibberish.talk(level, player, target);
+                case Farrier.KIND -> Farrier.talk(level, player, target);
                 case "creepy", "prisoner", "allay" -> CreepyMan.talk(level, player, target, kind);
                 default -> { }
             }

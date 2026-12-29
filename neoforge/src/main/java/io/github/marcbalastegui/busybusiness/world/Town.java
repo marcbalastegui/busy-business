@@ -85,6 +85,8 @@ public final class Town {
     /** Where the village's own buildings stand: null while it has none. Saved with the village. */
     public static final class Places {
         Place hall, cemetery, cell, temple, tavern, creepy, track;
+        /** The stable of the west, with its {@link Farrier}. */
+        Place stable;
         /** How far from its bell the village reaches, if it was laid out in blocks ({@link TownPlan}); if not, 0. */
         int radius;
         /** What the last storm took, to be put back ({@link Wreckage}); and the plants under the water now. */
@@ -165,6 +167,7 @@ public final class Town {
             if (cell != null) t.put("cell", cell.save());
             if (temple != null) t.put("temple", temple.save());
             if (tavern != null) t.put("tavern", tavern.save());
+            if (stable != null) t.put("stable", stable.save());
             if (creepy != null) t.put("creepy", creepy.save());
             if (track != null) t.put("track", track.save());
             if (grocery != null) t.put("grocery", grocery.save());
@@ -195,6 +198,7 @@ public final class Town {
             if (t.contains("cell")) cell = Place.load(t.getCompound("cell"));
             if (t.contains("temple")) temple = Place.load(t.getCompound("temple"));
             if (t.contains("tavern")) tavern = Place.load(t.getCompound("tavern"));
+            if (t.contains("stable")) stable = Place.load(t.getCompound("stable"));
             if (t.contains("creepy")) creepy = Place.load(t.getCompound("creepy"));
             if (t.contains("track")) track = Place.load(t.getCompound("track"));
             if (t.contains("grocery")) grocery = Place.load(t.getCompound("grocery"));
@@ -234,6 +238,8 @@ public final class Town {
         public boolean isCreepy(BlockPos pos) { return creepy != null && CreepyMan.box(creepy).isInside(pos); }
 
         public boolean hasTavern() { return tavern != null; }
+
+        public boolean hasStable() { return stable != null; }
 
         /** Where the beerman waits on his customers: behind the bar; in the mod's own tavern, at the open end of it. */
         public BlockPos barSpot() { return tavern.spot("barman", 1, 0, TAVERN_D - 3); }
@@ -751,6 +757,7 @@ public final class Town {
                 }
                 case "temple" -> t.temple = p;
                 case "tavern" -> t.tavern = p;
+                case "stable" -> t.stable = p;
                 case "cemetery" -> t.cemetery = p;
                 case "creepy" -> {
                     t.creepy = p;
