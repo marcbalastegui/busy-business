@@ -81,6 +81,10 @@ public final class Simulator {
             CompanionScenario.print();
             return;
         }
+        if (args.length > 0 && args[0].equals("pole")) {
+            PoleScenario.print();
+            return;
+        }
         if (args.length > 0 && args[0].equals("hospital")) {
             printHospital(catalog, tuning);
             return;

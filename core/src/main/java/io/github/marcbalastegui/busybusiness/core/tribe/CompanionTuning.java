@@ -2,7 +2,8 @@ package io.github.marcbalastegui.busybusiness.core.tribe;
 
 /**
  * Knobs of those of the tribe who go with a player. That they go with who is of the village, fight for them and take
- * orders is Marc's (28 Dec). THE REST, AND THE FIGURES, ARE PROPOSALS, balanced with {@code Simulator companions}.
+ * orders is Marc's (28 Dec), and so is what a death costs (30 Dec). THE REST,
+ * WITH ITS FIGURES, IS A PROPOSAL, balanced with {@code Simulator companions}.
  *
  * @param lancers    how many the tribe has, and {@code pairs} of a small one on top of another
  * @param most       go with one player at a time: each of a pair counts
