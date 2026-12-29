@@ -27,7 +27,7 @@ import java.util.stream.StreamSupport;
 /**
  * Development only (the scenePreview run): plays by itself. It makes a new world with the seed given and does, one after
  * the other, the lines of steps.txt in its folder, also those added while it runs: "/command", "wait ticks",
- * "shot name", "hit" and "use" (the nearest villager), "view first|back|front", "jump", "click left|right", "gui on|off", "chat", "pose who GESTURE item", "say words", "sounds" (how many are playing; those of the mod are in the log) and "quit".
+ * "shot name", "hit" and "use" (the nearest villager), "view first|back|front", "jump", "click left|right", "hold" and "let" (forward|back|sprint|jump), "gui on|off", "chat", "lids percent" (as when drunk), "pose who GESTURE item", "say words", "sounds" (how many are playing; those of the mod are in the log) and "quit".
  */
 public final class ScenePreview {
     private ScenePreview() {}
@@ -83,6 +83,15 @@ public final class ScenePreview {
             case "jump" -> net.minecraft.client.KeyMapping.click(mc.options.keyJump.getKey());
             case "click" -> net.minecraft.client.KeyMapping.click((w[1].equals("left") ? mc.options.keyAttack : mc.options.keyUse).getKey());
             case "lands" -> io.github.marcbalastegui.busybusiness.world.Brawl.lands = Double.parseDouble(w[1]);
+            case "hold", "let" -> {
+                var key = switch (w[1]) {
+                    case "jump" -> mc.options.keyJump;
+                    case "sprint" -> mc.options.keySprint;
+                    case "back" -> mc.options.keyDown;
+                    default -> mc.options.keyUp;
+                };
+                net.minecraft.client.KeyMapping.set(key.getKey(), w[0].equals("hold"));
+            }
             case "gui" -> mc.options.hideGui = w[1].equals("off");
             case "pose" -> { // which of the villagers there are, from west to east; the gesture; and what in the hand
                 String[] p = w[1].split(" ");
@@ -90,10 +99,17 @@ public final class ScenePreview {
                         .skip(Integer.parseInt(p[0])).findFirst().ifPresent(e -> GestureModel.show(new io.github.marcbalastegui.busybusiness.network.GesturePayload(e.getId(),
                                 io.github.marcbalastegui.busybusiness.world.Gesture.valueOf(p[1]), 2000, net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(p[2])))));
             }
+            case "lids" -> Drunkenness.lids(new io.github.marcbalastegui.busybusiness.network.LidsPayload(80, Integer.parseInt(w[1])));
             case "chat" -> mc.setScreen(new net.minecraft.client.gui.screens.ChatScreen(""));
             case "say" -> mc.player.connection.sendChat(w[1]);
             case "close" -> mc.setScreen(null);
-            case "sounds" -> BusyBusiness.LOGGER.info("{}", mc.getSoundManager().getDebugString());
+            case "sounds" -> {
+                BusyBusiness.LOGGER.info("{}", mc.getSoundManager().getDebugString());
+                Echo.report();
+                BusyBusiness.LOGGER.info("{}", Euphoria.report());
+                BusyBusiness.LOGGER.info("{}", Drunkenness.report());
+                BusyBusiness.LOGGER.info("{}, {} pictures a second", Visions.report(), mc.getFps());
+            }
             case "quit" -> mc.stop();
             default -> { }
         }

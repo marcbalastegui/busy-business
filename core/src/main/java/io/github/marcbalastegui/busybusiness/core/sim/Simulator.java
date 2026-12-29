@@ -69,6 +69,10 @@ public final class Simulator {
             RichScenario.print();
             return;
         }
+        if (args.length > 0 && args[0].equals("auction")) {
+            AuctionScenario.print();
+            return;
+        }
         if (args.length > 0 && args[0].equals("hospital")) {
             printHospital(catalog, tuning);
             return;

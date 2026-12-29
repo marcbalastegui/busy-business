@@ -1494,6 +1494,7 @@
   "busybusiness.dealer.good.thief_cloak": "Póntela: de noche te ven a la mitad de distancia.",
   "busybusiness.dealer.good.fake_emerald": "Ponlas tú a mano en el hueco del pago, o llévalas en la mano en la taberna y en las fincas. A los pocos días se dan cuenta.",
   "busybusiness.drunk.seen": "Te han visto borracho. No les ha hecho gracia.",
+  "busybusiness.drunk.carried": "Te habías dormido. Alguien te ha llevado hasta tu cama.",
   "commands.busybusiness.dealer.yes": "El camello está en %s durante 5 minutos.",
   "commands.busybusiness.dealer.no": "No hay un rincón para el camello en esta aldea.",
   "item.busybusiness.fake_seal": "Sello falso",

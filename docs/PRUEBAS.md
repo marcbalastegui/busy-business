@@ -111,6 +111,22 @@ En una aldea grande con forja, panadería, cantera y granja abiertas.
 - [ ] **52. Cargar el carro.** Al amanecer, delante de una productora que tenga reparto ese día.
   Debes ver: el carro espera en la puerta y los trabajadores le suben los sacos antes de salir. Si no llegan, sale igual, como mucho en 100 segundos.
 
+## 8. Euforia (unos 5 minutos)
+
+- [ ] **43. Me voy a caer.** En la aldea, en supervivencia: `/effect give @s busybusiness:euphoria 90`. Con auriculares si puedes. Anda, corre y quédate quieto.
+  Debes ver y oír: el cuerpo se vence hacia un lado o hacia delante cada vez más rápido y se endereza de golpe; con la tecla contraria, a tiempo, lo evitas. Todo suena más alto y con eco, y tus pasos, muy cerca. Cada 15 o 20 segundos, un segundo de caída sin moverte. La imagen late y deja colores. En los últimos 10 segundos se queda gris y sorda, y después todo vuelve a la normalidad. **Dime si marea demasiado, si cuesta mucho corregir y si el eco se pasa o se queda corto.**
+
+## 9. Borracho (unos 5 minutos)
+
+- [ ] **44. En el suelo.** En la aldea, en supervivencia: `/effect give @s busybusiness:drunk 200 3` (el 3 es lo más borracho; con 0, un poco). Salta varias veces y luego corre un buen rato sin parar.
+  Debes ver: al saltar acabas en el suelo cuatro de cada cinco veces (con 0, una de cada cinco) y te levantas despacio a los dos segundos. Correr tarda en arrancar y, si sigues mucho rato, tropiezas. Cada poco se te cierran los párpados a medias. Al máximo, a la quinta vez (un minuto, más o menos) te duermes: todo negro, sin que se vea el chat, y despiertas junto a tu cama con tus cosas y con resaca. Sin cama, en el calabozo o con un golem persiguiéndote, no te duermes. **Dime si te duermes demasiado pronto.**
+
+## 10. Visiones (unos 5 minutos)
+
+- [ ] **45. Me estoy volviendo loco.** En la aldea, de día y en supervivencia, con sonido: `/effect give @s busybusiness:visions 120`. Pasea, gírate a menudo y al final sal a un sitio despejado. Para ir directo a la segunda parte, dale 80 segundos en vez de 120; a la última, 45.
+  El mundo entero cambia poco a poco: los colores se avivan y corren por las cosas, las casas y el suelo respiran y ondulan, salen dibujos en el suelo y las paredes, el cielo se vuelve una espiral de colores y todo lo que se mueve deja estela. Al acabar, se va en unos segundos.
+  Además debes ver y oír, al principio: alguien te llama por detrás, pasos que se paran un momento después que tú, una campana lejos, y vecinos que te miran cuando no los miras y disimulan. Después: vecinos sin cara, vacas con la cabeza del revés, vecinos que se hacen polvo al acercarte, el aldeano morado y los tres golems. Al final: gente cabeza abajo por el cielo, tu doble, que te imita con retraso hasta que deja de hacerlo y viene andando, y una puerta que llama. Si la cruzas, se acaba todo. **Dime si da tiempo a dudar al principio, si el doble impresiona, si encuentras la puerta, y si la imagen marea o va a tirones.**
+
 ## Decisiones pendientes
 
 - **D1. Cuenta de agresiones.** Ahora es por aldea, no caduca, y cada quinta vuelve a ser calabozo (5, 10, 15...).

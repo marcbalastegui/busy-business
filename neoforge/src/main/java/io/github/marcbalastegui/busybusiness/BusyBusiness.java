@@ -50,6 +50,9 @@ public final class BusyBusiness {
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Drunkenness::angles);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Drunkenness::walk);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Drunkenness::eyes);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Drunkenness::asleep);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Drunkenness::asleepOver);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Drunkenness::tick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Visions::tick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.GestureSounds::tick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Choir::tick);
@@ -66,8 +69,21 @@ public final class BusyBusiness {
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onPlayer);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ArmView::onRenderLevel);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.ChildInBed::onRender);
-            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Trip::angles);
-            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Trip::fov);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Melting::world);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Melting::trails);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Melting::angles);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Melting::fov);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Neighbours::beforeCow);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Neighbours::afterCow);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Euphoria::tick);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Euphoria::angles);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Euphoria::fov);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Euphoria::walk);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Euphoria::eyes);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Euphoria::onSound);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Echo::onSource);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.Echo::onStream);
+            modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.Echo::onLoad);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierKey::register);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.BackpackKey::register);
             modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::models);
@@ -78,6 +94,9 @@ public final class BusyBusiness {
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.CrimeMark::onBreakSpeed);
         }
         modEventBus.addListener(io.github.marcbalastegui.busybusiness.network.Network::register);
+        // Drunk, jumping and running end on the ground (DESIGN.md 6, paso 8).
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Tumbles::onJump);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Tumbles::onLeave);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.ShopService::onLevelTick);
         // The village office goes into the villages before any world is generated (DESIGN.md 4.11).
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.OfficeBuilding::onServerAboutToStart);

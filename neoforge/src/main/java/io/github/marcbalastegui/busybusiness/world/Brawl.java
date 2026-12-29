@@ -13,7 +13,6 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
@@ -238,14 +237,9 @@ public final class Brawl {
     private static void carryHome(ServerLevel level, ShopWorld world, ServerPlayer player, BlockPos bell) {
         player.stopRiding();
         player.closeContainer();
-        if (player.getRespawnPosition() != null) {
-            DimensionTransition home = player.findRespawnPositionAndUseSpawnBlock(true, DimensionTransition.DO_NOTHING);
-            if (!home.missingRespawnBlock()) {
-                player.changeDimension(home);
-                player.fallDistance = 0;
-                tell(level, player, "home");
-                return;
-            }
+        if (Blackouts.carryToBed(player)) {
+            tell(level, player, "home");
+            return;
         }
         ShopWorld.VillageEntry v = world.villages.get(bell);
         if (v == null || !v.town.hasTavern()) return;

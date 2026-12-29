@@ -7136,4 +7136,75 @@ public final class ShopGameTests {
             raze(helper, bell);
         });
     }
+
+    // ---------------------------------------------------------------- the three effects
+
+    /** Drunk (Marc, 28 Dec): down on the ground for a moment and up again; not sober, nor riding, and once at a time. */
+    @GameTest(template = "floor", batch = "busybusiness_tumbles", timeoutTicks = 200)
+    public static void theDrunkFallDownAndGetUp(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        var at = helper.absolutePos(new BlockPos(1, 2, 1));
+        player.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        player.setOnGround(true);
+        for (int i = 0; i < 60; i++) player.jumpFromGround();
+        for (int drunk = 1; drunk <= 4; drunk++) {
+            int wrong = 0;
+            for (int i = 0; i < 50; i++) if (io.github.marcbalastegui.busybusiness.world.Tumbles.goesWrong(player, drunk)) wrong++;
+            helper.assertTrue(wrong == 10 * drunk, "of 50 jumps, drunk " + drunk + ", " + wrong + " end badly");
+        }
+        var step = new Object() { int n, since; };
+        helper.onEachTick(() -> {
+            boolean down = io.github.marcbalastegui.busybusiness.world.Tumbles.isDown(player);
+            step.since++;
+            if (step.n == 0) {
+                helper.assertTrue(!down, "sober, nobody falls for jumping");
+                if (step.since < 10) return;
+                player.addEffect(new net.minecraft.world.effect.MobEffectInstance(ModContent.DRUNK, 2000, 3));
+                for (int i = 0; i < 60; i++) player.jumpFromGround();
+                player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                player.setOnGround(true);
+                step.n = 1;
+                step.since = 0;
+            } else if (step.n == 1 && down) {
+                helper.assertTrue(player.getForcedPose() == net.minecraft.world.entity.Pose.SWIMMING, "flat, where all can see it");
+                helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Tumbles.down(player, 20), "already down");
+                step.n = 2;
+                step.since = 0;
+            } else if (step.n == 2 && !down) {
+                helper.assertTrue(player.getForcedPose() == null, "on their feet");
+                helper.assertTrue(Math.abs(step.since - io.github.marcbalastegui.busybusiness.world.Tumbles.DOWN) <= 2, "after a couple of seconds: " + step.since);
+                step.n = 3;
+            }
+        });
+        helper.succeedWhen(() -> helper.assertTrue(step.n == 3, "step " + step.n));
+    }
+
+    /** Asleep on their feet (Marc, 28 Dec): by their own bed, with what they carried and a hangover; without a bed, nothing. */
+    @GameTest(template = "floor", batch = "busybusiness_carried_to_bed", timeoutTicks = 200)
+    public static void whoeverPassesOutWakesByTheirBed(GameTestHelper helper) {
+        var level = helper.getLevel();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        BlockPos bell = meadow(level, 110600, 12600), bed = bell.offset(20, 0, 0);
+        player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 0.5);
+        player.getInventory().clearContent();
+        player.getInventory().add(new ItemStack(Items.EMERALD, 7));
+        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(ModContent.DRUNK, 2000, 3));
+        helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Tumbles.fallAsleep(player), "without a bed they do not sleep");
+        var foot = Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.NORTH);
+        level.setBlock(bed, foot, 18);
+        level.setBlock(bed.north(), foot.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 18);
+        player.setRespawnPosition(level.dimension(), bed.north(), 0, false, false);
+        helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Tumbles.fallAsleep(player), "with one they do");
+        helper.succeedWhen(() -> {
+            helper.assertTrue(player.blockPosition().closerThan(bed, 4), "by the bed: " + player.blockPosition() + ", bed " + bed);
+            helper.assertTrue(!player.hasEffect(ModContent.DRUNK) && player.hasEffect(ModContent.HANGOVER), "they have slept it off");
+            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Drinks.lately(player) == 0, "nothing drunk counts any more");
+            helper.assertTrue(player.getInventory().countItem(Items.EMERALD) == 7, "with all they carried");
+            helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Tumbles.isDown(player), "and on their feet");
+            level.setBlock(bed, Blocks.AIR.defaultBlockState(), 18);
+            level.setBlock(bed.north(), Blocks.AIR.defaultBlockState(), 18);
+        });
+    }
 }

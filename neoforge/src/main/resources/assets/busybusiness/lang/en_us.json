@@ -1494,6 +1494,7 @@
   "busybusiness.dealer.good.thief_cloak": "Wear it: at night they see you at half the distance.",
   "busybusiness.dealer.good.fake_emerald": "Put them in the payment slot by hand, or hold them at the tavern and the estates. They notice in a few days.",
   "busybusiness.drunk.seen": "They have seen you drunk. They did not like it.",
+  "busybusiness.drunk.carried": "You had fallen asleep. Somebody has carried you to your bed.",
   "commands.busybusiness.dealer.yes": "The dealer is at %s for 5 minutes.",
   "commands.busybusiness.dealer.no": "There is no corner for the dealer in this village.",
   "item.busybusiness.fake_seal": "Fake seal",

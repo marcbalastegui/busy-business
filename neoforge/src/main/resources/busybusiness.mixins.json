@@ -17,9 +17,12 @@
     "VillagerStepsMixin"
   ],
   "client": [
+    "ChannelAccessor",
     "GolemBothArmsMixin",
     "GolemFlowerMixin",
-    "MuddyWaterMixin"
+    "MuddyWaterMixin",
+    "PostChainAccessor",
+    "SoundEngineAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -52,7 +52,7 @@ public final class GuardianRenderers {
 
     /** The villager's own texture, if they have one and it has been drawn. */
     static ResourceLocation own(Entity e) {
-        if (Visions.is(e)) return Visions.purple();
+        if (Apparitions.isPurple(e)) return Visions.purple();
         Component name = e.getCustomName();
         if (name == null || !(name.getContents() instanceof TranslatableContents t)) return null;
         ResourceLocation tex = OWN.get(t.getKey());
@@ -158,7 +158,9 @@ public final class GuardianRenderers {
         public void render(Villager villager, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
             CharacterModels character = CharacterModels.of(villager);
             model = character != null ? characters.get(character) : models.get(Bodies.of(villager));
+            Neighbours.Head was = Neighbours.turn(villager, partialTick);
             super.render(villager, yaw, partialTick, pose, buffers, light);
+            if (was != null) was.back(villager);
         }
 
         /** Who lies in the street falls down, on their back or on their face, over the place where they stand. */
@@ -190,7 +192,8 @@ public final class GuardianRenderers {
         protected void scale(Villager villager, PoseStack pose, float partialTick) {
             super.scale(villager, pose, partialTick);
             float size = Bodies.of(villager).size;
-            pose.scale(size, size, size);
+            float stretch = Neighbours.stretch(villager, partialTick);
+            pose.scale(size / stretch, size * stretch, size / stretch);
         }
 
         @Override
@@ -204,7 +207,8 @@ public final class GuardianRenderers {
         public ResourceLocation getTextureLocation(Villager villager) {
             ResourceLocation tex = own(villager);
             if (tex == null) tex = SkinTones.of(villager);
-            return Tailor.of(tex != null ? tex : super.getTextureLocation(villager), Bodies.of(villager));
+            ResourceLocation skin = Tailor.of(tex != null ? tex : super.getTextureLocation(villager), Bodies.of(villager));
+            return Neighbours.isFaceless(villager) ? Neighbours.blank(skin) : skin;
         }
     }
 }

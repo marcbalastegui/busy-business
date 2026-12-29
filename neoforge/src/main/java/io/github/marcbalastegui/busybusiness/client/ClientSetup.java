@@ -57,6 +57,7 @@ public final class ClientSetup {
         ArmView.reload();
         Tailor.reload();
         SkinTones.reload();
+        Neighbours.reload();
         var renderer = event.getRenderer(EntityType.VILLAGER);
         if (renderer instanceof net.minecraft.client.renderer.entity.VillagerRenderer villagers) {
             villagers.addLayer(new Outfits(villagers));
