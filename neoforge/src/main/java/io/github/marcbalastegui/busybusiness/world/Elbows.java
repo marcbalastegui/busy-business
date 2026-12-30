@@ -73,7 +73,10 @@ public final class Elbows {
                 nearest = far;
                 inTheWay = b;
             }
-            if (inTheWay != null) goRound(level, a, way, inTheWay, nearest);
+            if (inTheWay != null) {
+                skipTheirPlace(a, inTheWay, nearest);
+                goRound(level, a, way, inTheWay, nearest);
+            }
         }
         if (level.getGameTime() % 20 == 0) for (Villager a : all) getDown(level, a);
     }
@@ -114,6 +117,20 @@ public final class Elbows {
         double angle = a.getId() * 2.4;
         double x = far < 0.02 ? Math.cos(angle) : -dx / far, z = far < 0.02 ? Math.sin(angle) : -dz / far;
         a.setDeltaMovement(a.getDeltaMovement().add(x * APART, 0, z * APART));
+    }
+
+    /**
+     * A step of the way is only done once one is on it: with somebody standing there, one had to rub against them. On to
+     * the step after it, if it is in the same line and on the same floor. Not for customers: a queue has its own order.
+     */
+    private static void skipTheirPlace(Villager a, Villager b, double far) {
+        var path = a.getNavigation().getPath();
+        if (far > 1.4 || heading(b) != null || CustomerVisits.isWaiting(a.getUUID()) || path == null || path.getNextNodeIndex() + 1 >= path.getNodeCount()) return;
+        BlockPos at = path.getNextNodePos(), then = path.getNodePos(path.getNextNodeIndex() + 1);
+        if (!at.equals(b.blockPosition()) || then.getY() != at.getY() || a.getBlockY() != at.getY()) return;
+        Vec3 on = Vec3.atBottomCenterOf(then).subtract(a.position()).multiply(1, 0, 1).normalize();
+        Vec3 now = Vec3.atBottomCenterOf(at).subtract(a.position()).multiply(1, 0, 1).normalize();
+        if (on.dot(now) > 0.7) path.advance();
     }
 
     private static void goRound(ServerLevel level, Villager a, Vec3 way, Villager b, double far) {

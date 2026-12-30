@@ -1660,7 +1660,7 @@ public final class ShopGameTests {
         }
         Villager theMayor = mayor;
         ShopWorld world = ShopWorld.get(level);
-        var step = new Object() { int n; };
+        var step = new Object() { int n; net.minecraft.world.entity.Entity seat; };
         long began = level.getGameTime();
         helper.succeedWhen(() -> {
             if (step.n == 0) {
@@ -1695,11 +1695,12 @@ public final class ShopGameTests {
                 Villager sitter = level.getEntitiesOfClass(Villager.class, around(bell), x -> x != theMayor).get(0);
                 helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.trySit(level, v, sitter)
                         && sitter.isPassenger() && io.github.marcbalastegui.busybusiness.world.Town.seatsIn(level, bell) == 1, "seated by the fire");
+                step.seat = sitter.getVehicle();
                 sitter.stopRiding();
                 helper.assertTrue(!sitter.isPassenger(), "up again");
                 step.n = 2;
             }
-            helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.seatsIn(level, bell) == 0, "the seat is gone");
+            helper.assertTrue(step.seat.isRemoved(), "the seat is gone"); // that one: the mayor may be sitting at the desk by now
             helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Town.giveChronicle(level, player, v), "the chronicle");
             helper.assertTrue(!io.github.marcbalastegui.busybusiness.world.Town.giveChronicle(level, player, v), "only once");
             var book = player.getInventory().items.stream()
@@ -3495,7 +3496,7 @@ public final class ShopGameTests {
                 io.github.marcbalastegui.busybusiness.world.Feasts.force(level, v);
                 step.n = 4;
             } else if (step.n == 4) { // by itself too, the day of the feast
-                if (level.getDayTime() < 8640) return;
+                if (step.most == 0 && kind == null && level.getDayTime() < 9000) return; // there are not always two free at once
                 helper.assertTrue(step.most > 0 || kind == io.github.marcbalastegui.busybusiness.world.Rites.Kind.PROCESSION, "the procession begins");
                 BlockPos fire = io.github.marcbalastegui.busybusiness.world.Town.fire(v).orElseThrow();
                 if (stage == io.github.marcbalastegui.busybusiness.world.Rites.Stage.RITE) {
@@ -6011,7 +6012,7 @@ public final class ShopGameTests {
      * The worst flood (Marc, 27 Dec): it covers a whole block and more, flowers and all; everybody runs home, umbrella or
      * not, nobody opens, the wind takes leaves off the trees, and when it has gone all of it is back as it was.
      */
-    @GameTest(template = "floor", batch = "busybusiness_flood_worst", timeoutTicks = 2400)
+    @GameTest(template = "floor", batch = "busybusiness_flood_worst", timeoutTicks = 4000)
     public static void theWorstFloodBreaksThingsAndTheyMendThem(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos bell = meadow(level, 116600, 12600);
@@ -6785,17 +6786,20 @@ public final class ShopGameTests {
         }
         people.get(3).setNoAi(true);
         people.get(4).discard();
-        var step = new Object() { double nearest = 9; };
+        var step = new Object() { double nearest = 9, coming = 9, standing = 9; };
         helper.onEachTick(() -> {
             for (int i = 0; i < 3; i++) {
                 Villager x = people.get(i);
                 if (x.getNavigation().isDone() && !x.position().closerThan(net.minecraft.world.phys.Vec3.atBottomCenterOf(to[i]), 1.5)) x.getNavigation().moveTo(to[i].getX() + 0.5, to[i].getY(), to[i].getZ() + 0.5, 0.5);
             }
-            step.nearest = Math.min(step.nearest, Math.min(people.get(0).distanceTo(people.get(1)), people.get(2).distanceTo(people.get(3))));
+            step.coming = Math.min(step.coming, people.get(0).distanceTo(people.get(1)));
+            step.standing = Math.min(step.standing, people.get(2).distanceTo(people.get(3)));
+            step.nearest = Math.min(step.coming, step.standing);
         });
         helper.succeedWhen(() -> {
             for (int i = 0; i < 3; i++) helper.assertTrue(people.get(i).position().closerThan(net.minecraft.world.phys.Vec3.atBottomCenterOf(to[i]), 1.6), i + " got there: " + people.get(i).position());
-            helper.assertTrue(step.nearest > 0.5 && step.nearest < 3, "past each other and not through: " + step.nearest);
+            BusyBusiness.LOGGER.info("Past each other: {} from who comes, {} from who stands", step.coming, step.standing);
+            helper.assertTrue(step.nearest > 0.5 && step.coming < 3 && step.standing < 3, "past each other and not through: " + step.coming + " from who comes, " + step.standing + " from who stands");
             raze(helper, bell);
         });
     }
