@@ -661,7 +661,7 @@ public final class Town {
     public static List<String> build(ServerLevel level, ShopWorld.VillageEntry v) {
         List<String> built = new ArrayList<>();
         Places t = v.town;
-        if (t.hall == null) {
+        if (t.hall == null && !TownPlan.isWithout(level, v.bell, "hall")) {
             // The big one if there is room; if not, the small one, as before (a cramped village keeps its hall).
             var big = site(level, v, BIG_HALL_W, BIG_HALL_D, HALL_H, List.of());
             t.bigHall = big.isPresent();
@@ -671,7 +671,7 @@ public final class Town {
                 built.add("hall");
             });
         }
-        if (t.cell == null && t.hall != null) {
+        if (t.cell == null && t.hall != null && !TownPlan.isWithout(level, v.bell, "cell")) {
             site(level, v, CELL_W, CELL_D, CELL_H, List.of()).ifPresent(p -> {
                 t.cell = p;
                 raiseCell(level, p, Palette.of(v));
@@ -705,7 +705,7 @@ public final class Town {
                 built.add("fire");
             });
         }
-        if (t.cemetery == null) {
+        if (t.cemetery == null && !TownPlan.isWithout(level, v.bell, "cemetery")) {
             List<BoundingBox> square = List.of(new BoundingBox(v.bell).inflatedBy(CEMETERY_OFF));
             site(level, v, CEMETERY_W, CEMETERY_D, 3, square).ifPresent(p -> {
                 t.cemetery = p;

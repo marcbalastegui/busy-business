@@ -1,0 +1,9 @@
+{
+ "kind": "barter",
+ "box": [ 1, -1, 1, 12, 6, 8
+ ],
+ "spots": {  "trader": [ 6, 0, 4  ],  "client": [ 6, 0, 7  ]
+ },
+ "facing": {  "trader": "south",  "client": "north"
+ }
+}

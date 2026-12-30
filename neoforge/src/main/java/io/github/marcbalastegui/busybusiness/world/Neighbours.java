@@ -259,7 +259,8 @@ public final class Neighbours {
     private static void names(ServerLevel level, ShopWorld.VillageEntry v) {
         for (Person p : v.life.people()) {
             if (!(level.getEntity(p.id()) instanceof Villager mc) || StaffService.hasTag(mc)) continue;
-            if (!isKeeper(v, p.id())) StaffService.lookForWork(mc); // in case they had a store
+            // In case they had a store. Not the teenagers: teens() holds them, and putting their mind together again gets them out of bed.
+            if (!isKeeper(v, p.id()) && !v.life.isTeen(p)) StaffService.lookForWork(mc);
             Component now = mc.getCustomName();
             if (now != null && !now.getString().equals(mc.getPersistentData().getString(NAME))) continue;
             if (now != null && now.getString().equals(p.name())) continue;

@@ -162,6 +162,7 @@ public final class Firefighters {
 
     /** The village has as many as it should. Public for the tests. */
     public static void keep(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {
+        if (TownPlan.isWithout(level, v.bell, "golems")) return;
         if (!Presence.ready(level, v.bell, 4)) return; // they may be there and not be seen yet
         List<IronGolem> have = new ArrayList<>(of(level, v));
         int want = 1;

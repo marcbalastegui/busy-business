@@ -279,6 +279,7 @@ public final class ProducerBuildings {
      * villagers just counted.
      */
     static void foundIfGrown(ServerLevel level, ShopWorld.VillageEntry v, int today) {
+        if (TownPlan.isWithout(level, v.bell, "producers")) return;
         Map<UUID, String> trades = ShopService.villagersInView(level, v.bell);
         Predicate<UUID> canWork = canWork(v, trades);
         foundPlanned(level, v, today, true);

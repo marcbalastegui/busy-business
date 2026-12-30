@@ -5539,7 +5539,7 @@ public final class ShopGameTests {
     }
 
     /** Where somebody can walk from here, up stairs and through doors, no further than this. */
-    private static java.util.Set<BlockPos> walked(net.minecraft.server.level.ServerLevel level, BlockPos from, int reach) {
+    static java.util.Set<BlockPos> walked(net.minecraft.server.level.ServerLevel level, BlockPos from, int reach) {
         java.util.Set<BlockPos> seen = new java.util.HashSet<>(List.of(from));
         var next = new java.util.ArrayDeque<BlockPos>(List.of(from));
         java.util.function.ToDoubleFunction<BlockPos> tall = p -> {
@@ -5670,7 +5670,7 @@ public final class ShopGameTests {
     @GameTest(template = "floor", batch = "busybusiness_lamps", timeoutTicks = 200)
     public static void noTreeStandsBeforeTheTemple(GameTestHelper helper) {
         var gone = io.github.marcbalastegui.busybusiness.world.TownStructure.treesNotPlanted();
-        helper.assertTrue(gone.entrySet().stream().allMatch(e -> e.getValue() < 6 && (e.getValue() > 0 || e.getKey().startsWith("desert_") || e.getKey().startsWith("west_"))), "trees left out in each: " + gone);
+        helper.assertTrue(gone.entrySet().stream().allMatch(e -> e.getValue() < 6 && (e.getValue() > 0 || e.getKey().startsWith("desert_") || e.getKey().startsWith("west_") || e.getKey().startsWith("tribe_"))), "trees left out in each: " + gone);
         helper.succeed();
     }
 

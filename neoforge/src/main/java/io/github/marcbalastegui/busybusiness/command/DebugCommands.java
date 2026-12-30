@@ -586,7 +586,7 @@ public final class DebugCommands {
     private static int layout(CommandSourceStack source, String name) {
         var at = net.minecraft.core.BlockPos.containing(source.getPosition());
         var bell = io.github.marcbalastegui.busybusiness.world.TownStructure.layOut(source.getLevel(), name,
-                name.startsWith("desert_") ? "desert" : name.startsWith("west_") ? "west" : null, source.getLevel().getRandom().nextInt(4), at);
+                name.startsWith("desert_") ? "desert" : name.startsWith("west_") ? "west" : name.startsWith("tribe_") ? "tribe" : null, source.getLevel().getRandom().nextInt(4), at);
         if (bell == null) {
             source.sendFailure(Component.translatable("commands.busybusiness.layout.no", name));
             return 0;

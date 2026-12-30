@@ -127,6 +127,11 @@ En una aldea grande con forja, panadería, cantera y granja abiertas.
   El mundo entero cambia poco a poco: los colores se avivan y corren por las cosas, las casas y el suelo respiran y ondulan, salen dibujos en el suelo y las paredes, el cielo se vuelve una espiral de colores y todo lo que se mueve deja estela. Al acabar, se va en unos segundos.
   Además debes ver y oír, al principio: alguien te llama por detrás, pasos que se paran un momento después que tú, una campana lejos, y vecinos que te miran cuando no los miras y disimulan. Después: vecinos sin cara, vacas con la cabeza del revés, vecinos que se hacen polvo al acercarte, el aldeano morado y los tres golems. Al final: gente cabeza abajo por el cielo, tu doble, que te imita con retraso hasta que deja de hacerlo y viene andando, y una puerta que llama. Si la cruzas, se acaba todo. **Dime si da tiempo a dudar al principio, si el doble impresiona, si encuentras la puerta, y si la imagen marea o va a tirones.**
 
+## La aldea de la tribu (unos 5 minutos)
+
+- [ ] **110. Vivir en los árboles.** En un mundo de prueba, busca una selva con `/locate biome minecraft:sparse_jungle`, ve allí y escribe `/busybusiness layout tribe_ring`. Se pone donde estás y borra lo que haya. Sube por una rampa, da la vuelta entera por los puentes y quédate hasta que sea de noche.
+  Debes ver: seis casas en árboles unidas por puentes, la plaza del fuego en medio con el poste tallado y la cucaña, y fuera el puesto de trueque, la curandera, el huerto, el embarcadero y el mirador. De noche los vecinos suben solos y duermen arriba. No hay golems, ayuntamiento ni tiendas. **Todavía no se puede trocar ni subir a la cucaña.** Dime si las casas te parecen altas, si te caes al subir y si te gusta el techo.
+
 ## 11. Mano firme (unos 4 minutos)
 
 - [ ] **70. Pulso de cirujano.** En la aldea, en supervivencia y con sonido, con un arco y flechas: `/effect give @s busybusiness:steady_hand 60`. Anda un poco, quédate quieto mirando algo y dispara a un blanco lejano. Luego espera a que se acabe.

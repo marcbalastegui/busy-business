@@ -349,7 +349,7 @@ public final class TownPieces {
             }
             if (b.bell() == null) return;
             BlockPos bell = place.at(b.bell()[0], 0, b.bell()[2] + 4);
-            if (box.isInside(bell)) born(level, EntityType.IRON_GOLEM, bell, 0);
+            if (box.isInside(bell) && !"tribe".equals(culture)) born(level, EntityType.IRON_GOLEM, bell, 0);
         }
 
         private static void born(WorldGenLevel level, EntityType<? extends Mob> type, BlockPos at, double up) {
