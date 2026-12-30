@@ -342,6 +342,18 @@ public final class GestureModel extends VillagerModel<Villager> {
                 set(leftArm, -1.0f - 0.35f * push, 0.75f - 0.25f * push, 0);
                 headX = 0.12f;
             }
+            case SCRATCH -> {
+                // The hand behind the head, up and down, and the head gives way to it.
+                float rub = Mth.sin(t * 0.9f);
+                set(rightArm, -2.75f + 0.14f * rub, -0.35f, -0.25f);
+                headX = 0.18f;
+                headZ = 0.14f;
+            }
+            case DRUM -> {
+                // On the table, tapping.
+                set(rightArm, -1.05f - 0.13f * Math.abs(Mth.sin(t * Mth.PI / 5)), -0.1f, 0);
+                headX = 0.1f;
+            }
             case GIVE -> set(rightArm, -1.3f, -0.15f, 0);
             case HOLD, BEAR -> {
                 set(rightArm, -0.95f, -0.3f, 0);

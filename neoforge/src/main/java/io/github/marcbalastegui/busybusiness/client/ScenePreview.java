@@ -27,7 +27,7 @@ import java.util.stream.StreamSupport;
 /**
  * Development only (the scenePreview run): plays by itself. It makes a new world with the seed given and does, one after
  * the other, the lines of steps.txt in its folder, also those added while it runs: "/command", "wait ticks",
- * "shot name", "hit" and "use" (the nearest villager), "view first|back|front", "jump", "click left|right", "hold" and "let" (forward|back|sprint|jump), "gui on|off", "chat", "lids percent" (as when drunk), "pose who GESTURE item", "say words", "sounds" (how many are playing; those of the mod are in the log) and "quit".
+ * "shot name", "hit" and "use" (the nearest villager), "view first|back|front", "jump", "click left|right", "hold" and "let" (forward|back|sprint|jump), "gui on|off", "chat", "lids percent" (as when drunk), "pose who GESTURE item", "scroll by" (at the cards), "look yaw pitch", "say words", "sounds" (how many are playing; those of the mod are in the log) and "quit".
  */
 public final class ScenePreview {
     private ScenePreview() {}
@@ -82,6 +82,12 @@ public final class ScenePreview {
                     : CameraType.FIRST_PERSON);
             case "jump" -> net.minecraft.client.KeyMapping.click(mc.options.keyJump.getKey());
             case "click" -> net.minecraft.client.KeyMapping.click((w[1].equals("left") ? mc.options.keyAttack : mc.options.keyUse).getKey());
+            case "look" -> { // where to, without leaving the seat
+                String[] p = w[1].split(" ");
+                mc.player.setYRot(Float.parseFloat(p[0]));
+                mc.player.setXRot(Float.parseFloat(p[1]));
+            }
+            case "scroll" -> CardsView.scroll(Integer.parseInt(w[1]));
             case "lands" -> io.github.marcbalastegui.busybusiness.world.Brawl.lands = Double.parseDouble(w[1]);
             case "hold", "let" -> {
                 var key = switch (w[1]) {

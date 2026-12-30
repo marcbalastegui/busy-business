@@ -864,6 +864,7 @@ public final class ShopService {
         TavernGames.steer(level, ShopWorld.get(level));
         Brawl.steer(level, ShopWorld.get(level)); // the beerman, after whoever hit him
         ArmWrestle.steer(level, ShopWorld.get(level));
+        CardGame.steer(level, ShopWorld.get(level)); // the cards of the saloon
         CustomerVisits.steer(level); // every tick: customers keep to their place in the queue
         Carters.steer(level); // and the carts roll behind their mules
         Lives.steer(level); // who leaves or comes walks on, whatever the hour

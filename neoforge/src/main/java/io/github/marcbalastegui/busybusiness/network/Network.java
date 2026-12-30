@@ -37,6 +37,10 @@ public final class Network {
             if (ctx.player() instanceof ServerPlayer player) io.github.marcbalastegui.busybusiness.world.ArmWrestle.push(player);
         });
         r.playToClient(KnockedOutPayload.TYPE, KnockedOutPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.Eyelids.show(p));
+        r.playToClient(CardsPayload.TYPE, CardsPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.CardsView.show(p));
+        r.playToServer(CardsAnswerPayload.TYPE, CardsAnswerPayload.CODEC, (p, ctx) -> {
+            if (ctx.player() instanceof ServerPlayer player) io.github.marcbalastegui.busybusiness.world.CardGame.answer(player, p.question(), p.answer());
+        });
         r.playToClient(DartsPayload.TYPE, DartsPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.DartsTurn.show(p));
         r.playToServer(DartThrowPayload.TYPE, DartThrowPayload.CODEC, (p, ctx) -> {
             if (ctx.player() instanceof ServerPlayer player) io.github.marcbalastegui.busybusiness.world.TavernGames.throwDart(player);

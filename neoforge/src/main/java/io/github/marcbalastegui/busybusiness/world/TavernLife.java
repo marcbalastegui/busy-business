@@ -55,6 +55,9 @@ public final class TavernLife {
     /** A place to drink at. @param table whom they drink with: those of the same one */
     record Place(BlockPos at, Direction looks, boolean stool, int table) {}
 
+    /** The table of the card game ({@link CardGame}), where the saloon has one. */
+    static final int CARDS = 50;
+
     private static final class Regular {
         final UUID id;
         final Place place;
@@ -80,6 +83,8 @@ public final class TavernLife {
         final Set<UUID> lost = new HashSet<>();
         long forcedUntil, cheered, second;
         boolean sang;
+        /** Nobody else in the village has the money to sit at the cards. */
+        boolean lacksPlayers;
         // The minstrel.
         UUID minstrel;
         Stage stage;
@@ -104,6 +109,26 @@ public final class TavernLife {
         return r == null ? 0 : (int) r.regulars.stream().filter(x -> x.in).count();
     }
 
+    /** Who sits on this stool now, of the regulars; or null. */
+    static UUID sitsAt(BlockPos bell, BlockPos stool) {
+        Room r = ROOMS.get(bell);
+        if (r == null) return null;
+        for (Regular x : r.regulars) if (x.in && x.place.at.equals(stool)) return x.id;
+        return null;
+    }
+
+    /** Whether it is not the hour to begin a hand of cards. */
+    static boolean isLate(ServerLevel level, BlockPos bell) {
+        Room r = ROOMS.get(bell);
+        int hour = (int) Math.floorMod(level.getDayTime(), 24000L);
+        return r == null || level.getGameTime() >= r.forcedUntil && (hour < FROM || hour >= UNTIL);
+    }
+
+    static boolean lacksPlayers(BlockPos bell) {
+        Room r = ROOMS.get(bell);
+        return r != null && r.lacksPlayers;
+    }
+
     public static boolean isSinging(BlockPos bell) {
         Room r = ROOMS.get(bell);
         return r != null && r.stage == Stage.SINGING;
@@ -116,6 +141,7 @@ public final class TavernLife {
         r.forcedUntil = level.getGameTime() + FORCED_TICKS;
         r.lost.clear();
         r.sang = false;
+        v.town.cardsDay = -1; // and another game, if there has been one
         return true;
     }
 
@@ -143,7 +169,8 @@ public final class TavernLife {
             Room r = room(level, v);
             r.second++;
             boolean forced = now < r.forcedUntil;
-            boolean open = !Pillagers.occupied(v) && !Downpours.keepsHome(level, v) && !Firefighters.burnsIn(v, v.town::isTavern) && (forced || hour >= FROM && hour < UNTIL && !Feasts.isToday(level, v));
+            boolean open = !Pillagers.occupied(v) && !Downpours.keepsHome(level, v) && !Firefighters.burnsIn(v, v.town::isTavern) && (forced || hour >= FROM && hour < UNTIL && !Feasts.isToday(level, v)
+                    || CardGame.isOn(v.bell)); // the hand is finished
             if (!open) {
                 close(r);
                 r.lost.clear();
@@ -152,7 +179,7 @@ public final class TavernLife {
             }
             fill(r, v, spot, hour, forced);
             Map<UUID, Place> inside = new java.util.LinkedHashMap<>(Travellers.inside(v.bell));
-            r.regulars.stream().filter(x -> x.in).forEach(x -> inside.put(x.id, x.place));
+            r.regulars.stream().filter(x -> x.in && !CardGame.isPlaying(x.id)).forEach(x -> inside.put(x.id, x.place)); // a sip may be a tell
             Barkeep.tick(level, v, inside);
             r.regulars.stream().filter(x -> x.in).toList().forEach(x -> evening(r, x));
             boolean night = Math.floorMod(level.getDayTime() / 24000L * 7 + v.bell.asLong() * 31, MINSTREL_ONE_IN) == 0
@@ -167,9 +194,11 @@ public final class TavernLife {
     }
 
     private static void fill(Room r, ShopWorld.VillageEntry v, BlockPos spot, int hour, boolean forced) {
+        // Those of the cards first, and they are not counted with the rest.
+        if (CardGame.isDue(v) && fillCards(r, v, spot, hour, forced)) return;
         List<Place> places = v.town.tavernPlaces();
         int grown = (int) v.life.people().stream().filter(p -> !p.isChild()).count();
-        if (r.regulars.size() >= Math.min(places.size(), Math.max(AT_LEAST, grown / ONE_IN))) return;
+        if (r.regulars.stream().filter(x -> x.place.table != CARDS).count() >= Math.min(places.size(), Math.max(AT_LEAST, grown / ONE_IN))) return;
         boolean unseen = !near(r.level, spot, UNSEEN);
         if (!unseen && r.second % COMES_EVERY != 0) return;
         // Beside somebody who is already there, if they can.
@@ -180,27 +209,49 @@ public final class TavernLife {
                 .filter(p -> !Travellers.has(p.at))
                 .min(Comparator.comparingInt(p -> tables.contains(p.table) ? 0 : 1));
         if (place.isEmpty()) return;
+        invite(r, v, spot, hour, forced, unseen, place.get());
+    }
+
+    /** Somebody with money for the cards sets out for their table. False if there is nobody to call, or nobody is missing. */
+    private static boolean fillCards(Room r, ShopWorld.VillageEntry v, BlockPos spot, int hour, boolean forced) {
+        List<Place> places = v.town.cardSeats().orElseThrow().places();
+        Optional<Place> place = places.stream().skip(1).filter(p -> r.regulars.stream().noneMatch(x -> x.place.at.equals(p.at)))
+                .filter(p -> isStool(r.level, p.at) && !Town.isTaken(r.level, p.at)).findFirst();
+        if (place.isEmpty()) {
+            r.lacksPlayers = false;
+            return false;
+        }
+        boolean unseen = !near(r.level, spot, UNSEEN);
+        if (!unseen && r.second % COMES_EVERY != 0) return true;
+        r.lacksPlayers = !invite(r, v, spot, hour, forced, unseen, place.get());
+        return !r.lacksPlayers;
+    }
+
+    /** Whoever would like it most sets out for this place. False if nobody can come. */
+    private static boolean invite(Room r, ShopWorld.VillageEntry v, BlockPos spot, int hour, boolean forced, boolean unseen, Place place) {
+        boolean cards = place.table == CARDS;
         // The same ones most evenings: some have it nearer, some like it more.
         Villager who = null;
         double best = Double.MAX_VALUE;
         for (Person p : v.life.people()) {
-            if (p.isChild() || r.lost.contains(p.id()) || !(r.level.getEntity(p.id()) instanceof Villager mc)
+            if (p.isChild() || r.lost.contains(p.id()) || cards && !CardGame.canPlay(v, p.id()) || !(r.level.getEntity(p.id()) instanceof Villager mc)
                     || !mc.blockPosition().closerThan(spot, LIVE_NEAR)) continue;
             boolean asleep = unseen && mc.isSleeping() && !near(r.level, mc.blockPosition(), UNSEEN);
             if (!asleep && !Rounds.isFree(v, mc) || Neighbours.isTeen(v, mc.getUUID())) continue;
-            double score = Math.floorMod(p.id().hashCode() * 31, 64) + Math.sqrt(mc.blockPosition().distSqr(spot)) / 2;
+            // For the cards somebody may be waiting: the nearest one.
+            double score = Math.floorMod(p.id().hashCode() * 31, 64) / (cards ? 8.0 : 1) + Math.sqrt(mc.blockPosition().distSqr(spot)) / (cards ? 1 : 2);
             if (score < best) {
                 best = score;
                 who = mc;
             }
         }
-        if (who == null) return;
-        int leaves = forced ? Integer.MAX_VALUE : UNTIL - Math.floorMod(who.getUUID().hashCode(), LEAVE_OVER);
+        if (who == null) return false;
+        int leaves = forced ? Integer.MAX_VALUE : cards ? UNTIL : UNTIL - Math.floorMod(who.getUUID().hashCode(), LEAVE_OVER);
         if (!forced && hour >= leaves) {
             r.lost.add(who.getUUID());
-            return;
+            return true;
         }
-        Regular x = new Regular(who.getUUID(), place.get(), leaves, r.level.getGameTime());
+        Regular x = new Regular(who.getUUID(), place, leaves, r.level.getGameTime());
         r.regulars.add(x);
         // Nobody is looking: they have been here a while.
         if (unseen && !near(r.level, who.blockPosition(), UNSEEN)) {
@@ -208,6 +259,7 @@ public final class TavernLife {
             BlockPos at = beside(r.level, x.place);
             who.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
         }
+        return true;
     }
 
     /** Where one stands to sit down on this stool: beside it, not at the table; at the bar, the place itself. */
@@ -230,7 +282,7 @@ public final class TavernLife {
 
     /** One second of somebody's evening. */
     private static void evening(Room r, Regular x) {
-        if (!(r.level.getEntity(x.id) instanceof Villager mc) || Gestures.of(mc).isPresent()) return;
+        if (!(r.level.getEntity(x.id) instanceof Villager mc) || Gestures.of(mc).isPresent() || CardGame.isPlaying(x.id)) return;
         var random = r.level.random;
         int n = random.nextInt(100);
         Villager mate = mate(r, x);
@@ -275,7 +327,7 @@ public final class TavernLife {
 
     private static void all(Room r, ShopWorld.VillageEntry v) {
         List<Villager> who = new ArrayList<>();
-        for (Regular x : r.regulars) if (x.in && r.level.getEntity(x.id) instanceof Villager mc) who.add(mc);
+        for (Regular x : r.regulars) if (x.in && !CardGame.isPlaying(x.id) && r.level.getEntity(x.id) instanceof Villager mc) who.add(mc);
         if (who.isEmpty()) return;
         Tavern.beermanOf(r.level, v).filter(b -> !TavernGames.isPlaying(v.bell)).ifPresent(who::add);
         toast(r.level, who);
@@ -287,7 +339,7 @@ public final class TavernLife {
         if (r == null || r.level != level) return Optional.empty();
         List<Villager> free = new ArrayList<>();
         for (Regular x : r.regulars) {
-            if (x.in && level.getEntity(x.id) instanceof Villager mc && Gestures.of(mc).isEmpty() && !Mourning.isMourning(mc)) free.add(mc);
+            if (x.in && !CardGame.isPlaying(x.id) && level.getEntity(x.id) instanceof Villager mc && Gestures.of(mc).isEmpty() && !Mourning.isMourning(mc)) free.add(mc);
         }
         return free.isEmpty() ? Optional.empty() : Optional.of(free.get(level.random.nextInt(free.size())));
     }
@@ -306,22 +358,22 @@ public final class TavernLife {
                 continue;
             }
             for (Regular x : List.copyOf(r.regulars)) {
-                if (!stays(r, x, hour)) goHome(r, x);
+                if (!stays(r, v, x, hour)) goHome(r, x);
             }
             if (r.minstrel != null) sing(r, v);
         }
     }
 
     /** One tick of one of them. False: they go. */
-    private static boolean stays(Room r, Regular x, int hour) {
-        if (!(r.level.getEntity(x.id) instanceof Villager mc) || !mc.isAlive() || mc.isSleeping() || hour >= x.leaves) return false;
+    private static boolean stays(Room r, ShopWorld.VillageEntry v, Regular x, int hour) {
+        if (!(r.level.getEntity(x.id) instanceof Villager mc) || !mc.isAlive() || mc.isSleeping() || hour >= x.leaves && !CardGame.isPlaying(x.id)) return false;
         var brain = mc.getBrain();
         if (Hazards.isFleeing(x.id) || brain.isActive(Activity.PANIC) || brain.isActive(Activity.HIDE) || brain.isActive(Activity.RAID)) return false;
         if (x.place.stool && !isStool(r.level, x.place.at)) return false; // broken
         BlockPos table = x.place.at.relative(x.place.looks);
         if (mc.isPassenger()) {
             x.in = true;
-            CustomerVisits.look(mc, table.above());
+            CustomerVisits.look(mc, CardGame.glances(r.level, x.id) ? v.town.tavernDoor().above() : table.above());
             return true;
         }
         Vec3 at = Vec3.atBottomCenterOf(x.place.at);
@@ -329,7 +381,7 @@ public final class TavernLife {
             CustomerVisits.hold(mc, x.place.at, table.above());
             x.in = mc.position().closerThan(at, 0.8);
         } else if (mc.position().closerThan(at, SIT_FROM)) {
-            return Town.sit(r.level, mc, x.place.at, x.place.looks, STOOL);
+            return Town.sit(r.level, mc, x.place.at, x.place.looks, STOOL, x.place.table == CARDS ? CardGame.BACK : 0);
         } else {
             x.in = false;
             Rounds.walk(mc, beside(r.level, x.place), 0);
@@ -372,6 +424,7 @@ public final class TavernLife {
         for (ShopWorld.VillageEntry v : ShopWorld.get(level).villages.values()) {
             if (!v.town.isTavern(at)) continue;
             for (Place p : v.town.tavernPlaces()) if (p.stool && p.at.equals(at)) return Optional.of(p.looks);
+            for (Place p : v.town.cardSeats().map(CardGame.Seats::places).orElse(List.of())) if (p.at.equals(at)) return Optional.of(p.looks);
             if (v.town.guestStool().filter(p -> p.at.equals(at)).isPresent()) return v.town.guestStool().map(Place::looks);
         }
         return Diners.stoolAt(level, at);

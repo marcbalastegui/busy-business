@@ -26,6 +26,7 @@ public final class ClientSetup {
         // The mark of having been seen, in the cells or wanted (DESIGN.md 6, "Delitos").
         event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "crime"), CrimeMark::render);
         event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "arm"), ArmView::render);
+        event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "cards"), CardsView::render);
     }
 
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
