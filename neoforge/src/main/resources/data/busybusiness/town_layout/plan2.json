@@ -1,10 +1,11 @@
 {
+  "culture": ["plains", "savanna", "snowy", "taiga"],
   "radius": 101,
   "bounds": [-84, -87, 83, 87],
   "pieces": [
-    ["square", -14, -14, 0],
-    ["temple", -14, -49, 0],
-    ["town_hall", -50, -14, 2],
+    ["square_arcade", -14, -14, 0],
+    ["temple_spire", -14, -49, 0],
+    ["hall_gables", -50, -14, 2],
     ["tavern", 24, -21, 3],
     ["homes6", -18, 24, 0],
     ["shops", -49, -52, 1],

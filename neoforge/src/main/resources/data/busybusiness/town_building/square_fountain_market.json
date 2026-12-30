@@ -1,0 +1,14 @@
+{
+  "kind": "market",
+  "box": [0,0,0,28,4,22],
+  "spots": {"stall0":[2,0,20],"stall1":[26,0,20],"stall2":[2,0,8],"stall3":[26,0,8],"stall4":[8,0,2],"stall5":[20,0,2]},
+  "facing": {"stall0":"east","stall1":"west","stall2":"east","stall3":"west","stall4":"south","stall5":"south"},
+  "furnish": [
+    ["minecraft:air",3,0,19,3,0,21],
+    ["minecraft:air",25,0,19,25,0,21],
+    ["minecraft:air",3,0,7,3,0,9],
+    ["minecraft:air",25,0,7,25,0,9],
+    ["minecraft:air",7,0,3,9,0,3],
+    ["minecraft:air",19,0,3,21,0,3]
+  ]
+}

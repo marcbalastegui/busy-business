@@ -79,6 +79,9 @@ public final class Firefighters {
     private static final int STUCK = 80, AGAIN = 600;
     /** So long in the doorway with no room to step in: then from there. */
     private static final int ON_THE_SILL = 40;
+    /** The same with somebody in the way, who is most likely on their way out; and how near the door they take turns. */
+    private static final int CROWDED = 160;
+    private static final double TURNS = 4;
     /** How far it goes from its place before walking back. */
     private static final int BEAT = 12;
     /** Round the bell, all is village; farther, this near to its houses. That, too, above and below the bell. */
@@ -447,7 +450,7 @@ public final class Firefighters {
                 stuck = 0;
             } else stuck++;
             boolean here = !places.isEmpty() ? !outside && reaches(level, golem.getEyePosition(), target)
-                    && (isIndoors(level, v, golem.blockPosition()) || places.contains(golem.blockPosition()) || stuck > ON_THE_SILL) : left <= (door == null ? REACH : 1.6);
+                    && (isIndoors(level, v, golem.blockPosition()) || places.contains(golem.blockPosition()) || stuck > (isCrowded(level) ? CROWDED : ON_THE_SILL)) : left <= (door == null ? REACH : 1.6);
             // Round the houses it may walk a good while without getting nearer.
             if (!here && stuck > (golem.getNavigation().isDone() ? STUCK : 4 * STUCK)) {
                 if (!places.isEmpty()) { // no way in, or not to there: from the door, then
@@ -473,6 +476,12 @@ public final class Firefighters {
                     choose();
                     return;
                 }
+                if (letsIn(level, v)) {
+                    golem.getNavigation().stop();
+                    stuck = 0;
+                    ticks++;
+                    return;
+                }
                 if (ticks++ % 20 == 0 || golem.getNavigation().isDone() && ticks % 10 == 0) {
                     var nav = golem.getNavigation();
                     nav.setMaxVisitedNodesMultiplier(2);
@@ -488,6 +497,26 @@ public final class Firefighters {
             wait = BUCKET_EVERY;
             if (isIndoors(level, v, golem.blockPosition())) INDOORS.merge(bell, 1, Integer::sum);
             throwAt(level, v, target);
+        }
+
+        private boolean isCrowded(ServerLevel level) {
+            return !level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, golem.getBoundingBox().inflate(0.4), x -> x != golem && x.isAlive()).isEmpty();
+        }
+
+        /** One at a time through a door: two at once got wedged in it, and put the fire out from there. The nearest goes in first. */
+        private boolean letsIn(ServerLevel level, ShopWorld.VillageEntry v) {
+            if (places.isEmpty() || isIndoors(level, v, golem.blockPosition())) return false;
+            BlockPos street = Doorways.street(level, places.get(0));
+            if (street == null) return false;
+            Vec3 at = Vec3.atBottomCenterOf(street);
+            double mine = golem.position().distanceTo(at);
+            if (mine > TURNS) return false;
+            for (Mob o : brigade(level, v)) {
+                if (o == golem || !o.isAlive() || isIndoors(level, v, o.blockPosition()) || duty(o, v).places.isEmpty()) continue;
+                double theirs = o.position().distanceTo(at);
+                if (theirs < TURNS && (theirs < mine - 0.01 || theirs <= mine + 0.01 && o.getId() < golem.getId())) return true;
+            }
+            return false;
         }
 
         private void throwAt(ServerLevel level, ShopWorld.VillageEntry v, BlockPos p) {

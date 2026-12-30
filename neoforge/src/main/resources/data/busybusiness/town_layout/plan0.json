@@ -1,4 +1,5 @@
 {
+  "culture": ["plains", "savanna", "snowy", "taiga"],
   "radius": 100,
   "bounds": [-81, -76, 72, 85],
   "pieces": [

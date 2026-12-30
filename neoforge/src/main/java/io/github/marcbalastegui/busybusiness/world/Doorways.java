@@ -8,6 +8,7 @@ import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.level.Level;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 
@@ -34,8 +35,11 @@ public final class Doorways {
     /** This near to a place inside, but outside: against its wall. */
     private static final int WALL = 8;
 
-    /** The floor that is walked inside, and where one stands before its street door; null if there is none. */
-    private record House(long at, Set<BlockPos> inside, BlockPos street, boolean building) {}
+    /** The floor that is walked inside, and where one stands before its street door; null if there is none, and then the ladder down, if any. */
+    private record House(long at, Set<BlockPos> inside, BlockPos street, boolean building, Ladder ladder) {}
+
+    /** The highest block of a ladder that goes down from a floor, and the place on that floor beside it. */
+    record Ladder(BlockPos top, BlockPos beside) {}
 
     private static final Map<ResourceKey<Level>, Map<BlockPos, House>> KNOWN = new HashMap<>();
 
@@ -54,6 +58,8 @@ public final class Doorways {
 
     /** From so many blocks up, one goes down to the street door of the house first. */
     private static final int UPSTAIRS = 3;
+    /** How far from its bell a village goes. */
+    private static final int VILLAGE = 110;
     /** The houses by the floor inside them, so as not to look at one again from each step of its stairs. */
     private static final Map<ResourceKey<Level>, Map<BlockPos, House>> FLOORS = new HashMap<>();
 
@@ -63,8 +69,15 @@ public final class Doorways {
      */
     public static BlockPos out(ServerLevel level, net.minecraft.world.entity.npc.Villager who, BlockPos to) {
         BlockPos at = who.blockPosition();
+        Ladder only = ladder(level, who); // from a roof garden, wherever they go; upstairs in another house too
+        if (only != null) return floorOf(level, at).inside.contains(to) ? null : only.beside;
         if (at.getY() - to.getY() < UPSTAIRS || !who.onGround()
                 || ShopWorld.get(level).villages.values().stream().noneMatch(v -> v.town.isHouse(at) || v.town.isHouse(at.below(2)))) return null;
+        House h = floorOf(level, at);
+        return h.street == null || h.inside.contains(to) || h.street.getY() >= at.getY() - 1 ? null : h.street;
+    }
+
+    private static House floorOf(ServerLevel level, BlockPos at) {
         Map<BlockPos, House> floors = FLOORS.computeIfAbsent(level.dimension(), k -> new HashMap<>());
         long now = level.getGameTime();
         House h = floors.get(at);
@@ -73,7 +86,54 @@ public final class Doorways {
             h = look(level, at, now, false);
             for (BlockPos p : h.inside) floors.put(p, h);
         }
-        return h.street == null || h.inside.contains(to) || h.street.getY() >= at.getY() - 1 ? null : h.street;
+        return h;
+    }
+
+    /** Above the streets of a village. Not only in what it knows for a house: some have a part, or a roof, that is nobody's. */
+    private static boolean isAbove(ServerLevel level, BlockPos at) {
+        return ShopWorld.get(level).villages.values().stream().anyMatch(v -> at.getY() - v.bell.getY() >= UPSTAIRS
+                && Math.max(Math.abs(at.getX() - v.bell.getX()), Math.abs(at.getZ() - v.bell.getZ())) <= VILLAGE);
+    }
+
+    /** The only way down for who is on a floor that no stairs go down from; null anywhere else. */
+    static Ladder ladder(ServerLevel level, net.minecraft.world.entity.npc.Villager who) {
+        BlockPos at = who.blockPosition();
+        if (!who.onGround() || !isAbove(level, at)) return null;
+        House h = floorOf(level, at);
+        return h.street == null ? h.ladder : null;
+    }
+
+    /** Before the street door of the floor that this ladder goes down to, or its foot if there is none. */
+    static BlockPos under(ServerLevel level, Ladder ladder) {
+        BlockPos foot = ladder.top;
+        while (level.getBlockState(foot.below()).is(Blocks.LADDER)) foot = foot.below();
+        House h = floorOf(level, foot);
+        return h.street == null ? foot : h.street;
+    }
+
+    /** For the game tests: whether they are on a roof that only a ladder goes down from, and the floor there beside this ladder. */
+    public static boolean isOnRoof(ServerLevel level, net.minecraft.world.entity.npc.Villager who) { return ladder(level, who) != null; }
+
+    public static java.util.Optional<BlockPos> roofBeside(ServerLevel level, BlockPos top) {
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos at = top.above().relative(d);
+            if (!isAbove(level, at) || !at.equals(CustomerVisits.standable(level, at))) continue;
+            House h = floorOf(level, at);
+            if (h.street == null && h.ladder != null) return java.util.Optional.of(at);
+        }
+        return java.util.Optional.empty();
+    }
+
+    private static Ladder ladder(ServerLevel level, Set<BlockPos> inside) {
+        if (inside.size() >= MOST) return null; // not all of it was looked at
+        for (BlockPos p : inside) {
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos top = p.relative(d).below();
+                if (level.getBlockState(top).is(Blocks.LADDER) && level.getBlockState(top.below()).is(Blocks.LADDER)
+                        && level.getBlockState(top.above()).getCollisionShape(level, top.above()).max(Direction.Axis.Y) <= 0.2) return new Ladder(top, p);
+            }
+        }
+        return null;
     }
 
     /** Before the street door of the house of this block, or null. */
@@ -90,7 +150,7 @@ public final class Doorways {
         if (known.size() > 2000) known.clear();
         var villages = ShopWorld.get(level).villages.values();
         boolean ours = villages.stream().anyMatch(v -> v.town.isHouse(to)), building = !ours && villages.stream().anyMatch(v -> v.town.isBuilding(to));
-        h = ours || building ? look(level, to, now, building) : new House(now, Set.of(), null, false);
+        h = ours || building ? look(level, to, now, building) : new House(now, Set.of(), null, false, null);
         known.put(to.immutable(), h);
         return h;
     }
@@ -115,7 +175,7 @@ public final class Doorways {
                 next.add(q);
             }
         }
-        return new House(now, inside, street, building);
+        return new House(now, inside, street, building, street == null ? ladder(level, inside) : null);
     }
 
     /** All that can be walked to from there, this near to it, whatever may be spilt on it. */

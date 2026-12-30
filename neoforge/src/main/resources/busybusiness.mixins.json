@@ -12,7 +12,7 @@
     "StandFirmMixin",
     "StructureMixin",
     "TemplatePoolAccess",
-    "VillagerPathMixin",
+    "VillagerLadderMixin", "VillagerPathMixin",
     "VillagerReachMixin",
     "VillagerStepsMixin"
   ],

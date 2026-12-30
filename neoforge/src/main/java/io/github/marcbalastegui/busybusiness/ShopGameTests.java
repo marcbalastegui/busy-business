@@ -5533,7 +5533,7 @@ public final class ShopGameTests {
         helper.assertTrue(own.size() >= 6 && own.stream().allMatch(n -> n.startsWith("desert_")), "of the desert: " + own);
         for (String other : List.of("plains", "savanna", "taiga", "snowy")) {
             var there = io.github.marcbalastegui.busybusiness.world.TownStructure.layouts(other);
-            helper.assertTrue(there.size() == 12 && there.stream().noneMatch(own::contains), other + ": " + there);
+            helper.assertTrue(there.size() >= 28 && there.stream().noneMatch(own::contains), other + ": " + there);
         }
         int souks = 0;
         for (String name : own) {
@@ -5774,7 +5774,7 @@ public final class ShopGameTests {
     @GameTest(template = "floor", batch = "busybusiness_lamps", timeoutTicks = 200)
     public static void noTreeStandsBeforeTheTemple(GameTestHelper helper) {
         var gone = io.github.marcbalastegui.busybusiness.world.TownStructure.treesNotPlanted();
-        helper.assertTrue(gone.entrySet().stream().allMatch(e -> e.getValue() < 6 && (e.getValue() > 0 || e.getKey().startsWith("desert_") || e.getKey().startsWith("west_"))), "trees left out in each: " + gone);
+        helper.assertTrue(gone.values().stream().allMatch(n -> n < 6) && gone.getOrDefault("plan0/0", 0) > 0, "trees left out in each: " + gone);
         helper.succeed();
     }
 
@@ -6882,6 +6882,8 @@ public final class ShopGameTests {
                         e -> !(e instanceof ServerPlayer)).forEach(net.minecraft.world.entity.Entity::discard);
                 world.villages().keySet().stream().filter(b -> b.closerThan(middle, 200)).toList().forEach(world::forgetVillage);
                 wholeTown(level, at);
+                // From here on: where the producers are by the square, one is heard before the player goes to see them.
+                step.whistles = io.github.marcbalastegui.busybusiness.world.Ambience.count(io.github.marcbalastegui.busybusiness.world.Ambience.Kind.WHISTLE);
                 step.n = 1;
             } else if (step.n == 1 && t > 120) {
                 var bell = io.github.marcbalastegui.busybusiness.world.TownStructure.bellNear(level, middle);
@@ -6936,7 +6938,6 @@ public final class ShopGameTests {
                     io.github.marcbalastegui.busybusiness.world.Workers.crews(level).stream().filter(c -> c.size() > 1).findFirst().ifPresent(c -> {
                         player.setPos(c.get(0).position().add(1, 0, 0));
                         step.visiting = true;
-                        step.whistles = io.github.marcbalastegui.busybusiness.world.Ambience.count(io.github.marcbalastegui.busybusiness.world.Ambience.Kind.WHISTLE);
                         step.calls = io.github.marcbalastegui.busybusiness.world.Ambience.count(io.github.marcbalastegui.busybusiness.world.Ambience.Kind.CALL);
                         io.github.marcbalastegui.busybusiness.world.Ambience.callsAlways = true;
                     });

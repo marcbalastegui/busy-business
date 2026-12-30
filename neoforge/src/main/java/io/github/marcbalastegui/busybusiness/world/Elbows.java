@@ -290,6 +290,7 @@ public final class Elbows {
         STILL.values().removeIf(h -> now - h.last > 200 || now < h.last);
         HELD_UP.values().removeIf(h -> now - h.last > AVOID || now < h.last);
         UP_THERE.values().removeIf(h -> now - h.last > AVOID || now < h.last);
+        ON_ROOF.values().removeIf(since -> now < since || now - since > 20 * 60 * 20);
         NO_WAY.values().forEach(m -> m.values().removeIf(until -> until < now || until > now + AVOID));
         NO_WAY.values().removeIf(Map::isEmpty);
     }
@@ -299,6 +300,9 @@ public final class Elbows {
     /** How often it is looked at; how many times in a row without moving; how near the ladder has to be. */
     private static final int LADDERS_EVERY = 40, WAITS = 4, LADDER = 5;
     private static final Map<UUID, Hops> UP_THERE = new HashMap<>();
+    /** On a roof garden, with nothing to do there, they stay this long (a proposal); and since when each is on one. */
+    private static final int STROLL = 20 * 60;
+    private static final Map<UUID, Long> ON_ROOF = new HashMap<>();
 
     /**
      * Against a ladder they go up without meaning to, and Minecraft finds them no way down one. Whoever has somewhere to
@@ -308,6 +312,12 @@ public final class Elbows {
         var path = mc.getNavigation().getPath();
         BlockPos to = mc.getBrain().getMemory(MemoryModuleType.WALK_TARGET).map(w -> w.getTarget().currentBlockPosition()).orElse(null);
         long now = level.getGameTime();
+        Doorways.Ladder only = Doorways.ladder(level, mc);
+        if (only != null) {
+            offTheRoof(level, mc, only, to, now);
+            return;
+        }
+        if (mc.onGround()) ON_ROOF.remove(mc.getUUID());
         Hops h = UP_THERE.get(mc.getUUID());
         if (to == null || path != null && !path.isDone() || !mc.onGround() || mc.getY() - to.getY() < 3) {
             if (h != null && now - h.last > LADDERS_EVERY * 5) UP_THERE.remove(mc.getUUID());
@@ -332,6 +342,24 @@ public final class Elbows {
         }
         UP_THERE.remove(mc.getUUID());
         mc.setPos(top.getX() + 0.5, top.getY() + 0.5, top.getZ() + 0.5); // and down they slide
+    }
+
+    /**
+     * On a roof that only a ladder goes down from, those without a trade spent the whole day, and went to bed late. The
+     * path finder takes whoever is going somewhere below to the ladder ({@link Doorways#out}); the others go down to the
+     * street after a while.
+     */
+    private static void offTheRoof(ServerLevel level, Villager mc, Doorways.Ladder ladder, BlockPos to, long now) {
+        long since = ON_ROOF.merge(mc.getUUID(), now, (was, x) -> was > now ? now : was);
+        if (to == null || Doorways.out(level, mc, to) == null) {
+            if (now - since < STROLL) return;
+            mc.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(Doorways.under(level, ladder), 0.5f, 1));
+        }
+        BlockPos top = ladder.top();
+        if (Math.hypot(top.getX() + 0.5 - mc.getX(), top.getZ() + 0.5 - mc.getZ()) > 1.6) return;
+        ON_ROOF.remove(mc.getUUID());
+        mc.getNavigation().stop(); // the way they had was to the ladder
+        mc.setPos(top.getX() + 0.5, top.getY() + 0.5, top.getZ() + 0.5);
     }
 
     // ---------------------------------------------------------------- off the work blocks
