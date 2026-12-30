@@ -31,6 +31,8 @@ public final class Doorways {
     private static final int MOST = 1500, BEFORE = 40;
     /** How long it is remembered: the houses do not change much. */
     private static final int REMEMBER = 20 * 60;
+    /** This near to a place inside, but outside: against its wall. */
+    private static final int WALL = 8;
 
     /** The floor that is walked inside, and where one stands before its street door; null if there is none. */
     private record House(long at, Set<BlockPos> inside, BlockPos street, boolean building) {}
@@ -40,12 +42,38 @@ public final class Doorways {
     /** Where to go first to get there: before the street door, for who is not in that house; or null. */
     public static BlockPos first(ServerLevel level, net.minecraft.world.entity.Mob who, BlockPos to) {
         House h = house(level, to);
-        // The villagers have their own ways in the other buildings.
-        if (who instanceof AbstractVillager && h != null && h.building) return null;
+        // The villagers have their own ways in the other buildings; but not from against the wall, on the wrong side of
+        // it: that near, the doctor stood for a whole morning behind the hospital.
+        if (who instanceof AbstractVillager && h != null && h.building
+                && !(to.closerThan(who.blockPosition(), WALL) && !level.canSeeSky(to) && isOutside(level, to, who.blockPosition()))) return null;
         BlockPos at = who.blockPosition();
         if (h == null || h.street == null || h.street.distManhattan(at) <= 1 || h.inside.contains(at) || h.inside.contains(at.below())
                 || h.inside.contains(at.above())) return null;
         return h.street;
+    }
+
+    /** From so many blocks up, one goes down to the street door of the house first. */
+    private static final int UPSTAIRS = 3;
+    /** The houses by the floor inside them, so as not to look at one again from each step of its stairs. */
+    private static final Map<ResourceKey<Level>, Map<BlockPos, House>> FLOORS = new HashMap<>();
+
+    /**
+     * Out of a house by its street door too: from an upper floor, the way to a far place ended on the balcony nearest to
+     * it, and there they stood. Before the door, for who is upstairs in a house and going down out of it; or null.
+     */
+    public static BlockPos out(ServerLevel level, net.minecraft.world.entity.npc.Villager who, BlockPos to) {
+        BlockPos at = who.blockPosition();
+        if (at.getY() - to.getY() < UPSTAIRS || !who.onGround()
+                || ShopWorld.get(level).villages.values().stream().noneMatch(v -> v.town.isHouse(at) || v.town.isHouse(at.below(2)))) return null;
+        Map<BlockPos, House> floors = FLOORS.computeIfAbsent(level.dimension(), k -> new HashMap<>());
+        long now = level.getGameTime();
+        House h = floors.get(at);
+        if (h == null || now < h.at || now - h.at >= REMEMBER) {
+            if (floors.size() > 40_000) floors.clear();
+            h = look(level, at, now, false);
+            for (BlockPos p : h.inside) floors.put(p, h);
+        }
+        return h.street == null || h.inside.contains(to) || h.street.getY() >= at.getY() - 1 ? null : h.street;
     }
 
     /** Before the street door of the house of this block, or null. */
@@ -134,5 +162,27 @@ public final class Doorways {
             }
         }
         return false;
+    }
+
+    /** For the game tests: of these beds, those whose house has no street door, or one from which the village is not reached. */
+    public static List<BlockPos> shutIn(ServerLevel level, BlockPos bell, List<BlockPos> beds, int reach) {
+        Set<BlockPos> town = new HashSet<>();
+        ArrayDeque<BlockPos> next = new ArrayDeque<>();
+        for (BlockPos p : BlockPos.betweenClosed(bell.offset(-8, -1, -8), bell.offset(8, -1, 8))) {
+            if (level.canSeeSky(p) && p.equals(CustomerVisits.standable(level, p))) next.add(p.immutable());
+        }
+        while (!next.isEmpty()) {
+            BlockPos p = next.poll();
+            if (!town.add(p)) continue;
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos q = step(level, p, d);
+                if (q != null && Math.max(Math.abs(q.getX() - bell.getX()), Math.abs(q.getZ() - bell.getZ())) <= reach) next.add(q.immutable());
+            }
+        }
+        return beds.stream().filter(b -> {
+            House h = look(level, b, 0, false);
+            // A stable is open at the front, and has no door.
+            return h.street == null ? h.inside.stream().noneMatch(town::contains) : !town.contains(h.street);
+        }).toList();
     }
 }

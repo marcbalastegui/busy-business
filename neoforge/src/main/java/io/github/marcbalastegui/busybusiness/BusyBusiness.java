@@ -131,6 +131,7 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Pillagers::onDeath);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Pillagers::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Guardians::onDeath);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Guardians::onGolemJoin);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Firefighters::onDeath);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Firefighters::onHurt);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Firefighters::onTarget);

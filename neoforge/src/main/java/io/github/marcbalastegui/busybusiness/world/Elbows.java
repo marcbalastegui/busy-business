@@ -52,7 +52,17 @@ public final class Elbows {
         for (Villager a : seen) {
             offTheFire(level, a);
             unstick(level, a);
-            standsStill(level, a);
+            standsStill(level, a, 1);
+        }
+        // Farther away nobody is seen pushing, but whoever got stuck there would be found still standing there.
+        if (level.getGameTime() % SELDOM == 0) {
+            for (ShopWorld.VillageEntry v : ShopWorld.get(level).villages.values()) {
+                if (v.life == null || !level.isLoaded(v.bell)) continue;
+                for (Villager a : level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(v.bell).inflate(FAR, 40, FAR),
+                        x -> x.isAlive() && !x.isSleeping() && !x.isPassenger() && !seen.contains(x))) {
+                    standsStill(level, a, SELDOM);
+                }
+            }
         }
         if (level.getGameTime() % 100 == 0) forget(level.getGameTime());
         for (Villager a : all) {
@@ -79,6 +89,13 @@ public final class Elbows {
             }
         }
         if (level.getGameTime() % 20 == 0) for (Villager a : all) getDown(level, a);
+        if (level.getGameTime() % LADDERS_EVERY == 0) {
+            for (ShopWorld.VillageEntry v : ShopWorld.get(level).villages.values()) {
+                if (v.life == null || !level.isLoaded(v.bell)) continue;
+                for (Villager a : level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(v.bell).inflate(FAR, 40, FAR),
+                        x -> x.isAlive() && !x.isSleeping() && !x.isPassenger() && !x.isNoAi())) downTheLadder(level, a);
+            }
+        }
     }
 
     private static final double HOT = 0.95, AWAY = 0.09;
@@ -193,9 +210,15 @@ public final class Elbows {
 
     /** On their way and not getting on, whatever it is that stops them: that step is no way for a while, longer for some than for others. */
     private static final int NO_FARTHER = 80;
-    private static final Map<UUID, Hops> STILL = new HashMap<>();
+    /** For those who are far from the players: every how many ticks, and how far from the bell. */
+    private static final int SELDOM = 4, FAR = 110;
+    /** Held up so many times in the same place, they are helped over the step. */
+    private static final int HELP = 2;
+    private static final Map<UUID, Hops> STILL = new HashMap<>(), HELD_UP = new HashMap<>();
 
-    static void standsStill(ServerLevel level, net.minecraft.world.entity.Mob mc) {
+    static void standsStill(ServerLevel level, net.minecraft.world.entity.Mob mc) { standsStill(level, mc, 1); }
+
+    private static void standsStill(ServerLevel level, net.minecraft.world.entity.Mob mc, int ticks) {
         var path = mc.getNavigation().getPath();
         if (path == null || path.isDone() || mc.isNoAi()) {
             STILL.remove(mc.getUUID());
@@ -203,15 +226,43 @@ public final class Elbows {
         }
         long now = level.getGameTime();
         Hops h = STILL.computeIfAbsent(mc.getUUID(), k -> new Hops());
-        if (h.at == null || now - h.last > 5 || h.at.distanceTo(mc.position()) > 0.6) {
+        // Far away nobody counts their jumps: jumping at the same spot is not getting on either.
+        boolean moved = h.at != null && (ticks == 1 ? h.at.distanceTo(mc.position()) > 0.6
+                : h.at.subtract(mc.position()).horizontalDistance() > 0.6 || Math.abs(h.at.y - mc.getY()) > 1.3);
+        if (h.at == null || now - h.last > 5 || moved) {
             h.at = mc.position();
             h.n = 0;
         }
         h.last = now;
-        if (++h.n < NO_FARTHER) return;
+        if ((h.n += ticks) < NO_FARTHER) return;
         STILL.remove(mc.getUUID());
+        Hops held = HELD_UP.computeIfAbsent(mc.getUUID(), k -> new Hops());
+        held.n = held.at != null && now - held.last < AVOID && held.at.distanceTo(mc.position()) < 0.8 ? held.n + 1 : 1;
+        held.at = mc.position();
+        held.last = now;
+        if (held.n >= HELP && mc instanceof Villager && helpOver(level, mc, path)) {
+            HELD_UP.remove(mc.getUUID());
+            return;
+        }
         NO_WAY.computeIfAbsent(mc.getUUID(), k -> new HashMap<>()).put(path.getNextNodePos(), now + 60 + Math.floorMod(mc.getUUID().hashCode(), 4) * 60L);
         mc.getNavigation().stop();
+    }
+
+    /**
+     * On to the next step of their way, a block at most, when they cannot take it themselves: from a seat under an awning
+     * that is too low to stand up there, or from a bench with somebody still sitting where the way begins.
+     */
+    private static boolean helpOver(ServerLevel level, net.minecraft.world.entity.Mob mc, net.minecraft.world.level.pathfinder.Path path) {
+        for (int i = path.getNextNodeIndex(); i < path.getNodeCount(); i++) {
+            Vec3 to = path.getEntityPosAtNode(mc, i), by = to.subtract(mc.position());
+            if (by.horizontalDistance() > 1.6 || Math.abs(by.y) > 1.2) return false;
+            if (by.horizontalDistance() < 0.6 || !level.noCollision(mc, mc.getBoundingBox().move(by))) continue;
+            if (!level.getEntitiesOfClass(Villager.class, mc.getBoundingBox().move(by), x -> x != mc).isEmpty()) continue;
+            mc.setPos(to);
+            path.setNextNodeIndex(i);
+            return true;
+        }
+        return false;
     }
 
     /** Against somebody who does not step aside for this long, their place is no way for a while. */
@@ -237,8 +288,50 @@ public final class Elbows {
         AGAINST.values().removeIf(h -> now - h.last > 200 || now < h.last);
         HOPS.values().removeIf(h -> now - h.last > 200 || now < h.last);
         STILL.values().removeIf(h -> now - h.last > 200 || now < h.last);
+        HELD_UP.values().removeIf(h -> now - h.last > AVOID || now < h.last);
+        UP_THERE.values().removeIf(h -> now - h.last > AVOID || now < h.last);
         NO_WAY.values().forEach(m -> m.values().removeIf(until -> until < now || until > now + AVOID));
         NO_WAY.values().removeIf(Map::isEmpty);
+    }
+
+    // ---------------------------------------------------------------- down the ladders
+
+    /** How often it is looked at; how many times in a row without moving; how near the ladder has to be. */
+    private static final int LADDERS_EVERY = 40, WAITS = 4, LADDER = 5;
+    private static final Map<UUID, Hops> UP_THERE = new HashMap<>();
+
+    /**
+     * Against a ladder they go up without meaning to, and Minecraft finds them no way down one. Whoever has somewhere to
+     * go down there, no way, and a ladder near on that floor, walks to it and lets themselves down.
+     */
+    private static void downTheLadder(ServerLevel level, Villager mc) {
+        var path = mc.getNavigation().getPath();
+        BlockPos to = mc.getBrain().getMemory(MemoryModuleType.WALK_TARGET).map(w -> w.getTarget().currentBlockPosition()).orElse(null);
+        long now = level.getGameTime();
+        Hops h = UP_THERE.get(mc.getUUID());
+        if (to == null || path != null && !path.isDone() || !mc.onGround() || mc.getY() - to.getY() < 3) {
+            if (h != null && now - h.last > LADDERS_EVERY * 5) UP_THERE.remove(mc.getUUID());
+            return;
+        }
+        if (h == null) UP_THERE.put(mc.getUUID(), h = new Hops());
+        h.n = h.at != null && h.at.distanceTo(mc.position()) < 1 ? h.n + 1 : 1;
+        h.at = mc.position();
+        h.last = now;
+        if (h.n < WAITS) return;
+        BlockPos at = mc.blockPosition(), top = null;
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-LADDER, -1, -LADDER), at.offset(LADDER, -1, LADDER))) {
+            if (level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.LADDER) && level.getBlockState(p.below()).is(net.minecraft.world.level.block.Blocks.LADDER)
+                    && level.getBlockState(p.above()).getCollisionShape(level, p.above()).max(Direction.Axis.Y) <= 0.2
+                    && (top == null || p.distSqr(at) < top.distSqr(at))) top = p.immutable();
+        }
+        if (top == null) return;
+        if (Math.hypot(top.getX() + 0.5 - mc.getX(), top.getZ() + 0.5 - mc.getZ()) > 1.6) {
+            h.n = WAITS - 1; // there, and looked at again
+            mc.getNavigation().moveTo(top.getX() + 0.5, at.getY(), top.getZ() + 0.5, 0.5);
+            return;
+        }
+        UP_THERE.remove(mc.getUUID());
+        mc.setPos(top.getX() + 0.5, top.getY() + 0.5, top.getZ() + 0.5); // and down they slide
     }
 
     // ---------------------------------------------------------------- off the work blocks

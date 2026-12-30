@@ -29,8 +29,13 @@ public abstract class VillagerPathMixin extends PathNavigation {
         if (!(mob instanceof Villager)) return to; // the sellers from outside have their own
         if (to.closerThan(mob.blockPosition(), 8)) resetMaxVisitedNodesMultiplier();
         else setMaxVisitedNodesMultiplier(2);
-        BlockPos door = Doorways.first(server, villager, to);
-        if (door != null) return door;
+        BlockPos door = Doorways.out(server, (Villager) villager, to);
+        if (door == null) door = Doorways.first(server, villager, to);
+        if (door != null) {
+            // Near, but against the wall: the way to the door may be all round the house.
+            if (to.closerThan(mob.blockPosition(), 8)) setMaxVisitedNodesMultiplier(4);
+            return door;
+        }
         BlockPos floor = Elbows.floorBeside(server, to, mob.position());
         return floor == null ? to : floor;
     }

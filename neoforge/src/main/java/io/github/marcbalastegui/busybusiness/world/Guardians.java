@@ -145,16 +145,32 @@ public final class Guardians {
         if (v.golemDay == today || !Presence.ready(level, v.bell, 4)) return;
         v.golemDay = today;
         world.setDirty();
-        int want = Math.max(1, v.village.villagers().size() / ADULTS_PER_GOLEM);
-        long have = level.getEntitiesOfClass(IronGolem.class, new net.minecraft.world.phys.AABB(v.bell).inflate(ShopService.radius(v)),
-                x -> x.isAlive() && !Firefighters.is(x) && !x.getPersistentData().contains(COMMANDER)).size();
-        if (have >= want) return;
+        if (hasItsGolems(level, v)) return;
         IronGolem fresh = EntityType.IRON_GOLEM.create(level);
         if (fresh == null) return;
         BlockPos at = roomForAGolem(level, v.bell.offset(3, 0, 3));
         if (at == null) return;
         fresh.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
         level.addFreshEntity(fresh);
+    }
+
+    /** Whether the village has as many golems as it should, its commander and its firefighters apart. */
+    private static boolean hasItsGolems(ServerLevel level, ShopWorld.VillageEntry v) {
+        int want = Math.max(1, v.village.villagers().size() / ADULTS_PER_GOLEM);
+        return level.getEntitiesOfClass(IronGolem.class, new net.minecraft.world.phys.AABB(v.bell).inflate(ShopService.radius(v)),
+                x -> x.isAlive() && !Firefighters.is(x) && !x.getPersistentData().contains(COMMANDER)).size() >= want;
+    }
+
+    /**
+     * Minecraft's villagers call for a golem whenever five of them have not seen one lately, and in a large village that
+     * is all the time: a hundred people had twenty in two days. Not over the village's number, nor while it has no commander.
+     */
+    public static void onGolemJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if (event.loadedFromDisk() || !(event.getEntity() instanceof IronGolem g) || !(event.getLevel() instanceof ServerLevel level)
+                || g.getSpawnType() != net.minecraft.world.entity.MobSpawnType.MOB_SUMMONED) return;
+        ShopService.villageNear(level, g.blockPosition()).filter(v -> v.life != null).ifPresent(v -> {
+            if (v.town.hasCell() && ShopService.today(v) < v.commanderBack || hasItsGolems(level, v)) event.setCanceled(true);
+        });
     }
 
     /**

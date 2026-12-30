@@ -676,12 +676,19 @@ public final class Lives {
 
     // ---------------------------------------------------------------- the world
 
+    private static final net.minecraft.world.entity.ai.attributes.AttributeModifier UNDER_THE_LINTEL = new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(io.github.marcbalastegui.busybusiness.BusyBusiness.MOD_ID, "under_the_lintel"),
+            -0.01, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+
     /**
      * Whoever left or died while out of sight does not come back when their chunk loads; and in a living village
      * no baby is born but the core's.
      */
     public static void onEntityJoin(EntityJoinLevelEvent event) {
         if (!(event.getEntity() instanceof Villager mc) || !(event.getLevel() instanceof ServerLevel level)) return;
+        // A hair shorter: at their full height they did not fit through a door with a carpet behind it.
+        var size = mc.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
+        if (size != null) size.addOrUpdateTransientModifier(UNDER_THE_LINTEL);
         ShopWorld world = ShopWorld.get(level);
         if (event.loadedFromDisk()) {
             unpack(mc); // the game was closed with them on the road
