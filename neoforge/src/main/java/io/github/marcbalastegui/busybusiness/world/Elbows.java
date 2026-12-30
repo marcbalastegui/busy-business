@@ -162,8 +162,9 @@ public final class Elbows {
         long last;
     }
 
-    /** Whether this villager could not get up there a moment ago: the path finder leaves it out. */
+    /** Whether this villager could not get up there a moment ago, or there is a customer in it: the path finder leaves it out. */
     public static boolean isNoWay(net.minecraft.world.entity.Mob mc, int x, int y, int z) {
+        if (CustomerVisits.isTaken(mc.getUUID(), x, y, z)) return true;
         var mine = NO_WAY.get(mc.getUUID());
         if (mine == null) return false;
         Long until = mine.get(new BlockPos(x, y, z));

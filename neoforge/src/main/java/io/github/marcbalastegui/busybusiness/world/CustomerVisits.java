@@ -248,6 +248,7 @@ public final class CustomerVisits {
             boolean there = Math.abs(at.x - centre.x) < 0.7 && Math.abs(at.z - centre.z) < 0.7
                     && Math.abs(at.y - centre.y) < 0.7;
             if (there) v.arrived = true;
+            else if (at.closerThan(centre, 5)) for (BlockPos p : s.isAlong() ? queue : List.of(spot)) makeWay(level, s, p);
             if (v.phase == Phase.WALKING) {
                 boolean turn = s.isAlong() ? VISITS.stream().noneMatch(o -> o.phase == Phase.AT_COUNTER && o.counter.equals(s.pos()) && o.dimension == v.dimension)
                         : place == 0 && spot.equals(queue.get(0));
@@ -379,9 +380,35 @@ public final class CustomerVisits {
         for (Visit v : VISITS) {
             if (v.dimension != level.dimension() || v.spot == null) continue;
             if (!(level.getEntity(v.villager) instanceof Villager villager)) continue;
+            boolean was = v.firm;
             v.firm = isBeside(villager, v.spot);
+            if (v.firm && !was) goAnotherWay(level, v);
             hold(villager, v.spot, v.counter);
         }
+    }
+
+    /** Whoever comes to this counter by the place that has just been taken looks for a way round it. */
+    private static void goAnotherWay(ServerLevel level, Visit taken) {
+        for (Visit o : VISITS) {
+            if (o == taken || o.firm || o.dimension != taken.dimension || !o.counter.equals(taken.counter) || !(level.getEntity(o.villager) instanceof Villager x)) continue;
+            var path = x.getNavigation().getPath();
+            if (path == null) continue;
+            for (int i = path.getNextNodeIndex(); i < path.getNodeCount(); i++) {
+                if (!path.getNodePos(i).equals(taken.spot)) continue;
+                x.getNavigation().stop();
+                break;
+            }
+        }
+    }
+
+    /** Whether another customer stands in this place: for customers there is no way through it. */
+    static boolean isTaken(UUID customer, int x, int y, int z) {
+        boolean one = false, taken = false;
+        for (Visit v : VISITS) {
+            if (v.villager.equals(customer)) one = true;
+            else if (v.firm && v.spot != null && v.spot.getX() == x && v.spot.getY() == y && v.spot.getZ() == z) taken = true;
+        }
+        return one && taken;
     }
 
     /** This near to their place they do not walk any more: they are eased into it, this fast, until this near its middle. */
@@ -409,6 +436,32 @@ public final class CustomerVisits {
             if (target.isEmpty() || !target.get().getTarget().currentBlockPosition().equals(spot)) walk(villager, spot, 0);
         }
         look(villager, counter);
+    }
+
+    /** Whoever stands idle in a place for customers steps aside: the customer pushed, was pushed back, and so on for a minute. */
+    private static void makeWay(ServerLevel level, Counter s, BlockPos spot) {
+        Vec3 centre = Vec3.atBottomCenterOf(spot);
+        for (Villager x : level.getEntitiesOfClass(Villager.class, new AABB(spot).inflate(1), x -> x.isAlive() && !x.isSleeping() && !x.isPassenger() && !x.isNoAi())) {
+            if (x.position().subtract(centre).horizontalDistance() > 0.95 || !x.getNavigation().isDone() || isCustomer(x.getUUID()) || standsFirm(x.getUUID())
+                    || Rites.isIn(x.getUUID()) || Parade.isIn(x.getUUID()) || !Rounds.leavesOff(x)) continue;
+            BlockPos to = aside(level, s, x.position().subtract(centre), spot);
+            if (to == null) continue;
+            x.getBrain().eraseMemory(MemoryModuleType.INTERACTION_TARGET); // or they walk back to whom they talk to
+            walk(x, to, 1);
+            x.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 0.5); // at once: by themselves they take up to two seconds
+        }
+    }
+
+    /** Out of a place by the side they are nearer to: along the counter where the places are, and across the line where they queue. */
+    private static BlockPos aside(ServerLevel level, Counter s, Vec3 off, BlockPos spot) {
+        BlockPos way = s.queue().size() > 1 ? s.queue().get(1).subtract(s.queue().get(0)) : spot.subtract(s.pos());
+        int dx = s.isAlong() ? way.getX() : -way.getZ(), dz = s.isAlong() ? way.getZ() : way.getX();
+        int side = off.x * dx + off.z * dz >= 0 ? 1 : -1;
+        for (int far : new int[]{4 * side, -4 * side}) {
+            BlockPos p = standable(level, spot.offset(dx * far, 0, dz * far));
+            if (p != null) return p;
+        }
+        return null;
     }
 
     /** In the market they leave along the aisle: any other way is over somebody's counter. */

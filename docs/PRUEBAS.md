@@ -145,6 +145,23 @@ En una aldea grande con forja, panadería, cantera y granja abiertas.
   El mundo entero cambia poco a poco: los colores se avivan y corren por las cosas, las casas y el suelo respiran y ondulan, salen dibujos en el suelo y las paredes, el cielo se vuelve una espiral de colores y todo lo que se mueve deja estela. Al acabar, se va en unos segundos.
   Además debes ver y oír, al principio: alguien te llama por detrás, pasos que se paran un momento después que tú, una campana lejos, y vecinos que te miran cuando no los miras y disimulan. Después: vecinos sin cara, vacas con la cabeza del revés, vecinos que se hacen polvo al acercarte, el aldeano morado y los tres golems. Al final: gente cabeza abajo por el cielo, tu doble, que te imita con retraso hasta que deja de hacerlo y viene andando, y una puerta que llama. Si la cruzas, se acaba todo. **Dime si da tiempo a dudar al principio, si el doble impresiona, si encuentras la puerta, y si la imagen marea o va a tirones.**
 
+## 11. La partida del saloon (unos 10 minutos)
+
+En una aldea del oeste con saloon. Si vas a uno recién creado, `/busybusiness neighbours` y `/busybusiness cards` abren la partida ya, con vecinos con dinero. Con `/busybusiness cards sit` además te sienta. Los tres pueden tardar medio minuto en llegar. Pasa a supervivencia, lleva unas 20 esmeraldas y la mano vacía.
+
+- [ ] **90. La mesa.** Entra: es la mesa junto a la puerta, con cuatro taburetes. Clic derecho en el que quede libre.
+  Debes ver: tres vecinos se sientan y, cuando están los tres, sale abajo «Jugar (1)» y «Dejarlo». La rueda elige y el clic derecho confirma.
+- [ ] **91. Una mano.** Juega y mira el reparto. Luego prueba a subir, igualar y retirarte.
+  Debes ver: cuatro cartas en la mesa, la tuya con su número abajo a la izquierda, y las esmeraldas del bote en el centro, que crecen con cada subida. Con tres subidas ya no se puede subir más. Al final se dan la vuelta las cartas de los que siguen y la más alta se lleva el bote.
+- [ ] **92. Los gestos.** Juega varias manos mirándoles a la cara.
+  Debes ver: cada vecino tiene el suyo, siempre el mismo: mirar a la puerta, rascarse la nuca, dar un trago o tamborilear en la mesa. Suele hacerlo cuando va de farol, pero a veces lo hace sin motivo. **Dime si se notan demasiado o se te escapan.**
+- [ ] **93. Levantarse.** A media mano, levántate con Mayús.
+  Debes ver: pierdes solo lo que ya habías puesto. El chat dice cuánto has ganado o perdido en total.
+- [ ] **94. Una vez al día.** Acaba las 8 manos o levántate, y vuelve a sentarte.
+  Debes ver: «Por hoy ya se ha jugado». Otra vez `/busybusiness cards` y se puede volver a jugar.
+- [ ] **95. Sin comandos.** Otro día, ve al saloon hacia el anochecer (`/time set 11000`).
+  Debes ver: la partida se monta sola. Si no hay tres vecinos con 8 esmeraldas, al sentarte te dicen que esa noche nadie tiene dinero.
+
 ## Decisiones pendientes
 
 - **D1. Cuenta de agresiones.** Ahora es por aldea, no caduca, y cada quinta vuelve a ser calabozo (5, 10, 15...).

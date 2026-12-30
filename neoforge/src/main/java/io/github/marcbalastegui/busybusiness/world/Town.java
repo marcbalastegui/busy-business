@@ -112,9 +112,11 @@ public final class Town {
         boolean bigHall;
         /** Whether the benches round the fire are put (Marc, 18 Dec). */
         boolean benches;
-        /** Which of the tavern's furniture it has (24 Dec): the stools and the board, 1; the beerman's stool, 2. Older ones get it once. */
+        /** Which of the tavern's furniture it has (24 Dec): the stools and the board, 1; the beerman's stool, 2; the four round the cards, 3. Older ones get it once. */
         int tavernFurnished;
-        static final int TAVERN_FURNITURE = 2;
+        static final int TAVERN_FURNITURE = 3;
+        /** The last day the cards were played in the saloon ({@link CardGame}): once a night. */
+        int cardsDay = -1;
         /** How many of the dead have been buried, and have their stone; the rest wait for the priest ({@link Rites}). -1: not known yet. */
         int buried = -1;
         /** Whether its buildings have been given the doors they lacked (those put up before 18 Dec). */
@@ -184,6 +186,7 @@ public final class Town {
             t.putBoolean("bigHall", bigHall);
             t.putBoolean("benchesLaid", benches);
             t.putInt("tavernFurnished", tavernFurnished);
+            t.putInt("cardsDay", cardsDay);
             t.putBoolean("doors", doors);
             t.putInt("buried", buried);
             if (!broken.isEmpty()) t.put("broken", Wreckage.save(broken));
@@ -215,6 +218,7 @@ public final class Town {
             bigHall = t.getBoolean("bigHall");
             benches = t.getBoolean("benchesLaid");
             tavernFurnished = t.getInt("tavernFurnished");
+            if (t.contains("cardsDay")) cardsDay = t.getInt("cardsDay");
             doors = t.getBoolean("doors");
             if (t.contains("buried")) buried = t.getInt("buried");
             Wreckage.load(t.getList("broken", 10), broken);
@@ -293,6 +297,15 @@ public final class Town {
             TownDesign d = tavern.design();
             return d == null || !d.spots().containsKey("guest") ? Optional.empty()
                     : Optional.of(new TavernLife.Place(tavern.spot("guest", 0, 0, 0), tavern.facing("guest", Direction.WEST), true, -1));
+        }
+
+        /** The table of the card game; only the saloon of the west has one. */
+        Optional<CardGame.Seats> cardSeats() {
+            TownDesign d = tavern == null ? null : tavern.design();
+            if (d == null || !d.spots().containsKey("card0")) return Optional.empty();
+            List<TavernLife.Place> out = new ArrayList<>();
+            for (int i = 0; i < 4; i++) out.add(new TavernLife.Place(tavern.spot("card" + i, 0, 0, 0), tavern.facing("card" + i, Direction.NORTH), true, TavernLife.CARDS));
+            return Optional.of(new CardGame.Seats(out, tavern.spot("cards", 0, 0, 0)));
         }
 
         /** Where one arm wrestles: his table and the stool across, or in the mod's own tavern the two of the first table. */
@@ -2002,7 +2015,7 @@ public final class Town {
         // A stool of the tavern, the same.
         if (state.getBlock() instanceof StairBlock && !player.isShiftKeyDown() && player.getMainHandItem().isEmpty() && !player.isPassenger()) {
             Optional<Direction> looks = TavernLife.stoolAt(level, pos);
-            if (looks.isPresent() && sit(level, player, pos, looks.get(), 0.5)) {
+            if (looks.isPresent() && sit(level, player, pos, looks.get(), 0.5, CardGame.isSeat(level, pos) ? CardGame.BACK : 0)) {
                 event.setCanceled(true);
                 event.setCancellationResult(InteractionResult.SUCCESS);
                 return;

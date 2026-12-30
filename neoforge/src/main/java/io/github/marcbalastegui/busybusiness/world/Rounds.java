@@ -271,6 +271,15 @@ public final class Rounds {
 
     static void callAway(Villager mc) { ROUNDS.removeIf(r -> r.who.equals(mc.getUUID()) && isOuting(r.kind)); }
 
+    /** Asked to make way: talk and looking about are over. False if they have something to do there, such as a sack to leave. */
+    static boolean leavesOff(Villager mc) {
+        for (Round r : ROUNDS) {
+            if ((r.who.equals(mc.getUUID()) || mc.getUUID().equals(r.other)) && r.kind != Kind.CHAT && !isOuting(r.kind)) return false;
+        }
+        for (Round r : List.copyOf(ROUNDS)) if (r.who.equals(mc.getUUID()) || mc.getUUID().equals(r.other)) end(r, mc, null, false);
+        return !isBusy(mc.getUUID());
+    }
+
     /** Whatever errand they were on, it is over: they run home. */
     static void dropAll(Villager mc) {
         for (Round r : List.copyOf(ROUNDS)) {

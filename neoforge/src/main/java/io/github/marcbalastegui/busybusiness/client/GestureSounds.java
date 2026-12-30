@@ -66,6 +66,9 @@ public final class GestureSounds {
             case WIPE -> {
                 if (t > 12 && t % 11 == 4) play(who, SoundEvents.WOOL_HIT, SoundSource.NEUTRAL, 0.15f, 1.5f + random.nextFloat() * 0.2f);
             }
+            case DRUM -> {
+                if (t % 5 == 0) play(who, SoundEvents.WOOD_HIT, SoundSource.NEUTRAL, 0.25f, 1.7f + random.nextFloat() * 0.2f);
+            }
             default -> {}
         }
     }

@@ -184,6 +184,7 @@ public final class TavernGames {
         SHOWN.clear();
         WALKS.clear();
         ArmWrestle.clear();
+        CardGame.clear();
         Barkeep.clear();
         Brawl.clear();
     }

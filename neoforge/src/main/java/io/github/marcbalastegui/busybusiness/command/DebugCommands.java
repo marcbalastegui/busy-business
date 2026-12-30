@@ -224,6 +224,8 @@ public final class DebugCommands {
                         .executes(ctx -> gesture(ctx.getSource(),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "which")))))
                 .then(Commands.literal("tavern").executes(ctx -> tavern(ctx.getSource())))
+                .then(Commands.literal("cards").executes(ctx -> cards(ctx.getSource(), false))
+                        .then(Commands.literal("sit").executes(ctx -> cards(ctx.getSource(), true))))
                 .then(Commands.literal("travellers").executes(ctx -> travellers(ctx.getSource(), false))
                         .then(Commands.literal("cart").executes(ctx -> travellers(ctx.getSource(), true))))
                 .then(Commands.literal("children")
@@ -475,6 +477,19 @@ public final class DebugCommands {
         }
         source.sendSuccess(() -> Component.translatable("commands.busybusiness.tavern.yes",
                 v.get().town.beermanSpot().toShortString()), false);
+        return 1;
+    }
+
+    /** The card game of the saloon, now and with money to play; {@code sit} also takes the player to their stool. */
+    private static int cards(CommandSourceStack source, boolean sit) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        if (!io.github.marcbalastegui.busybusiness.world.CardGame.force(source.getLevel(), v.get())) {
+            source.sendFailure(Component.translatable("commands.busybusiness.cards.no"));
+            return 0;
+        }
+        if (sit && source.getPlayer() != null) io.github.marcbalastegui.busybusiness.world.CardGame.sit(source.getLevel(), v.get(), source.getPlayer());
+        source.sendSuccess(() -> Component.translatable("commands.busybusiness.cards.yes"), false);
         return 1;
     }
 

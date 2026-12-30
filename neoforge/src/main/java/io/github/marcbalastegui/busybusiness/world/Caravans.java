@@ -81,7 +81,7 @@ public final class Caravans {
     private static final double THERE = 36, THEREABOUTS = 64, SAME_PLACE = 160;
     /** How far behind each keeps, and a step of the way. */
     private static final double GAP = 5, STEP = 2;
-    private static final double SPEED = 0.33;
+    private static final double SPEED = 0.33, SWIM = 0.2;
 
     /** Saved as JSON: plain fields only. By the bell of the village it comes from. */
     public static final class Trip {
@@ -598,8 +598,9 @@ public final class Caravans {
             }
         }
         int to = Math.min(most, c.next[i] + 2);
-        double speed = gap > 14 ? 1.3 : gap > 8 ? 1.15 : 1;
-        if (now % 8 == i || x.getNavigation().isDone()) {
+        double speed = gap > 20 ? 1.6 : gap > 14 ? 1.3 : gap > 8 ? 1.15 : 1;
+        if (x.isInWater() && x.getFluidHeight(FluidTags.WATER) > 0.4) swim(x, c.trail.get(to));
+        else if (now % 8 == i || x.getNavigation().isDone()) {
             Vec3 goal = c.trail.get(to);
             x.getNavigation().moveTo(goal.x, goal.y, goal.z, speed);
         }
@@ -614,6 +615,18 @@ public final class Caravans {
         c.next[i] = to;
         Vec3 goal = c.trail.get(to);
         x.teleportTo(goal.x, goal.y, goal.z);
+    }
+
+    /** Through a river straight along the player's way: by themselves they hardly get on in water. */
+    private static void swim(Camel x, Vec3 to) {
+        Vec3 way = to.subtract(x.position()).multiply(1, 0, 1);
+        if (way.lengthSqr() < 0.01) return;
+        x.getNavigation().stop();
+        way = way.normalize().scale(SWIM);
+        double up = x.horizontalCollision ? 0.3 : x.getDeltaMovement().y; // up the bank
+        x.setDeltaMovement(way.x, up, way.z);
+        x.setYRot((float) Math.toDegrees(Math.atan2(way.z, way.x)) - 90f);
+        x.setYBodyRot(x.getYRot());
     }
 
     // ---------------------------------------------------------------- the bandits

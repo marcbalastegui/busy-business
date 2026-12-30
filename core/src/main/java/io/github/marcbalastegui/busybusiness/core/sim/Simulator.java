@@ -73,6 +73,10 @@ public final class Simulator {
             AuctionScenario.print();
             return;
         }
+        if (args.length > 0 && args[0].equals("cards")) {
+            CardsScenario.print();
+            return;
+        }
         if (args.length > 0 && args[0].equals("hospital")) {
             printHospital(catalog, tuning);
             return;
