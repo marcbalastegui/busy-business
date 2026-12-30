@@ -42,6 +42,9 @@ public record AuctionTuning(int every, int lords, int lots, long lordSpends, int
         if (risks.size() != Trick.values().length) throw new IllegalArgumentException("risks: " + risks);
     }
 
+    /** Where the bidding for a piece starts when whoever sells it asks for nothing else, in cents. */
+    public long opensAt(Piece piece) { return Bidding.whole(Math.round(piece.value() * opens)); }
+
     public static AuctionTuning defaults() {
         return new AuctionTuning(7, 8, 3, Money.emeralds(12), 4, 0.5, 1.2, 0.27, 0.6, 0.05, 0.04, 3, 0.1, 0.25, 0.03,
                 0.3, 1, 0.65, Map.of(Trick.FALSE_BID, 0.05, Trick.FORGERY, 0.12, Trick.SCENE, 0.08), 0.2, 0.05, 6, -15, -1);

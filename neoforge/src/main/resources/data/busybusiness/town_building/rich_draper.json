@@ -1,0 +1,9 @@
+{
+ "kind": "draper",
+ "box": [ 0, -1, 0, 16, 15, 14
+ ],
+ "spots": {  "door": [ 8, 0, 14  ],  "seller": [ 8, 1, 4  ],  "buyer0": [ 7, 1, 6  ],  "buyer1": [ 5, 1, 6  ],  "buyer2": [ 10, 1, 6  ]
+ },
+ "facing": {  "seller": "south",  "buyer0": "north",  "buyer1": "north",  "buyer2": "north"
+ }
+}

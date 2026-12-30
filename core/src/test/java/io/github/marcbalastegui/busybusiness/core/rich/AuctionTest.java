@@ -54,7 +54,8 @@ class AuctionTest {
         Lot lot = h.lots().get(0);
         Bidding b = h.open(lot, random);
         assertTrue(b.bid(ANNA, PLENTY));
-        assertEquals(Math.round(lot.piece().value() * tuning.opens()), b.price());
+        assertEquals(tuning.opensAt(lot.piece()), b.price());
+        assertEquals(0, b.asks() % 100, "in whole emeralds");
         assertFalse(b.bid(ANNA, PLENTY), "over themself");
         assertFalse(b.bid(BERNAT, b.price()), "without the money");
         do letThemBid(b, random); while (b.bid(ANNA, PLENTY));

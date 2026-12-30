@@ -160,6 +160,7 @@ public final class DebugCommands {
         io.github.marcbalastegui.busybusiness.world.Forgery.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Vagabonds.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Nomads.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Auctions.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.CreepyMan.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Crimes.register(dispatcher);
         dispatcher.register(Commands.literal(BusyBusiness.MOD_ID)
@@ -243,6 +244,7 @@ public final class DebugCommands {
                 .then(Commands.literal("feast").executes(ctx -> feast(ctx.getSource()))
                         .then(Commands.literal("parade").executes(ctx -> parade(ctx.getSource()))))
                 .then(Commands.literal("race").executes(ctx -> race(ctx.getSource())))
+                .then(Commands.literal("auction").executes(ctx -> auction(ctx.getSource())))
                 .then(Commands.literal("kiosk").executes(ctx -> kiosk(ctx.getSource())))
                 .then(Commands.literal("market").executes(ctx -> market(ctx.getSource())))
                 .then(Commands.literal("layout").then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word())
@@ -548,6 +550,17 @@ public final class DebugCommands {
         return 1;
     }
 
+    /** The auction of the nearest village now, whatever the day. */
+    private static int auction(CommandSourceStack source) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        if (!io.github.marcbalastegui.busybusiness.world.Auctions.force(source.getLevel(), v.get())) {
+            source.sendFailure(Component.translatable("commands.busybusiness.auction.no"));
+            return 0;
+        }
+        return 1;
+    }
+
     /** The creepy man's house in the nearest village now, whatever its size, with this secret if it can be. */
     private static int creepy(CommandSourceStack source, String secret) {
         var v = living(source);
@@ -586,7 +599,7 @@ public final class DebugCommands {
     private static int layout(CommandSourceStack source, String name) {
         var at = net.minecraft.core.BlockPos.containing(source.getPosition());
         var bell = io.github.marcbalastegui.busybusiness.world.TownStructure.layOut(source.getLevel(), name,
-                name.startsWith("desert_") ? "desert" : name.startsWith("west_") ? "west" : null, source.getLevel().getRandom().nextInt(4), at);
+                name.startsWith("desert_") ? "desert" : name.startsWith("west_") ? "west" : name.startsWith("rich_") ? "rich" : null, source.getLevel().getRandom().nextInt(4), at);
         if (bell == null) {
             source.sendFailure(Component.translatable("commands.busybusiness.layout.no", name));
             return 0;

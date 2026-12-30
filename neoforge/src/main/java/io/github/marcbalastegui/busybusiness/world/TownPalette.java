@@ -92,7 +92,7 @@ public final class TownPalette {
      */
     public static List<String> faults(net.minecraft.server.level.ServerLevel level) {
         List<String> out = new ArrayList<>();
-        for (String culture : List.of("desert", "savanna", "taiga", "snowy", "west")) faults(level, culture, out);
+        for (String culture : List.of("desert", "savanna", "taiga", "snowy", "west", "rich")) faults(level, culture, out);
         return out.stream().distinct().toList();
     }
 

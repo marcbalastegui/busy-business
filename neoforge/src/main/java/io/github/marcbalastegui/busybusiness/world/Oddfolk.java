@@ -95,6 +95,7 @@ public final class Oddfolk {
                 case "nomad" -> Nomads.talk(level, player);
                 case "gibberish" -> Gibberish.talk(level, player, target);
                 case "creepy", "prisoner", "allay" -> CreepyMan.talk(level, player, target, kind);
+                case Auctions.AUCTIONEER, Auctions.SCAMMER -> Auctions.talk(level, player, target, kind);
                 default -> { }
             }
         }

@@ -132,6 +132,19 @@ En una aldea grande con forja, panadería, cantera y granja abiertas.
 - [ ] **70. Pulso de cirujano.** En la aldea, en supervivencia y con sonido, con un arco y flechas: `/effect give @s busybusiness:steady_hand 60`. Anda un poco, quédate quieto mirando algo y dispara a un blanco lejano. Luego espera a que se acabe.
   Debes ver y oír: todo muy nítido y sin balanceo al andar. Si te quedas quieto un par de segundos, te concentras: lo que miras se acerca, lo de alrededor se borra y se oscurece, y late despacio el corazón. Las flechas van exactas adonde miras y la ganzúa no se rompe. En los últimos 10 segundos, los primeros tics; después, 20 segundos con las manos temblando de verdad: la mira se mueve, y la ganzúa abre la mitad y se rompe el doble. Agachado tiembla menos. **Dime si la concentración entra demasiado pronto y si el temblor molesta o se queda corto.**
 
+## 12. Aldea rica (unos 20 minutos)
+
+- [ ] **71. Monte de la Reina.** `/function pruebas:71` te deja delante de la puerta de una aldea rica que ha hecho el propio mundo. Entra por la avenida hasta el palacete, y métete en las cuatro tiendas, el teatro, una casa, los establos y la casa de la guardia.
+  Debes ver: la finca rodeada de seto con una sola puerta, avenida con abedules, faroles y casas señoriales, pastelería, librería, galería y telas (sin mercado, y todavía sin vender), jardín con la fuente y la campana, y el palacete, que es el ayuntamiento: mesas abajo, salón de baile encima y dormitorios arriba. Al lado, teatro, establos, cementerio pequeño y pista de saltos. **Dime qué edificio no te gusta, si te parece grande o pequeña, y si sobra o falta algo.**
+
+- [ ] **72. La subasta.** `/function pruebas:72` te deja delante del teatro de la aldea rica con 640 esmeraldas y dos discos. Entra, siéntate en una butaca libre (clic derecho con la mano vacía) y escribe `/busybusiness auction`. Espera a que lleguen los señores y puja con el clic izquierdo.
+  Debes ver: vecinos que entran por el pasillo y se sientan, el subastador en el escenario, la pieza flotando a su lado, una barra arriba con el precio y quién va ganando, y señores que levantan la mano. Si ganas, pagas y te llevas la pieza.
+  Después, tres vueltas más, con el mismo comando:
+  - **Vender lo tuyo.** Con un disco en la mano, habla con el subastador y déjaselo. Se vende y cobras, menos lo que se queda la casa.
+  - **La puja falsa.** Deja el otro disco y habla con el estafador, que está fuera, en una esquina de la fachada. Él puja para subir el precio.
+  - **La copia o el escándalo.** Vuelve a hablar con él y prueba uno de los dos. A veces os pillan: te quedas varias subastas sin poder pujar ni vender, y se comenta por la aldea.
+  **Dime si se entiende cómo se puja, si va lenta o rápida, si los precios te parecen bien y si el estafador compensa.**
+
 ## Decisiones pendientes
 
 - **D1. Cuenta de agresiones.** Ahora es por aldea, no caduca, y cada quinta vuelve a ser calabozo (5, 10, 15...).

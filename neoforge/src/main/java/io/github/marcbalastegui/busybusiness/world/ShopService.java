@@ -876,6 +876,7 @@ public final class ShopService {
         Nomads.steer(level, ShopWorld.get(level));
         HorseRace.steer(level, ShopWorld.get(level));
         Rites.steer(level, ShopWorld.get(level)); // a burial, a procession, a sermon
+        Auctions.steer(level, ShopWorld.get(level)); // the lords in the stalls of the theatre
         Temple.steer(level, ShopWorld.get(level)); // where they are devout, the evening prayer
         Elbows.steer(level); // nobody walks into anybody
         Tumbles.steer(level); // the drunk, on the ground and up again
@@ -915,6 +916,7 @@ public final class ShopService {
         Children.tick(level, world);
         TavernLife.tick(level, world);
         HorseRace.tick(level, world);
+        Auctions.tick(level, world);
         Gestures.tick(level, world);
         Rounds.tick(level, world);
         Rescue.tick(level, world);

@@ -807,6 +807,9 @@ public final class Town {
                 case "taiga", "west" -> new Palette(Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.SPRUCE_PLANKS,
                         Blocks.STRIPPED_SPRUCE_LOG, Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_SLAB, Blocks.SPRUCE_DOOR,
                         Blocks.SPRUCE_WALL_SIGN, Blocks.MOSSY_STONE_BRICKS, Blocks.STONE_BRICK_SLAB, Blocks.COBBLESTONE);
+                case "rich" -> new Palette(Blocks.STONE_BRICKS, Blocks.POLISHED_ANDESITE, Blocks.CALCITE,
+                        Blocks.SMOOTH_QUARTZ, Blocks.DEEPSLATE_TILES, Blocks.DEEPSLATE_TILE_SLAB, Blocks.DARK_OAK_DOOR,
+                        Blocks.DARK_OAK_WALL_SIGN, Blocks.STONE_BRICKS, Blocks.STONE_BRICK_SLAB, Blocks.POLISHED_ANDESITE);
                 case "snowy" -> new Palette(Blocks.STONE_BRICKS, Blocks.COBBLESTONE, Blocks.WHITE_TERRACOTTA,
                         Blocks.STRIPPED_SPRUCE_LOG, Blocks.SPRUCE_PLANKS, Blocks.SNOW_BLOCK, Blocks.SPRUCE_DOOR,
                         Blocks.SPRUCE_WALL_SIGN, Blocks.STONE_BRICKS, Blocks.SNOW_BLOCK, Blocks.COBBLESTONE);
@@ -1735,7 +1738,7 @@ public final class Town {
                     && level.getEntity(seat.getFirstPassenger().getId()) != seat.getFirstPassenger()) seat.ejectPassengers();
             if (seat.getFirstPassenger() instanceof Villager mc
                     && GATHERINGS.values().stream().noneMatch(g -> g.seats.containsKey(mc.getUUID()))
-                    && !TavernLife.isHere(mc.getUUID()) && !OfficeLife.isIn(mc.getUUID()) && !Workers.isAtTable(mc.getUUID()) && !Travellers.is(mc) && !mc.getPersistentData().contains(Tavern.BEERMAN)) mc.stopRiding();
+                    && !TavernLife.isHere(mc.getUUID()) && !OfficeLife.isIn(mc.getUUID()) && !Workers.isAtTable(mc.getUUID()) && !Auctions.isIn(mc.getUUID()) && !Travellers.is(mc) && !mc.getPersistentData().contains(Tavern.BEERMAN)) mc.stopRiding();
             // A player whose bench is broken is on their feet too.
             if (seat.getFirstPassenger() instanceof ServerPlayer player && seat.tickCount > 1) {
                 BlockPos under = BlockPos.containing(seat.getX(), seat.getY() - 0.5, seat.getZ());

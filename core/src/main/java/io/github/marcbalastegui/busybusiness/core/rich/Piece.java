@@ -22,7 +22,7 @@ public record Piece(String good, long value) {
                 new Piece("minecraft:nautilus_shell", Money.emeralds(12)),
                 new Piece("minecraft:saddle", Money.emeralds(12)),
                 new Piece("minecraft:music_disc_cat", Money.emeralds(16)),
-                new Piece("minecraft:music_disc_waltz", Money.emeralds(20)),
+                new Piece("minecraft:music_disc_wait", Money.emeralds(20)),
                 new Piece("minecraft:sniffer_egg", Money.emeralds(26)),
                 new Piece("minecraft:heart_of_the_sea", Money.emeralds(32)));
     }

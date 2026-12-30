@@ -123,9 +123,15 @@ public final class TownStructure extends Structure {
     /** Of the villages of the savanna, one in this many is of the west (a figure of ours: Marc has not said); in the badlands all are. */
     private static final int WEST = 2;
 
-    /** The kind of village that begins in this chunk: its biome's, but the west is found in the savanna too (Marc, 27 Dec: it is no biome's). */
+    /** Of the villages of the plains, one in this many is rich (a figure of ours, provisional). */
+    private static final int RICH = 5;
+
+    /** The kind of village that begins in this chunk: its biome's, but the west is found in the savanna too (Marc, 27 Dec: it is no biome's), and the rich ones in the plains. */
     private static String culture(Holder<Biome> biome, long seed, ChunkPos chunk) {
         String own = Neighbours.culture(biome);
+        if (own.equals(io.github.marcbalastegui.busybusiness.core.life.Names.PLAINS)) {
+            return RandomSource.create(net.minecraft.util.Mth.getSeed(chunk.x, 79, chunk.z) ^ seed).nextInt(RICH) == 0 ? "rich" : own;
+        }
         return own.equals("savanna") && RandomSource.create(net.minecraft.util.Mth.getSeed(chunk.x, 77, chunk.z) ^ seed).nextInt(WEST) == 0 ? "west" : own;
     }
 

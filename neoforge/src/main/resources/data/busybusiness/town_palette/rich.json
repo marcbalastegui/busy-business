@@ -1,0 +1,22 @@
+{
+  "wood": "dark_oak",
+  "trees": "birch",
+  "blocks": {
+    "minecraft:stone": [
+      "minecraft:stone_bricks",
+      "minecraft:andesite",
+      "minecraft:stone_bricks",
+      "minecraft:polished_andesite"
+    ],
+    "minecraft:dirt_path": "minecraft:gravel",
+    "minecraft:cobblestone": "minecraft:polished_andesite",
+    "minecraft:cobblestone_stairs": "minecraft:polished_andesite_stairs"
+  },
+  "hold": {
+    "minecraft:grass_block": "minecraft:clay",
+    "minecraft:dirt": "minecraft:brown_concrete",
+    "minecraft:coarse_dirt": "minecraft:packed_mud",
+    "minecraft:podzol": "minecraft:gray_concrete",
+    "minecraft:rooted_dirt": "minecraft:light_gray_concrete"
+  }
+}

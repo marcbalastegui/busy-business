@@ -123,7 +123,7 @@ public final class TownPieces {
         private void column(WorldGenLevel level, int x, int z) {
             char c = town.cell(x, z);
             int out = town.outside(x, z), natural = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
-            boolean street = c == 's' || c == 'w' || c == 'L' || c == 'T', built = out <= 0 || street;
+            boolean street = TownGround.LAID.indexOf(c) >= 0, built = out <= 0 || street;
             if (!built && town.far(x, z) >= town.slope(x, z)) {
                 if (c == 'p') path(level, new BlockPos(x, natural - 1, z));
                 return;
@@ -148,9 +148,13 @@ public final class TownPieces {
             RandomSource r = RandomSource.create(net.minecraft.util.Mth.getSeed(x, 0, z));
             boolean worn = town.isWorn(x, z);
             BlockState floor = worn ? lawn(at) : c == 's' ? (r.nextInt(5) == 0 ? Blocks.GRAVEL : Blocks.DIRT_PATH).defaultBlockState()
-                    : c == 'T' ? lawn(at) : (out == 3 ? Blocks.STONE_BRICKS : Blocks.STONE).defaultBlockState();
+                    : c == 'T' || c == 'g' || c == 'h' ? lawn(at) : (out == 3 ? Blocks.STONE_BRICKS : Blocks.STONE).defaultBlockState();
             level.setBlock(at.setY(want - 1), town.palette().swap(floor, at), QUIET);
-            if (c == 'L' || c == 'T' || worn) return;
+            if (c == 'h') { // the hedge round an estate, too high to jump
+                BlockState leaves = Blocks.AZALEA_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+                for (int k = 0; k < 2; k++) level.setBlock(at.setY(want + k), leaves, QUIET);
+            }
+            if (c != 's' && c != 'w' || worn) return;
             for (Direction d : Direction.Plane.HORIZONTAL) { // up to the next level, a stair
                 int nx = x + d.getStepX(), nz = z + d.getStepZ();
                 if (town.cell(nx, nz) == '.' || town.outside(nx, nz) <= 0 || town.height(nx, nz) <= want) continue;
@@ -184,7 +188,7 @@ public final class TownPieces {
                 if (low + 15 < boundingBox.minY() || low > boundingBox.maxY() + HIGH || !section.maybeHas(palette::isHeld)) continue;
                 for (int x = 0; x < 16; x++) {
                     for (int z = 0; z < 16; z++) {
-                        if (town.outside(x0 + x, z0 + z) > OVER && "wsLT".indexOf(town.cell(x0 + x, z0 + z)) < 0) continue;
+                        if (town.outside(x0 + x, z0 + z) > OVER && TownGround.LAID.indexOf(town.cell(x0 + x, z0 + z)) < 0) continue;
                         int from = town.height(x0 + x, z0 + z) - DEEP;
                         for (int y = Math.max(0, from - low); y < 16; y++) {
                             BlockState s = section.getBlockState(x, y, z);

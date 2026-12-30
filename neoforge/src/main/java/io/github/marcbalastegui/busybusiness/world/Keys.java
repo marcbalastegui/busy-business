@@ -269,6 +269,8 @@ public final class Keys {
     /** The town hall, the tavern, the temples, the offices and the producers' buildings: anybody may go in by day. */
     private static boolean isPublic(ServerLevel level, ShopWorld.VillageEntry v, BlockPos door) {
         if (v.town.isBuilding(door)) return true;
+        // The rooms over a shop are somebody's house, and the shop is not.
+        if (!v.town.isHouse(door) && TownPlan.hasBuildingAt(level, v.bell, door)) return true;
         var start = level.structureManager().getStructureWithPieceAt(door, net.minecraft.tags.StructureTags.VILLAGE);
         if (!start.isValid()) return false;
         for (var piece : start.getPieces()) {
@@ -278,6 +280,18 @@ public final class Keys {
             if (name.contains("temple") || name.contains(io.github.marcbalastegui.busybusiness.BusyBusiness.MOD_ID + ":")) return true;
         }
         return false;
+    }
+
+    /** For the game tests: the doors of public buildings, this near to the bell, that this player finds shut by day. */
+    public static java.util.List<String> shutByDay(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, int reach) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(v.bell.offset(-reach, -8, -reach), v.bell.offset(reach, 12, reach))) {
+            if (!(level.getBlockState(p).getBlock() instanceof DoorBlock) || level.getBlockState(p.below()).getBlock() instanceof DoorBlock) continue;
+            if (!v.town.isHouse(p) && !v.town.isCreepy(p) && !mayOpen(level, player, v, p)) {
+                out.add(p.subtract(v.bell).toShortString());
+            }
+        }
+        return out;
     }
 
     /** Whether the door opens for the player; going in at night with a stolen key is reported. Public for the tests. */
