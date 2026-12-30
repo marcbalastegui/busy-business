@@ -868,6 +868,7 @@ public final class ShopService {
         Carters.steer(level); // and the carts roll behind their mules
         Lives.steer(level); // who leaves or comes walks on, whatever the hour
         Neighbours.steer(level); // keepers stay behind their counters
+        Tribe.steer(level); // and the trader of the tribe, at the post
         StaffService.steer(level); // and the assistants behind theirs
         Town.steer(level, ShopWorld.get(level)); // at dusk, the villagers round the fire
         Parade.steer(level, ShopWorld.get(level)); // before it, the minstrels through the village
@@ -887,6 +888,7 @@ public final class ShopService {
         TownStructure.tick();
         Bells.tick(level, world);
         Neighbours.tick(level, world);
+        Tribe.tick(level, world);
         Premises.tick(level, world);
         Diners.tick(level, world);
         Ways.tick(level, world);
@@ -1103,6 +1105,7 @@ public final class ShopService {
                 boolean near = d == days - 1 && Lives.playerNear(level, v.bell);
                 Lives.record(v, v.life.evening(today, report, near, lifeLuck), today);
                 Regions.evening(level, v, today);
+                Tribe.nextDay(v);
                 Reputation.tell(level, v);
                 Infirmary.tell(level, v, shops);
             }

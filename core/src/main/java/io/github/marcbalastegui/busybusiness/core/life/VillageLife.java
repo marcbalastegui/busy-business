@@ -1,6 +1,7 @@
 package io.github.marcbalastegui.busybusiness.core.life;
 
 import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
+import io.github.marcbalastegui.busybusiness.core.econ.Need;
 import io.github.marcbalastegui.busybusiness.core.producer.Producers;
 import io.github.marcbalastegui.busybusiness.core.save.LifeState;
 import io.github.marcbalastegui.busybusiness.core.shop.Shop;
@@ -116,10 +117,47 @@ public final class VillageLife {
         government.setLeaveStore(this::leaveStore);
         government.onLawsChanged(this::applyLaws);
         this.hospital = new Hospital(village, catalog, standing, people);
+        government.setElections(!isTribe());
         setCanKeep(id -> true);
         justice.onCaught(government::caught);
         village.setWorkFactor(this::workOf);
         if (producers != null) producers.setHoliday(this::isHoliday);
+    }
+
+    // ---------------------------------------------------------------- the tribe (Marc, 27 Dec)
+
+    /** The village of the trees: it has no stores, no money of its own nor elections, and eats what it grows and fishes. */
+    public static final String TRIBE = "tribe";
+    /** Of what they eat, what their garden and their fishing give in a good year; and the days of it they keep, today's too (a proposal). */
+    private static final double TRIBE_MAKES = 1.3, TRIBE_KEEPS = 8;
+
+    public boolean isTribe() { return culture.equals(TRIBE); }
+
+    /** What was grown and fished goes round, a bite at a time: first to whoever has the fewest days of it at home. */
+    private void eatTogether() {
+        double made = village.villagers().stream().mapToDouble(VillageLife::eats).sum() * TRIBE_MAKES * harvest;
+        for (; made > 0; made -= BITE) {
+            Villager v = village.villagers().stream().min(Comparator.comparingDouble(VillageLife::daysOfFood)).orElseThrow();
+            if (daysOfFood(v) >= TRIBE_KEEPS) return;
+            village.carryHome(v.id(), Village.FOOD, Math.min(BITE, made));
+        }
+    }
+
+    private static final double BITE = 0.25;
+
+    /** Meals a day, with those of their children. */
+    private static double eats(Villager v) {
+        return v.needs().stream().filter(n -> n.goodId().equals(Village.FOOD)).mapToDouble(Need::unitsPerDay).sum();
+    }
+
+    private static double daysOfFood(Villager v) { return v.atHome(Village.FOOD) / Math.max(BITE, eats(v)); }
+
+    /** Food somebody has brought them: a meal at a time, to whoever has least at home. */
+    public void shareOut(int meals) {
+        for (int i = 0; i < meals; i++) {
+            village.villagers().stream().min(Comparator.comparingDouble(v -> v.atHome(Village.FOOD)))
+                    .ifPresent(v -> village.carryHome(v.id(), Village.FOOD, 1));
+        }
     }
 
     // ---------------------------------------------------------------- traditions and feasts (DESIGN.md 6, paso 8)
@@ -389,7 +427,7 @@ public final class VillageLife {
     public boolean calendarKnown() { return calendarKnown; }
     /** The date, in the world's days, of a day of the village: what {@link Calendar} takes. */
     public int calendarDay(int day) { return day + calendarOffset; }
-    public boolean isMarketDay(int day) { return Calendar.weekday(calendarDay(day)) == marketWeekday(); }
+    public boolean isMarketDay(int day) { return !isTribe() && Calendar.weekday(calendarDay(day)) == marketWeekday(); }
     public boolean isHoliday(int day) {
         // The laws: no holidays at all, or one more each week (on the weekday furthest from the market).
         if (government.has(Government.Law.FEWER_HOLIDAYS)) return false;
@@ -472,8 +510,8 @@ public final class VillageLife {
     /** How much food comes from outside: 1 as always, 0 none (the roads are cut). */
     public void setRoads(double open) { stores.roads = Math.max(0, Math.min(1, open)); }
     public void setCanKeep(Predicate<UUID> canKeep) {
-        // Whoever is at the town hall's desk keeps no store.
-        this.canKeep = id -> canKeep.test(id) && !hospital.isStaff(id) && !id.equals(government.atTheDesk()) && !government.isMayor(id);
+        // Whoever is at the town hall's desk keeps no store, and nobody of the tribe does.
+        this.canKeep = id -> !isTribe() && canKeep.test(id) && !hospital.isStaff(id) && !id.equals(government.atTheDesk()) && !government.isMayor(id);
     }
     /**
      * Those the Minecraft layer cannot do without (the clerk, the banker, the mayor...): until somebody can take
@@ -770,6 +808,7 @@ public final class VillageLife {
         lastMorning = day;
         today = day;
         meetEverybody(day, random);
+        if (isTribe()) eatTogether();
         if (!started) {
             chronicle.write(calendarDay(day), Chronicle.Kind.FOUNDED, null, "", "", "");
             started = true;

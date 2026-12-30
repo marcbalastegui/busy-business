@@ -1,13 +1,20 @@
 package io.github.marcbalastegui.busybusiness;
 
+import io.github.marcbalastegui.busybusiness.core.tribe.Deal;
+import io.github.marcbalastegui.busybusiness.network.BarterActionPayload;
 import io.github.marcbalastegui.busybusiness.world.Neighbours;
+import io.github.marcbalastegui.busybusiness.world.ShopService;
 import io.github.marcbalastegui.busybusiness.world.ShopWorld;
 import io.github.marcbalastegui.busybusiness.world.Town;
 import io.github.marcbalastegui.busybusiness.world.TownStructure;
+import io.github.marcbalastegui.busybusiness.world.Tribe;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -15,11 +22,14 @@ import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiRecord;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -154,6 +164,106 @@ public final class TribeGameTests {
             }
             BusyBusiness.LOGGER.info("The tribe: {} of {} asleep up there after {} ticks, least health {}", asleep, step.people, level.getGameTime() - step.from,
                     people.stream().map(Villager::getHealth).min(Float::compare).orElse(0f));
+            level.getEntitiesOfClass(Entity.class, all, e -> !(e instanceof ServerPlayer)).forEach(Entity::discard);
+            world.forgetVillage(step.bell);
+            chunks.forEach(cp -> level.setChunkForced(cp.x, cp.z, false));
+        });
+    }
+
+    /**
+     * One of them goes to the post by day, and a player barters there: the things change hands, the deal cannot be taken
+     * twice nor from afar, there is not one emerald in it, and it is still so after saving. Then they live ten days with
+     * neither stores nor hunger.
+     */
+    @GameTest(template = "floor", batch = "busybusiness_tribe_barter", timeoutTicks = 3500)
+    public static void theTribeBartersAtItsPost(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var at = new ChunkPos(2200, 1900);
+        var middle = at.getMiddleBlockPosition(level.getMinBuildHeight() + 10);
+        var chunks = ChunkPos.rangeClosed(at, 9).toList();
+        chunks.forEach(cp -> level.setChunkForced(cp.x, cp.z, true));
+        ShopWorld world = ShopWorld.get(level);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        AABB all = new AABB(middle).inflate(150, 60, 150);
+        long began = level.getGameTime(), day = Math.floorDiv(level.getDayTime(), 24000L) * 24000L + 24000;
+        var step = new Object() { int n; BlockPos bell; ShopWorld.VillageEntry v; };
+        helper.onEachTick(() -> {
+            long t = level.getGameTime() - began;
+            level.setDayTime(day + 2000 + t);
+            if (step.n == 0 && t > 60) {
+                level.getEntitiesOfClass(Entity.class, all, e -> !(e instanceof ServerPlayer)).forEach(Entity::discard);
+                world.villages().keySet().stream().filter(b -> b.closerThan(middle, 200)).toList().forEach(world::forgetVillage);
+                clear(level, chunks);
+                step.bell = TownStructure.layOut(level, "tribe_ring", "tribe", 0, middle);
+                step.n = 1;
+            } else if (step.n == 1 && t > 120) {
+                player.setPos(step.bell.getX() + 0.5, step.bell.getY(), step.bell.getZ() + 3.5);
+                step.v = world.villages().get(step.bell);
+                if (step.v == null) return;
+                Neighbours.start(level, step.v);
+                step.n = 2;
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(step.n == 2, "it is not a village yet");
+            Villager mc = Tribe.atThePost(level, step.bell).orElse(null);
+            helper.assertTrue(mc != null, "nobody is at the post");
+            var v = step.v;
+            var bag = player.getInventory();
+            bag.clearContent();
+            bag.add(new ItemStack(Items.IRON_INGOT, 10));
+            bag.add(new ItemStack(Items.BREAD, 5));
+            player.setPos(mc.getX(), mc.getY(), mc.getZ() + 2.5);
+
+            // Vanilla's own trades never open, with whoever it is.
+            var other = level.getEntitiesOfClass(Villager.class, new AABB(step.bell).inflate(90, 40, 90), x -> x != mc && x.isAlive() && !x.isBaby()).get(0);
+            for (Villager x : List.of(mc, other)) {
+                player.interactOn(x, net.minecraft.world.InteractionHand.MAIN_HAND);
+                if (x.getTradingPlayer() != null || player.containerMenu != player.inventoryMenu) fail(helper, "it trades for emeralds");
+            }
+
+            var shown = Tribe.payload(v, mc, player, "minecraft:iron_ingot", 5, Component.empty());
+            if (shown.trust() != 0 || shown.deals().isEmpty()) fail(helper, "nothing for five ingots: " + shown);
+            Deal deal = shown.deals().get(0);
+            var ware = BuiltInRegistries.ITEM.get(ResourceLocation.parse(deal.ware()));
+            int stock = Tribe.tradeOf(v).stock(deal.ware());
+            var take = new BarterActionPayload(mc.getId(), deal.good(), deal.takes(), deal.ware(), deal.gives());
+            var better = new BarterActionPayload(mc.getId(), deal.good(), deal.takes(), deal.ware(), deal.gives() + 1);
+            Tribe.act(player, better);
+            if (bag.countItem(Items.IRON_INGOT) != 10 || bag.countItem(ware) != 0) fail(helper, "a deal nobody offered");
+            Vec3 here = player.position();
+            player.setPos(here.x + 30, here.y, here.z);
+            Tribe.act(player, take);
+            if (bag.countItem(Items.IRON_INGOT) != 10) fail(helper, "from afar");
+            player.setPos(here);
+            Tribe.act(player, take);
+            if (bag.countItem(Items.IRON_INGOT) != 10 - deal.takes() || bag.countItem(ware) != deal.gives()) fail(helper, "the things did not change hands: " + bag.items);
+            if (Tribe.tradeOf(v).stock(deal.ware()) != stock - deal.gives()) fail(helper, "their stock is the same");
+
+            // The bread they take is shared out among them; without the things there is no deal.
+            var bread = Tribe.payload(v, mc, player, "minecraft:bread", 5, Component.empty()).deals().stream().findFirst().orElse(null);
+            if (bread == null) fail(helper, "nothing for the bread");
+            double had = v.village.villagers().stream().mapToDouble(x -> x.atHome("minecraft:bread")).sum();
+            Tribe.act(player, new BarterActionPayload(mc.getId(), bread.good(), bread.takes(), bread.ware(), bread.gives()));
+            double has = v.village.villagers().stream().mapToDouble(x -> x.atHome("minecraft:bread")).sum();
+            if (Math.abs(has - had - bread.takes()) > 1e-6) fail(helper, "the bread was not shared out: " + had + ", " + has);
+            bag.clearContent();
+            var next = Tribe.tradeOf(v).offer(player.getUUID(), "minecraft:coal", 16);
+            if (!next.isEmpty()) Tribe.act(player, new BarterActionPayload(mc.getId(), "minecraft:coal", next.get(0).takes(), next.get(0).ware(), next.get(0).gives()));
+            if (next.isEmpty() || !bag.isEmpty()) fail(helper, "something for nothing: " + bag.items);
+
+            // Ten days: they trust the player from the next one, eat what they grow and open no store.
+            ShopService.liveDays(level, world, v, 1, null);
+            double trust = Tribe.tradeOf(v).trust(player.getUUID());
+            if (!(trust > 0)) fail(helper, "they do not trust the player any more than before");
+            ShopWorld back = ShopWorld.load(world.save(new net.minecraft.nbt.CompoundTag(), level.registryAccess()));
+            var kept = Tribe.tradeOf(back.villages().get(step.bell));
+            if (Math.abs(kept.trust(player.getUUID()) - trust) > 1e-9 || kept.stock(deal.ware()) != Tribe.tradeOf(v).stock(deal.ware())) fail(helper, "it was not saved");
+            for (int i = 0; i < 9; i++) ShopService.liveDays(level, world, v, 1, null);
+            if (!v.life.stores().all().isEmpty() || v.life.government().mayor() != null) fail(helper, "a store or a mayor");
+            if (v.life.people().stream().anyMatch(p -> p.hunger() > 0)) fail(helper, "somebody is hungry");
+            BusyBusiness.LOGGER.info("The barter: {} of {} for {} of {}, trust {}", deal.takes(), deal.good(), deal.gives(), deal.ware(), trust);
+            bag.clearContent();
             level.getEntitiesOfClass(Entity.class, all, e -> !(e instanceof ServerPlayer)).forEach(Entity::discard);
             world.forgetVillage(step.bell);
             chunks.forEach(cp -> level.setChunkForced(cp.x, cp.z, false));

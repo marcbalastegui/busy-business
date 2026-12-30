@@ -78,6 +78,8 @@ public final class ShopWorld extends SavedData {
         public final Map<String, ProducerBuildings.Place> founded = new java.util.TreeMap<>();
         /** The village's market, or null while it has none (DESIGN.md 6). */
         public Market.Site market;
+        /** The barter of the tribe ({@link Tribe}); null until it is first needed, and always in any other village. */
+        io.github.marcbalastegui.busybusiness.core.tribe.TribeTrade barter;
         /** The days its hospital ({@link Infirmary}) was last tried, and its people looked for (not saved). */
         int hospitalTried = Integer.MIN_VALUE, hospitalStaffed = Integer.MIN_VALUE;
         /** Its own town hall, cemetery and campfire, once built (DESIGN.md 6, "El ayuntamiento propio"). */
@@ -359,6 +361,7 @@ public final class ShopWorld extends SavedData {
             }
             if (!v.town.isEmpty() || v.town.mayorMoved) t.put("town", v.town.save());
             if (v.life != null) Nbt.putText(t, "life", Nbt.json(v.life.snapshot()));
+            if (v.barter != null) Nbt.putText(t, "barter", Nbt.json(v.barter.snapshot()));
             if (!v.moves.isEmpty()) t.put("moves", Lives.save(v.moves));
             if (v.columnDay >= 0) t.putInt("columnDay", v.columnDay);
             t.putInt("commanderBack", v.commanderBack);
@@ -516,6 +519,7 @@ public final class ShopWorld extends SavedData {
                 if (v.life.traditionsDrawn()) v.life.setTraditions(Traditions.all(), 0);
                 Regions.join(w, v);
             }
+            if (t.contains("barter")) v.barter = Tribe.restore(Nbt.json(Nbt.getText(t, "barter"), io.github.marcbalastegui.busybusiness.core.tribe.TribeTrade.State.class));
             if (t.contains("town")) v.town.load(t.getCompound("town"));
             if (t.contains("moves")) Lives.load(t.getCompound("moves"), v.moves);
             v.columnDay = t.contains("columnDay") ? t.getInt("columnDay") : -1;

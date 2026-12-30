@@ -424,7 +424,7 @@ public final class Neighbours {
     }
 
     /** Whether they have a stall to be at now. */
-    static boolean hasStall(UUID id) { return DUTIES.containsKey(id); }
+    static boolean hasStall(UUID id) { return DUTIES.containsKey(id) || Tribe.hasPost(id); }
 
     /** Whether somebody else stands here behind their counter. */
     static boolean isKeptSpot(UUID but, BlockPos p) {
@@ -434,7 +434,7 @@ public final class Neighbours {
     /** Whether they are behind their counter now. */
     static boolean isOnDuty(UUID id) {
         Duty d = DUTIES.get(id);
-        return d != null && d.there;
+        return d != null ? d.there : Tribe.isAtThePost(id);
     }
 
     /** Whether they are behind their counter with nobody to serve. */

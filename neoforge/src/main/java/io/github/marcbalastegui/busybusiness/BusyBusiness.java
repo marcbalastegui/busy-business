@@ -120,6 +120,9 @@ public final class BusyBusiness {
         // Using a keeper at work opens their store (DESIGN.md 6).
         // Before the keepers, the clerk and the mayor: crouched, a player asks for errands and the letter.
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, io.github.marcbalastegui.busybusiness.world.Reputation::onEntityInteract);
+        // The tribe barters, and nothing else.
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, io.github.marcbalastegui.busybusiness.world.Tribe::onEntityInteract);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Tribe::onFall);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Neighbours::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Neighbours::onDeath);
         // The village's chronicle: the town hall's lectern gives it and it writes itself afresh when opened.
@@ -184,6 +187,7 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Brawl::onHurt);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.TavernGames::onLeftClick);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> io.github.marcbalastegui.busybusiness.world.TavernGames.clear());
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> io.github.marcbalastegui.busybusiness.world.Tribe.clear());
         // The great feasts, the horse race and the traditions.
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Traditions::onReload);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.TownPlan::onReload);

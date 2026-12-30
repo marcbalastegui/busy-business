@@ -9,6 +9,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
@@ -125,6 +126,7 @@ public final class TownStructure extends Structure {
 
     /** The kind of village that begins in this chunk: its biome's, but the west is found in the savanna too (Marc, 27 Dec: it is no biome's). */
     private static String culture(Holder<Biome> biome, long seed, ChunkPos chunk) {
+        if (biome.is(BiomeTags.IS_JUNGLE)) return io.github.marcbalastegui.busybusiness.core.life.VillageLife.TRIBE;
         String own = Neighbours.culture(biome);
         return own.equals("savanna") && RandomSource.create(net.minecraft.util.Mth.getSeed(chunk.x, 77, chunk.z) ^ seed).nextInt(WEST) == 0 ? "west" : own;
     }

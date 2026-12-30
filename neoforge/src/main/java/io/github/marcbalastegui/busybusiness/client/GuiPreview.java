@@ -329,6 +329,9 @@ public final class GuiPreview {
         out.add(new Shot("overview_empty", () -> new OverviewScreen(overview(false))));
         out.add(new Shot("diary", () -> new DiaryScreen(diary(12))));
         out.add(new Shot("diary_empty", () -> new DiaryScreen(diary(0))));
+        out.add(new Shot("barter", () -> new BarterScreen(barter(0, 0, ""))));
+        out.add(new Shot("barter_offer", () -> new BarterScreen(barter(55, 5, "minecraft:iron_ingot"))));
+        out.add(new Shot("barter_sick", () -> new BarterScreen(barter(90, 3, "minecraft:coal"))));
         out.add(new Shot("till", () -> new TillScreen(new io.github.marcbalastegui.busybusiness.network.TillPayload(
                 net.minecraft.core.BlockPos.ZERO, 12850))));
         out.add(new Shot("till_empty", () -> new TillScreen(new io.github.marcbalastegui.busybusiness.network.TillPayload(
@@ -451,6 +454,21 @@ public final class GuiPreview {
         return new SupplyPayload.Offer(good, sector, free, offered, price, Math.max(1, lot), 2 * lot, lot == 0 ? List.of()
                 : List.of(new SupplyPayload.Tier(4 * lot, 0.05), new SupplyPayload.Tier(10 * lot, 0.10),
                 new SupplyPayload.Tier(16 * lot, 0.15)));
+    }
+
+    private static io.github.marcbalastegui.busybusiness.network.BarterPayload barter(int trust, int units, String good) {
+        var wants = new ArrayList<io.github.marcbalastegui.busybusiness.network.BarterPayload.Wanted>();
+        int[] tired = {0, 50, 0, 100}, carried = {12, 30, 0, 64};
+        var all = io.github.marcbalastegui.busybusiness.core.tribe.Wish.defaults();
+        for (int i = 0; i < all.size(); i++) wants.add(new io.github.marcbalastegui.busybusiness.network.BarterPayload.Wanted(all.get(i).good(), tired[i], carried[i]));
+        var has = new ArrayList<io.github.marcbalastegui.busybusiness.network.BarterPayload.Has>();
+        var deals = new ArrayList<io.github.marcbalastegui.busybusiness.core.tribe.Deal>();
+        for (var w : io.github.marcbalastegui.busybusiness.core.tribe.Ware.defaults()) {
+            has.add(new io.github.marcbalastegui.busybusiness.network.BarterPayload.Has(w.good(), has.size() == 2 ? 0 : w.aWeek()));
+            if (units == 5) deals.add(new io.github.marcbalastegui.busybusiness.core.tribe.Deal(good, 5 - deals.size() % 2, w.good(), (int) Math.min(w.aWeek(), 550 / w.worth())));
+        }
+        return new io.github.marcbalastegui.busybusiness.network.BarterPayload(0, trust, wants, has, good, units, deals,
+                units == 5 ? Component.translatable("busybusiness.barter.done") : Component.empty());
     }
 
     private static Shot supply(String name, SupplyScreen.Filter filter, String chosen, boolean signing) {

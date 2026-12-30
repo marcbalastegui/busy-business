@@ -74,6 +74,10 @@ public final class ClientScreens {
         Minecraft.getInstance().setScreen(new LetterScreen(LetterScreen.Data.of(stack)));
     }
 
+    public static void barter(io.github.marcbalastegui.busybusiness.network.BarterPayload p) {
+        Minecraft.getInstance().setScreen(new BarterScreen(p));
+    }
+
     public static void board(BoardPayload p) {
         Minecraft.getInstance().setScreen(new BoardScreen(p));
     }

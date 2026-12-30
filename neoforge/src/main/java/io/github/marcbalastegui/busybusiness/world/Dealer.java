@@ -123,7 +123,7 @@ public final class Dealer {
         if (level.getGameTime() % EVERY != 0) return;
         long night = level.getDayTime() / 24000L;
         for (ShopWorld.VillageEntry v : world.villages.values()) {
-            if (v.life == null || !Presence.ready(level, v.bell, 3)) continue;
+            if (v.life == null || v.life.isTribe() || !Presence.ready(level, v.bell, 3)) continue; // he is paid in emeralds
             Optional<Villager> him = Presence.only(dealers(level, v), v.bell);
             if (him.isPresent() && !RUNNING.containsKey(him.get().getUUID())) somebodyComes(level, v, him.get(), night);
             long now = level.getGameTime();

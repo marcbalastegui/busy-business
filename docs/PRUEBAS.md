@@ -130,7 +130,9 @@ En una aldea grande con forja, panadería, cantera y granja abiertas.
 ## La aldea de la tribu (unos 5 minutos)
 
 - [ ] **110. Vivir en los árboles.** En un mundo de prueba, busca una selva con `/locate biome minecraft:sparse_jungle`, ve allí y escribe `/busybusiness layout tribe_ring`. Se pone donde estás y borra lo que haya. Sube por una rampa, da la vuelta entera por los puentes y quédate hasta que sea de noche.
-  Debes ver: seis casas en árboles unidas por puentes, la plaza del fuego en medio con el poste tallado y la cucaña, y fuera el puesto de trueque, la curandera, el huerto, el embarcadero y el mirador. De noche los vecinos suben solos y duermen arriba. No hay golems, ayuntamiento ni tiendas. **Todavía no se puede trocar ni subir a la cucaña.** Dime si las casas te parecen altas, si te caes al subir y si te gusta el techo.
+  Debes ver: seis casas en árboles unidas por puentes, la plaza del fuego en medio con el poste tallado y la cucaña, y fuera el puesto de trueque, la curandera, el huerto, el embarcadero y el mirador. De noche los vecinos suben solos y duermen arriba. No hay golems, ayuntamiento ni tiendas. **Todavía no se puede subir a la cucaña.** Dime si las casas te parecen altas, si te caes al subir y si te gusta el techo.
+- [ ] **111. Trueque con la tribu.** En un mundo **nuevo** con semilla `1`, ve a una aldea que nace sola en la selva: `/tp @s -2528 93 72`. Pon `/time set day` y date cosas: `/give @s iron_ingot 12`, `/give @s coal 40` y `/give @s bread 10`. Espera un minuto a que alguien se ponga detrás del mostrador del puesto y haz clic en él. Prueba también a hacer clic en otro vecino, y en el puesto de noche.
+  Debes ver: a la izquierda lo que quieren y a la derecha lo que tienen. Al elegir algo, con más, menos o la rueda cambias cuánto ofreces y salen los tratos; un clic y se hace el cambio. Si les traes mucho de lo mismo te dan cada vez menos, y al día siguiente se fían más de ti. Los demás vecinos y el puesto de noche te dicen que no. No hay ni una esmeralda. **Dime si se entiende sin explicación, si te parece justo lo que dan y si es fácil saber quién atiende.**
 
 ## 11. Mano firme (unos 4 minutos)
 
