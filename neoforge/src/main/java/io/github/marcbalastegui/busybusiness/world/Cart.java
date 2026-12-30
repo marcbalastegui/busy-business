@@ -126,6 +126,17 @@ final class Cart {
         return t;
     }
 
+    /** The same for a single block of this size, on the ground and by its middle. */
+    static CompoundTag shape(CompoundTag t, float size) {
+        CompoundTag shape = new CompoundTag();
+        shape.put("translation", floats(-size / 2, 0, -size / 2));
+        shape.put("left_rotation", floats(0, 0, 0, 1));
+        shape.put("scale", floats(size, size, size));
+        shape.put("right_rotation", floats(0, 0, 0, 1));
+        t.put("transformation", shape);
+        return t;
+    }
+
     private static ListTag floats(float... values) {
         ListTag list = new ListTag();
         for (float v : values) list.add(FloatTag.valueOf(v));

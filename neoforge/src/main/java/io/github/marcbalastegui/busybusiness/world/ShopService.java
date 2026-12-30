@@ -854,6 +854,7 @@ public final class ShopService {
         Workers.steer(level, ShopWorld.get(level)); // the producers' people, in their building
         Infirmary.steer(level, ShopWorld.get(level)); // and the hospital's
         Farrier.steer(level, ShopWorld.get(level));
+        Caravans.steer(level, ShopWorld.get(level));
         Dealer.steer(level, ShopWorld.get(level)); // whoever buys from him at night
         Hazards.steer(level); // whoever runs from the lava
         Downpours.steer(level, ShopWorld.get(level)); // or from the rain, and the water in the streets

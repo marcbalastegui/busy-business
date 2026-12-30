@@ -1,6 +1,7 @@
 package io.github.marcbalastegui.busybusiness.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import io.github.marcbalastegui.busybusiness.world.Caravans;
 import io.github.marcbalastegui.busybusiness.BusyBusiness;
 import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
 import io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog;
@@ -156,6 +157,7 @@ public final class DebugCommands {
         io.github.marcbalastegui.busybusiness.world.Temple.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Infirmary.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Farrier.register(dispatcher);
+        io.github.marcbalastegui.busybusiness.world.Caravans.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Tavern.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Dealer.register(dispatcher);
         io.github.marcbalastegui.busybusiness.world.Forgery.register(dispatcher);
@@ -205,6 +207,8 @@ public final class DebugCommands {
                 .then(Commands.literal("gibberish").executes(ctx -> gibberish(ctx.getSource())))
                 .then(Commands.literal("farrier").executes(ctx -> farrier(ctx.getSource()))
                         .then(Commands.literal("shoe").executes(ctx -> shoe(ctx.getSource()))))
+                .then(Commands.literal("caravan").executes(ctx -> caravan(ctx.getSource()))
+                        .then(Commands.literal("bandits").executes(ctx -> bandits(ctx.getSource()))))
                 .then(Commands.literal("creepy").executes(ctx -> creepy(ctx.getSource(), null))
                         .then(Commands.argument("secret", com.mojang.brigadier.arguments.StringArgumentType.word())
                                 .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
@@ -432,6 +436,33 @@ public final class DebugCommands {
         }
         source.sendSuccess(() -> Component.translatable("commands.busybusiness.farrier.yes", at.get().toShortString()), false);
         return 1;
+    }
+
+    /** A caravan comes to this village now, or says where the one there is, and where it goes. */
+    private static int caravan(CommandSourceStack source) {
+        var v = living(source);
+        if (v.isEmpty()) return 0;
+        var level = source.getLevel();
+        BlockPos bell = v.get().bell;
+        boolean came = Caravans.come(level, io.github.marcbalastegui.busybusiness.world.ShopWorld.get(level), v.get());
+        var t = Caravans.trip(level, bell);
+        if (t.isEmpty()) {
+            var far = Caravans.distances(io.github.marcbalastegui.busybusiness.world.ShopWorld.get(level), v.get());
+            boolean near = far.stream().anyMatch(d -> d >= Caravans.tuning.nearest() && d <= Caravans.tuning.furthest());
+            source.sendFailure(Component.translatable(near ? "commands.busybusiness.caravan.no_room" : "commands.busybusiness.caravan.nowhere",
+                    Caravans.tuning.nearest(), Caravans.tuning.furthest(), far.stream().limit(4).map(String::valueOf).collect(java.util.stream.Collectors.joining(", "))));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable(came ? "commands.busybusiness.caravan.yes" : "commands.busybusiness.caravan.there",
+                BlockPos.of(t.get().at[0]).toShortString(), t.get().place, t.get().toX + " ~ " + t.get().toZ), false);
+        return 1;
+    }
+
+    /** The bandits of the player's caravan come out now. */
+    private static int bandits(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        if (Caravans.soon(source.getPlayerOrException())) return 1;
+        source.sendFailure(Component.translatable("commands.busybusiness.caravan.none"));
+        return 0;
     }
 
     /** The tavern opens now, with its regulars and the minstrel, whatever the hour. */

@@ -44,6 +44,7 @@ public final class Network {
         r.playToClient(SeenPayload.TYPE, SeenPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.CrimeMark.seen(p));
         r.playToClient(CrimePayload.TYPE, CrimePayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.CrimeMark.show(p));
         r.playToClient(MagnifierPayload.TYPE, MagnifierPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.MagnifierView.show(p));
+        r.playToClient(StarPayload.TYPE, StarPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.GuidingStar.set(p));
         r.playToClient(StormPayload.TYPE, StormPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.StormSky.set(p));
         r.playToClient(LinkPayload.TYPE, LinkPayload.CODEC, (p, ctx) -> io.github.marcbalastegui.busybusiness.client.MagnifierView.link(p));
         r.playToClient(OverviewPayload.TYPE, OverviewPayload.CODEC, (p, ctx) -> ClientScreens.overview(p));

@@ -67,6 +67,7 @@ public final class ClientSetup {
             villagers.addLayer(new BackpackLayer<>(villagers, event.getEntityModels().bakeLayer(BackpackLayer.MODEL).getChild("pack"),
                     m -> m.root().getChild("body"), 3.5f));
         }
+        if (event.getRenderer(EntityType.CAMEL) instanceof net.minecraft.client.renderer.entity.CamelRenderer camels) camels.addLayer(new BalesLayer(camels));
         for (var skin : event.getSkins()) {
             if (event.getSkin(skin) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer players) {
                 players.addLayer(new BackpackLayer<>(players,

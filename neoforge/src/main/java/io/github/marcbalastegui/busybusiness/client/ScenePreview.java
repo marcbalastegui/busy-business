@@ -103,6 +103,10 @@ public final class ScenePreview {
             case "chat" -> mc.setScreen(new net.minecraft.client.gui.screens.ChatScreen(""));
             case "say" -> mc.player.connection.sendChat(w[1]);
             case "close" -> mc.setScreen(null);
+            case "take" -> { // the job of the caravan there is: its bell is in the first camel, which only the server knows
+                var server = mc.getSingleplayerServer();
+                server.execute(() -> server.getPlayerList().getPlayers().forEach(io.github.marcbalastegui.busybusiness.world.Caravans::takeAny));
+            }
             case "sounds" -> {
                 BusyBusiness.LOGGER.info("{}", mc.getSoundManager().getDebugString());
                 Echo.report();

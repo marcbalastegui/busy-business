@@ -65,6 +65,10 @@ public final class Oddfolk {
         public Map<String, CreepyMan.House> houses = new HashMap<>();
         /** Until when the mules that bring the goods to a player's shops are well shod, by bell and player ({@link Farrier}). */
         public Map<String, Long> mules = new HashMap<>();
+        /** The caravans there are, and the last day one came, by the bell of their village; and what is owed to whom ({@link Caravans}). */
+        public Map<String, Caravans.Trip> caravans = new HashMap<>();
+        public Map<String, Long> caravanDays = new HashMap<>();
+        public Map<String, Caravans.Owed> owed = new HashMap<>();
     }
 
     static void tick(ServerLevel level, ShopWorld world) {
@@ -75,6 +79,7 @@ public final class Oddfolk {
         Gibberish.tick(level, world);
         CreepyMan.tick(level, world);
         Farrier.tick(level, world);
+        Caravans.tick(level, world);
     }
 
     /** They do not come back from the save: what is saved brings them. */
@@ -98,6 +103,7 @@ public final class Oddfolk {
                 case "nomad" -> Nomads.talk(level, player);
                 case "gibberish" -> Gibberish.talk(level, player, target);
                 case Farrier.KIND -> Farrier.talk(level, player, target);
+                case Caravans.MAN, Caravans.BEAST -> Caravans.talk(level, player, target);
                 case "creepy", "prisoner", "allay" -> CreepyMan.talk(level, player, target, kind);
                 default -> { }
             }

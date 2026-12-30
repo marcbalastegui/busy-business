@@ -79,6 +79,17 @@ Activa los subtítulos en Opciones, Accesibilidad: así ves también el nombre d
 - [ ] **55. Herrar las mulas.** Con una tienda tuya en esa aldea y 10 esmeraldas: "Herrar las mulas del reparto". Espera al reparto de la mañana.
   Debes ver: el transportista y las mulas van un 30 % más deprisa durante siete días, sin dejar atrás el carro.
 
+## 5b. Caravana del desierto (unos 15 minutos)
+
+En la aldea del desierto de la semilla 1: `/tp @s -11152 90 -2176`. Espera un minuto allí: la aldea tarda un poco en enterarse de qué otras hay cerca. En dificultad fácil o más, porque en pacífico no hay bandidos.
+
+- [ ] **56. El encargo.** `/time set 10000` y `/busybusiness caravan`. Habla con el caravanero, junto a la campana, y pulsa "Voy delante". Luego `/time set 12600`.
+  Debes ver: tres camellos sentados con cuatro fardos cada uno. Al anochecer se levantan y el caravanero monta en el primero.
+- [ ] **57. El viaje.** Sigue la estrella que brilla más que las otras, a pie o a caballo. Aléjate una vez a propósito y otra vez camina un rato en dirección contraria.
+  Debes ver: te siguen en fila por donde pisas. Si te alejas mucho, se paran y te avisan; si te desvías, el caravanero protesta. A mitad de camino salen tres bandidos: van a por los fardos y no a por ti. Pasa por encima de un fardo caído y vuelve al camello. Mata a uno que huya con un fardo y lo suelta. **Dime si la estrella se ve bien, si los camellos se atascan en algún sitio y si la emboscada es fácil o difícil.**
+- [ ] **58. La llegada.** Llega a la otra aldea. En otro viaje, a medio camino: `/time set 23500`.
+  Debes ver: cobras una esmeralda por fardo, y tres más si no falta ninguno. Si amanece antes de llegar, se van y cobras la mitad.
+
 ## 6. Entregas y borrachera (unos 10 minutos)
 
 - [ ] **36. El transportista.** En una aldea grande, por la mañana, sigue a un vecino que lleve un saco. Luego mira llegar un pedido a tu tienda, con dependiente y sin él.

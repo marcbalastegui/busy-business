@@ -1141,6 +1141,7 @@ public final class ShopGameTests {
         }
         BlockPos bell = new BlockPos(cx, top, cz);
         io.github.marcbalastegui.busybusiness.world.Travellers.automatic = false;
+        io.github.marcbalastegui.busybusiness.world.Caravans.automatic = false;
         io.github.marcbalastegui.busybusiness.world.Children.automatic = false;
         ShopWorld.get(level).forgetVillage(bell);
         ShopWorld.get(level).stormDay = -1; // one that failed in the middle of a storm left it on
