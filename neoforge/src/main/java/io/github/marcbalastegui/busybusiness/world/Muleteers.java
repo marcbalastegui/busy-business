@@ -52,6 +52,9 @@ public final class Muleteers {
         BlockPos away;
         long until;
         boolean robbed;
+        /** Where he was when last looked at, and how many times he had not moved on. */
+        BlockPos before;
+        int stuck;
     }
 
     /** By fishery and village. */
@@ -83,8 +86,8 @@ public final class Muleteers {
         BlockPos stop = ground(level, v.bell, way, 6);
         // Whoever comes late finds him further on, or there already.
         int road = coming ? (int) Math.max(8, ROAD * (1 - (time - COMES) / 3000.0)) : 6;
-        BlockPos at = road <= 8 ? stop : ground(level, v.bell, way, road);
-        if (stop == null || at == null) return;
+        if (stop == null) return;
+        BlockPos at = road <= 8 ? stop : start(level, v.bell, way, road, stop);
         Trip t = new Trip();
         t.coming = coming;
         t.stop = stop;
@@ -93,6 +96,7 @@ public final class Muleteers {
         man.setVillagerData(man.getVillagerData().setProfession(VillagerProfession.FISHERMAN).setType(Neighbours.looks(level.getBiome(at))));
         man.setInvulnerable(false);
         man.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(80);
+        man.getNavigation().setMaxVisitedNodesMultiplier(4);
         Mule mule = EntityType.MULE.create(level);
         mule.moveTo(at.getX() + 0.5 + way.z * 1.5, at.getY(), at.getZ() + 0.5 - way.x * 1.5, man.getYRot(), 0);
         mule.setTamed(true);
@@ -108,6 +112,24 @@ public final class Muleteers {
         t.man = man.getUUID();
         t.mule = mule.getUUID();
         TRIPS.put(from + "/" + v.bell.asLong(), t);
+    }
+
+    /** Where he comes into sight: a place with a way to the square, as near the side of the sea and as far off as there is. */
+    private static BlockPos start(ServerLevel level, BlockPos bell, Vec3 way, int road, BlockPos stop) {
+        Villager walker = EntityType.VILLAGER.create(level); // never put in the world: only to look for the way
+        walker.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(80);
+        walker.getNavigation().setMaxVisitedNodesMultiplier(4);
+        walker.setOnGround(true);
+        for (int far = road; far > 12; far -= 14) {
+            for (int turn = 0; turn < 7; turn++) {
+                BlockPos at = ground(level, bell, way.yRot((float) ((turn + 1) / 2 * (turn % 2 == 0 ? 0.35 : -0.35))), far);
+                if (at == null) continue;
+                walker.moveTo(Vec3.atBottomCenterOf(at));
+                var path = walker.getNavigation().createPath(stop, 1);
+                if (path != null && path.canReach()) return at;
+            }
+        }
+        return stop;
     }
 
     /** Somewhere to stand this far from the bell, on the way to the sea; if not there, to one side. */
@@ -156,6 +178,20 @@ public final class Muleteers {
             } else {
                 man.setNoAi(false);
                 still(level, man);
+                if (now % 100 == 0) {
+                    t.stuck = t.before != null && man.blockPosition().closerThan(t.before, 2) ? t.stuck + 1 : 0;
+                    t.before = man.blockPosition();
+                    if (t.stuck >= 3) {
+                        // Ten seconds and more in one place: there is no way after all.
+                        if (t.away != null) {
+                            gone(level, man, mule);
+                            continue;
+                        }
+                        man.moveTo(Vec3.atBottomCenterOf(t.stop));
+                        if (mule != null) mule.moveTo(Vec3.atBottomCenterOf(t.stop));
+                        t.stuck = 0;
+                    }
+                }
                 // He waits for the mule, if it falls behind.
                 if (!t.robbed && mule != null && mule.distanceTo(man) > 7) man.getNavigation().stop();
                 else if (now % 20 == 0 || man.getNavigation().isDone() && now % 5 == 0) walk(man, to, t.robbed ? RUN : PACE);
