@@ -49,6 +49,13 @@ public final class ModContent {
                     .<io.github.marcbalastegui.busybusiness.world.Whirlwind>of(
                             io.github.marcbalastegui.busybusiness.world.Whirlwind::new, net.minecraft.world.entity.MobCategory.MISC)
                     .sized(4f, 13f).clientTrackingRange(6).updateInterval(2).noSave().noSummon().fireImmune().build("whirlwind"));
+    /** What whoever climbs the greasy pole of the tribe holds on to ({@code world/Poles}). */
+    public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>,
+            net.minecraft.world.entity.EntityType<io.github.marcbalastegui.busybusiness.world.PoleGrip>> POLE_GRIP =
+            ENTITIES.register("pole_grip", () -> net.minecraft.world.entity.EntityType.Builder
+                    .<io.github.marcbalastegui.busybusiness.world.PoleGrip>of(
+                            io.github.marcbalastegui.busybusiness.world.PoleGrip::new, net.minecraft.world.entity.MobCategory.MISC)
+                    .sized(0.1f, 0.1f).clientTrackingRange(6).updateInterval(1).noSave().noSummon().build("pole_grip"));
     public static final DeferredRegister<PoiType> POI_TYPES =
             DeferredRegister.create(Registries.POINT_OF_INTEREST_TYPE, BusyBusiness.MOD_ID);
     public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS =
@@ -205,9 +212,15 @@ public final class ModContent {
     /** Euphoria: faster, higher, in colours, and twice as hungry. */
     public static final DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect> EUPHORIA =
             MOB_EFFECTS.register("euphoria", io.github.marcbalastegui.busybusiness.world.EuphoriaEffect::new);
-    /** A steady hand: the lockpick does not break. */
+    /** A steady hand: the lockpick does not break and arrows go straight, all a little slower; seen by client/SteadyHand. */
     public static final DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect> STEADY_HAND =
-            MOB_EFFECTS.register("steady_hand", () -> new net.minecraft.world.effect.MobEffect(net.minecraft.world.effect.MobEffectCategory.BENEFICIAL, 0xD8B070) {});
+            MOB_EFFECTS.register("steady_hand", () -> new net.minecraft.world.effect.MobEffect(net.minecraft.world.effect.MobEffectCategory.BENEFICIAL, 0xD8B070) {}
+                    .addAttributeModifier(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED,
+                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "steady_slow"),
+                            -0.1, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    /** What a steady hand leaves behind: hands that shake. It has no icon: it is seen in the hands. */
+    public static final DeferredHolder<net.minecraft.world.effect.MobEffect, net.minecraft.world.effect.MobEffect> TREMOR =
+            MOB_EFFECTS.register("tremor", () -> new net.minecraft.world.effect.MobEffect(net.minecraft.world.effect.MobEffectCategory.HARMFUL, 0x9AA39A) {});
 
     public static final DeferredItem<Item> HERB_SMOKE = ITEMS.register("herb_smoke",
             () -> new io.github.marcbalastegui.busybusiness.item.SubstanceItem(new Item.Properties().stacksTo(16), VISIONS,
@@ -229,9 +242,6 @@ public final class ModContent {
     /** Signs a delivery in the name of somebody's store (Marc, 18 Dec). */
     public static final DeferredItem<Item> FAKE_SEAL =
             ITEMS.registerSimpleItem("fake_seal", new Item.Properties().stacksTo(16));
-    /** What the creepy man wrote about a neighbour ({@code world/CreepyMan}). */
-    public static final DeferredItem<Item> FOLDER =
-            ITEMS.registerSimpleItem("folder", new Item.Properties().stacksTo(1));
     /** Only to draw what two neighbours carry at a burial ({@code world/Rites}): nobody gets one. */
     public static final DeferredItem<Item> COFFIN =
             ITEMS.registerSimpleItem("coffin", new Item.Properties().stacksTo(1));
@@ -447,6 +457,9 @@ public final class ModContent {
     public static final DeferredItem<Item> BANDAGE = remedy("bandage", io.github.marcbalastegui.busybusiness.item.RemedyItem.Kind.BANDAGE, 64);
     public static final DeferredItem<Item> SYRUP = remedy("syrup", io.github.marcbalastegui.busybusiness.item.RemedyItem.Kind.SYRUP, 16);
     public static final DeferredItem<Item> OINTMENT = remedy("ointment", io.github.marcbalastegui.busybusiness.item.RemedyItem.Kind.OINTMENT, 16);
+    /** From the fisheries of the coast (Marc, 31 Dec). Until it has its own drawing it wears that of the game's cooked cod. */
+    public static final DeferredItem<Item> SALT_COD = ITEMS.register("salt_cod", () -> new Item(new Item.Properties().food(
+            new net.minecraft.world.food.FoodProperties.Builder().nutrition(4).saturationModifier(0.5f).build())));
     public static final DeferredItem<Item> HERBS = ITEMS.registerSimpleItem("herbs");
 
     private static DeferredItem<Item> remedy(String name, io.github.marcbalastegui.busybusiness.item.RemedyItem.Kind kind, int stack) {
@@ -517,7 +530,7 @@ public final class ModContent {
             event.accept(BACKPACK);
             event.accept(UMBRELLA);
             event.accept(SCARF);
-            for (var x : java.util.List.of(BANDAGE, SYRUP, OINTMENT, HERBS)) event.accept(x);
+            for (var x : java.util.List.of(BANDAGE, SYRUP, OINTMENT, HERBS, SALT_COD)) event.accept(x);
             event.accept(EXCLUSIVE_MAGNIFIER);
             for (var x : java.util.List.of(HERB_SMOKE, MUSHROOM_POWDER, BITTER_ROOT, LOCKPICK, POISON, LOADED_DICE, FAKE_PASS,
                     SLEEPING_POWDER, THIEF_CLOAK, FAKE_EMERALD, FAKE_SEAL)) event.accept(x);

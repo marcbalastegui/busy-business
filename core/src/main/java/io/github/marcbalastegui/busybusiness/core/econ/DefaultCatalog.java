@@ -23,6 +23,17 @@ public final class DefaultCatalog {
     /** The umbrella of the desert: for the sand (Marc, 27 Dec). */
     public static final String SCARF = "busybusiness:scarf";
 
+    /** What the fisheries of the coast bring in (Marc, 31 Dec): fresh, for whoever is near, and salted, which travels. */
+    public static final String FRESH_FISH = "minecraft:cod", SALT_FISH = "busybusiness:salt_cod";
+    /** The licence to buy at the fisheries themselves. It goes like that of any sector, and no good is of it. */
+    public static final String FISHERY = "fishery";
+
+    /** What the tribe gives in its barter: nobody else has it. */
+    public static final String COCOA = "minecraft:cocoa_beans", FEATHER = "minecraft:feather", MELON = "minecraft:melon_slice",
+            RED_DYE = "minecraft:red_dye", BLUE_DYE = "minecraft:blue_dye";
+
+    public static boolean isFish(String good) { return good.equals(FRESH_FISH) || good.equals(SALT_FISH); }
+
     public static Catalog create() {
         Catalog c = new Catalog()
                 .addGood(new Good("minecraft:bread", FOOD, Money.emeralds(0.5), 4, 1)) // goes bad after 4 days
@@ -55,7 +66,16 @@ public final class DefaultCatalog {
                 .addGood(new Good(OINTMENT, REMEDIES, Money.emeralds(0.7)))
                 .addGood(new Good(HERBS, MATERIALS, Money.emeralds(0.2)))
                 .addGood(new Good("minecraft:honey_bottle", MATERIALS, Money.emeralds(0.5)))
-                .addGood(new Good("minecraft:white_wool", MATERIALS, Money.emeralds(0.4)));
+                .addGood(new Good("minecraft:white_wool", MATERIALS, Money.emeralds(0.4)))
+                // From the tribe (provisional figures). The melon is a treat, not a meal.
+                .addGood(new Good(COCOA, FOOD, Money.emeralds(0.4)))
+                .addGood(new Good(MELON, FOOD, Money.emeralds(0.15), 8))
+                .addGood(new Good(FEATHER, MATERIALS, Money.emeralds(0.2)))
+                .addGood(new Good(RED_DYE, MATERIALS, Money.emeralds(0.4)))
+                .addGood(new Good(BLUE_DYE, MATERIALS, Money.emeralds(0.4)))
+                // From the fisheries (provisional figures): a meal each.
+                .addGood(new Good(FRESH_FISH, FOOD, Money.emeralds(0.4), 2, 1))
+                .addGood(new Good(SALT_FISH, FOOD, Money.emeralds(0.6), 20, 1));
 
         Need eat = new Need("minecraft:bread", 1.0, 3, 100);
 
@@ -128,6 +148,15 @@ public final class DefaultCatalog {
         for (String healer : new String[]{"doctor", "nurse", "apothecary"}) {
             c.addProfession(new Profession("busybusiness:" + healer, Money.emeralds(0.6), List.of(eat)));
         }
+
+        // What they treat themselves to when a shop has it (a proposal). Feathers and dyes echo vanilla trading:
+        // arrows, quills and wool. Cocoa and melon, everybody.
+        c.addTreat(new Treat(List.of(), new Need(COCOA, 0.15, 10, 10)));
+        c.addTreat(new Treat(List.of(), new Need(MELON, 0.25, 8, 9)));
+        c.addTreat(new Treat(List.of("minecraft:fletcher"), new Need(FEATHER, 1, 5, 12)));
+        c.addTreat(new Treat(List.of("minecraft:librarian", "minecraft:cartographer"), new Need(FEATHER, 0.5, 6, 12)));
+        c.addTreat(new Treat(List.of("minecraft:shepherd"), new Need(RED_DYE, 0.5, 6, 12)));
+        c.addTreat(new Treat(List.of("minecraft:shepherd"), new Need(BLUE_DYE, 0.5, 6, 11)));
 
         // What villagers can supply to businesses (DESIGN.md 4.8). Paper, ink, string, flint, clay and bottles
         // have no producer in the village yet; coal and iron only come from a quarry.

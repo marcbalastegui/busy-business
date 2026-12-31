@@ -72,6 +72,9 @@ public final class Company {
         return out;
     }
 
+    /** Whether it may buy at the fisheries themselves (Marc, 31 Dec): the fee paid, and up to date. */
+    public boolean buysAtFisheries() { return activeSectors().contains(io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.FISHERY); }
+
     void addLicence(Licence licence) { licences.put(licence.sector(), licence); }
     void addShop(Shop shop) { shops.add(shop); }
     void setGrant(long amount, GrantStatus status) { this.grant = amount; this.grantStatus = status; }

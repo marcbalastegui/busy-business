@@ -1,5 +1,7 @@
 package io.github.marcbalastegui.busybusiness.core.sim;
 
+import io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog;
+import io.github.marcbalastegui.busybusiness.core.region.Fishery;
 import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
 import io.github.marcbalastegui.busybusiness.core.econ.Tuning;
 import io.github.marcbalastegui.busybusiness.core.life.LifeEvent;
@@ -30,7 +32,8 @@ public final class RegionScenario {
      * @param traded     what was paid for the neighbours' food, in cents
      */
     public record Result(double hungry, double hungryHit, int adults, int hitAdults, int smallest, int left, int moved,
-                         int exodus, long traded, int broke) {}
+                         int exodus, long traded, int broke, double fish, double farmers, double others, double fishers,
+                         double lost) {}
 
     private static final int[] SIZES = {12, 8, 20, 14, 26};
     private int days = 224;
@@ -47,6 +50,9 @@ public final class RegionScenario {
     public RegionScenario drought(int from, int days) { this.droughtFrom = from; this.droughtDays = days; return this; }
     /** ...and nothing reaches it from outside meanwhile, not even from its neighbours. */
     public RegionScenario roadsCut() { this.roadsCut = true; return this; }
+    /** With fisheries on the coast, next to the line of villages. */
+    public RegionScenario fisheries(Fishery.Size... sizes) { this.fisheries = List.of(sizes); return this; }
+    private List<Fishery.Size> fisheries = List.of();
     public RegionScenario seed(long seed) { this.seed = seed; return this; }
 
     public Result run(Catalog catalog, Tuning tuning, LifeTuning lifeTuning) {
@@ -64,10 +70,22 @@ public final class RegionScenario {
             // On a line, 700 blocks apart: each has two to four neighbours.
             if (region) r.join("v" + i, "Aldea " + i, i * 700, 0, life);
         }
+        List<Fishery> coast = new ArrayList<>();
+        for (int i = 0; i < fisheries.size(); i++) {
+            coast.add(Fishery.found(
+                    Fishery.Tuning.defaults(), "fishery:" + i, fisheries.get(i),
+                    700 + 1600 * i, 400, Names.PLAINS, seed + i, 0));
+        }
+        long fish = 0, eaten = 0, lost = 0;
+        double farmers = 0, others = 0, fishers = 0;
         double hungry = 0, hungryHit = 0;
         int left = 0, exodus = 0, broke = 0;
         for (int d = 1; d <= days; d++) {
             boolean drought = d >= droughtFrom && d < droughtFrom + droughtDays;
+            for (var f : coast) {
+                f.liveUntil(r, catalog, lives.get(0).calendarDay(d));
+                fishers += f.hands() / (double) days;
+            }
             for (int i = 0; i < villages.size(); i++) {
                 Village village = villages.get(i);
                 VillageLife life = lives.get(i);
@@ -76,6 +94,17 @@ public final class RegionScenario {
                 List<LifeEvent> events = new ArrayList<>(r.beforeMorning("v" + i, d));
                 events.addAll(life.morning(d, random));
                 var report = village.simulateDay(random);
+                for (var s : village.shops()) {
+                    var page = s.today();
+                    for (var f : catalog.foods()) {
+                        double meals = page.unitsSold().getOrDefault(f.id(), 0) * f.meals();
+                        eaten += Math.round(meals * 100);
+                        if (DefaultCatalog.isFish(f.id())) {
+                            fish += Math.round(meals * 100);
+                            lost += page.spoiledCount(f.id());
+                        }
+                    }
+                }
                 events.addAll(life.evening(d, report, false, random));
                 r.afterEvening("v" + i, d);
                 for (LifeEvent e : events) {
@@ -91,10 +120,15 @@ public final class RegionScenario {
                 if (i == 0) hungryHit += report.hungry();
             }
         }
+        for (Village v : villages) {
+            farmers += v.villagers().stream().filter(x -> x.profession().id().equals("minecraft:farmer")).mapToLong(x -> x.purse()).average().orElse(0) / villages.size();
+            others += v.villagers().stream().filter(x -> !x.profession().id().equals("minecraft:farmer")).mapToLong(x -> x.purse()).average().orElse(0) / villages.size();
+        }
         int adults = villages.stream().mapToInt(v -> v.villagers().size()).sum();
         int smallest = villages.stream().mapToInt(v -> v.villagers().size()).min().orElse(0);
         return new Result(hungry / days, hungryHit / days, adults, villages.get(0).villagers().size(), smallest, left,
-                r.movers(), exodus, r.traded(), broke);
+                r.movers(), exodus, r.traded(), broke, fish / (double) Math.max(1, eaten), farmers, others, fishers,
+                lost / (double) days);
     }
 
     private static void takeTrade(Village village, java.util.UUID who, Random random) {

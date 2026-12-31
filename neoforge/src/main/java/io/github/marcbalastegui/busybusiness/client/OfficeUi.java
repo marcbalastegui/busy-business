@@ -296,6 +296,7 @@ final class OfficeUi {
         return new ItemStack(switch (sector) {
             case "food" -> net.minecraft.world.item.Items.BREAD;
             case "tools" -> net.minecraft.world.item.Items.IRON_SWORD;
+            case "fishery" -> net.minecraft.world.item.Items.COD;
             case "remedies" -> io.github.marcbalastegui.busybusiness.ModContent.SYRUP.get();
             case "materials" -> net.minecraft.world.item.Items.BRICK;
             default -> net.minecraft.world.item.Items.PAPER;

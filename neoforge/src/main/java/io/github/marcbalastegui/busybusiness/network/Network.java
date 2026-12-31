@@ -65,6 +65,10 @@ public final class Network {
         r.playToServer(SupplyActionPayload.TYPE, SupplyActionPayload.CODEC, (p, ctx) -> {
             if (ctx.player() instanceof ServerPlayer player) SupplyService.act(player, p);
         });
+        r.playToClient(BarterPayload.TYPE, BarterPayload.CODEC, (p, ctx) -> ClientScreens.barter(p));
+        r.playToServer(BarterActionPayload.TYPE, BarterActionPayload.CODEC, (p, ctx) -> {
+            if (ctx.player() instanceof ServerPlayer player) io.github.marcbalastegui.busybusiness.world.Tribe.act(player, p);
+        });
         r.playToClient(GovPayload.TYPE, GovPayload.CODEC, (p, ctx) -> ClientScreens.government(p));
         r.playToServer(GovActionPayload.TYPE, GovActionPayload.CODEC, (p, ctx) -> {
             if (ctx.player() instanceof ServerPlayer player) io.github.marcbalastegui.busybusiness.world.Elections.act(player, p);

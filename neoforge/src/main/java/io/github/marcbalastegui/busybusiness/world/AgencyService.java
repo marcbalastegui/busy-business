@@ -148,7 +148,10 @@ public final class AgencyService {
                 steps.add(new AgencyPayload.Step(step.step().key(), step.done(), step.optional()));
             }
         }
-        BusyBusiness.CATALOG.goods().stream().map(Good::sector).distinct().forEach(sector -> {
+        // To buy at the fisheries is not a trade to begin with: only for who has a company already.
+        java.util.stream.Stream.concat(BusyBusiness.CATALOG.goods().stream().map(Good::sector).distinct(), company.isPresent()
+                ? java.util.stream.Stream.of(io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.FISHERY)
+                : java.util.stream.Stream.<String>empty()).forEach(sector -> {
             Licence l = company.map(c -> c.licences().get(sector)).orElse(null);
             sectors.add(new AgencyPayload.Sector(sector, l == null ? AgencyPayload.Licence.NONE
                     : l.isSuspended() ? AgencyPayload.Licence.SUSPENDED : AgencyPayload.Licence.ACTIVE));

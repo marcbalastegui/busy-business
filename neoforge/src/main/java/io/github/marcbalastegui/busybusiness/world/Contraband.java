@@ -145,6 +145,60 @@ public final class Contraband {
         }
     }
 
+    /** How likely it is to open, with these hands. */
+    public static double opens(LivingEntity who) { return isShaking(who) ? PICK_OPENS / 2 : PICK_OPENS; }
+
+    /** How likely it is to break the lockpick, with these hands. */
+    public static double breaks(LivingEntity who) {
+        return who.hasEffect(ModContent.STEADY_HAND) ? 0 : isShaking(who) ? PICK_BREAKS * 2 : PICK_BREAKS;
+    }
+
+    private static boolean isShaking(LivingEntity who) { return who.hasEffect(ModContent.TREMOR) && !who.hasEffect(ModContent.STEADY_HAND); }
+
+    /** With a steady hand, an arrow or a trident lands exactly where one looks, its fall and one's own steps allowed for. Not from a crossbow, which may shoot three apart. */
+    public static void onShoot(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide() || event.loadedFromDisk() || !(event.getEntity() instanceof net.minecraft.world.entity.projectile.AbstractArrow arrow)
+                || arrow.tickCount > 0 || !(arrow.getOwner() instanceof LivingEntity who) || !who.hasEffect(ModContent.STEADY_HAND)
+                || arrow.getWeaponItem() != null && arrow.getWeaponItem().getItem() instanceof net.minecraft.world.item.CrossbowItem) return;
+        var moving = who.getKnownMovement();
+        var carried = new net.minecraft.world.phys.Vec3(moving.x, who.onGround() ? 0 : moving.y, moving.z);
+        double speed = arrow.getDeltaMovement().subtract(carried).length();
+        if (speed < 0.05) return; // not shot, only dropped there
+        var aim = aim(who, arrow, speed);
+        arrow.shoot(aim.x, aim.y, aim.z, (float) speed, 0);
+    }
+
+    /** As far as a steady hand allows for the fall, in blocks. */
+    private static final double SIGHTED = 120;
+
+    /** Which way to shoot to hit what is under the cross: a little over it, as it falls. Too far or at the sky, straight. */
+    private static net.minecraft.world.phys.Vec3 aim(LivingEntity who, net.minecraft.world.entity.projectile.AbstractArrow arrow, double speed) {
+        var eye = who.getEyePosition();
+        var look = who.getLookAngle();
+        var far = eye.add(look.scale(SIGHTED));
+        net.minecraft.world.phys.HitResult hit = who.level().clip(new net.minecraft.world.level.ClipContext(eye, far, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, who));
+        boolean ground = hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS;
+        if (ground) far = hit.getLocation();
+        var somebody = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(who.level(), who, eye, far,
+                new net.minecraft.world.phys.AABB(eye, far).inflate(1), x -> !x.isSpectator() && x.isPickable() && x != arrow, 0.3f);
+        if (!ground && somebody == null) return look;
+        var to = (somebody == null ? far : somebody.getLocation()).subtract(arrow.position());
+        // As the game moves them: each tick it goes its speed, then loses a hundredth of it, and then falls faster.
+        double gone = 0, fallen = 0, keeps = 1, falls = 0, step = 0.05;
+        for (int tick = 0; tick < 100; tick++) {
+            for (double part = step; part < 1 + step / 2; part += step) {
+                var need = to.add(0, fallen + part * falls, 0).scale(1 / (gone + part * keeps));
+                if (need.length() <= speed) return need;
+            }
+            gone += keeps;
+            fallen += falls;
+            keeps *= 0.99;
+            falls = falls * 0.99 + arrow.getGravity();
+        }
+        return look;
+    }
+
     /** One try with the lockpick, with the luck given. False if it is no locked door. Public for the game tests. */
     public static boolean pick(ServerLevel level, ServerPlayer player, ItemStack tool, BlockPos pos, double opens, double breaks) {
         var state = level.getBlockState(pos);
@@ -152,14 +206,14 @@ public final class Contraband {
         Optional<ShopWorld.VillageEntry> v = Crimes.village(level, pos)
                 .filter(x -> Crimes.isHouse(level, x, pos) && !Crimes.ownLand(x, player, pos));
         if (v.isEmpty() || !Keys.isLocked(level, player, v.get(), pos)) return false;
-        boolean open = opens < PICK_OPENS;
+        boolean open = opens < opens(player);
         if (open) {
             door.setOpen(player, level, state, pos, true);
             level.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.BLOCKS, 0.5f, 1.7f);
         } else {
             level.playSound(null, pos, SoundEvents.CHAIN_HIT, SoundSource.BLOCKS, 0.6f, 1.6f);
         }
-        boolean broke = !player.hasEffect(ModContent.STEADY_HAND) && breaks < PICK_BREAKS;
+        boolean broke = breaks < breaks(player);
         if (broke) {
             tool.consume(1, player);
             level.playSound(null, pos, SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 0.8f, 1.3f);
@@ -250,7 +304,7 @@ public final class Contraband {
         if (e == null || !(who.level() instanceof ServerLevel level)) return;
         MobEffectInstance then = e.is(ModContent.VISIONS) ? new MobEffectInstance(ModContent.PARANOIA, 20 * 90)
                 : e.is(ModContent.EUPHORIA) ? new MobEffectInstance(MobEffects.HUNGER, 20 * 45, 1)
-                : e.is(ModContent.STEADY_HAND) ? new MobEffectInstance(MobEffects.CONFUSION, 20 * 12) : null;
+                : e.is(ModContent.STEADY_HAND) ? new MobEffectInstance(ModContent.TREMOR, 20 * 20) : null;
         if (then == null) return;
         // Not from inside the list of effects Minecraft is going through.
         var server = level.getServer();

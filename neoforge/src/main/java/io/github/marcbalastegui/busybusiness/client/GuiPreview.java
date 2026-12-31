@@ -329,6 +329,9 @@ public final class GuiPreview {
         out.add(new Shot("overview_empty", () -> new OverviewScreen(overview(false))));
         out.add(new Shot("diary", () -> new DiaryScreen(diary(12))));
         out.add(new Shot("diary_empty", () -> new DiaryScreen(diary(0))));
+        out.add(new Shot("barter", () -> new BarterScreen(barter(0, 0, ""))));
+        out.add(new Shot("barter_offer", () -> new BarterScreen(barter(55, 5, "minecraft:iron_ingot"))));
+        out.add(new Shot("barter_sick", () -> new BarterScreen(barter(90, 3, "minecraft:coal"))));
         out.add(new Shot("till", () -> new TillScreen(new io.github.marcbalastegui.busybusiness.network.TillPayload(
                 net.minecraft.core.BlockPos.ZERO, 12850))));
         out.add(new Shot("till_empty", () -> new TillScreen(new io.github.marcbalastegui.busybusiness.network.TillPayload(
@@ -402,11 +405,12 @@ public final class GuiPreview {
                 new AgencyPayload.Step("bank_account", true, false), new AgencyPayload.Step("premises", true, false),
                 new AgencyPayload.Step("shop_placed", false, false), new AgencyPayload.Step("prices", false, false),
                 new AgencyPayload.Step("goods", false, false), new AgencyPayload.Step("staff", false, true));
-        List<AgencyPayload.Sector> sectors = List.of(
+        List<AgencyPayload.Sector> sectors = new ArrayList<>(List.of(
                 new AgencyPayload.Sector("food", company ? AgencyPayload.Licence.ACTIVE : AgencyPayload.Licence.NONE),
                 new AgencyPayload.Sector("tools", AgencyPayload.Licence.NONE),
                 new AgencyPayload.Sector("materials", company ? AgencyPayload.Licence.SUSPENDED : AgencyPayload.Licence.NONE),
-                new AgencyPayload.Sector("remedies", AgencyPayload.Licence.NONE));
+                new AgencyPayload.Sector("remedies", AgencyPayload.Licence.NONE)));
+        if (company) sectors.add(new AgencyPayload.Sector("fishery", AgencyPayload.Licence.NONE));
         return new AgencyPayload(-1, t("busybusiness.agency.title", "100, 64, 200"), !company, company,
                 company ? "Panadería Sol" : "", List.of(t("busybusiness.agency.name_rule", 3, 32)),
                 company ? t("busybusiness.agency.grant_short.running", "20,00", 12, 24)
@@ -451,6 +455,21 @@ public final class GuiPreview {
         return new SupplyPayload.Offer(good, sector, free, offered, price, Math.max(1, lot), 2 * lot, lot == 0 ? List.of()
                 : List.of(new SupplyPayload.Tier(4 * lot, 0.05), new SupplyPayload.Tier(10 * lot, 0.10),
                 new SupplyPayload.Tier(16 * lot, 0.15)));
+    }
+
+    private static io.github.marcbalastegui.busybusiness.network.BarterPayload barter(int trust, int units, String good) {
+        var wants = new ArrayList<io.github.marcbalastegui.busybusiness.network.BarterPayload.Wanted>();
+        int[] tired = {0, 50, 0, 100}, carried = {12, 30, 0, 64};
+        var all = io.github.marcbalastegui.busybusiness.core.tribe.Wish.defaults();
+        for (int i = 0; i < all.size(); i++) wants.add(new io.github.marcbalastegui.busybusiness.network.BarterPayload.Wanted(all.get(i).good(), tired[i], carried[i]));
+        var has = new ArrayList<io.github.marcbalastegui.busybusiness.network.BarterPayload.Has>();
+        var deals = new ArrayList<io.github.marcbalastegui.busybusiness.core.tribe.Deal>();
+        for (var w : io.github.marcbalastegui.busybusiness.core.tribe.Ware.defaults()) {
+            has.add(new io.github.marcbalastegui.busybusiness.network.BarterPayload.Has(w.good(), has.size() == 2 ? 0 : w.aWeek()));
+            if (units == 5) deals.add(new io.github.marcbalastegui.busybusiness.core.tribe.Deal(good, 5 - deals.size() % 2, w.good(), (int) Math.min(w.aWeek(), 550 / w.worth())));
+        }
+        return new io.github.marcbalastegui.busybusiness.network.BarterPayload(0, trust, wants, has, good, units, deals,
+                units == 5 ? Component.translatable("busybusiness.barter.done") : Component.empty());
     }
 
     private static Shot supply(String name, SupplyScreen.Filter filter, String chosen, boolean signing) {

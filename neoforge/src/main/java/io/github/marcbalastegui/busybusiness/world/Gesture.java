@@ -20,7 +20,9 @@ public enum Gesture {
     /** What gives them away at cards: a hand to the back of the head, and the fingers on the table. */
     SCRATCH(40), DRUM(40),
     /** The farrier, on one knee at a hoof. */
-    SHOE(64);
+    SHOE(64),
+    /** Up a pole, hand over hand. */
+    CLIMB(60);
 
     /** How long it lasts when nobody says otherwise, in ticks. */
     public final int ticks;

@@ -17,7 +17,6 @@ import net.minecraft.world.level.block.Blocks;
 public final class BalesLayer extends RenderLayer<Camel, CamelModel<Camel>> {
     /** In pixels: how big they are, and where along the body the front one and the back one hang. */
     private static final float SIZE = 9, FRONT = -19, BACK = -7, TOP = -10;
-    private static final Block[] CLOTH = {Blocks.BROWN_WOOL, Blocks.ORANGE_WOOL, Blocks.ORANGE_WOOL, Blocks.BROWN_WOOL};
 
     public BalesLayer(RenderLayerParent<Camel, CamelModel<Camel>> parent) { super(parent); }
 
@@ -33,9 +32,8 @@ public final class BalesLayer extends RenderLayer<Camel, CamelModel<Camel>> {
             // Left and right by turns, so that it never looks as if it would tip over.
             float x = i % 2 == 0 ? 7 : -7 - SIZE + 2, z = i < 2 ? FRONT : BACK;
             pose.translate(x / 16, TOP / 16, z / 16);
-            pose.scale((SIZE - 2) / 16, SIZE / 16, SIZE / 16);
-            Minecraft.getInstance().getBlockRenderer().renderSingleBlock(CLOTH[i].defaultBlockState(), pose, buffers, light, OverlayTexture.NO_OVERLAY,
-                    net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null);
+            pose.translate(0.5f, 0.5f, 0.5f);
+            Props.draw(i % 4 == 0 || i % 4 == 3 ? Props.BALE_BROWN : Props.BALE_ORANGE, pose, buffers, light);
             pose.popPose();
         }
         pose.popPose();

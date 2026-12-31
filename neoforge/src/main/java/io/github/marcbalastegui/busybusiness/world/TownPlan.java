@@ -60,6 +60,12 @@ public final class TownPlan {
                 .map(Piece::place).filter(p -> p.design() != null && p.design().kind().equals(kind)).findFirst();
     }
 
+    /** Whether this is in one of the buildings with a use of their own in the plan of the village of this bell: a shop, the theatre... */
+    static boolean hasBuildingAt(ServerLevel level, BlockPos bell, BlockPos at) {
+        return ShopWorld.get(level).plans.stream().filter(p -> p.bell().equals(bell)).flatMap(p -> p.pieces.stream())
+                .map(Piece::place).anyMatch(p -> p.design() != null && !p.design().kind().equals("creepy") && p.box(1, 1, 1).isInside(at));
+    }
+
     /** Whether the village of this bell was laid out to have no building of this kind. */
     static boolean isWithout(ServerLevel level, BlockPos bell, String kind) {
         return ShopWorld.get(level).plans.stream().anyMatch(p -> p.without != null && p.without.contains(kind) && p.bell().equals(bell));

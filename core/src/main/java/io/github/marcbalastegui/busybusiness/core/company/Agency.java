@@ -172,7 +172,7 @@ public final class Agency {
      * @throws IllegalArgumentException if it already has it, has no account or cannot pay
      */
     public void addSector(Company c, String sector, int today) {
-        requireSector(sector);
+        if (!sector.equals(io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.FISHERY)) requireSector(sector);
         if (c.licences().containsKey(sector)) throw new IllegalArgumentException("Already licensed");
         if (townHall.owes(c.id())) throw new IllegalArgumentException("The company owes the town hall money");
         if (bank.account(c.id()).isEmpty()) throw new IllegalArgumentException("The company has no bank account");

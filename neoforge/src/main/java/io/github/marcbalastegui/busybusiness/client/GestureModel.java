@@ -38,7 +38,7 @@ public final class GestureModel extends VillagerModel<Villager> {
     private static final float FOLDED_X = -0.95f, FOLDED_Y = 0.6f;
 
     /** What somebody is doing, in the client's game time. */
-    private record Doing(Gesture gesture, long from, long until, ItemStack item) {}
+    private record Doing(Gesture gesture, long from, long until, ItemStack item, io.github.marcbalastegui.busybusiness.world.Sack sack) {}
 
     private static final Map<Integer, Doing> DOING = new HashMap<>();
 
@@ -100,7 +100,7 @@ public final class GestureModel extends VillagerModel<Villager> {
         if (p.gesture() == Gesture.WIPE || p.gesture() == Gesture.SMASH) MUGS.remove(p.entity());
         Doing before = DOING.get(p.entity());
         long from = before != null && before.gesture == p.gesture() ? before.from : now;
-        DOING.put(p.entity(), new Doing(p.gesture(), from, now + p.ticks(), new ItemStack(p.item())));
+        DOING.put(p.entity(), new Doing(p.gesture(), from, now + p.ticks(), new ItemStack(p.item()), p.sack()));
     }
 
     interface Seen { void at(Villager villager, Gesture gesture, long ticks); }
@@ -122,6 +122,12 @@ public final class GestureModel extends VillagerModel<Villager> {
     static ItemStack item(Villager villager) {
         Doing d = doing(villager);
         return d == null ? ItemStack.EMPTY : d.item;
+    }
+
+    /** How big the sack on their shoulder is. */
+    static io.github.marcbalastegui.busybusiness.world.Sack sack(Villager villager) {
+        Doing d = doing(villager);
+        return d == null ? io.github.marcbalastegui.busybusiness.world.Sack.USUAL : d.sack;
     }
 
     /** For how many ticks they have been at it. */
@@ -196,6 +202,7 @@ public final class GestureModel extends VillagerModel<Villager> {
         }
         if (d == null) {
             if (keeper) keeper(villager, limbSwing, limbSwingAmount, ageInTicks);
+            else if (CharacterModels.of(villager) == CharacterModels.CREEPY && !villager.getMainHandItem().isEmpty()) axes(villager, limbSwing, limbSwingAmount, ageInTicks);
             else if (loose) rest(limbSwing, limbSwingAmount);
             return;
         }
@@ -371,6 +378,14 @@ public final class GestureModel extends VillagerModel<Villager> {
                 set(rightArm, -1.05f - 0.13f * Math.abs(Mth.sin(t * Mth.PI / 5)), -0.1f, 0);
                 headX = 0.1f;
             }
+            case CLIMB -> {
+                float[] c = PoleView.limbs(villager, ageInTicks - villager.tickCount);
+                set(rightArm, c[0], -0.12f, 0);
+                set(leftArm, c[1], 0.12f, 0);
+                rightLeg.xRot = c[2];
+                leftLeg.xRot = c[3];
+                headX = -0.3f;
+            }
             case SHOE -> set(rightArm, -0.7f, 0, 0); // only the farrier does ({@link #smith})
             case GIVE -> set(rightArm, -1.3f, -0.15f, 0);
             case HOLD, BEAR -> {
@@ -424,6 +439,24 @@ public final class GestureModel extends VillagerModel<Villager> {
     private float restX, restZ;
 
     /** At rest and walking: what is carried hardly moves. */
+    /** The creepy man with an axe in each hand: both up as he runs, and one after the other as he strikes. */
+    private void axes(Villager villager, float limbSwing, float limbSwingAmount, float ageInTicks) {
+        float step = Mth.cos(limbSwing * 0.6662F) * limbSwingAmount * 0.3f;
+        if (!villager.isAggressive()) {
+            set(rightArm, -1.9f - step, 0, 0.25f);
+            set(leftArm, -1.9f + step, 0, -0.25f);
+            return;
+        }
+        float turn = ageInTicks % 40 / 20;
+        set(rightArm, chop(turn), -0.15f, 0.1f);
+        set(leftArm, chop((turn + 1) % 2), 0.15f, -0.1f);
+    }
+
+    /** Down fast in the first half of its turn, and up slowly the rest. */
+    private static float chop(float turn) {
+        return turn < 0.4f ? Mth.lerp(turn / 0.4f, -2.7f, -0.5f) : Mth.lerp((turn - 0.4f) / 1.6f, -0.5f, -2.7f);
+    }
+
     private void rest(float limbSwing, float limbSwingAmount) {
         float step = Mth.cos(limbSwing * 0.6662F) * limbSwingAmount * 0.7f;
         var right = rightArm.getInitialPose();
@@ -523,8 +556,8 @@ public final class GestureModel extends VillagerModel<Villager> {
         var from = hand.subtract(villager.getPosition(part)).add(0, GuardianRenderers.onBench(villager) ? GuardianRenderers.seat(villager) : 0, 0);
         Bodies b = Bodies.of(villager);
         var m = new org.joml.Vector3f((float) from.x, (float) from.y, (float) from.z)
-                .rotateY((float) Math.toRadians(Mth.rotLerp(part, villager.yBodyRotO, villager.yBodyRot) - 180)).mul(-1, -1, 1).div(0.9375f * b.size)
-                .add(loose ? -rightArm.x / 16 : b.shoulder() / 16f, 1.501f - rightArm.y / 16f, 0);
+                .rotateY((float) Math.toRadians(Mth.rotLerp(part, villager.yBodyRotO, villager.yBodyRot) - 180)).mul(-1, -1, 1).div(0.9375f)
+                .add(loose ? -rightArm.x / 16 : b.shoulder() / 16f, 1.501f + (b.taller - rightArm.y) / 16f, 0);
         float length = m.length();
         if (length < 0.1f || length > 2) return;
         m.div(length);

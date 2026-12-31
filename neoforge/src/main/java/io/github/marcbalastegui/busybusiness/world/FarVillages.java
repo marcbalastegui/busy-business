@@ -177,6 +177,8 @@ public final class FarVillages {
             if (v == null || !Regions.enabled) continue;
             v.lookedForTowns = true;
             f.towns.forEach((c, t) -> {
+                // Nobody trades with the tribe nor speaks of it: whoever wants to meet it has to find it (a proposal).
+                if (t.culture().equals(io.github.marcbalastegui.busybusiness.core.life.VillageLife.TRIBE)) return;
                 // As many as are born in one: more than in any village of the game.
                 if (!known(world, t.square())) hear(level, world, t.square(), t.culture(), TOWN, c.toLong(), 80, 21);
             });

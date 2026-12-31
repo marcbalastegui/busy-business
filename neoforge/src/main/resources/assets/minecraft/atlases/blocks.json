@@ -14,6 +14,14 @@
     },
     {
       "type": "single",
+      "resource": "busybusiness:prop/sack_large"
+    },
+    {
+      "type": "single",
+      "resource": "busybusiness:prop/sack_small"
+    },
+    {
+      "type": "single",
       "resource": "busybusiness:prop/lute"
     },
     {

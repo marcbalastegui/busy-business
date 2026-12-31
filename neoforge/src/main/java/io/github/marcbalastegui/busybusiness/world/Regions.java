@@ -37,8 +37,9 @@ public final class Regions {
         return out;
     }
 
+    /** The tribe keeps to itself: no family comes nor goes, and nobody buys food from it (a proposal). */
     static void join(ShopWorld world, ShopWorld.VillageEntry v) {
-        if (enabled && v.life != null) world.region.join(id(v), name(v), v.bell.getX(), v.bell.getZ(), v.life);
+        if (enabled && v.life != null && !v.life.isTribe()) world.region.join(id(v), name(v), v.bell.getX(), v.bell.getZ(), v.life);
     }
 
     /** Before the village's morning: who arrives, what is said of the player, the neighbours' food. */

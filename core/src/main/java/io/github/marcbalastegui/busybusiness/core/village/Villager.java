@@ -92,6 +92,9 @@ public final class Villager {
 
     void setRemedies(java.util.List<Need> remedies) { this.remedies = remedies; }
 
+    /** A day of something they can do without. */
+    void useSome(Need treat) { pantry.computeIfPresent(treat.goodId(), (g, n) -> n > treat.unitsPerDay() ? n - treat.unitsPerDay() : null); }
+
     /** Takes all there is at home of a good. */
     void useUp(String goodId) { pantry.remove(goodId); }
 

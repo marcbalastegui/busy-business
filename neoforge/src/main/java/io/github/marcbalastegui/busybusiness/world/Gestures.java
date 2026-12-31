@@ -60,18 +60,28 @@ public final class Gestures {
     static void play(ServerLevel level, Villager mc, Gesture gesture, int ticks) { play(level, mc, gesture, ticks, Items.AIR); }
 
     /** @param item what they hold meanwhile: only drawn, they do not have it */
-    static void play(ServerLevel level, Villager mc, Gesture gesture, int ticks, Item item) {
+    static void play(ServerLevel level, Villager mc, Gesture gesture, int ticks, Item item) { play(level, mc, gesture, ticks, item, Sack.USUAL); }
+
+    /** For the debug command: as {@link #play}, and if it is to carry, the sacks go from small to large. */
+    public static void show(ServerLevel level, Villager mc, Gesture gesture, int which) {
+        play(level, mc, gesture, gesture.ticks, Items.AIR, gesture == Gesture.CARRY ? Sack.values()[which % Sack.values().length] : Sack.USUAL);
+    }
+
+    /** With a sack on the shoulder, as big as what is in it. */
+    static void carry(ServerLevel level, Villager mc, int ticks, Sack sack) { play(level, mc, Gesture.CARRY, ticks, Items.AIR, sack); }
+
+    private static void play(ServerLevel level, Villager mc, Gesture gesture, int ticks, Item item, Sack sack) {
         if (!mc.isAlive() || mc.isSleeping() || Mourning.isMerry(gesture) && Mourning.isMourning(mc)) return;
         DOING.put(mc.getUUID(), new Doing(level, gesture, level.getGameTime() + ticks));
         BENCH.remove(mc.getUUID());
-        send(level, mc, new GesturePayload(mc.getId(), gesture, ticks, item));
+        send(level, mc, new GesturePayload(mc.getId(), gesture, ticks, item, sack));
     }
 
     /** They leave it at once. */
     static void stop(ServerLevel level, Villager mc) {
         BENCH.remove(mc.getUUID());
         Doing d = DOING.remove(mc.getUUID());
-        if (d != null) send(level, mc, new GesturePayload(mc.getId(), d.gesture, 0, Items.AIR));
+        if (d != null) send(level, mc, new GesturePayload(mc.getId(), d.gesture, 0, Items.AIR, Sack.USUAL));
     }
 
     private static void send(ServerLevel level, Villager mc, GesturePayload payload) {
@@ -85,10 +95,14 @@ public final class Gestures {
     /** Called again and again while something lasts: the gesture goes on until it is no longer called. */
     static void hold(ServerLevel level, Villager mc, Gesture gesture) { hold(level, mc, gesture, Items.AIR); }
 
-    static void hold(ServerLevel level, Villager mc, Gesture gesture, Item item) {
+    static void hold(ServerLevel level, Villager mc, Gesture gesture, Item item) { hold(level, mc, gesture, item, Sack.USUAL); }
+
+    static void hold(ServerLevel level, Villager mc, Sack sack) { hold(level, mc, Gesture.CARRY, Items.AIR, sack); }
+
+    private static void hold(ServerLevel level, Villager mc, Gesture gesture, Item item, Sack sack) {
         Doing d = DOING.get(mc.getUUID());
         if (d != null && d.level == level && d.gesture == gesture && d.until - level.getGameTime() > RENEW) return;
-        play(level, mc, gesture, 2 * RENEW, item);
+        play(level, mc, gesture, 2 * RENEW, item, sack);
     }
 
     /** What this villager is doing now. */

@@ -78,6 +78,7 @@ public final class Oddfolk {
         Nomads.tick(level, world);
         Gibberish.tick(level, world);
         CreepyMan.tick(level, world);
+        Muleteers.tick(level, world);
         Farrier.tick(level, world);
         Caravans.tick(level, world);
     }
@@ -95,8 +96,7 @@ public final class Oddfolk {
         boolean hand = event.getHand() == InteractionHand.MAIN_HAND;
         if (kind.isEmpty()) {
             if (!hand || !(target instanceof Villager mc)) return;
-            if (!Gibberish.flower(level, player, mc) && !CreepyMan.useFolder(level, player, mc)
-                    && !Forgery.interact(level, player, mc)) return;
+            if (!Gibberish.flower(level, player, mc) && !Forgery.interact(level, player, mc)) return;
         } else if (hand) {
             switch (kind) {
                 case "vagrant" -> Vagabonds.talk(level, player, target);
@@ -104,7 +104,10 @@ public final class Oddfolk {
                 case "gibberish" -> Gibberish.talk(level, player, target);
                 case Farrier.KIND -> Farrier.talk(level, player, target);
                 case Caravans.MAN, Caravans.BEAST -> Caravans.talk(level, player, target);
-                case "creepy", "prisoner", "allay" -> CreepyMan.talk(level, player, target, kind);
+                case CreepyMan.KIND, CreepyMan.CAPTIVE -> CreepyMan.talk(level, player, target, kind);
+                case Fisheries.KIND -> Fisheries.talk(level, player, target);
+                case Muleteers.MAN, Muleteers.MULE -> Muleteers.talk(level, player, target);
+                case Auctions.AUCTIONEER, Auctions.SCAMMER -> Auctions.talk(level, player, target, kind);
                 default -> { }
             }
         }

@@ -46,7 +46,7 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
         if (gesture == null && !loose || !(getParentModel() instanceof GestureModel model)) {
             Bodies b = Bodies.of(villager);
             pose.pushPose();
-            pose.translate(0, b.slope() / 16f, -b.forth() / 16); // where the folded arms are
+            pose.translate(0, 0, -b.forth() / 16); // where the folded arms are
             super.render(pose, buffers, light, villager, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch);
             pose.popPose();
             return;
@@ -72,7 +72,9 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
             // Up on the right shoulder, the hand in front holding its knot.
             pose.translate(-0.47f - (Bodies.of(villager).shoulder() - 5) / 16, -0.17f, 0.12f);
             pose.mulPose(Axis.ZP.rotationDegrees(180));
-            Props.draw(Props.SACK, pose, buffers, light);
+            var sack = GestureModel.sack(villager);
+            if (sack == io.github.marcbalastegui.busybusiness.world.Sack.LARGE) pose.translate(1 / 16f, 0, 0); // out from the head
+            Props.draw(Props.sack(sack), pose, buffers, light);
             pose.popPose();
             return;
         }
@@ -133,6 +135,22 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
             pose.mulPose(Axis.ZP.rotationDegrees(180));
             tongs(pose, buffers, light, true);
             pose.popPose();
+        }
+        if (gesture == null && CharacterModels.of(villager) == CharacterModels.CREEPY) {
+            // An axe in each hand, at the end of arms longer than anybody's.
+            for (boolean left : new boolean[] {false, true}) {
+                ItemStack held = left ? villager.getOffhandItem() : villager.getMainHandItem();
+                if (held.isEmpty()) continue;
+                pose.pushPose();
+                (left ? model.leftArm : model.rightArm).translateAndRotate(pose);
+                pose.mulPose(Axis.XP.rotationDegrees(-90));
+                pose.mulPose(Axis.YP.rotationDegrees(180));
+                pose.translate(left ? -0.0625f : 0.0625f, 0.125f, -0.9f);
+                items.renderItem(villager, held, left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, left, pose, buffers, light);
+                pose.popPose();
+            }
+            pose.popPose();
+            return;
         }
         model.rightArm.translateAndRotate(pose);
         if (GestureModel.armed(villager) && (gesture == null || gesture == Gesture.SMASH)) {

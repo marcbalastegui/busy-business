@@ -1,5 +1,6 @@
 package io.github.marcbalastegui.busybusiness.core.region;
 
+import io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog;
 import io.github.marcbalastegui.busybusiness.core.life.Emigrant;
 import io.github.marcbalastegui.busybusiness.core.life.LifeEvent;
 import io.github.marcbalastegui.busybusiness.core.life.Standing;
@@ -34,7 +35,17 @@ public final class Region {
     /** What is saved: the mailboxes; the members come back from the world each time it loads. */
     public record RegionState(Map<String, List<Arrival>> arrivals, Map<String, List<Heard>> heard,
                               Map<String, Map<String, Double>> offers, Map<String, Long> owed,
-                              Map<String, Map<UUID, Double>> fame) {}
+                              Map<String, Map<UUID, Double>> fame, Map<String, List<FishLoad>> fish,
+                              Map<String, FishDay> fishDays, Map<String, List<FishSale>> fishSales) {}
+
+    /** Fish on the road from a fishery, due on {@code date}. */
+    public record FishLoad(int date, String from, int fresh, int salted) {}
+
+    /** The muleteers who are in a village today, and what they have left of it all. */
+    public record FishDay(List<FishLoad> loads, int fresh, int salted, long cents) {}
+
+    /** What a muleteer brings home: the money, and the salted fish nobody took (the fresh is lost). */
+    public record FishSale(String village, int saltedLeft, long cents) {}
 
     private final RegionTuning tuning;
     private final Map<String, Member> members = new LinkedHashMap<>();
@@ -46,6 +57,11 @@ public final class Region {
     private final Map<String, Long> owed = new HashMap<>();
     /** The player's fame in each village last night, to tell how much it moved. */
     private final Map<String, Map<UUID, Double>> fame = new HashMap<>();
+
+    private final Map<String, List<FishLoad>> fish = new HashMap<>();
+    private final Map<String, List<FishLoad>> fishHere = new HashMap<>();
+    private final Map<String, FishCart> fishCarts = new HashMap<>();
+    private final Map<String, List<FishSale>> fishSales = new HashMap<>();
 
     /** Counted for the simulator: families and people that moved, and what was paid for the neighbours' food. */
     private int families;
@@ -77,6 +93,9 @@ public final class Region {
         offers.values().forEach(o -> o.remove(id));
         owed.remove(id);
         fame.remove(id);
+        // The muleteer finds nobody there, and goes home with it.
+        for (FishLoad l : take(fish, id, l -> true)) post(fishSales, l.from(), new FishSale(id, l.salted(), 0));
+        settleFish(id);
         farFood();
     }
 
@@ -167,6 +186,14 @@ public final class Region {
             last.computeIfPresent(h.player(), (k, v) -> v + moved); // heard here, not done here: it does not go back
         }
         life.setNeighbourFood(offers.getOrDefault(id, Map.of()).values().stream().mapToDouble(x -> x).sum());
+        settleFish(id); // had the evening not been lived
+        List<FishLoad> loads = take(fish, id, l -> l.date() <= date);
+        if (!loads.isEmpty()) {
+            fishHere.put(id, loads);
+            fishCarts.put(id, new FishCart(loads.stream().mapToInt(FishLoad::fresh).sum(),
+                    loads.stream().mapToInt(FishLoad::salted).sum(), 0));
+        }
+        life.setFishCart(fishCarts.get(id));
         life.setVendorsFrom(neighbours(id).stream().map(Member::name).toList());
         // Parcels go only to villages the player has been to: a heard-of one has nobody they could find yet.
         List<Member> real = neighbours(id).stream().filter(m -> !m.id().startsWith("far:")).toList();
@@ -189,6 +216,7 @@ public final class Region {
     public void afterEvening(String id, int day) {
         Member me = members.get(id);
         if (me == null) return;
+        settleFish(id);
         VillageLife life = me.life();
         int date = life.calendarDay(day);
         List<Member> near = neighbours(id);
@@ -260,6 +288,65 @@ public final class Region {
         return c == null ? 0 : c;
     }
 
+    // ---------------------------------------------------------------- the fish of the coast
+
+    public void sendFish(String village, FishLoad load) { if (members.containsKey(village)) post(fish, village, load); }
+
+    /** Whether a muleteer is on his way there, or there today. */
+    public boolean expectsFish(String village) { return !fish.getOrDefault(village, List.of()).isEmpty() || fishHere.containsKey(village); }
+
+    /** What is on its way to a village. */
+    public List<FishLoad> fishComing(String village) { return List.copyOf(fish.getOrDefault(village, List.of())); }
+
+    /** What the muleteers of a village have today, if there are any. */
+    public Optional<FishCart> fishCart(String village) { return Optional.ofNullable(fishCarts.get(village)); }
+
+    /** What became of the loads of a fishery since the last call. */
+    public List<FishSale> takeFishSales(String from) {
+        List<FishSale> out = fishSales.remove(from);
+        return out == null ? List.of() : out;
+    }
+
+    /** Somebody robs the muleteer of this fishery on his way to the village: the load, or nothing if he is not on the road. */
+    public Optional<FishLoad> robMuleteer(String from, String village) {
+        return take(fish, village, l -> l.from().equals(from)).stream().reduce((a, b) ->
+                new FishLoad(a.date(), from, a.fresh() + b.fresh(), a.salted() + b.salted()));
+    }
+
+    /** The fisheries whose muleteers are in this village today. */
+    public List<String> muleteersIn(String village) { return fishHere.getOrDefault(village, List.of()).stream().map(FishLoad::from).distinct().toList(); }
+
+    /** Robbed in the village itself, the day he sells: his part of what is left. The money he has on him he keeps. */
+    public Optional<FishLoad> robInVillage(String from, String village) {
+        FishCart cart = fishCarts.get(village);
+        List<FishLoad> loads = fishHere.getOrDefault(village, List.of());
+        int all = loads.stream().mapToInt(l -> l.fresh() + l.salted()).sum();
+        int his = loads.stream().filter(l -> l.from().equals(from)).mapToInt(l -> l.fresh() + l.salted()).sum();
+        if (cart == null || his == 0) return Optional.empty();
+        int[] took = cart.rob((double) his / all);
+        return took[0] + took[1] == 0 ? Optional.empty() : Optional.of(new FishLoad(0, from, took[0], took[1]));
+    }
+
+    /** The muleteers leave the village: each with his part of the money and of what is left. */
+    private void settleFish(String id) {
+        List<FishLoad> loads = fishHere.remove(id);
+        FishCart cart = fishCarts.remove(id);
+        Member me = members.get(id);
+        if (me != null) me.life().setFishCart(null);
+        if (loads == null || cart == null) return;
+        int all = loads.stream().mapToInt(l -> l.fresh() + l.salted()).sum(), left = cart.left(DefaultCatalog.SALT_FISH);
+        long cents = cart.cents();
+        for (int i = 0; i < loads.size(); i++) {
+            FishLoad l = loads.get(i);
+            boolean last = i == loads.size() - 1;
+            int back = last ? left : Math.min(left, l.salted() * left / Math.max(1, loads.stream().skip(i).mapToInt(FishLoad::salted).sum()));
+            long paid = last ? cents : cart.cents() * (l.fresh() + l.salted()) / Math.max(1, all);
+            left -= back;
+            cents -= paid;
+            post(fishSales, l.from(), new FishSale(id, back, paid));
+        }
+    }
+
     /**
      * Someone from outside the region's villages (a hiker the player sent there) comes to live in {@code to}: they
      * arrive on the calendar date {@code date}.
@@ -302,7 +389,17 @@ public final class Region {
         offers.forEach((k, v) -> o.put(k, Map.copyOf(v)));
         Map<String, Map<UUID, Double>> f = new HashMap<>();
         fame.forEach((k, v) -> f.put(k, Map.copyOf(v)));
-        return new RegionState(a, h, o, Map.copyOf(owed), f);
+        Map<String, List<FishLoad>> l = new HashMap<>();
+        fish.forEach((k, v) -> l.put(k, List.copyOf(v)));
+        Map<String, FishDay> d = new HashMap<>();
+        fishHere.forEach((k, v) -> {
+            FishCart c = fishCarts.get(k);
+            d.put(k, new FishDay(List.copyOf(v), c.left(DefaultCatalog.FRESH_FISH),
+                    c.left(DefaultCatalog.SALT_FISH), c.cents()));
+        });
+        Map<String, List<FishSale>> s = new HashMap<>();
+        fishSales.forEach((k, v) -> s.put(k, List.copyOf(v)));
+        return new RegionState(a, h, o, Map.copyOf(owed), f, l, d, s);
     }
 
     public void restore(RegionState s) {
@@ -312,5 +409,11 @@ public final class Region {
         if (s.offers() != null) s.offers().forEach((k, v) -> offers.put(k, new HashMap<>(v)));
         if (s.owed() != null) owed.putAll(s.owed());
         if (s.fame() != null) s.fame().forEach((k, v) -> fame.put(k, new HashMap<>(v)));
+        if (s.fish() != null) s.fish().forEach((k, v) -> fish.put(k, new ArrayList<>(v)));
+        if (s.fishDays() != null) s.fishDays().forEach((k, v) -> {
+            fishHere.put(k, List.copyOf(v.loads()));
+            fishCarts.put(k, new FishCart(v.fresh(), v.salted(), v.cents()));
+        });
+        if (s.fishSales() != null) s.fishSales().forEach((k, v) -> fishSales.put(k, new ArrayList<>(v)));
     }
 }

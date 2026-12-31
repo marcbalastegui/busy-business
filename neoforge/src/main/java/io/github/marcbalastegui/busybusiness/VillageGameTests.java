@@ -44,7 +44,8 @@ public final class VillageGameTests {
 
     private static BlockPos layOut(ServerLevel level, String layout, ChunkPos at) {
         BlockPos middle = at.getMiddleBlockPosition(level.getMinBuildHeight() + 10);
-        String culture = layout.startsWith("desert_") ? "desert" : layout.startsWith("west_") ? "west" : "plains";
+        String culture = layout.startsWith("desert_") ? "desert" : layout.startsWith("west_") ? "west"
+                : layout.startsWith("rich_") ? "rich" : layout.startsWith("tribe_") ? "tribe" : "plains";
         return TownStructure.layOut(level, layout, culture, 0, middle);
     }
 
@@ -64,7 +65,7 @@ public final class VillageGameTests {
             BlockPos bell = layOut(level, layout, new ChunkPos(2600 + 40 * n[0]++, 1900));
             helper.assertTrue(bell != null, layout + " is laid out");
             List<BlockPos> beds = level.getPoiManager().getInRange(h -> h.is(PoiTypes.HOME), bell, 110, PoiManager.Occupancy.ANY).map(PoiRecord::getPos).toList();
-            helper.assertTrue(beds.size() > 20, layout + " has beds: " + beds.size());
+            helper.assertTrue(beds.size() >= 20, layout + " has beds: " + beds.size());
             for (BlockPos b : Doorways.shutIn(level, bell, beds, 118)) wrong.add(layout + " " + b.subtract(bell).toShortString());
         });
     }

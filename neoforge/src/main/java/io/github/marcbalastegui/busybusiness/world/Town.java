@@ -680,7 +680,7 @@ public final class Town {
     public static List<String> build(ServerLevel level, ShopWorld.VillageEntry v) {
         List<String> built = new ArrayList<>();
         Places t = v.town;
-        if (t.hall == null) {
+        if (t.hall == null && !TownPlan.isWithout(level, v.bell, "hall")) {
             // The big one if there is room; if not, the small one, as before (a cramped village keeps its hall).
             var big = site(level, v, BIG_HALL_W, BIG_HALL_D, HALL_H, List.of());
             t.bigHall = big.isPresent();
@@ -690,7 +690,7 @@ public final class Town {
                 built.add("hall");
             });
         }
-        if (t.cell == null && t.hall != null) {
+        if (t.cell == null && t.hall != null && !TownPlan.isWithout(level, v.bell, "cell")) {
             site(level, v, CELL_W, CELL_D, CELL_H, List.of()).ifPresent(p -> {
                 t.cell = p;
                 raiseCell(level, p, Palette.of(v));
@@ -715,7 +715,7 @@ public final class Town {
         }
         if (t.creepy == null && t.tavern != null && v.life != null
                 && (anySize || v.life.size() != io.github.marcbalastegui.busybusiness.core.life.VillageLife.Size.VILLAGE)
-                && CreepyMan.build(level, v, null).isPresent()) built.add("creepy");
+                && CreepyMan.build(level, v).isPresent()) built.add("creepy");
         if (t.fire == null) {
             fireSpot(level, v).ifPresent(p -> {
                 t.fire = p;
@@ -724,7 +724,7 @@ public final class Town {
                 built.add("fire");
             });
         }
-        if (t.cemetery == null) {
+        if (t.cemetery == null && !TownPlan.isWithout(level, v.bell, "cemetery")) {
             List<BoundingBox> square = List.of(new BoundingBox(v.bell).inflatedBy(CEMETERY_OFF));
             site(level, v, CEMETERY_W, CEMETERY_D, 3, square).ifPresent(p -> {
                 t.cemetery = p;
@@ -774,7 +774,7 @@ public final class Town {
                 case "cemetery" -> t.cemetery = p;
                 case "creepy" -> {
                     t.creepy = p;
-                    CreepyMan.raise(level, v, p, null);
+                    CreepyMan.raise(level, v, p);
                 }
                 case "square" -> t.fire = p.spot("fire", 0, 0, 0);
                 case "market" -> Market.build(level, v);
@@ -827,6 +827,9 @@ public final class Town {
                 case "taiga", "west" -> new Palette(Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.SPRUCE_PLANKS,
                         Blocks.STRIPPED_SPRUCE_LOG, Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_SLAB, Blocks.SPRUCE_DOOR,
                         Blocks.SPRUCE_WALL_SIGN, Blocks.MOSSY_STONE_BRICKS, Blocks.STONE_BRICK_SLAB, Blocks.COBBLESTONE);
+                case "rich" -> new Palette(Blocks.STONE_BRICKS, Blocks.POLISHED_ANDESITE, Blocks.CALCITE,
+                        Blocks.SMOOTH_QUARTZ, Blocks.DEEPSLATE_TILES, Blocks.DEEPSLATE_TILE_SLAB, Blocks.DARK_OAK_DOOR,
+                        Blocks.DARK_OAK_WALL_SIGN, Blocks.STONE_BRICKS, Blocks.STONE_BRICK_SLAB, Blocks.POLISHED_ANDESITE);
                 case "snowy" -> new Palette(Blocks.STONE_BRICKS, Blocks.COBBLESTONE, Blocks.WHITE_TERRACOTTA,
                         Blocks.STRIPPED_SPRUCE_LOG, Blocks.SPRUCE_PLANKS, Blocks.SNOW_BLOCK, Blocks.SPRUCE_DOOR,
                         Blocks.SPRUCE_WALL_SIGN, Blocks.STONE_BRICKS, Blocks.SNOW_BLOCK, Blocks.COBBLESTONE);
@@ -1755,7 +1758,7 @@ public final class Town {
                     && level.getEntity(seat.getFirstPassenger().getId()) != seat.getFirstPassenger()) seat.ejectPassengers();
             if (seat.getFirstPassenger() instanceof Villager mc
                     && GATHERINGS.values().stream().noneMatch(g -> g.seats.containsKey(mc.getUUID()))
-                    && !TavernLife.isHere(mc.getUUID()) && !OfficeLife.isIn(mc.getUUID()) && !Workers.isAtTable(mc.getUUID()) && !Travellers.is(mc) && !mc.getPersistentData().contains(Tavern.BEERMAN)) mc.stopRiding();
+                    && !TavernLife.isHere(mc.getUUID()) && !OfficeLife.isIn(mc.getUUID()) && !Workers.isAtTable(mc.getUUID()) && !Auctions.isIn(mc.getUUID()) && !Travellers.is(mc) && !mc.getPersistentData().contains(Tavern.BEERMAN)) mc.stopRiding();
             // A player whose bench is broken is on their feet too.
             if (seat.getFirstPassenger() instanceof ServerPlayer player && seat.tickCount > 1) {
                 BlockPos under = BlockPos.containing(seat.getX(), seat.getY() - 0.5, seat.getZ());

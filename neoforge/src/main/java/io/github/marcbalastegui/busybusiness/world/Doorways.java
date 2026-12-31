@@ -168,7 +168,8 @@ public final class Doorways {
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos q = step(level, p, d);
                 if (q == null || inside.contains(q)) continue;
-                if (level.getBlockState(p).getBlock() instanceof DoorBlock && isOutside(level, p, q)) {
+                // The other leaf of a double door is not the street yet: sent there, they went to the top of it, upstairs.
+                if (level.getBlockState(p).getBlock() instanceof DoorBlock && !(level.getBlockState(q).getBlock() instanceof DoorBlock) && isOutside(level, p, q)) {
                     if (street == null || q.getY() < street.getY()) street = q; // the others are of the balconies
                     continue;
                 }
@@ -241,8 +242,15 @@ public final class Doorways {
         }
         return beds.stream().filter(b -> {
             House h = look(level, b, 0, false);
-            // A stable is open at the front, and has no door.
-            return h.street == null ? h.inside.stream().noneMatch(town::contains) : !town.contains(h.street);
+            if (!isShut(h, town)) return false;
+            // Tucked in at the end of a row, with no floor of its own: they get in over the bed beside it.
+            return h.inside.size() > 2 || h.inside.stream().flatMap(p -> Direction.Plane.HORIZONTAL.stream().map(p::relative))
+                    .filter(p -> !h.inside.contains(p) && level.getBlockState(p).getBlock() instanceof BedBlock).allMatch(p -> isShut(look(level, p, 0, false), town));
         }).toList();
+    }
+
+    /** A stable is open at the front, and has no door. */
+    private static boolean isShut(House h, Set<BlockPos> town) {
+        return h.street == null ? h.inside.stream().noneMatch(town::contains) : !town.contains(h.street);
     }
 }

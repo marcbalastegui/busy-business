@@ -19,6 +19,8 @@ import java.util.function.IntBinaryOperator;
  */
 record TownGround(ResourceLocation id, TownLayout layout, String culture, int turn, int x, int z, int[] levels, List<Rect> rects) {
     private static final int PAVEMENT = 3;
+    /** The cells the ground of the village is laid on: pavement, street, lamp, tree, and the grass and the hedge of an estate. */
+    static final String LAID = "wsLTgh";
 
     /** The ground of a block: its corner, its size, and how much pavement it has round it. */
     record Rect(int x, int z, int w, int d, int pad) {
@@ -141,7 +143,7 @@ record TownGround(ResourceLocation id, TownLayout layout, String culture, int tu
     private boolean country(int px, int pz, int step) {
         for (int[] d : new int[][] {{step, 0}, {-step, 0}, {0, step}, {0, -step}}) {
             char c = cell(px + d[0], pz + d[1]);
-            if (c != 's' && c != 'w' && c != 'L' && c != 'T' && outside(px + d[0], pz + d[1]) > PAVEMENT) return true;
+            if (LAID.indexOf(c) < 0 && outside(px + d[0], pz + d[1]) > PAVEMENT) return true;
         }
         return false;
     }

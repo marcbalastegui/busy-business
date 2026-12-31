@@ -18,7 +18,8 @@ import net.neoforged.neoforge.client.event.ModelEvent;
 final class Props {
     private Props() {}
 
-    static final ModelResourceLocation BROOM = prop("broom"), HAMMER = prop("hammer"), SACK = prop("sack"), LUTE = prop("lute"),
+    static final ModelResourceLocation BROOM = prop("broom"), HAMMER = prop("hammer"), SACK = prop("sack"), SACK_SMALL = prop("sack_small"), SACK_LARGE = prop("sack_large"),
+            BALE_BROWN = prop("bale_brown"), BALE_ORANGE = prop("bale_orange"), LUTE = prop("lute"),
             BOTTLE = prop("bottle"), BOTTLE_PLAIN = prop("bottle_plain"), DOUGH = prop("dough"), HOT_IRON = prop("hot_iron");
     private static final ModelResourceLocation PEEL = prop("peel"), PEEL_PLAIN = prop("peel_plain"), TONGS = prop("tongs"), TONGS_PLAIN = prop("tongs_plain");
     /** Those whose own drawing is there: until it is, they are of one of Minecraft's. */
@@ -32,6 +33,10 @@ final class Props {
         event.register(BROOM);
         event.register(HAMMER);
         event.register(SACK);
+        event.register(SACK_SMALL);
+        event.register(SACK_LARGE);
+        event.register(BALE_BROWN);
+        event.register(BALE_ORANGE);
         event.register(LUTE);
         event.register(DOUGH);
         event.register(HOT_IRON);
@@ -44,6 +49,14 @@ final class Props {
             event.register(p);
             DRAWN.add(p);
         }
+    }
+
+    static ModelResourceLocation sack(io.github.marcbalastegui.busybusiness.world.Sack s) {
+        return switch (s) {
+            case SMALL -> SACK_SMALL;
+            case USUAL -> SACK;
+            case LARGE -> SACK_LARGE;
+        };
     }
 
     static ModelResourceLocation bottle() { return DRAWN.contains(BOTTLE) ? BOTTLE : BOTTLE_PLAIN; }

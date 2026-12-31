@@ -216,6 +216,18 @@ class AgencyTest {
         assertThrows(IllegalArgumentException.class, () -> agency.addSector(c, DefaultCatalog.TOOLS, 0));
     }
 
+    @Test
+    void theLicenceToBuyAtTheFisheriesCostsLikeASectorAndSellsNothingByItself() {
+        Agency agency = agency(Agency.Kind.AGENCY);
+        Company c = withAccount(agency, Money.emeralds(50));
+        long before = balance(c);
+        assertFalse(c.buysAtFisheries());
+        agency.addSector(c, DefaultCatalog.FISHERY, 0);
+        assertTrue(c.buysAtFisheries());
+        assertEquals(before - ct.newSectorFee(), balance(c));
+        assertTrue(DefaultCatalog.create().goods().stream().noneMatch(g -> g.sector().equals(DefaultCatalog.FISHERY)));
+    }
+
     // ---- papers
 
     @Test

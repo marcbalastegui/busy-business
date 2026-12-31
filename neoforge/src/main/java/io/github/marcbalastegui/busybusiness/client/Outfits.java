@@ -33,7 +33,7 @@ import java.util.List;
  */
 final class Outfits extends RenderLayer<Villager, VillagerModel<Villager>> {
     /** A box of its own: where its drawing is, its size, where it goes in the part of the body it moves with, and how much it is let out. */
-    private record Box(int u, int v, int w, int h, int d, float x, float y, float z, float grow) {}
+    record Box(int u, int v, int w, int h, int d, float x, float y, float z, float grow) {}
 
     enum Outfit {
         TURBAN(List.of(new Box(0, 0, 9, 3, 9, -4.5f, -11, -4.5f, 0.6f), new Box(36, 0, 2, 2, 1, -1, -11, -5.9f, 0.05f), new Box(42, 0, 3, 7, 1, 1, -8, 4.7f, 0)), List.of()),
@@ -48,11 +48,12 @@ final class Outfits extends RenderLayer<Villager, VillagerModel<Villager>> {
                         new Box(44, 23, 1, 2, 1, 5.1f, 11.5f, -1, 0)));
 
         final ResourceLocation drawing = texture(name().toLowerCase(java.util.Locale.ROOT)), more = texture(name().toLowerCase(java.util.Locale.ROOT) + "_more");
-        private final ModelPart head, body;
+        private final ModelPart head;
+        private final List<Box> body;
 
         Outfit(List<Box> head, List<Box> body) {
             this.head = head.isEmpty() ? null : bake(head);
-            this.body = body.isEmpty() ? null : bake(body);
+            this.body = body;
         }
     }
 
@@ -71,7 +72,7 @@ final class Outfits extends RenderLayer<Villager, VillagerModel<Villager>> {
     }
 
     private static final ResourceLocation SCARF = texture("scarf"), SCARF_MORE = texture("scarf_more");
-    private static final ModelPart ROUND_THE_NECK = bake(List.of(new Box(0, 0, 9, 3, 7, -4.5f, -0.9f, -3.5f, 0.62f), new Box(32, 0, 3, 7, 1, 0.5f, 0, 3.7f, 0)));
+    private static final List<Box> ROUND_THE_NECK = List.of(new Box(0, 0, 9, 3, 7, -4.5f, -0.9f, -3.5f, 0.62f), new Box(32, 0, 3, 7, 1, 0.5f, 0, 3.7f, 0));
 
     Outfits(RenderLayerParent<Villager, VillagerModel<Villager>> parent) { super(parent); }
 
@@ -112,23 +113,24 @@ final class Outfits extends RenderLayer<Villager, VillagerModel<Villager>> {
         ModelPart body = model.root().getChild("body");
         if (o != null) {
             // Whoever wears the hat of their trade has nothing else on the head.
-            if (o.head != null && !ClothesLayer.hasTradeHat(villager)) draw(o.head, model.getHead(), 1, 1, o.more, pose, buffers, light);
-            if (o.body != null) draw(o.body, body, b.slope() > 0 ? 1 : b.width / 8f, b.slope() > 0 ? 1 : b.depth / 6f, o.more, pose, buffers, light);
+            if (o.head != null && !ClothesLayer.hasTradeHat(villager)) draw(o.head, model.getHead(), o.more, pose, buffers, light);
+            if (!o.body.isEmpty()) draw(Tailor.worn(o.more, b, o.body), body, pose, buffers, light);
         }
         if (o == Outfit.WINDKEEPER && model instanceof GestureModel arms && arms.rightArm.visible && GestureModel.of(villager) == null) {
             Tool tool = tool(villager);
-            if (tool != null) draw(tool.part, arms.rightArm, 1, 1, tool.drawing, pose, buffers, tool == Tool.LANTERN ? LightTexture.FULL_BRIGHT : light);
+            if (tool != null) draw(tool.part, arms.rightArm, tool.drawing, pose, buffers, tool == Tool.LANTERN ? LightTexture.FULL_BRIGHT : light);
         }
         if (villager.getItemBySlot(EquipmentSlot.CHEST).is(ModContent.SCARF.get())) {
             renderColoredCutoutModel(model, Tailor.of(SCARF, b), pose, buffers, light, villager, -1);
-            draw(ROUND_THE_NECK, body, b.slope() > 0 ? 1 : b.width / 8f, b.slope() > 0 ? 1 : b.depth / 6f, SCARF_MORE, pose, buffers, light);
+            draw(Tailor.worn(SCARF_MORE, b, ROUND_THE_NECK), body, pose, buffers, light);
         }
     }
 
-    private static void draw(ModelPart what, ModelPart on, float wide, float deep, ResourceLocation texture, PoseStack pose, MultiBufferSource buffers, int light) {
+    private static void draw(Tailor.Worn what, ModelPart on, PoseStack pose, MultiBufferSource buffers, int light) { draw(what.part(), on, what.drawing(), pose, buffers, light); }
+
+    private static void draw(ModelPart what, ModelPart on, ResourceLocation texture, PoseStack pose, MultiBufferSource buffers, int light) {
         pose.pushPose();
         on.translateAndRotate(pose);
-        pose.scale(wide, 1, deep);
         what.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(texture)), light, OverlayTexture.NO_OVERLAY);
         pose.popPose();
     }

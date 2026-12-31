@@ -256,6 +256,7 @@ class TownLifeTest {
         int left = life.stores().leftToday(farmer, "minecraft:bread");
         long till = store.shop().till(), purse = village.villager(farmer).orElseThrow().purse();
         assertTrue(life.stores().isShort(store, farmer) && life.stores().canRestock(store, farmer));
+        assertEquals(2, life.stores().sackful(store, farmer, 2), "no more than fits in the sack");
         int brought = life.stores().restock(store, farmer, 2);
         assertEquals(Math.min(2, left), brought, "no more than fits in the sack");
         assertEquals(brought, store.shop().stockOf("minecraft:bread"));
@@ -265,6 +266,7 @@ class TownLifeTest {
         while (life.stores().restock(store, farmer, 16) > 0) { }
         assertTrue(store.shop().stockOf("minecraft:bread") <= left, "never more than was made");
         assertFalse(life.stores().canRestock(store, farmer), "nothing left, or nothing missing");
+        assertEquals(0, life.stores().sackful(store, farmer, 16), "and an empty sack");
     }
 
     @Test

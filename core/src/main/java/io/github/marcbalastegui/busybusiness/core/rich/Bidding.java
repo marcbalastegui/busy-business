@@ -1,5 +1,7 @@
 package io.github.marcbalastegui.busybusiness.core.rich;
 
+import io.github.marcbalastegui.busybusiness.core.econ.Money;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -35,14 +37,17 @@ public final class Bidding {
         this.lot = lot;
         this.purses = purses;
         this.falseTo = trick == Trick.FALSE_BID ? falseTo : 0;
-        opens = Math.max(1, lot.least() > 0 ? lot.least() : Math.round(lot.piece().value() * tuning.opens()));
-        step = Math.max(1, Math.round(lot.piece().value() * tuning.step()));
+        opens = lot.least() > 0 ? whole(lot.least()) : tuning.opensAt(lot.piece());
+        step = whole(Math.round(lot.piece().value() * tuning.step()));
         List<UUID> want = new ArrayList<>(purses.keySet());
         want.removeIf(l -> random.nextDouble() >= tuning.interested());
         while (trick == Trick.SCENE && want.size() > tuning.stay()) want.remove(random.nextInt(want.size()));
         for (UUID l : want) limits.put(l, Math.round(lot.piece().value() * tuning.longing() * Math.exp(random.nextGaussian() * tuning.spread())
                 * (trick == Trick.SCENE ? tuning.distracted() : 1)));
     }
+
+    /** Hands go up by whole emeralds: nobody can pay less than one. */
+    static long whole(long cents) { return Math.max(Money.SCALE, Math.round(cents / (double) Money.SCALE) * Money.SCALE); }
 
     public Lot lot() { return lot; }
     /** The last bid, in cents; 0 if there is none. */

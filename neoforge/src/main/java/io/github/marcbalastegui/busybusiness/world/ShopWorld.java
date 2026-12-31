@@ -78,6 +78,13 @@ public final class ShopWorld extends SavedData {
         public final Map<String, ProducerBuildings.Place> founded = new java.util.TreeMap<>();
         /** The village's market, or null while it has none (DESIGN.md 6). */
         public Market.Site market;
+        /** The barter of the tribe ({@link Tribe}); null until it is first needed, and always in any other village. */
+        io.github.marcbalastegui.busybusiness.core.tribe.TribeTrade barter;
+        /** Its greasy pole, and who is of the village and who would go with them ({@link Poles}): the same. */
+        io.github.marcbalastegui.busybusiness.core.tribe.GreasyPole pole;
+        io.github.marcbalastegui.busybusiness.core.tribe.Companions companions;
+        /** The day of the pole whose feast has been told. Not saved. */
+        int poleTold;
         /** The days its hospital ({@link Infirmary}) was last tried, and its people looked for (not saved). */
         int hospitalTried = Integer.MIN_VALUE, hospitalStaffed = Integer.MIN_VALUE;
         /** Its own town hall, cemetery and campfire, once built (DESIGN.md 6, "El ayuntamiento propio"). */
@@ -111,6 +118,8 @@ public final class ShopWorld extends SavedData {
         public boolean lookedAround;
         /** The same for the mod's own villages, which are looked for apart. */
         public boolean lookedForTowns;
+        /** And for the coast, which may have a fishery ({@link Fisheries}). */
+        public boolean lookedForCoast;
         /** Those the offices cannot do without: they do not age, leave or die yet ({@link Lives#noteSteady}). */
         public final java.util.Set<UUID> steady = new java.util.HashSet<>();
         /** Whether those who had land here before letters of a neighbour were needed have been noted. */
@@ -230,10 +239,14 @@ public final class ShopWorld extends SavedData {
     public final Map<String, io.github.marcbalastegui.busybusiness.core.region.FarVillage> far = new LinkedHashMap<>();
     /** The odd characters and what they know (DESIGN.md 6, paso 8). */
     public Oddfolk.State odd = new Oddfolk.State();
+    /** The auctions of the rich villages ({@link Auctions}). */
+    Auctions.State auctions = new Auctions.State();
     /** The hikers' camps in the wild (DESIGN.md 6, "Entre aldeas"). */
     public final Map<String, Hikers.Entry> camps = new LinkedHashMap<>();
     /** The estates in the country, one for each village woken (DESIGN.md 6, "Entre aldeas"). */
     public final Map<String, Estates.Entry> estates = new LinkedHashMap<>();
+    /** The fisheries of the coast. */
+    public final Map<String, Fisheries.Entry> fisheries = new LinkedHashMap<>();
     /** Shared by all the banks of this dimension (DESIGN.md 4.5). */
     final DefaulterRegistry defaulters = new DefaulterRegistry(BankTuning.defaults().registerBlocksPerDay());
     /** Company names and who had a company or a grant where (DESIGN.md 3). */
@@ -359,6 +372,9 @@ public final class ShopWorld extends SavedData {
             }
             if (!v.town.isEmpty() || v.town.mayorMoved) t.put("town", v.town.save());
             if (v.life != null) Nbt.putText(t, "life", Nbt.json(v.life.snapshot()));
+            if (v.barter != null) Nbt.putText(t, "barter", Nbt.json(v.barter.snapshot()));
+            if (v.pole != null) Nbt.putText(t, "pole", Nbt.json(v.pole.snapshot()));
+            if (v.companions != null) Nbt.putText(t, "companions", Nbt.json(v.companions.snapshot()));
             if (!v.moves.isEmpty()) t.put("moves", Lives.save(v.moves));
             if (v.columnDay >= 0) t.putInt("columnDay", v.columnDay);
             t.putInt("commanderBack", v.commanderBack);
@@ -367,6 +383,7 @@ public final class ShopWorld extends SavedData {
             t.putInt("assaultPlannedOn", v.assaultPlannedOn);
             if (v.placeName != null) t.putString("placeName", v.placeName);
             t.putBoolean("lookedAround", v.lookedAround);
+            t.putBoolean("lookedForCoast", v.lookedForCoast);
             t.putBoolean("lookedForTowns", v.lookedForTowns);
             if (v.standingSettled) t.putBoolean("standingSettled", true);
             if (!v.steady.isEmpty()) {
@@ -435,8 +452,10 @@ public final class ShopWorld extends SavedData {
         tag.put("keysGiven", keys);
         Nbt.putText(tag, "books", Nbt.json(books.values().stream().map(CashBook::snapshot).toArray(CashBookState[]::new)));
         Nbt.putText(tag, "region", Nbt.json(region.snapshot()));
+        Nbt.putText(tag, "fisheries", Nbt.json(fisheries.values().stream().map(Fisheries::save).toArray(Fisheries.Saved[]::new)));
         Nbt.putText(tag, "estates", Nbt.json(estates.values().stream().map(Estates::save).toArray(Estates.Saved[]::new)));
         Nbt.putText(tag, "odd", Nbt.json(odd));
+        Nbt.putText(tag, "auctions", Auctions.json(auctions));
         Nbt.putText(tag, "camps", Nbt.json(camps.values().stream().map(Hikers::save).toArray(Hikers.Saved[]::new)));
         Nbt.putText(tag, "far", Nbt.json(far.values().stream()
                 .map(io.github.marcbalastegui.busybusiness.core.region.FarVillage::snapshot)
@@ -516,6 +535,9 @@ public final class ShopWorld extends SavedData {
                 if (v.life.traditionsDrawn()) v.life.setTraditions(Traditions.all(), 0);
                 Regions.join(w, v);
             }
+            if (t.contains("pole")) v.pole = Poles.restore(Nbt.json(Nbt.getText(t, "pole"), io.github.marcbalastegui.busybusiness.core.tribe.GreasyPole.State.class));
+            if (t.contains("companions")) v.companions = Poles.restore(Nbt.json(Nbt.getText(t, "companions"), io.github.marcbalastegui.busybusiness.core.tribe.Companions.State.class));
+            if (t.contains("barter")) v.barter = Tribe.restore(Nbt.json(Nbt.getText(t, "barter"), io.github.marcbalastegui.busybusiness.core.tribe.TribeTrade.State.class));
             if (t.contains("town")) v.town.load(t.getCompound("town"));
             if (t.contains("moves")) Lives.load(t.getCompound("moves"), v.moves);
             v.columnDay = t.contains("columnDay") ? t.getInt("columnDay") : -1;
@@ -525,6 +547,7 @@ public final class ShopWorld extends SavedData {
             v.assaultPlannedOn = t.contains("assaultPlannedOn") ? t.getInt("assaultPlannedOn") : -1;
             if (t.contains("placeName")) v.placeName = t.getString("placeName");
             v.lookedAround = t.getBoolean("lookedAround");
+            v.lookedForCoast = t.getBoolean("lookedForCoast");
             v.lookedForTowns = t.getBoolean("lookedForTowns");
             for (Tag id : t.getList("steady", Tag.TAG_INT_ARRAY)) v.steady.add(net.minecraft.nbt.NbtUtils.loadUUID(id));
             v.standingSettled = t.getBoolean("standingSettled");
@@ -580,6 +603,9 @@ public final class ShopWorld extends SavedData {
                 v.agency.restorePending(List.of(Nbt.json(pending, PendingPaperState[].class)), shopsById::get);
             }
         });
+        if (tag.contains("fisheries")) {
+            for (Fisheries.Saved s : Nbt.json(Nbt.getText(tag, "fisheries"), Fisheries.Saved[].class)) w.fisheries.put(s.fishery().id(), Fisheries.load(s));
+        }
         if (tag.contains("estates")) {
             for (Estates.Saved s : Nbt.json(Nbt.getText(tag, "estates"), Estates.Saved[].class)) {
                 Estates.Entry e = Estates.load(s);
@@ -587,6 +613,7 @@ public final class ShopWorld extends SavedData {
             }
         }
         if (tag.contains("odd")) w.odd = Nbt.json(Nbt.getText(tag, "odd"), Oddfolk.State.class);
+        if (tag.contains("auctions")) w.auctions = Nbt.json(Nbt.getText(tag, "auctions"), Auctions.State.class);
         if (tag.contains("camps")) {
             for (Hikers.Saved s : Nbt.json(Nbt.getText(tag, "camps"), Hikers.Saved[].class)) {
                 Hikers.Entry e = Hikers.load(s);

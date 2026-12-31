@@ -236,7 +236,7 @@ public final class Crimes {
     }
 
     static boolean counts(ServerPlayer player) {
-        return automatic && !player.isCreative() && !player.isSpectator();
+        return automatic && !player.gameMode.isCreative() && !player.isSpectator();
     }
 
     // ---------------------------------------------------------------- who saw it, and what follows

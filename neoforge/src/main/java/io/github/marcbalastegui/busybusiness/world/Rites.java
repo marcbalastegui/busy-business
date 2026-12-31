@@ -122,10 +122,10 @@ public final class Rites {
     /** The last day each village held each of them. */
     private static final Map<BlockPos, Map<Kind, Integer>> HELD = new HashMap<>();
 
-    /** Whether this villager is at one of these now, or goes behind the minstrels. */
+    /** Whether this villager is at one of these now, goes behind the minstrels, sits at the auction, or is at the feast of the pole. */
     public static boolean isIn(UUID id) {
         for (Rite r : RITES.values()) if (r.people.contains(id)) return true;
-        return Parade.isIn(id);
+        return Parade.isIn(id) || Auctions.isIn(id) || Poles.isIn(id);
     }
 
     /** What goes on in this village now, and how far it is. */

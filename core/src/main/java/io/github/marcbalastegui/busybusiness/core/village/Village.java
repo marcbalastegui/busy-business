@@ -39,7 +39,10 @@ public final class Village {
     private static final List<String> REMEDIES = List.of(io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.BANDAGE,
             io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.SYRUP, io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.OINTMENT);
     /** What stays at home even if their trade has no need of it. */
-    static final List<String> KEPT = List.of(UMBRELLA, SCARF, REMEDIES.get(0), REMEDIES.get(1), REMEDIES.get(2));
+    static final List<String> KEPT = List.of(UMBRELLA, SCARF, REMEDIES.get(0), REMEDIES.get(1), REMEDIES.get(2),
+            io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.COCOA, io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.MELON,
+            io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.FEATHER, io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.RED_DYE,
+            io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.BLUE_DYE);
     /** Before a storm the larder is filled this much; chance of staying in; and of losing the umbrella (a proposal). */
     private static final double STORM_LARDER = 1.5, STAY_IN = 0.6, UMBRELLA_BREAKS = 0.35;
 
@@ -459,7 +462,7 @@ public final class Village {
 
     /** The goods this villager is short of at home and has to buy, the most pressing first. */
     public List<String> lacks(UUID villagerId) {
-        return villager(villagerId).map(v -> v.wants().stream()
+        return villager(villagerId).map(v -> wants(v).stream()
                 .filter(n -> !selfSupplies(v, n.goodId()) && n.targetStock() * larder(n.goodId()) - v.atHome(n.goodId()) >= 1)
                 .sorted(Comparator.comparingInt(Need::priority).reversed()).map(Need::goodId).toList()).orElse(List.of());
     }
@@ -495,12 +498,28 @@ public final class Village {
     private Map<String, Double> missingAtHome() {
         Map<String, Double> out = new LinkedHashMap<>();
         for (Villager v : villagers) {
-            for (Need n : v.wants()) {
+            for (Need n : wants(v)) {
                 double missing = Math.floor(n.targetStock() - v.atHome(n.goodId()));
                 if (!selfSupplies(v, n.goodId()) && missing >= 1) out.merge(n.goodId(), missing, Double::sum);
             }
         }
         return out;
+    }
+
+    /** All they would buy today. */
+    private List<Need> wants(Villager v) {
+        List<Need> treats = treats(v);
+        if (treats.isEmpty()) return v.wants();
+        List<Need> out = new ArrayList<>(v.wants());
+        out.addAll(treats);
+        return out;
+    }
+
+    /** What they would treat themselves to: only what is on sale, and with what they have over their savings. */
+    private List<Need> treats(Villager v) {
+        if (v.purse() <= v.cushion(tuning.cushionDays())) return List.of();
+        return catalog.treats(v.profession().id()).stream()
+                .filter(n -> shops.stream().anyMatch(s -> offerOf(s, n.goodId()).isPresent())).toList();
     }
 
     /** What is on sale for a need: for food, the meals of every food. */
@@ -595,6 +614,7 @@ public final class Village {
         int hungry = 0;
         for (Villager v : villagers) {
             v.consumeDay(FOOD);
+            for (Need n : catalog.treats(v.profession().id())) v.useSome(n);
             if (v.daysWithoutFood() > 0) hungry++;
             spendOnLuxuries(v);
         }
@@ -639,7 +659,8 @@ public final class Village {
                 : s -> s.attendance() >= 1
                 || openForMe.computeIfAbsent(s.id(), k -> random.nextDouble() < s.attendance());
         java.util.function.Predicate<Shop> isOpen = s -> reaches.test(s) && attended.test(s);
-        List<Need> needs = new ArrayList<>(v.wants());
+        List<Need> treats = treats(v), needs = new ArrayList<>(v.wants());
+        needs.addAll(treats);
         needs.sort(Comparator.comparingInt(Need::priority).reversed());
         for (Need need : needs) {
             String good = need.goodId();
@@ -653,7 +674,7 @@ public final class Village {
                 continue;
             }
             if (missing < 1) continue;
-            boolean urgent = have < need.unitsPerDay();
+            boolean treat = treats.contains(need), urgent = !treat && have < need.unitsPerDay();
 
             for (Shop s : shops) {
                 String listed = listedFor(s, need);
@@ -667,6 +688,7 @@ public final class Village {
             }
             Optional<Offer> chosen = chooseOffer(v, need, urgent, isOpen);
             if (chosen.isEmpty()) {
+                if (treat) continue; // they do without, and hold it against nobody
                 int want = (int) Math.floor(missing);
                 wanted.merge(good, (double) want, Double::sum);
                 unserved.merge(good, (double) want, Double::sum);
@@ -781,9 +803,15 @@ public final class Village {
         return offers.stream().min(Comparator
                 .comparing((Offer o) -> o.price() > maxPriceFor(v, need, o, urgent))
                 .thenComparing(o -> v.opinionOf(o.shop().id()) <= tuning.distrustOpinion())
+                .thenComparing(o -> !(fishDay(v) && io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.isFish(o.good())))
                 .thenComparingDouble(o -> o.price() / o.covers())
                 .thenComparingInt(o -> fancy(v, o.good())));
     }
+
+    /** One day in so many they feel like fish, each on their own day, and take it even if the bread is cheaper. */
+    private static final int FISH_EVERY = 4;
+
+    private boolean fishDay(Villager v) { return Math.floorMod(v.id().hashCode() + day, FISH_EVERY) == 0; }
 
     /** A villager's whim for a good today: fixed for the day, so the same seed gives the same result. */
     private int fancy(Villager v, String good) {

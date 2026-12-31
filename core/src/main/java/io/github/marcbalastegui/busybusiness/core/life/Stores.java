@@ -104,6 +104,10 @@ public final class Stores {
     /** Meals the neighbours have to spare; what of it is still to buy today. */
     double nearFood;
     private double nearToday;
+    /** The muleteer's load, the days he comes (Marc, 31 Dec); null, the rest. */
+    io.github.marcbalastegui.busybusiness.core.region.FishCart fishCart;
+    /** Of what the village eats in a day, how much the keepers want in fish; days of it in salt, and what the cook wants of it. */
+    private static final double FISH = 0.25, FRESH_DAYS = 1.5, SALT_DAYS = 6, COOK_FISH = 1 / 3.0;
     /** Share of the usual food from far away that still comes. */
     double farShare = 1;
     /** Meals made here today that nobody bought, and what the neighbours' food cost today. */
@@ -285,6 +289,9 @@ public final class Stores {
     }
 
     private void buyFood(LocalStore s, List<Source> sources) {
+        double aDay = dailyUse().getOrDefault(Village.FOOD, 0.0) * share(s) * FISH;
+        buyFish(s, DefaultCatalog.FRESH_FISH, aDay * FRESH_DAYS);
+        buyFish(s, DefaultCatalog.SALT_FISH, aDay * SALT_DAYS);
         double missing = missingMeals(s);
         // Bread first, then other food for what is still missing, and at last what comes from outside.
         // Producers sell to every store alike: none can take it all and leave the others with the dear food.
@@ -304,6 +311,21 @@ public final class Stores {
         }
         int outside = (int) Math.floor(Math.min(missing, foodFromOutside));
         foodFromOutside -= buyOutside(s, Village.FOOD, outside, tuning.foodImportFactor());
+    }
+
+    /** From the muleteer, if he is here: up to so many in store. */
+    private int buyFish(LocalStore s, String good, double want) {
+        if (fishCart == null) return 0;
+        int units = Math.min(fishCart.left(good), (int) Math.ceil(want) - s.shop.stockOf(good));
+        long price = io.github.marcbalastegui.busybusiness.core.region.FishCart.price(catalog, good);
+        // Never more than half of the till: there has to be bread too.
+        units = (int) Math.min(units, toSpend(s) / 2 / price);
+        if (units <= 0) return 0;
+        s.shop.takeFromTill(price * units);
+        addCost(s, good, price, units);
+        s.shop.stock(good, units);
+        fishCart.sold(good, units, price * units);
+        return units;
     }
 
     private double missingMeals(LocalStore s) {
@@ -400,6 +422,9 @@ public final class Stores {
     /** The cook buys at the village's food stores, like anybody else and a little of everything, and says what a meal costs. */
     private void cook(LocalStore s, int day) {
         double wants = diners() + SPARE_MEALS - mealsIn(s), aDay = dailyUse().getOrDefault(Village.FOOD, 0.0);
+        double fish = Math.max(0, wants) * COOK_FISH;
+        int got = buyFish(s, DefaultCatalog.FRESH_FISH, fish);
+        wants -= got + buyFish(s, DefaultCatalog.SALT_FISH, fish - got);
         List<Good> foods = new ArrayList<>(catalog.foods());
         Collections.rotate(foods, day);
         for (LocalStore x : stores) {
@@ -531,6 +556,11 @@ public final class Stores {
     /** Whether a sack from this maker would leave something at the store now. */
     public boolean canRestock(LocalStore s, UUID maker) {
         return catalog.goods().stream().anyMatch(g -> canTake(s, maker, g) > 0);
+    }
+
+    /** About how many units a sack from this maker to the store has in it, {@code most} at the most: what {@link #restock} could leave. */
+    public int sackful(LocalStore s, UUID maker, int most) {
+        return Math.min(most, catalog.goods().stream().mapToInt(g -> canTake(s, maker, g)).sum());
     }
 
     /**

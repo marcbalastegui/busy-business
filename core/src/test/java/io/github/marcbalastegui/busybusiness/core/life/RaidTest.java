@@ -122,15 +122,23 @@ class RaidTest {
         int planned = 0;
         Random dice = new Random(5);
         for (int d = 0; d < 2800; d++) {
-            if (life.planAssault(d, false, dice).isPresent()) {
+            if (life.planAssault(d, false, false, dice).isPresent()) {
                 planned++;
                 life.assault(d, VillageLife.RaidOutcome.REPELLED, List.of()); // clears the plan
             }
         }
         assertTrue(planned > 150 && planned < 400, "about one in 10 to 14 days without golems: " + planned);
-        var a = life.planAssault(day, true, new Random(1)).isPresent() ? life.assaultPlanned() : life.planAssaultFor(day + 1, 2);
+        int grateful = 0;
+        for (int d = 0; d < 2800; d++) {
+            if (life.planAssault(d, false, true, dice).isPresent()) {
+                grateful++;
+                life.assault(d, VillageLife.RaidOutcome.REPELLED, List.of());
+            }
+        }
+        assertTrue(grateful > 0 && grateful < planned / 2, "seldom, while they are grateful: " + grateful + " of " + planned);
+        var a = life.planAssault(day, true, false, new Random(1)).isPresent() ? life.assaultPlanned() : life.planAssaultFor(day + 1, 2);
         assertEquals(day + 1, a.orElseThrow().day(), "known the day before");
-        assertTrue(life.planAssault(day, true, new Random(1)).isEmpty(), "one band at a time");
+        assertTrue(life.planAssault(day, true, false, new Random(1)).isEmpty(), "one band at a time");
         VillageLife again = new VillageLife(village, catalog, LifeTuning.defaults(), Names.PLAINS, null, (id, good) -> 0);
         again.restore(life.snapshot());
         assertEquals(a, again.assaultPlanned(), "saved");

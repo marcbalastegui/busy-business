@@ -162,6 +162,52 @@ En una aldea del oeste con saloon. Si vas a uno recién creado, `/busybusiness n
 - [ ] **95. Sin comandos.** Otro día, ve al saloon hacia el anochecer (`/time set 11000`).
   Debes ver: la partida se monta sola. Si no hay tres vecinos con 8 esmeraldas, al sentarte te dicen que esa noche nadie tiene dinero.
 
+## 12. Mano firme (unos 4 minutos)
+
+- [ ] **70. Pulso de cirujano.** En la aldea, en supervivencia y con sonido, con un arco y flechas: `/effect give @s busybusiness:steady_hand 60`. Anda un poco, quédate quieto mirando algo y dispara a un blanco lejano. Luego espera a que se acabe.
+  Debes ver y oír: todo muy nítido y sin balanceo al andar. Si te quedas quieto un par de segundos, te concentras: lo que miras se acerca, lo de alrededor se borra y se oscurece, y late despacio el corazón. Las flechas van exactas adonde miras y la ganzúa no se rompe. En los últimos 10 segundos, los primeros tics; después, 20 segundos con las manos temblando de verdad: la mira se mueve, y la ganzúa abre la mitad y se rompe el doble. Agachado tiembla menos. **Dime si la concentración entra demasiado pronto y si el temblor molesta o se queda corto.**
+
+## 13. Aldea rica (unos 20 minutos)
+
+- [ ] **71. Monte de la Reina.** `/function pruebas:71` te deja delante de la puerta de una aldea rica que ha hecho el propio mundo. Entra por la avenida hasta el palacete, y métete en las cuatro tiendas, el teatro, una casa, los establos y la casa de la guardia.
+  Debes ver: la finca rodeada de seto con una sola puerta, avenida con abedules, faroles y casas señoriales, pastelería, librería, galería y telas (sin mercado, y todavía sin vender), jardín con la fuente y la campana, y el palacete, que es el ayuntamiento: mesas abajo, salón de baile encima y dormitorios arriba. Al lado, teatro, establos, cementerio pequeño y pista de saltos. **Dime qué edificio no te gusta, si te parece grande o pequeña, y si sobra o falta algo.**
+
+- [ ] **72. La subasta.** `/function pruebas:72` te deja delante del teatro de la aldea rica con 384 esmeraldas y dos discos. Entra, siéntate en una butaca libre (clic derecho con la mano vacía) y escribe `/busybusiness auction`. Espera a que lleguen los señores y puja con el clic izquierdo.
+  Debes ver: vecinos que entran por el pasillo y se sientan, el subastador en el escenario, la pieza flotando a su lado, una barra arriba con el precio y quién va ganando, y señores que levantan la mano. Si ganas, pagas y te llevas la pieza.
+  Después, tres vueltas más, con el mismo comando:
+  - **Vender lo tuyo.** Con un disco en la mano, habla con el subastador y déjaselo. Se vende y cobras, menos lo que se queda la casa.
+  - **La puja falsa.** Deja el otro disco y habla con el estafador, que está fuera, en una esquina de la fachada. Él puja para subir el precio.
+  - **La copia o el escándalo.** Vuelve a hablar con él y prueba uno de los dos. A veces os pillan: te quedas varias subastas sin poder pujar ni vender, y se comenta por la aldea.
+  **Dime si se entiende cómo se puja, si va lenta o rápida, si los precios te parecen bien y si el estafador compensa.**
+
+## 14. La aldea de la tribu (unos 15 minutos)
+
+- [ ] **110. Vivir en los árboles.** `/function pruebas:110` te deja en una aldea que nace sola en la selva. Sube por una rampa, da la vuelta entera por los puentes y quédate hasta que sea de noche.
+  Debes ver: seis casas en árboles unidas por puentes, la plaza del fuego en medio con el poste tallado y la cucaña, y fuera el puesto de trueque, la curandera, el huerto, el embarcadero y el mirador. De noche los vecinos suben solos y duermen arriba. No hay golems, ayuntamiento ni tiendas. Dime si las casas te parecen altas, si te caes al subir y si te gusta el techo.
+- [ ] **111. Trueque con la tribu.** `/function pruebas:111` te deja delante del puesto de trueque con hierro, carbón y pan. Espera un minuto a que alguien se ponga detrás del mostrador del puesto y haz clic en él. Prueba también a hacer clic en otro vecino, y en el puesto de noche.
+  Debes ver: a la izquierda lo que quieren y a la derecha lo que tienen. Al elegir algo, con más, menos o la rueda cambias cuánto ofreces y salen los tratos; un clic y se hace el cambio. Si les traes mucho de lo mismo te dan cada vez menos, y al día siguiente se fían más de ti. Los demás vecinos y el puesto de noche te dicen que no. No hay ni una esmeralda. **Dime si se entiende sin explicación, si te parece justo lo que dan y si es fácil saber quién atiende.**
+
+- [ ] **112. La cucaña.** `/function pruebas:112` te lleva a la aldea de la tribu. Espera un minuto y escribe `/busybusiness pole trust`: te deja delante del palo, con la confianza que hace falta y los intentos de un día nuevo. Toca el palo con el clic derecho. Mantén la tecla de avanzar para trepar y suéltala para agarrarte. Con agacharse bajas.
+  Debes ver: una barra con la fuerza que te queda y la altura. Trepar la gasta y agarrarte la recupera, aunque cada vez menos. De vez en cuando la barra se pone roja y tiembla: suelta la tecla o resbalas. Si resbalas a poca altura, llegas al suelo y pierdes el intento. Nunca te haces daño. Hay tres intentos al día, y el tercero es más fácil porque ya hay menos grasa. Al llegar arriba, la aldea lo celebra y ya eres de los suyos. Mírate también con F5. **Dime si se entiende sin explicación, si es demasiado difícil y si la subida va suave o a tirones.**
+- [ ] **113. La fiesta de la cucaña.** `/function pruebas:113` te lleva a la aldea. Espera un minuto, acércate al palo y escribe `/busybusiness pole feast`: la tribu se reúne y tú quedas apuntado. Espera a que digan tu nombre y toca el palo antes de 20 segundos.
+  Debes ver: vecinos en semicírculo mirando el palo, que suben de uno en uno, y los demás riéndose cuando alguien resbala. Gana el primero que llega arriba. Si eres tú, te dan cacao y ungüento. Puede que no gane nadie. En una partida normal hay fiesta cada 28 días, a mediodía, y te apuntas tocando el palo esa mañana. **Dime si se hace larga y si el premio te parece bien.**
+
+- [ ] **114. Sacos según la carga.** En una aldea con productoras, quédate por la mañana cerca de los puestos. Para ver los tres tamaños de golpe, ponte junto a tres vecinos y escribe `/busybusiness gesture carry`.
+  Debes ver: sacos pequeños cuando llevan hasta 4 cosas, el de siempre de 5 a 9 y uno grande desde 10. Los que cargan el carro llevan el tamaño según el pedido. **Dime si se nota la diferencia y si el grande te parece bien.**
+
+- [ ] **115. Cuerpos sin capas y píxeles iguales.** Pasea por una aldea con muchos vecinos y míralos de frente, de lado y sentados en la hoguera.
+  Debes ver: los gordos son un tronco ancho, sin barriga pegada. Bajos, altos y adolescentes cambian en las piernas y el abrigo, y los píxeles son del mismo tamaño en todos. **Dime si los adolescentes te parecen cabezones: ahora la cabeza es la de un adulto.**
+
+- [ ] **116. El creepy man y sus presos.** En una aldea grande, en dificultad normal, escribe `/busybusiness creepy` por si no tiene casa y después `/busybusiness assault now`.
+  Debes ver: se abre su puerta, sale con un hacha en cada mano, cruza la aldea y va a por los pillagers uno a uno. Cuando no queda ninguno, vuelve a su ventana. Después entra en su casa en supervivencia (con ganzúa o rompiendo): grita y va a por ti, también si bajas al sótano por la trampilla de debajo de la alfombra. Si sales a la calle, te deja. Abajo hay tres pillagers en celdas. Mátale, rompe los barrotes y haz clic derecho en cada preso: te da las gracias y huye. Él no vuelve. **Dime si pega demasiado o poco.**
+
+- [ ] **117. Una pesquería en la costa.** En creativo, ponte en una playa y escribe `/busybusiness fishery large` (o `small`). Habla con el patrón, que está delante de la puerta de la cabaña, y con algún pescador. Después saca la licencia de pesquerías en una gestoría donde ya tengas empresa y cuenta (cuesta lo mismo que añadir un sector) y vuelve.
+  Debes ver: la grande es un pequeño puerto, con nave de salazón, dos cabañas, muelle de piedra, tres embarcaderos, grúa, redes y un barco de pesca con vela, y hasta 14 pescadores. La pequeña es una cabaña con su embarcadero y una barca, con 3 como mucho. Sin licencia, el patrón te dice que no vende. Con ella te ofrece 16 o 64 de pescado fresco o en salazón, más barato que en las tiendas. En una partida normal salen solas en la costa cerca de las aldeas: `/busybusiness fishery` te dice cuáles hay. **Dime si el sitio parece una pesquería, si el precio compensa el viaje y si en la gestoría se entiende para qué sirve la licencia.**
+- [ ] **118. El arriero.** Con una pesquería ya hecha, ponte en la plaza de una aldea y escribe `/busybusiness muleteer`. Hazle clic derecho y luego, en supervivencia, pégale a él o a la mula.
+  Debes ver: a primera hora de la tarde llega por el camino con una mula cargada, se para cerca de la campana y se va al anochecer. Al amanecer vende a las tiendas y a mediodía se marcha. A ti solo te dice dónde está la pesquería. Si le pegas, suelta todo el pescado y huye; no sufre daño, es un delito y esa pesquería no manda a nadie en una semana. **Dime si se ve venir, si se atasca en alguna calle y si el botín te parece mucho o poco.**
+- [ ] **119. Los pillagers agradecidos.** Al soltar al tercer preso de la prueba 116.
+  Debes ver: un mensaje que dice durante cuántos días vendrán mucho menos a esa aldea (10 por cada preso). **Dime si te parecen muchos días.**
+
 ## Decisiones pendientes
 
 - **D1. Cuenta de agresiones.** Ahora es por aldea, no caduca, y cada quinta vuelve a ser calabozo (5, 10, 15...).

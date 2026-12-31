@@ -27,6 +27,7 @@ public final class ClientSetup {
         event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "crime"), CrimeMark::render);
         event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "arm"), ArmView::render);
         event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "cards"), CardsView::render);
+        event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "pole"), PoleView::render);
     }
 
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -35,6 +36,7 @@ public final class ClientSetup {
         event.registerEntityRenderer(EntityType.VILLAGER, GuardianRenderers.Villagers::new);
         event.registerEntityRenderer(ModContent.DART.get(), DartRenderer::new);
         event.registerEntityRenderer(ModContent.WHIRLWIND.get(), WhirlwindRenderer::new);
+        event.registerEntityRenderer(ModContent.POLE_GRIP.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
     }
 
     public static void models(EntityRenderersEvent.RegisterLayerDefinitions event) {
@@ -43,6 +45,14 @@ public final class ClientSetup {
         for (CharacterModels c : CharacterModels.values()) event.registerLayerDefinition(c.layer, c.make);
         event.registerLayerDefinition(FirefighterModel.LAYER, FirefighterModel::layer);
         event.registerLayerDefinition(CommanderModel.LAYER, CommanderModel::layer);
+    }
+
+    /** The tremor has no icon: it is seen in the hands. */
+    public static void effects(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent event) {
+        event.registerMobEffect(new net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions() {
+            @Override public boolean isVisibleInInventory(net.minecraft.world.effect.MobEffectInstance instance) { return false; }
+            @Override public boolean isVisibleInGui(net.minecraft.world.effect.MobEffectInstance instance) { return false; }
+        }, ModContent.TREMOR.get());
     }
 
     /** The water of a flood is muddy. */

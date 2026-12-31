@@ -167,10 +167,13 @@ public final class HospitalGameTests {
             Hospital.Contract c = v.life.hospital().contracts().get(0);
             int before = room.getItem(0).getCount();
             long till = shop.shop.till();
+            // At night a neighbour may help themself to a part of it.
+            java.util.function.LongSupplier stolen = () -> v.life.justice().thefts().stream().filter(t -> t.shop().equals(shop.shop.id()) && t.good() == null && !t.caught()).mapToLong(t -> t.cents()).sum();
+            long taken = stolen.getAsLong();
             ShopService.liveDays(level, world, v, 1, null);
             int now = room.getItem(0).getCount();
             if (now > before - c.perDay()) helper.fail("it takes them from the storeroom: " + before + " " + now);
-            if (shop.shop.till() < till + c.perDay() * c.price()) helper.fail("and pays into the till: " + shop.shop.till());
+            if (shop.shop.till() + stolen.getAsLong() - taken < till + c.perDay() * c.price()) helper.fail("and pays into the till: " + shop.shop.till());
             if (shop.supplyCards.stream().noneMatch(n -> n.kind().equals("hospital"))) helper.fail("it is noted at the counter");
 
             player.setPos(doctor.position());

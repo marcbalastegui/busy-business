@@ -1,0 +1,9 @@
+{
+ "kind": "dock",
+ "box": [ 0, -3, 0, 16, 3, 14
+ ],
+ "spots": {  "fisher": [ 7, 1, 9  ]
+ },
+ "facing": {  "fisher": "south"
+ }
+}

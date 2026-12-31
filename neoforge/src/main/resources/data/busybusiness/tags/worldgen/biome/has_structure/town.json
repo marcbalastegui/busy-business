@@ -7,6 +7,9 @@
     "minecraft:badlands",
     "minecraft:wooded_badlands",
     "minecraft:taiga",
-    "minecraft:snowy_plains"
+    "minecraft:snowy_plains",
+    "minecraft:jungle",
+    "minecraft:sparse_jungle",
+    "minecraft:bamboo_jungle"
   ]
 }

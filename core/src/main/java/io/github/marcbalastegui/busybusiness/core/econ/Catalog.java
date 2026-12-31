@@ -14,6 +14,7 @@ public final class Catalog {
     private final Map<String, Profession> professions = new LinkedHashMap<>();
     private final List<Production> productions = new ArrayList<>();
     private final List<ProducerType> producerTypes = new ArrayList<>();
+    private final List<Treat> treats = new ArrayList<>();
 
     public Catalog addGood(Good good) {
         goods.put(good.id(), good);
@@ -45,6 +46,21 @@ public final class Catalog {
         return productions.stream()
                 .filter(p -> p.professionId().equals(professionId) && p.goodId().equals(goodId))
                 .mapToDouble(Production::unitsPerDay).sum();
+    }
+
+    /** Declares something villagers buy only when it is on sale and they have money to spare. */
+    public Catalog addTreat(Treat treat) {
+        good(treat.need().goodId());
+        for (String trade : treat.professions()) {
+            if (!professions.containsKey(trade)) throw new IllegalArgumentException("Unknown profession " + trade);
+        }
+        treats.add(treat);
+        return this;
+    }
+
+    /** What somebody of this profession would treat themselves to. */
+    public List<Need> treats(String professionId) {
+        return treats.stream().filter(t -> t.isFor(professionId)).map(Treat::need).toList();
     }
 
     /** Declares a kind of producer company (its profession and goods must already be in the catalogue). */

@@ -3,6 +3,7 @@ package io.github.marcbalastegui.busybusiness.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import io.github.marcbalastegui.busybusiness.BusyBusiness;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
@@ -37,17 +38,12 @@ final class Tailor {
      *
      * @param part  the piece of the model it belongs to
      * @param u     where its drawing is in the villager's, and v, w0, h0 and d0 the measures it has there
-     * @param row   for what sticks out of the front, the row of that drawing it starts at; -1 for whole boxes, and less for what is
-     *              below the neck, by the rows left out
      * @param grow  how much bigger all round, for clothes
      */
-    private record Piece(String part, int u, int v, int w0, int h0, int d0, int row, float x, float y, float z, int w, int h, int d,
+    private record Piece(String part, int u, int v, int w0, int h0, int d0, float x, float y, float z, int w, int h, int d,
                          float grow, boolean mirror) {
-        /** The rows of the drawing that belong to the neck above. */
-        int skip() { return Math.max(0, -1 - row); }
-
         boolean sameDrawing(Piece o) {
-            return u == o.u && v == o.v && w0 == o.w0 && h0 == o.h0 && row == o.row && w == o.w && h == o.h && d == o.d;
+            return u == o.u && v == o.v && w0 == o.w0 && h0 == o.h0 && w == o.w && h == o.h && d == o.d;
         }
     }
 
@@ -55,36 +51,23 @@ final class Tailor {
         int w = b.width, d = b.depth, l = b.leg, a = b.arm;
         float x = -w / 2f, z = -d / 2f;
         List<Piece> out = new ArrayList<>();
-        out.add(new Piece("head", 0, 0, 8, 10, 8, -1, -4, -10, -4, 8, 10, 8, 0, false));
-        out.add(new Piece("hat", 32, 0, 8, 10, 8, -1, -4, -10, -4, 8, 10, 8, 0.51f, false));
-        out.add(new Piece("hat_rim", 30, 47, 16, 16, 1, -1, -8, -8, -6, 16, 16, 1, 0, false));
-        out.add(new Piece("nose", 24, 0, 2, 4, 2, -1, -1, -1, -6, 2, 4, 2, 0, false));
-        int s = b.slope();
-        if (s > 0) {
-            out.add(new Piece("body", 16, 20, 8, s, 6, -1, -4, 0, -3, 8, s, 6, 0, false));
-            out.add(new Piece("jacket", 0, 38, 8, s, 6, -1, -4, 0, -3, 8, s, 6, 0.5f, false));
-        }
-        out.add(new Piece("body", 16, 20, 8, 12 - s, 6, -1 - s, x, s, z, w, 12 - s, d, 0, false));
-        out.add(new Piece("jacket", 0, 38, 8, 20 - s, 6, -1 - s, x, s, z, w, 20 - s, d, 0.5f, false));
-        for (int i = 0; i < b.front.length; i++) {
-            int[] f = b.front[i];
-            // Over the skin and over the clothes, each with its drawing.
-            out.add(new Piece("body", 16, 20, 8, 12, 6, f[1], -f[0] / 2f, f[1], z - 1.4f - i, f[0], Math.min(f[2], 12 - f[1]), 2, 0, false));
-            out.add(new Piece("jacket", 0, 38, 8, 20, 6, f[1], -f[0] / 2f, f[1], z - 1.5f - i, f[0], f[2], 2, 0.02f, false));
-        }
-        // The gem of their level, the same pixels on everybody (Marc, 26 Dec): in front of whatever there is at the belt.
-        int over = 0;
-        for (int i = 0; i < b.front.length; i++) if (b.front[i][1] + b.front[i][2] > GEM_Y) over = i + 1;
-        out.add(new Piece(GEM, 9, 53, 4, 4, 1, -1, 0, GEM_Y, z - 0.56f - over, 4, 4, 1, 0, false));
-        out.add(new Piece("arms", 44, 22, 4, 8, 4, -1, x - a, -2, -2, a, 8, 4, 0, false));
-        out.add(new Piece("arms", 44, 22, 4, 8, 4, -1, -x, -2, -2, a, 8, 4, 0, true));
-        out.add(new Piece("arms", 40, 38, 8, 4, 4, -1, x, 2, -2, w, 4, 4, 0, false));
-        out.add(new Piece("right_leg", 0, 22, 4, 12, 4, -1, -l / 2f, 0, -l / 2f, l, 12, l, 0, false));
-        out.add(new Piece("left_leg", 0, 22, 4, 12, 4, -1, -l / 2f, 0, -l / 2f, l, 12, l, 0, true));
-        out.add(new Piece("right_arm", 44, 22, 4, 8, 4, -1, 1 - a, -2, -2, a, 8, 4, 0, false));
-        out.add(new Piece("right_arm", 44, 38, 4, 4, 4, -1, 1 - a, 6, -2, a, 4, 4, 0, false));
-        out.add(new Piece("left_arm", 44, 22, 4, 8, 4, -1, -1, -2, -2, a, 8, 4, 0, true));
-        out.add(new Piece("left_arm", 44, 38, 4, 4, 4, -1, -1, 6, -2, a, 4, 4, 0, true));
+        out.add(new Piece("head", 0, 0, 8, 10, 8, -4, -10, -4, 8, 10, 8, 0, false));
+        out.add(new Piece("hat", 32, 0, 8, 10, 8, -4, -10, -4, 8, 10, 8, 0.51f, false));
+        out.add(new Piece("hat_rim", 30, 47, 16, 16, 1, -8, -8, -6, 16, 16, 1, 0, false));
+        out.add(new Piece("nose", 24, 0, 2, 4, 2, -1, -1, -6, 2, 4, 2, 0, false));
+        out.add(new Piece("body", 16, 20, 8, 12, 6, x, b.down(), z, w, 12, d, 0, false));
+        out.add(new Piece("jacket", 0, 38, 8, 20, 6, x, b.down(), z, w, 20 + b.taller, d, 0.5f, false));
+        // The gem of their level, the same pixels on everybody (Marc, 26 Dec).
+        out.add(new Piece(GEM, 9, 53, 4, 4, 1, 0, GEM_Y, z - 0.56f, 4, 4, 1, 0, false));
+        out.add(new Piece("arms", 44, 22, 4, 8, 4, x - a, -2, -2, a, 8, 4, 0, false));
+        out.add(new Piece("arms", 44, 22, 4, 8, 4, -x, -2, -2, a, 8, 4, 0, true));
+        out.add(new Piece("arms", 40, 38, 8, 4, 4, x, 2, -2, w, 4, 4, 0, false));
+        out.add(new Piece("right_leg", 0, 22, 4, 12, 4, -l / 2f, 0, -l / 2f, l, 12 + b.taller, l, 0, false));
+        out.add(new Piece("left_leg", 0, 22, 4, 12, 4, -l / 2f, 0, -l / 2f, l, 12 + b.taller, l, 0, true));
+        out.add(new Piece("right_arm", 44, 22, 4, 8, 4, 1 - a, -2, -2, a, 8, 4, 0, false));
+        out.add(new Piece("right_arm", 44, 38, 4, 4, 4, 1 - a, 6, -2, a, 4, 4, 0, false));
+        out.add(new Piece("left_arm", 44, 22, 4, 8, 4, -1, -2, -2, a, 8, 4, 0, true));
+        out.add(new Piece("left_arm", 44, 38, 4, 4, 4, -1, 6, -2, a, 4, 4, 0, true));
         return out;
     }
 
@@ -131,16 +114,55 @@ final class Tailor {
         PartDefinition body = root.addOrReplaceChild("body", cubes.get("body"), PartPose.ZERO);
         body.addOrReplaceChild("jacket", cubes.get("jacket"), PartPose.ZERO);
         body.addOrReplaceChild(GEM, cubes.get(GEM), PartPose.ZERO);
-        root.addOrReplaceChild("arms", cubes.get("arms"), PartPose.offsetAndRotation(0, 3 + b.slope(), -1 - b.forth(), -0.75f, 0, 0)); // from the shoulders, wherever those are
+        root.addOrReplaceChild("arms", cubes.get("arms"), PartPose.offsetAndRotation(0, 3, -1 - b.forth(), -0.75f, 0, 0));
         float hip = Math.max(b.leg / 2f, b.width / 4f);
         root.addOrReplaceChild("right_leg", cubes.get("right_leg"), PartPose.offset(-hip, 12, 0));
         root.addOrReplaceChild("left_leg", cubes.get("left_leg"), PartPose.offset(hip, 12, 0));
-        root.addOrReplaceChild("right_arm", cubes.get("right_arm"), PartPose.offset(-b.shoulder(), 2 + b.slope(), 0));
-        root.addOrReplaceChild("left_arm", cubes.get("left_arm"), PartPose.offset(b.shoulder(), 2 + b.slope(), 0));
+        root.addOrReplaceChild("right_arm", cubes.get("right_arm"), PartPose.offset(-b.shoulder(), 2, 0));
+        root.addOrReplaceChild("left_arm", cubes.get("left_arm"), PartPose.offset(b.shoulder(), 2, 0));
         return LayerDefinition.create(mesh, SIZE, SIZE);
     }
 
     // ---------------------------------------------------------------- the drawings
+
+    /** Something worn that has boxes of its own, cut to a body: its model, and its drawing. */
+    record Worn(ModelPart part, ResourceLocation drawing) {}
+
+    private static final Map<Bodies, Map<ResourceLocation, Worn>> WORN = new EnumMap<>(Bodies.class);
+
+    /**
+     * What goes round the trunk is let out or taken in as the coat is, and what hangs from it moves out with it.
+     *
+     * @param usual the boxes, for the usual body: where the drawing is, the size, the place and how much bigger all round
+     */
+    static Worn worn(ResourceLocation drawing, Bodies b, List<Outfits.Box> usual) {
+        return WORN.computeIfAbsent(b, k -> new HashMap<>()).computeIfAbsent(drawing, k -> {
+            int wide = b.width - 8, deep = b.depth - 6;
+            List<Piece> pieces = new ArrayList<>();
+            for (Outfits.Box o : usual) {
+                boolean round = o.w() >= 8 && o.d() >= 6, across = o.w() >= 8;
+                int w = o.w() + (across ? wide : 0), d = o.d() + (round ? deep : 0);
+                float side = across ? -wide / 2f : o.x() + o.w() / 2f > 3 ? wide / 2f : o.x() + o.w() / 2f < -3 ? -wide / 2f : 0;
+                float out = round ? -deep / 2f : o.z() + o.d() / 2f > 2 ? deep / 2f : o.z() + o.d() / 2f < -2 ? -deep / 2f : 0;
+                pieces.add(new Piece("worn", o.u(), o.v(), o.w(), o.h(), o.d(), o.x() + side, o.y(), o.z() + out, w, o.h(), d, o.grow(), false));
+            }
+            List<int[]> places = places(pieces);
+            CubeListBuilder cubes = CubeListBuilder.create();
+            for (int i = 0; i < pieces.size(); i++) {
+                Piece p = pieces.get(i);
+                cubes.texOffs(places.get(i)[0], places.get(i)[1]).addBox(p.x, p.y, p.z, p.w, p.h, p.d, new CubeDeformation(p.grow));
+            }
+            MeshDefinition mesh = new MeshDefinition();
+            mesh.getRoot().addOrReplaceChild("all", cubes, PartPose.ZERO);
+            ResourceLocation made = drawing;
+            try (var in = Minecraft.getInstance().getResourceManager().open(drawing); NativeImage image = NativeImage.read(in)) {
+                made = Minecraft.getInstance().getTextureManager().register(BusyBusiness.MOD_ID + "_worn", new DynamicTexture(cut(image, b, pieces, false)));
+            } catch (java.io.IOException e) {
+                BusyBusiness.LOGGER.warn("No drawing for {}", drawing);
+            }
+            return new Worn(LayerDefinition.create(mesh, SIZE, SIZE).bakeRoot(), made);
+        });
+    }
 
     private static final Map<Bodies, Map<ResourceLocation, ResourceLocation>> CUT = new EnumMap<>(Bodies.class);
 
@@ -150,6 +172,10 @@ final class Tailor {
             if (!to.equals(from)) Minecraft.getInstance().getTextureManager().release(to);
         }));
         CUT.clear();
+        WORN.values().forEach(m -> m.forEach((from, to) -> {
+            if (!to.drawing.equals(from)) Minecraft.getInstance().getTextureManager().release(to.drawing);
+        }));
+        WORN.clear();
     }
 
     /** This drawing of a villager, of the skin or of any clothes, for this body. */
@@ -177,10 +203,11 @@ final class Tailor {
     }
 
     /** @param gem the drawing is that of the gem, which has its own place and is of one size */
-    private static NativeImage cut(NativeImage from, Bodies b, boolean gem) {
+    private static NativeImage cut(NativeImage from, Bodies b, boolean gem) { return cut(from, b, pattern(b), gem); }
+
+    private static NativeImage cut(NativeImage from, Bodies b, List<Piece> pieces, boolean gem) {
         int k = Math.max(1, from.getWidth() / 64); // a pack may draw them finer
         NativeImage to = new NativeImage(SIZE * k, SIZE * k, true);
-        List<Piece> pieces = pattern(b);
         List<int[]> places = places(pieces);
         for (int n = 0; n < pieces.size(); n++) {
             Piece p = pieces.get(n);
@@ -225,16 +252,9 @@ final class Tailor {
 
     /** The pixel of the villager's drawing that goes here. */
     private static int[] source(Bodies b, Piece p, Side side, int i, int j) {
-        if (p.row >= 0) {
-            // It goes on with the front it comes out of, column by column and row by row; and round the edges, with the last one.
-            int col = side == Side.RIGHT ? 0 : side == Side.LEFT ? p.w - 1 : i, row = side == Side.TOP ? 0 : side == Side.BOTTOM ? p.h - 1 : j;
-            return new int[] {p.u + p.d0 + fit(col + (b.width - p.w) / 2, b.width, p.w0), p.v + p.d0 + Math.min(p.row + row, p.h0 - 1)};
-        }
         boolean aside = side == Side.RIGHT || side == Side.LEFT;
         int col = fit(i, aside ? p.d : p.w, aside ? p.d0 : p.w0);
-        // The shoulders are of what is in front of them: the drawing of the top is that of the neck.
-        if (p.skip() > 0 && side == Side.TOP) return new int[] {p.u + p.d0 + col, p.v + p.d0 + p.skip()};
-        return new int[] {p.u + side.x(p.w0, p.d0) + col, p.v + (side.flat() ? fit(j, p.d, p.d0) : p.d0 + p.skip() + fit(j, p.h, p.h0))};
+        return new int[] {p.u + side.x(p.w0, p.d0) + col, p.v + (side.flat() ? fit(j, p.d, p.d0) : p.d0 + fit(j, p.h, p.h0))};
     }
 
     /** Which of the n0 columns goes in this one of n: a quarter in from each edge it is let out, or taken in. */
@@ -258,32 +278,19 @@ final class Tailor {
     /** The lights, folds and faces of each body: how much red, green and blue is left. */
     private static float[] light(Bodies b, Piece p, Side side, int i, int j) {
         float l = 1;
-        if (!side.flat()) j += p.skip();
         switch (p.part) {
             case "head" -> {
                 if (side == Side.FRONT) {
                     boolean cheek = (i == 1 || i == 6) && (j == 7 || j == 8);
-                    if (cheek && b.hasBelly()) return new float[] {1.05f, 0.86f, 0.84f}; // red-cheeked
+                    if (cheek && b.fat) return new float[] {1.05f, 0.86f, 0.84f}; // red-cheeked
                     if (cheek && b == Bodies.TALL) l = 0.86f; // hollow ones
                     if (b == Bodies.BROAD && j >= 8 || b == Bodies.SHORT && j == 9) l = 0.84f; // needs a shave
                     if (b == Bodies.TEEN && (i == 2 && j == 3 || i == 5 && j == 2 || i == 1 && j == 7)) return new float[] {1.05f, 0.75f, 0.72f}; // spots
                 } else if (b == Bodies.BROAD && !side.flat() && side != Side.BACK && j >= 8) l = 0.86f;
             }
             case "body", "jacket" -> {
-                if (p.row >= 0) {
-                    if (side == Side.TOP) l = 1.1f;
-                    else if (side == Side.BOTTOM) l = 0.66f;
-                    else if (side != Side.FRONT) l = 0.86f;
-                    else if (j == 0) l = 1.08f;
-                    else if (j == p.h - 1) l = 0.8f;
-                    else if (i == 0 || i == p.w - 1) l = 0.92f;
-                    else if (b.chest && (i == p.w / 2 || j == p.h - 2)) l = 0.88f;
-                } else if (side == Side.FRONT && b.front.length > 0) {
-                    int under = b.front[0][1] + b.front[0][2];
-                    if (j == under) l = 0.72f; // in the shade of it
-                    else if (j == under + 1) l = 0.86f;
-                } else if (!side.flat() && p.part.equals("jacket")) {
-                    if (b.hasBelly() && (side == Side.RIGHT || side == Side.LEFT) && j >= 7 && (j - 7) % 4 == 0 && i % 3 != 1) l = 0.86f; // creases round it
+                if (!side.flat() && p.part.equals("jacket")) {
+                    if (b.fat && (side == Side.RIGHT || side == Side.LEFT) && j >= 7 && (j - 7) % 4 == 0 && i % 3 != 1) l = 0.86f; // creases round it
                     if (b == Bodies.TALL && j > 8 && i % 3 == 1) l = 0.88f; // it hangs in folds
                     if (b == Bodies.SHORT && j >= p.h - 2) l = j == p.h - 1 ? 0.74f : 0.88f; // dragging on the ground
                 }

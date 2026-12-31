@@ -311,6 +311,162 @@ class RegionTest {
         assertTrue(lives.get(b).people().size() > 0);
     }
 
+    private static final String FRESH = DefaultCatalog.FRESH_FISH, SALT = DefaultCatalog.SALT_FISH;
+
+    private Fishery fishery(Fishery.Size size, int x) {
+        return Fishery.found(Fishery.Tuning.defaults(), "fishery:" + x, size, x, 0, Names.PLAINS, 4, 0);
+    }
+
+    private int fishIn(int town) {
+        return villages.get(town).shops().stream().mapToInt(s -> s.stockOf(FRESH) + s.stockOf(SALT)).sum();
+    }
+
+    @Test
+    void theMuleteerTakesFreshFishOneDayAwayAndOnlySaltedFurtherAndSellsToTheShops() {
+        int near = town(12, 0, 2), far = town(12, 1400, 2);
+        Fishery f = fishery(Fishery.Size.LARGE, -300);
+        live(1);
+        f.liveUntil(region, catalog, lives.get(near).calendarDay(day));
+        Region.FishLoad a = region.fishComing(ids.get(near)).get(0), b = region.fishComing(ids.get(far)).get(0);
+        assertTrue(a.fresh() > 0 && a.salted() > 0);
+        assertEquals(0, b.fresh(), "1,700 blocks are four days: it would not keep");
+        assertTrue(b.salted() > 0);
+        assertEquals(a.date() + 3, b.date());
+        assertTrue(f.nextTrip() >= f.date() + 8, "there and back");
+        int before = f.stock(SALT);
+        live(1);
+        assertTrue(fishIn(near) > 0, "the shops have it");
+        assertEquals(0, fishIn(far));
+        List<Region.FishSale> sales = region.takeFishSales(f.id());
+        assertEquals(1, sales.size());
+        assertTrue(sales.get(0).cents() > 0 && sales.get(0).saltedLeft() <= a.salted());
+        live(3);
+        assertTrue(fishIn(far) > 0);
+        assertTrue(before >= 0);
+    }
+
+    @Test
+    void theFisheryIsPaidSaltsWhatIsLeftAndKeepsItsPeople() {
+        int a = town(20, 0, 2);
+        town(14, 700, 2);
+        Fishery f = fishery(Fishery.Size.SMALL, 200);
+        for (int n = 0; n < 60; n++) {
+            live(1);
+            f.liveUntil(region, catalog, lives.get(a).calendarDay(day));
+            assertTrue(f.stock(SALT) <= Fishery.Size.SMALL.room && f.stock(FRESH) >= 0);
+        }
+        assertEquals(3, f.hands(), "what it sells pays them: " + Money.format(f.till()));
+        // With nobody to sell to, they go one by one, but for the last.
+        Fishery alone = fishery(Fishery.Size.LARGE, 90000);
+        alone.liveUntil(region, catalog, 200);
+        assertEquals(1, alone.hands());
+        assertEquals(Fishery.Size.LARGE.room, alone.stock(SALT));
+    }
+
+    @Test
+    void thePlayerBuysAtTheFisheryCheaperThanTheShopsAndMayRobTheMuleteer() {
+        int a = town(12, 0, 2);
+        Fishery f = fishery(Fishery.Size.LARGE, 300);
+        live(1);
+        f.liveUntil(region, catalog, lives.get(a).calendarDay(day));
+        assertEquals(Math.round(FishCart.price(catalog, SALT) * 0.75 * 100), f.price(catalog, SALT, 100), 100, "a quarter less");
+        int had = f.stock(SALT);
+        long till = f.till();
+        assertTrue(f.sell(SALT, 10, f.price(catalog, SALT, 10)));
+        assertEquals(had - 10, f.stock(SALT));
+        assertEquals(till + f.price(catalog, SALT, 10), f.till());
+        assertFalse(f.sell(SALT, 100000, 0));
+        assertFalse(f.sell("minecraft:bread", 1, 0));
+        Region.FishLoad load = region.robMuleteer(f.id(), ids.get(a)).orElseThrow();
+        f.robbed();
+        assertTrue(load.salted() > 0);
+        assertTrue(region.robMuleteer(f.id(), ids.get(a)).isEmpty(), "once");
+        int robbedOn = f.date();
+        for (int n = 0; n < 6; n++) {
+            live(1);
+            f.liveUntil(region, catalog, robbedOn + n + 1);
+            assertEquals(0, fishIn(a), "no fish these days");
+            assertFalse(region.expectsFish(ids.get(a)));
+        }
+        f.liveUntil(region, catalog, robbedOn + 7);
+        assertTrue(region.expectsFish(ids.get(a)));
+    }
+
+    @Test
+    void aMuleteerInTheVillageAndHisLoadAreSavedAndNothingIsLostNorMadeUp() {
+        int a = town(12, 0, 2);
+        live(1);
+        int date = lives.get(a).calendarDay(day);
+        region.sendFish(ids.get(a), new Region.FishLoad(date + 1, "fishery:x", 5, 60));
+        region.sendFish(ids.get(a), new Region.FishLoad(date + 1, "fishery:y", 0, 90));
+        day++;
+        region.beforeMorning(ids.get(a), day);
+        lives.get(a).morning(day, random);
+        FishCart cart = region.fishCart(ids.get(a)).orElseThrow();
+        assertTrue(cart.cents() > 0);
+        // The game is left in the middle of the day.
+        Region back = new Region(RegionTuning.defaults());
+        back.join(ids.get(a), "Aldea", 0, 0, lives.get(a));
+        back.restore(region.snapshot());
+        lives.get(a).evening(day, villages.get(a).simulateDay(random), false, random);
+        back.afterEvening(ids.get(a), day);
+        var x = back.takeFishSales("fishery:x");
+        var y = back.takeFishSales("fishery:y");
+        assertEquals(cart.cents(), x.get(0).cents() + y.get(0).cents());
+        assertEquals(cart.left(SALT), x.get(0).saltedLeft() + y.get(0).saltedLeft());
+        assertTrue(x.get(0).saltedLeft() <= 60 && y.get(0).saltedLeft() <= 90);
+        assertTrue(back.takeFishSales("fishery:x").isEmpty());
+        // A game from before the fish.
+        Region old = new Region(RegionTuning.defaults());
+        old.restore(new Region.RegionState(null, null, null, null, null, null, null, null));
+        assertFalse(old.expectsFish(ids.get(a)));
+        Fishery f = fishery(Fishery.Size.SMALL, 300);
+        assertEquals(f.snapshot(), Fishery.restore(Fishery.Tuning.defaults(), f.snapshot()).snapshot());
+    }
+
+    @Test
+    void robbedInTheVillageAMuleteerLosesOnlyHisPartOfWhatIsLeft() {
+        int a = town(12, 0, 2);
+        live(1);
+        int date = lives.get(a).calendarDay(day);
+        region.sendFish(ids.get(a), new Region.FishLoad(date + 1, "fishery:x", 0, 200));
+        region.sendFish(ids.get(a), new Region.FishLoad(date + 1, "fishery:y", 0, 200));
+        day++;
+        region.beforeMorning(ids.get(a), day);
+        lives.get(a).morning(day, random);
+        assertEquals(java.util.Set.of("fishery:x", "fishery:y"), java.util.Set.copyOf(region.muleteersIn(ids.get(a))));
+        FishCart cart = region.fishCart(ids.get(a)).orElseThrow();
+        int left = cart.left(SALT);
+        long cents = cart.cents();
+        assertTrue(left > 0);
+        var took = region.robInVillage("fishery:x", ids.get(a)).orElseThrow();
+        assertEquals(left / 2.0, took.salted(), 1);
+        assertEquals(left - took.salted(), cart.left(SALT));
+        assertEquals(cents, cart.cents(), "the money is not on the mule");
+        assertTrue(region.robInVillage("fishery:z", ids.get(a)).isEmpty());
+    }
+
+    @Test
+    void aVillageThatIsForgottenSendsTheMuleteerHome() {
+        int a = town(8, 0, 2);
+        region.sendFish(ids.get(a), new Region.FishLoad(5, "fishery:x", 3, 20));
+        region.forget(ids.get(a));
+        assertEquals(List.of(new Region.FishSale(ids.get(a), 20, 0)), region.takeFishSales("fishery:x"));
+    }
+
+    @Test
+    void freshFishGoesBadInTwoDaysAndTheSaltedKeeps() {
+        var shop = new io.github.marcbalastegui.busybusiness.core.shop.Shop(UUID.randomUUID(), "", DefaultCatalog.FOOD);
+        shop.stock(FRESH, 5);
+        shop.stock(SALT, 5);
+        for (int i = 0; i < 4; i++) {
+            shop.closeDay();
+            shop.discardExpired(catalog::shelfLife);
+        }
+        assertEquals(0, shop.stockOf(FRESH));
+        assertEquals(5, shop.stockOf(SALT));
+    }
+
     @Test
     void whatIsOnTheRoadIsSaved() {
         int from = town(12, 0, 2);

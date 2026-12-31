@@ -63,11 +63,11 @@ public final class AgencyScreen extends Screen {
             SectorCard card = new SectorCard(px + 186, y, s);
             card.active = data.hasCompany() ? s.licence() == AgencyPayload.Licence.NONE : true;
             cards.add(addRenderableWidget(card));
-            y += 28;
+            y += data.hasCompany() ? 17 : 28;
         }
         if (data.hasCompany()) {
             goldButton = addRenderableWidget(new OfficeButton(px + 186, py + 162, 102, 21, Wood.GOLD,
-                    Component.translatable("busybusiness.agency.add"), () -> {
+                    Component.translatable("busybusiness.agency.add").append(" (" + data.newSectorFee() / Money.SCALE + ")"), () -> {
                         if (sector != null) PacketDistributor.sendToServer(new AgencyActionPayload(
                                 AgencyActionPayload.Action.ADD_SECTOR, data.clerk(), "", sector));
                     }));
@@ -210,8 +210,17 @@ public final class AgencyScreen extends Screen {
         boolean chosen;
 
         SectorCard(int x, int y, AgencyPayload.Sector sector) {
-            super(x, y, 102, 25, Component.translatable("busybusiness.sector." + sector.sector()));
+            super(x, y, 102, data.hasCompany() ? 17 : 25, Component.translatable("busybusiness.sector." + sector.sector()));
             this.sector = sector;
+            if (data.hasCompany()) setTooltip(net.minecraft.client.gui.components.Tooltip.create(getMessage().copy().append(": ").append(state())));
+        }
+
+        private Component state() {
+            return switch (sector.licence()) {
+                case ACTIVE -> Component.translatable("busybusiness.agency.licence_active");
+                case SUSPENDED -> Component.translatable("busybusiness.agency.licence_suspended");
+                default -> Component.literal("+ " + Money.format(data.newSectorFee()));
+            };
         }
 
         @Override
@@ -223,6 +232,10 @@ public final class AgencyScreen extends Screen {
         @Override
         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             int x = getX(), y = getY();
+            if (data.hasCompany()) {
+                renderRow(g, x, y);
+                return;
+            }
             g.blitSprite(sprite("paper"), x, y, 102, 25);
             if (chosen || (active && isHovered())) {
                 int c = chosen ? 0xFFE0A020 : 0x80E0A020;
@@ -253,6 +266,17 @@ public final class AgencyScreen extends Screen {
                 }
             }
             text(g, font, state, x + 23, y + 13, color, 62);
+        }
+
+        /** With a company there is one more, and the grant below: a line each. In red, the one suspended; the rest is said on hovering. */
+        private void renderRow(GuiGraphics g, int x, int y) {
+            var font = Minecraft.getInstance().font;
+            g.blitSprite(sprite("paper"), x, y, 102, 18);
+            if (chosen || (active && isHovered())) g.renderOutline(x, y, 100, 16, chosen ? 0xFFE0A020 : 0x80E0A020);
+            g.renderItem(sectorItem(sector.sector()), x + 2, y);
+            text(g, font, getMessage(), x + 21, y + 4, sector.licence() == AgencyPayload.Licence.SUSPENDED ? MONEY_OUT : INK,
+                    sector.licence() == AgencyPayload.Licence.NONE ? 76 : 64);
+            if (sector.licence() == AgencyPayload.Licence.ACTIVE) g.blitSprite(icon("seal"), x + 87, y + 3, 9, 9);
         }
 
         @Override

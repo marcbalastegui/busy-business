@@ -67,10 +67,10 @@ public final class GuardianRenderers {
     }
 
     /** From a standing villager's feet to their seat, in blocks: the hips (12 pixels) less half a leg, as drawn. */
-    private static final double SIT_LOWER = 0.58, HIPS = 12 / 16.0 * 0.9375;
+    private static final double SIT_LOWER = 0.58, PIXEL = 0.9375 / 16;
 
-    /** The same for this one, whose hips are higher or lower with the size of them. */
-    static double seat(Villager villager) { return SIT_LOWER + HIPS * (Bodies.of(villager).size - 1); }
+    /** The same for this one, whose hips are higher or lower with their legs. */
+    static double seat(Villager villager) { return SIT_LOWER + PIXEL * Bodies.of(villager).taller; }
 
     /** The benches by the fire (world/Town) are unseen armor stands; boats and carts stay as in Minecraft. */
     static boolean onBench(Entity e) {
@@ -196,16 +196,16 @@ public final class GuardianRenderers {
         @Override
         protected void scale(Villager villager, PoseStack pose, float partialTick) {
             super.scale(villager, pose, partialTick);
-            float size = Bodies.of(villager).size;
             float stretch = Neighbours.stretch(villager, partialTick);
-            pose.scale(size / stretch, size * stretch, size / stretch);
+            pose.scale(1 / stretch, stretch, 1 / stretch);
+            if (CharacterModels.of(villager) == null) pose.translate(0, -Bodies.of(villager).taller / 16f, 0); // on their feet, whatever the legs
         }
 
         @Override
         protected float getShadowRadius(Villager villager) {
             Bodies b = Bodies.of(villager);
             CharacterModels character = CharacterModels.of(villager);
-            return super.getShadowRadius(villager) * (character != null ? character.shadow : b.size * b.width / 8);
+            return super.getShadowRadius(villager) * (character != null ? character.shadow : b.width / 8f);
         }
 
         @Override

@@ -95,8 +95,10 @@ public final class Rounds {
         boolean market;
         /** Whose goods are in the sack: a company's or a villager's own. Null if it is not for a stall. */
         UUID maker;
-        /** The store it is for. */
+        /** The store it is for, and the units in it, by which it is big or small. */
         UUID store;
+        int units;
+        Sack sack = Sack.USUAL;
         /** How many stalls they have been to with this sack, this one too. */
         int stalls = 1;
         /** What they take home from there, if anything. */
@@ -388,6 +390,9 @@ public final class Rounds {
         r.stand = besides(level, l.to);
         r.maker = l.maker;
         r.store = l.to.shop().id();
+        r.units = storeAt(v, l.to).map(s -> v.life.stores().sackful(s, l.maker, SACKFUL)).orElse(SACKFUL);
+        r.sack = Sack.of(r.units);
+        CARRIED.merge(r.sack, 1, Integer::sum);
         ROUNDS.add(r);
         return r;
     }
@@ -410,6 +415,11 @@ public final class Rounds {
         return v.life.stores().all().stream().filter(s -> s.id().equals(r.store)).findFirst().filter(s -> v.life.stores().canRestock(s, r.maker)).isPresent();
     }
 
+    private static final Map<Sack, Integer> CARRIED = new java.util.EnumMap<>(Sack.class);
+
+    /** How many sacks of each size have set out to the stalls (for the game tests). */
+    public static Map<Sack, Integer> carried() { return CARRIED; }
+
     private static int leftNothing;
 
     /** How many sacks have been left at a stall without anything of it going on sale (for the game tests). */
@@ -423,7 +433,7 @@ public final class Rounds {
         v.life.stores().all().stream().filter(s -> s.id().equals(r.store)).findFirst().ifPresent(s -> {
             Map<String, Integer> before = new HashMap<>();
             for (String g : s.shop().storedGoods()) before.put(g, s.shop().stockOf(g));
-            if (v.life.stores().restock(s, r.maker, SACKFUL) == 0) {
+            if (v.life.stores().restock(s, r.maker, r.units) == 0) {
                 leftNothing++;
                 return;
             }
@@ -536,7 +546,7 @@ public final class Rounds {
     /** One tick of the way. Returns whether they are there. */
     private static boolean go(Round r, Villager mc, Villager other) {
         switch (r.kind) {
-            case SACK -> Gestures.hold(r.level, mc, Gesture.CARRY);
+            case SACK -> Gestures.hold(r.level, mc, r.sack);
             case VISIT, HOME -> Gestures.hold(r.level, mc, Gesture.HOLD, r.with);
             default -> { }
         }
@@ -641,7 +651,7 @@ public final class Rounds {
                     return;
                 }
                 if (mustWait(r)) {
-                    Gestures.hold(r.level, mc, Gesture.CARRY);
+                    Gestures.hold(r.level, mc, r.sack);
                     r.until = now + 50;
                     return;
                 }
@@ -654,7 +664,7 @@ public final class Rounds {
                     furthestSack = Math.max(furthestSack, Math.max(Math.abs(mc.getBlockX() - r.to.getX()), Math.abs(mc.getBlockZ() - r.to.getZ())));
                     unload(r);
                     // Out of their hands into the keeper's.
-                    keeperAt(r).ifPresent(k -> Gestures.play(r.level, k, Gesture.CARRY, 40));
+                    keeperAt(r).ifPresent(k -> Gestures.carry(r.level, k, 40, r.sack));
                 }
                 Gestures.play(r.level, mc, Gesture.GIVE, 40, r.with);
                 r.level.playSound(null, mc.blockPosition(), SoundEvents.WOOL_PLACE, SoundSource.NEUTRAL, 0.6f, 0.8f);

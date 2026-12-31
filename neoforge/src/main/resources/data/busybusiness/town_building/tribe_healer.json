@@ -1,0 +1,9 @@
+{
+ "kind": "healer",
+ "box": [ 1, -1, 0, 11, 9, 10
+ ],
+ "spots": {  "healer": [ 6, 0, 4  ],  "door": [ 6, 0, 9  ]
+ },
+ "facing": {  "healer": "south"
+ }
+}

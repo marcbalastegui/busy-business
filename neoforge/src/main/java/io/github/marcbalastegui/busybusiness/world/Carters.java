@@ -344,7 +344,7 @@ public final class Carters {
                             t.phase = Phase.LOADING;
                             t.bell = s.bell;
                             t.company = s.cartCompany;
-                            Workers.load(level, t.bell, t.company, t.cart.position(), t.cart.room(), () -> t.cart.load(level));
+                            Workers.load(level, t.bell, t.company, t.cart.position(), t.cart.room(), sack(s, t.cart.room()), () -> t.cart.load(level));
                             t.carter.getNavigation().stop();
                             return false;
                         }
@@ -402,7 +402,7 @@ public final class Carters {
                 if (t.seconds == 1) {
                     if (t.toSomebody()) t.carter.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
                     else level.playSound(null, t.target, SoundEvents.BARREL_OPEN, SoundSource.BLOCKS, 0.7f, 1f);
-                    taker.ifPresent(k -> Gestures.play(level, k, Gesture.CARRY, 20 * UNLOAD_SECONDS));
+                    taker.ifPresent(k -> Gestures.carry(level, k, 20 * UNLOAD_SECONDS, sack(s, 1)));
                 }
                 if (t.seconds >= UNLOAD_SECONDS) {
                     // What he leaves, over the storeroom (Marc, 15 Dec: it has to be seen).
@@ -495,5 +495,10 @@ public final class Carters {
     public static String phase(BlockPos counter) {
         Trip t = TRIPS.get(counter);
         return t == null ? null : t.phase.name();
+    }
+
+    /** What is on its way to this shop, shared among so many sacks: how big each is. */
+    private static Sack sack(ShopWorld.ShopEntry s, int among) {
+        return Sack.of(Math.ceilDiv(s.onCart.values().stream().mapToInt(Integer::intValue).sum(), Math.max(1, among)));
     }
 }

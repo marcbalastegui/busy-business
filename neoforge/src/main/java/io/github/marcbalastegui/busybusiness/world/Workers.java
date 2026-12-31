@@ -85,9 +85,11 @@ public final class Workers {
         final ServerLevel level;
         final Vec3 cart;
         final Runnable loaded;
+        final Sack sack;
         int left;
 
-        Loading(ServerLevel level, Vec3 cart, int left, Runnable loaded) {
+        Loading(ServerLevel level, Vec3 cart, int left, Sack sack, Runnable loaded) {
+            this.sack = sack;
             this.level = level;
             this.cart = cart;
             this.left = left;
@@ -180,8 +182,10 @@ public final class Workers {
     }
 
     /** The cart of this company is before its door: whoever works there brings it so many sacks, from as soon as they are up. */
-    public static void load(ServerLevel level, BlockPos bell, String type, Vec3 cart, int sacks, Runnable loaded) {
-        LOADING.put(new Company(bell, type), new Loading(level, cart, sacks, loaded));
+    public static void load(ServerLevel level, BlockPos bell, String type, Vec3 cart, int sacks, Runnable loaded) { load(level, bell, type, cart, sacks, Sack.USUAL, loaded); }
+
+    static void load(ServerLevel level, BlockPos bell, String type, Vec3 cart, int sacks, Sack sack, Runnable loaded) {
+        LOADING.put(new Company(bell, type), new Loading(level, cart, sacks, sack, loaded));
     }
 
     static void stopLoading(BlockPos bell, String type) { LOADING.remove(new Company(bell, type)); }
@@ -360,7 +364,10 @@ public final class Workers {
         }
         switch (s.doing) {
             case CHORE, HANDS_OVER -> { if (s.chore.brings() != null) Gestures.hold(level, mc, s.chore.brings(), s.chore.brought()); }
-            case LOADS -> Gestures.hold(level, mc, Gesture.CARRY);
+            case LOADS -> {
+                Loading l = LOADING.get(new Company(s.bell, s.type));
+                Gestures.hold(level, mc, l == null ? Sack.USUAL : l.sack);
+            }
             default -> { }
         }
         // A long way is not one they cannot get to the end of: the game would take their work block from them for it.

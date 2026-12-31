@@ -70,7 +70,7 @@ public final class Assaults {
             Random random = new Random(level.getSeed() ^ v.bell.asLong() * 31 ^ today);
             if (v.assaultPlannedOn != today) {
                 v.assaultPlannedOn = today;
-                v.life.planAssault(today, guarded(level, v), random);
+                v.life.planAssault(today, guarded(level, v), CreepyMan.grateful(world, v, today), random);
                 world.setDirty();
             }
             Optional<VillageLife.Assault> plan = v.life.assaultPlanned();

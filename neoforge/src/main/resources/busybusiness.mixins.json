@@ -18,9 +18,11 @@
   ],
   "client": [
     "ChannelAccessor",
+    "FirmViewMixin",
     "GolemBothArmsMixin",
     "GolemFlowerMixin",
     "MuddyWaterMixin",
+    "PoleClimbMixin",
     "PostChainAccessor",
     "SoundEngineAccessor"
   ],

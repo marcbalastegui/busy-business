@@ -27,13 +27,14 @@ import java.util.stream.StreamSupport;
 /**
  * Development only (the scenePreview run): plays by itself. It makes a new world with the seed given and does, one after
  * the other, the lines of steps.txt in its folder, also those added while it runs: "/command", "wait ticks",
- * "shot name", "hit" and "use" (the nearest villager), "view first|back|front", "jump", "click left|right", "hold" and "let" (forward|back|sprint|jump), "gui on|off", "chat", "lids percent" (as when drunk), "pose who GESTURE item", "scroll by" (at the cards), "look yaw pitch", "say words", "sounds" (how many are playing; those of the mod are in the log) and "quit".
+ * "shot name", "hit" and "use" (the nearest villager), "view first|back|front", "jump", "click left|right", "hold" and "let" (forward|back|sprint|jump), "gui on|off", "chat", "lids percent" (as when drunk), "pose who GESTURE item", "scroll by" (at the cards), "look yaw pitch", "say words", "sounds" (how many are playing; those of the mod are in the log), "climb on|off" (the greasy pole, with the key, as somebody who knows how) and "quit".
  */
 public final class ScenePreview {
     private ScenePreview() {}
 
     private static boolean made;
     private static int done, waits;
+    private static boolean climbs, rests;
 
     public static void onTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
@@ -48,6 +49,10 @@ public final class ScenePreview {
                     new LevelSettings("Scene", GameType.CREATIVE, false, Difficulty.EASY, true, new GameRules(), WorldDataConfiguration.DEFAULT),
                     new WorldOptions(Long.parseLong(System.getProperty("busybusiness.scene")), true, false),
                     WorldPresets::createNormalWorldDimensions, mc.screen);
+        }
+        if (climbs && mc.player != null && mc.player.getVehicle() instanceof io.github.marcbalastegui.busybusiness.world.PoleGrip g) {
+            rests = rests ? g.grip() < Math.min(0.75f, g.mostGrip() - 0.01f) : g.grip() < 0.2f;
+            net.minecraft.client.KeyMapping.set(mc.options.keyUp.getKey(), !rests && !g.isWarned());
         }
         if (mc.player == null || mc.level == null || mc.gameMode == null || waits-- > 0) return;
         waits = 0;
@@ -98,6 +103,10 @@ public final class ScenePreview {
                 };
                 net.minecraft.client.KeyMapping.set(key.getKey(), w[0].equals("hold"));
             }
+            case "climb" -> {
+                climbs = w[1].equals("on");
+                if (!climbs) net.minecraft.client.KeyMapping.set(mc.options.keyUp.getKey(), false);
+            }
             case "gui" -> mc.options.hideGui = w[1].equals("off");
             case "pose" -> { // which of the villagers there are, from west to east; the gesture; and what in the hand
                 String[] p = w[1].split(" ");
@@ -118,6 +127,7 @@ public final class ScenePreview {
                 Echo.report();
                 BusyBusiness.LOGGER.info("{}", Euphoria.report());
                 BusyBusiness.LOGGER.info("{}", Drunkenness.report());
+                BusyBusiness.LOGGER.info("{}", SteadyHand.report());
                 BusyBusiness.LOGGER.info("{}, {} pictures a second", Visions.report(), mc.getFps());
             }
             case "quit" -> mc.stop();

@@ -225,7 +225,8 @@ public final class Euphoria {
         if (player.distanceToSqr(sound.getX(), sound.getY(), sound.getZ()) < 1) event.setSound(new Louder(sound, 1 + 3 * amount));
     }
 
-    private record Louder(SoundInstance of, float times) implements SoundInstance {
+    /** The same sound, so many times as loud. */
+    record Louder(SoundInstance of, float times) implements SoundInstance {
         @Override public ResourceLocation getLocation() { return of.getLocation(); }
         @Override public WeighedSoundEvents resolve(SoundManager manager) { return of.resolve(manager); }
         @Override public net.minecraft.client.resources.sounds.Sound getSound() { return of.getSound(); }

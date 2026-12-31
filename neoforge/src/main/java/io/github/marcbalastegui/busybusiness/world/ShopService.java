@@ -871,14 +871,18 @@ public final class ShopService {
         Carters.steer(level); // and the carts roll behind their mules
         Lives.steer(level); // who leaves or comes walks on, whatever the hour
         Neighbours.steer(level); // keepers stay behind their counters
+        Tribe.steer(level); // and the trader of the tribe, at the post
         StaffService.steer(level); // and the assistants behind theirs
         Town.steer(level, ShopWorld.get(level)); // at dusk, the villagers round the fire
         Parade.steer(level, ShopWorld.get(level)); // before it, the minstrels through the village
         Feasts.steer(level, ShopWorld.get(level)); // and on a feast, the dance and the music
         CreepyMan.steer(level, ShopWorld.get(level)); // which the creepy man cannot stand
+        Muleteers.steer(level);
         Nomads.steer(level, ShopWorld.get(level));
         HorseRace.steer(level, ShopWorld.get(level));
         Rites.steer(level, ShopWorld.get(level)); // a burial, a procession, a sermon
+        Auctions.steer(level, ShopWorld.get(level)); // the lords in the stalls of the theatre
+        Poles.steer(level, ShopWorld.get(level)); // whoever is up the greasy pole, and its feast
         Temple.steer(level, ShopWorld.get(level)); // where they are devout, the evening prayer
         Elbows.steer(level); // nobody walks into anybody
         Tumbles.steer(level); // the drunk, on the ground and up again
@@ -890,6 +894,8 @@ public final class ShopService {
         TownStructure.tick();
         Bells.tick(level, world);
         Neighbours.tick(level, world);
+        Tribe.tick(level, world);
+        Poles.tick(level, world);
         Premises.tick(level, world);
         Diners.tick(level, world);
         Ways.tick(level, world);
@@ -907,6 +913,7 @@ public final class ShopService {
         FarVillages.tick(level, world);
         Hikers.tick(level, world);
         Estates.tick(level, world);
+        Fisheries.tick(level, world);
         Pillagers.tick(level, world);
         Guardians.tick(level, world);
         Assaults.tick(level, world);
@@ -918,6 +925,7 @@ public final class ShopService {
         Children.tick(level, world);
         TavernLife.tick(level, world);
         HorseRace.tick(level, world);
+        Auctions.tick(level, world);
         Gestures.tick(level, world);
         Rounds.tick(level, world);
         Rescue.tick(level, world);
@@ -1106,6 +1114,7 @@ public final class ShopService {
                 boolean near = d == days - 1 && Lives.playerNear(level, v.bell);
                 Lives.record(v, v.life.evening(today, report, near, lifeLuck), today);
                 Regions.evening(level, v, today);
+                Tribe.nextDay(v);
                 Reputation.tell(level, v);
                 Infirmary.tell(level, v, shops);
             }

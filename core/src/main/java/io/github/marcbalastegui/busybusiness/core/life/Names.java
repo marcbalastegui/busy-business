@@ -45,7 +45,18 @@ public final class Names {
                             + "Perla Remigio Socorro Tobias Ursina Virgilio Amparo Baldomero Carmelo Dorotea Evaristo Ines Leandro "
                             + "Matilda Rufino Zenon",
                     "Herrada Polvareda Lazo Espuela Rancher Minero Carreta Barranco Coyotera Galope Vaquero Montura Pepita "
-                            + "Tranquera Chaparro Yunquera Cantera Alforja Potrero Riendas"));
+                            + "Tranquera Chaparro Yunquera Cantera Alforja Potrero Riendas"),
+            // The people of the rich village: a proposal.
+            "rich", style("Adelaida Alonso Aurelia Bernarda Casimiro Clotilde Constanza Diego Eleonora Ernesto Eugenia Federico "
+                            + "Genoveva Gonzalo Hortensia Ignacio Isabela Leopoldo Leonor Lorenzo Mariana Maximo Octavia Patricio "
+                            + "Rafaela Rodrigo Teodora Ulises Victoria Ximena",
+                    "Altamira Belmonte Casanova Condal Duquesne Escudero Florida Galante Marqués Miraflor Montenegro Palacios "
+                            + "Peñalta Quintana Solariega Torrealba Valdeoro Villamayor Vistahermosa Monteclaro"),
+            // The people of the tribe, made up as they are: a proposal.
+            "tribe", style("Arual Bimo Brisa Cacao Cuya Doru Eluma Fronda Guaco Hojita Ibula Jambo Liana Lumo Milo Nilu Orqui "
+                            + "Pluma Quena Ramo Rocio Savia Semi Tuca Umbela Vaina Yema Zumo Lirio Bruma",
+                    "Hojaverde Ramalta Bambuar Lianera Plumarroja Riohondo Tamboril Cacaotal Barrofino Guacamar Raizlarga "
+                            + "Nidoalto Aguaclara Copaverde Semillar Brumal Cortezal Luciernar Helechal Troncoso"));
 
     /** Village names (DESIGN.md 6: "nombres propios para aldeas"), two halves in the biome's style. */
     private static final Map<String, List<List<String>>> PLACES = Map.of(
@@ -60,7 +71,11 @@ public final class Names {
             "taiga", List.of(List.of("Pin", "Abet", "Bor", "Kedr", "Sosn", "Mus", "Lis", "Ryab", "Yel", "Tuman"),
                     List.of("ovka", "ar", "ograd", "ino", "ovo", "osk", "ets", "ava", "evo", "yar")),
             "west", List.of(List.of("Polvo", "Barranco", "Arroyo", "Cerro", "Pozo", "Rancho", "Mesa", "Paso", "Llano", "Cruce"),
-                    List.of(" Seco", " Rojo", " Quemado", " del Coyote", " Perdido", " del Cuervo", " Hondo", " de la Plata", " Largo", " del Yunque")));
+                    List.of(" Seco", " Rojo", " Quemado", " del Coyote", " Perdido", " del Cuervo", " Hondo", " de la Plata", " Largo", " del Yunque")),
+            "rich", List.of(List.of("Palacio", "Jardines", "Real", "Villa", "Quinta", "Alameda", "Corte", "Monte", "Fuente", "Mirador"),
+                    List.of(" del Rey", " de la Reina", " del Conde", " de Plata", " de Oro", " Alta", " del Duque", " de la Rosa", " del Cisne", " de Marfil")),
+            "tribe", List.of(List.of("Arua", "Bimba", "Cuya", "Lumo", "Morla", "Nili", "Orqui", "Sulua", "Tambo", "Yema"),
+                    List.of("ra", "bo", "la", " Alto", " del Agua", "mi", " Verde", "ru", "ta", " de las Ramas")));
 
     /** A village's name, the same for the same seed. */
     public static String place(String culture, long seed) {

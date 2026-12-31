@@ -65,6 +65,10 @@ public final class Simulator {
             printRegion(catalog, tuning);
             return;
         }
+        if (args.length > 0 && args[0].equals("fish")) {
+            printFish(catalog, tuning);
+            return;
+        }
         if (args.length > 0 && args[0].equals("rich")) {
             RichScenario.print();
             return;
@@ -75,6 +79,18 @@ public final class Simulator {
         }
         if (args.length > 0 && args[0].equals("cards")) {
             CardsScenario.print();
+            return;
+        }
+        if (args.length > 0 && args[0].equals("tribe")) {
+            TribeScenario.print();
+            return;
+        }
+        if (args.length > 0 && args[0].equals("companions")) {
+            CompanionScenario.print();
+            return;
+        }
+        if (args.length > 0 && args[0].equals("pole")) {
+            PoleScenario.print();
             return;
         }
         if (args.length > 0 && args[0].equals("hospital")) {
@@ -254,6 +270,33 @@ public final class Simulator {
             }
         }
         System.out.println("(adultos: al final, las 5 juntas; a.sequía: los de la 1; menor: la aldea más pequeña al final; comercio: esmeraldas pagadas por comida de las vecinas)");
+    }
+
+    /** The fish of the coast (Marc, 31 Dec): what it does to the bread, the farmers and the hunger. */
+    static void printFish(Catalog catalog, Tuning tuning) {
+        System.out.println("\n== EL PESCADO: las mismas 5 aldeas, 2 años sin jugador, media de 20 semillas ==");
+        System.out.printf("%-34s %7s %7s %7s %7s %7s %8s %9s %7s %8s %8s %7s%n", "escenario", "hambre", "adultos", "menor", "se van",
+                "quiebra", "comercio", "pescado", "marinos", "labrador", "otros", "podrido");
+        var small = io.github.marcbalastegui.busybusiness.core.region.Fishery.Size.SMALL;
+        var large = io.github.marcbalastegui.busybusiness.core.region.Fishery.Size.LARGE;
+        var coasts = new io.github.marcbalastegui.busybusiness.core.region.Fishery.Size[][]{{}, {small}, {large}, {small, large}};
+        String[] names = {"Sin costa", "Una pequeña", "Una grande", "Una pequeña y una grande"};
+        for (boolean drought : new boolean[]{false, true}) {
+            for (int i = 0; i < coasts.length; i++) {
+                var coast = coasts[i];
+                List<RegionScenario.Result> runs = java.util.stream.LongStream.rangeClosed(1, 20).parallel().mapToObj(seed -> {
+                    RegionScenario sc = new RegionScenario().seed(seed).fisheries(coast);
+                    if (drought) sc.drought(100, 40);
+                    return sc.run(catalog, tuning, LifeTuning.defaults());
+                }).toList();
+                System.out.printf("%-34s %7.2f %7.1f %7.1f %7.1f %7.1f %8.1f %8.1f%% %7.1f %8.2f %8.2f %7.2f%n",
+                        names[i] + (drought ? ", con sequía" : ""), avgR(runs, r -> r.hungry()), avgR(runs, r -> r.adults()),
+                        avgR(runs, r -> r.smallest()), avgR(runs, r -> r.left()), avgR(runs, r -> r.broke()),
+                        avgR(runs, r -> r.traded() / (double) Money.SCALE), avgR(runs, r -> r.fish() * 100), avgR(runs, r -> r.fishers()),
+                        avgR(runs, r -> r.farmers() / Money.SCALE), avgR(runs, r -> r.others() / Money.SCALE), avgR(runs, r -> r.lost()));
+            }
+        }
+        System.out.println("(pescado: parte de las comidas vendidas; marinos: pescadores con trabajo; labrador y otros: ahorros medios al final; podrido: al día)");
     }
 
     private static double avgR(List<RegionScenario.Result> runs, java.util.function.ToDoubleFunction<RegionScenario.Result> f) {
