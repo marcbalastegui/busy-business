@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -24,6 +25,7 @@ import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.animal.horse.Llama;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -49,26 +51,35 @@ public final class Farrier {
 
     public static final int HORSE_PRICE = 4, MULES_PRICE = 10;
     private static final int HORSE_DAYS = 3, MULES_DAYS = 7;
-    private static final double HORSE_FASTER = 0.2, MULES_FASTER = 0.3;
+    private static final double HORSE_FASTER = 0.4, MULES_FASTER = 0.3;
 
     /** On a shod horse: until when, in the world's time of day. */
     private static final String SHOD = BusyBusiness.MOD_ID + ":shod_until";
     private static final ResourceLocation FASTER = ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "horseshoes");
 
     private static final double NEAR = 48, TALK = 8, REACH = 12, STRAYS = 18;
-    /** At the anvil, and at the hooves, in ticks: whole blows of the hammer. */
-    private static final int FORGES = 96, SHOES = 64, TOO_LONG = 200;
+    /** In the fire, at the anvil and at the hooves, in ticks: once in and out, and whole blows of the hammer. */
+    private static final int HEATS = 40, FORGES = 96, SHOES = 64, TOO_LONG = 200;
+    /** How fast he walks and turns in a tick, and how far before him the hammer comes down when he kneels. */
+    private static final double PACE = 0.13, ARM = 1.3;
+    private static final float TURNS = 15;
 
-    private enum Stage { FORGE, GO, SHOE, BACK }
+    private enum Stage { HEAT, FORGE, GO, SHOE, BACK }
+
+    /** Where he kneels: exactly there, looking so, on the way to this block. */
+    private record Place(Vec3 at, float yaw, List<BlockPos> way) {}
 
     private static final class Job {
         final ServerLevel level;
         final UUID player, horse;
         final int paid;
-        Stage stage = Stage.FORGE;
+        Stage stage = Stage.HEAT;
         long since;
-        List<BlockPos> way = List.of();
+        List<Vec3> way = List.of();
         int at;
+        float yaw;
+        /** How the horse stands: it keeps still meanwhile. */
+        Float stands;
 
         Job(ServerLevel level, UUID player, UUID horse, int paid) {
             this.level = level;
@@ -81,6 +92,8 @@ public final class Farrier {
 
     /** By the village's bell. */
     private static final Map<BlockPos, Job> JOBS = new HashMap<>();
+    /** When there is no job, since when he is at a piece of his own. By the village's bell. */
+    private static final Map<BlockPos, Long> PIECES = new HashMap<>();
     /** The shod horses that are about, to take the shoes off when they wear out. */
     private static final Map<UUID, ServerLevel> SHODS = new HashMap<>();
 
@@ -88,6 +101,7 @@ public final class Farrier {
 
     public static void clear() {
         JOBS.clear();
+        PIECES.clear();
         SHODS.clear();
     }
 
@@ -96,14 +110,14 @@ public final class Farrier {
     /** Once a second. */
     static void tick(ServerLevel level, ShopWorld world) {
         for (ShopWorld.VillageEntry v : world.villages.values()) {
-            if (v.town.stable == null || v.life == null || isAtWork(v.bell)) continue;
+            if (v.town.stable == null || v.life == null || isAtWork(v.bell) || PIECES.containsKey(v.bell)) continue;
             BlockPos at = spot(v);
             if (!Presence.ready(level, at, 1) || !Oddfolk.playerNear(level, at, NEAR)) continue;
             Villager him = him(level, v).orElseGet(() -> stand(level, v));
             // At the anvil by day; looking at whoever comes in the rest of the time.
             long hour = Math.floorMod(level.getDayTime(), 24000L);
             if (Gestures.of(him).isPresent()) continue;
-            if (hour > 1000 && hour < 12000 && level.random.nextInt(5) == 0) forge(level, v, him, Gesture.HAMMER.ticks);
+            if (hour > 1000 && hour < 12000 && level.random.nextInt(5) == 0) PIECES.put(v.bell, level.getGameTime());
             else Oddfolk.watch(level, him, 5);
         }
         SHODS.entrySet().removeIf(e -> {
@@ -136,11 +150,39 @@ public final class Farrier {
         return him;
     }
 
-    private static void toTheAnvil(ShopWorld.VillageEntry v, Villager him) { Oddfolk.turn(him, v.town.stable.facing("farrier", Direction.EAST).toYRot()); }
+    private static Direction anvil(ShopWorld.VillageEntry v) { return v.town.stable.facing("farrier", Direction.EAST); }
 
-    private static void forge(ServerLevel level, ShopWorld.VillageEntry v, Villager him, int ticks) {
-        toTheAnvil(v, him);
-        Gestures.play(level, him, Gesture.HAMMER, ticks, Items.IRON_INGOT);
+    private static void toTheAnvil(ShopWorld.VillageEntry v, Villager him) { Oddfolk.turn(him, anvil(v).toYRot()); }
+
+    /** Where his fire is, beside him; none in the stables built before it had one. */
+    private static Direction fire(ServerLevel level, ShopWorld.VillageEntry v) {
+        for (Direction d : Direction.Plane.HORIZONTAL) if (level.getBlockState(spot(v).relative(d)).is(Blocks.FURNACE)) return d;
+        return null;
+    }
+
+    /** The iron into the fire and out, and then on the anvil. Every tick; {@code t}, since he began. Whether he is done. */
+    private static boolean forges(ServerLevel level, ShopWorld.VillageEntry v, Villager him, long t) {
+        Direction fire = fire(level, v);
+        long at = fire == null ? t : t - HEATS;
+        if (at < 0) {
+            turn(him, fire.toYRot());
+            if (t == 0) Gestures.play(level, him, Gesture.PEEL, HEATS, Items.IRON_INGOT);
+            return false;
+        }
+        turn(him, anvil(v).toYRot());
+        if (at == 0) Gestures.play(level, him, Gesture.HAMMER, FORGES, Items.IRON_INGOT);
+        if (at > 0 && at % 16 == 0) {
+            Vec3 on = Vec3.atBottomCenterOf(spot(v).relative(anvil(v))).add(0, 1.1, 0);
+            level.sendParticles(ParticleTypes.CRIT, on.x, on.y, on.z, 6, 0.12, 0.03, 0.12, 0.15);
+        }
+        return at >= FORGES;
+    }
+
+    /** Round to there, not all at once. Whether he looks that way already. */
+    private static boolean turn(Villager him, float yaw) {
+        float left = Mth.wrapDegrees(yaw - him.getYRot());
+        Oddfolk.turn(him, him.getYRot() + Mth.clamp(left, -TURNS, TURNS));
+        return Math.abs(left) <= TURNS;
     }
 
     // ---------------------------------------------------------------- talking
@@ -220,7 +262,7 @@ public final class Farrier {
             say(player, Component.translatable("busybusiness.farrier.horse.shod", days(left(level, horse))));
             return 0;
         }
-        if (toTheHorse(level, him, horse).isEmpty()) {
+        if (toTheHorse(level, him, horse) == null) {
             say(player, Component.translatable("busybusiness.farrier.no_way"));
             return 0;
         }
@@ -258,27 +300,54 @@ public final class Farrier {
     // ---------------------------------------------------------------- the work
 
     private static void begin(ServerLevel level, ShopWorld.VillageEntry v, Villager him, Job job) {
+        PIECES.remove(v.bell);
         JOBS.put(v.bell, job);
-        forge(level, v, him, FORGES);
     }
 
-    /** The way to beside it, or none. */
-    private static List<BlockPos> toTheHorse(ServerLevel level, Villager him, AbstractHorse horse) {
-        List<BlockPos> best = List.of();
+    /** The place at the nearest hoof he can get to, square to the horse; or beside it, if there is no room for that; or none. */
+    private static Place toTheHorse(ServerLevel level, Villager him, AbstractHorse horse) {
+        Vec3 along = Vec3.directionFromRotation(0, horse.yBodyRot), across = new Vec3(-along.z, 0, along.x);
+        Place best = null;
+        for (int side = -1; side <= 1; side += 2) {
+            for (double end : new double[] {0.6, -0.6}) {
+                Vec3 at = horse.position().add(along.scale(end)).add(across.scale(side * (0.25 + ARM)));
+                BlockPos cell = CustomerVisits.standable(level, BlockPos.containing(at.x, horse.getY() + 0.01, at.z));
+                if (cell == null || cell.getY() != horse.blockPosition().getY()) continue;
+                at = new Vec3(at.x, horse.getY(), at.z);
+                if (!level.noCollision(him, him.getDimensions(him.getPose()).makeBoundingBox(at).deflate(0.01))) continue;
+                best = nearer(best, new Place(at, yaw(across.scale(-side)), TavernGames.way(level, him, cell)));
+            }
+        }
+        if (best != null) return best;
         for (Direction d : Direction.Plane.HORIZONTAL) {
             BlockPos p = CustomerVisits.standable(level, horse.blockPosition().relative(d));
             if (p == null || Math.abs(p.getY() - horse.getY()) > 1) continue;
-            List<BlockPos> way = TavernGames.way(level, him, p);
-            if (!way.isEmpty() && (best.isEmpty() || way.size() < best.size())) best = way;
+            Vec3 at = Vec3.atBottomCenterOf(p);
+            best = nearer(best, new Place(at, yaw(horse.position().subtract(at)), TavernGames.way(level, him, p)));
         }
         return best;
     }
 
+    private static Place nearer(Place a, Place b) { return b.way.isEmpty() || a != null && a.way.size() <= b.way.size() ? a : b; }
+
     /** For the game tests: how many steps there are to it. */
-    public static int reaches(ServerLevel level, Villager him, AbstractHorse horse) { return toTheHorse(level, him, horse).size(); }
+    public static int reaches(ServerLevel level, Villager him, AbstractHorse horse) {
+        Place p = toTheHorse(level, him, horse);
+        return p == null ? 0 : p.way.size();
+    }
 
     /** Every tick. */
     static void steer(ServerLevel level, ShopWorld world) {
+        for (BlockPos bell : List.copyOf(PIECES.keySet())) {
+            ShopWorld.VillageEntry v = world.villages.get(bell);
+            if (v == null || !level.isLoaded(bell)) {
+                if (v == null) PIECES.remove(bell);
+                continue;
+            }
+            Villager him = him(level, v).orElse(null);
+            if (him == null || forges(level, v, him, level.getGameTime() - PIECES.get(bell))) PIECES.remove(bell);
+        }
+        gallop(level);
         for (BlockPos bell : List.copyOf(JOBS.keySet())) {
             Job j = JOBS.get(bell);
             if (j.level != level) {
@@ -303,39 +372,51 @@ public final class Farrier {
                 back(level, him, v, j);
                 return;
             }
-            if (horse.getControllingPassenger() == null) CustomerVisits.stayPut(horse);
+            if (horse.getControllingPassenger() == null) {
+                CustomerVisits.stayPut(horse);
+                if (j.stands == null) j.stands = horse.yBodyRot;
+                horse.setYRot(j.stands);
+                horse.setYBodyRot(j.stands);
+                horse.setYHeadRot(j.stands);
+            } else j.stands = null;
         }
         switch (j.stage) {
-            case FORGE -> {
-                if (t < FORGES) return;
+            case HEAT, FORGE -> {
+                if (!forges(level, v, him, t)) return;
                 if (horse == null) {
                     finish(level, world, v.bell, j);
                     back(level, him, v, j);
                     return;
                 }
-                j.way = toTheHorse(level, him, horse);
+                Place p = toTheHorse(level, him, horse);
+                if (p == null) { // it was moved to where he cannot go
+                    refund(level, v, j);
+                    back(level, him, v, j);
+                    return;
+                }
+                j.way = steps(p.way, p.at);
+                j.yaw = p.yaw;
                 j.at = 0;
                 next(level, j, Stage.GO);
                 Gestures.play(level, him, Gesture.HOLD, TOO_LONG, Items.IRON_INGOT);
             }
             case GO -> {
-                if (j.at < j.way.size() && t < TOO_LONG) {
-                    if (TavernGames.glide(him, j.way.get(j.at))) j.at++;
-                    return;
-                }
-                look(him, horse.position());
-                Gestures.play(level, him, Gesture.HAMMER, SHOES, Items.IRON_INGOT);
+                if (t < TOO_LONG && (!walk(him, j) || !turn(him, j.yaw))) return;
+                Oddfolk.turn(him, j.yaw);
+                Gestures.play(level, him, Gesture.SHOE, SHOES, Items.IRON_INGOT);
                 next(level, j, Stage.SHOE);
             }
             case SHOE -> {
-                if (t % 16 == 15) level.sendParticles(ParticleTypes.CRIT, horse.getX(), horse.getY() + 0.2, horse.getZ(), 5, 0.4, 0.1, 0.4, 0.1);
+                if (t > 0 && t % 16 == 0) {
+                    Vec3 hoof = him.position().add(Vec3.directionFromRotation(0, him.getYRot()).scale(ARM));
+                    level.sendParticles(ParticleTypes.CRIT, hoof.x, hoof.y + 0.25, hoof.z, 5, 0.08, 0.04, 0.08, 0.12);
+                }
                 if (t < SHOES) return;
                 finish(level, world, v.bell, j);
                 back(level, him, v, j);
             }
             case BACK -> {
-                if (j.at < j.way.size() && t < TOO_LONG && TavernGames.glide(him, j.way.get(j.at))) j.at++;
-                if (j.at < j.way.size() && t < TOO_LONG) return;
+                if (t < TOO_LONG && (!walk(him, j) || !turn(him, anvil(v).toYRot()))) return;
                 him.setPos(Vec3.atBottomCenterOf(spot(v)));
                 toTheAnvil(v, him);
                 JOBS.remove(v.bell);
@@ -350,12 +431,39 @@ public final class Farrier {
 
     private static void back(ServerLevel level, Villager him, ShopWorld.VillageEntry v, Job j) {
         Gestures.stop(level, him);
-        j.way = TavernGames.way(level, him, spot(v));
+        j.way = steps(TavernGames.way(level, him, spot(v)), Vec3.atBottomCenterOf(spot(v)));
         j.at = 0;
         next(level, j, Stage.BACK);
     }
 
-    private static void look(Villager him, Vec3 at) { Oddfolk.turn(him, (float) Math.toDegrees(Math.atan2(at.z - him.getZ(), at.x - him.getX())) - 90f); }
+    /** From block to block, but the last step is exactly there. */
+    private static List<Vec3> steps(List<BlockPos> way, Vec3 to) {
+        List<Vec3> out = new ArrayList<>();
+        for (int i = 1; i < way.size() - 1; i++) out.add(Vec3.atBottomCenterOf(way.get(i)));
+        if (!way.isEmpty()) out.add(to);
+        return out;
+    }
+
+    /** A tick of walking, without a stop at every block. Whether he is there. */
+    private static boolean walk(Villager him, Job j) {
+        double pace = PACE;
+        Vec3 from = him.position(), at = from;
+        while (j.at < j.way.size()) {
+            Vec3 left = j.way.get(j.at).subtract(at);
+            if (left.length() > pace) {
+                at = at.add(left.normalize().scale(pace));
+                break;
+            }
+            pace -= left.length();
+            at = j.way.get(j.at++);
+        }
+        him.setPos(at);
+        Vec3 went = at.subtract(from);
+        if (j.at < j.way.size() && went.horizontalDistanceSqr() > 1e-6) turn(him, yaw(went));
+        return j.at >= j.way.size();
+    }
+
+    private static float yaw(Vec3 to) { return (float) Math.toDegrees(Math.atan2(to.z, to.x)) - 90f; }
 
     private static void refund(ServerLevel level, ShopWorld.VillageEntry v, Job j) {
         ServerPlayer player = level.getServer().getPlayerList().getPlayer(j.player);
@@ -373,8 +481,9 @@ public final class Farrier {
             shoeMules(level, world, bell, j.player);
             if (player != null) say(player, Component.translatable("busybusiness.farrier.mules.done", MULES_DAYS));
         } else if (level.getEntity(j.horse) instanceof AbstractHorse horse) {
+            String before = speed(horse);
             shoe(level, horse);
-            if (player != null) say(player, Component.translatable("busybusiness.farrier.horse.done", HORSE_DAYS));
+            if (player != null) say(player, Component.translatable("busybusiness.farrier.horse.done", HORSE_DAYS, before, speed(horse)));
         }
     }
 
@@ -386,6 +495,21 @@ public final class Farrier {
         SHODS.put(horse.getUUID(), level);
         level.playSound(null, horse.blockPosition(), SoundEvents.HORSE_STEP_WOOD, SoundSource.NEUTRAL, 1f, 1f);
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, horse.getX(), horse.getY() + 1, horse.getZ(), 8, 0.6, 0.5, 0.6, 0);
+    }
+
+    /** At a gallop, in blocks a second. */
+    private static String speed(AbstractHorse horse) { return String.format(java.util.Locale.ROOT, "%.1f", horse.getAttributeValue(Attributes.MOVEMENT_SPEED) * 42.16); }
+
+    /** Every tick: at a gallop the new shoes strike sparks. */
+    private static void gallop(ServerLevel level) {
+        if (level.getGameTime() % 3 != 0) return;
+        SHODS.forEach((id, l) -> {
+            if (l != level || !(level.getEntity(id) instanceof AbstractHorse horse) || !horse.isVehicle() || !horse.onGround()) return;
+            Vec3 went = new Vec3(horse.getX() - horse.xo, 0, horse.getZ() - horse.zo);
+            if (went.length() < 0.15) return;
+            Vec3 at = horse.position().subtract(went.normalize().scale(0.6));
+            level.sendParticles(ParticleTypes.CRIT, at.x, at.y + 0.1, at.z, 3, 0.25, 0.02, 0.25, 0.1);
+        });
     }
 
     private static void faster(AbstractHorse horse, double share) {

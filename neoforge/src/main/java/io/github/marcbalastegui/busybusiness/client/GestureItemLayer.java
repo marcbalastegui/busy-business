@@ -44,11 +44,30 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
         }
         boolean loose = getParentModel() instanceof GestureModel g && g.loose;
         if (gesture == null && !loose || !(getParentModel() instanceof GestureModel model)) {
+            Bodies b = Bodies.of(villager);
+            pose.pushPose();
+            pose.translate(0, b.slope() / 16f, -b.forth() / 16); // where the folded arms are
             super.render(pose, buffers, light, villager, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch);
+            pose.popPose();
             return;
         }
         if (villager.isInvisible()) return;
         pose.pushPose();
+        if (GestureModel.ownHammer(villager)) {
+            // The tongs, in his left hand whatever it does, by where it holds them; the iron at their end lies under the hammer.
+            boolean iron = GestureModel.item(villager).is(Items.IRON_INGOT) && (gesture != Gesture.PEEL || GestureModel.isOut(GestureModel.since(villager) + partialTick));
+            var arm = model.leftArm;
+            arm.translateAndRotate(pose);
+            pose.translate(2 / 16f, 9 / 16f, 0);
+            pose.mulPose(new org.joml.Quaternionf().rotationZYX(arm.zRot, arm.yRot, arm.xRot).conjugate());
+            pose.mulPose(Axis.YP.rotation(model.tongsYaw));
+            pose.mulPose(Axis.XP.rotation(model.tongsPitch));
+            pose.mulPose(Axis.ZP.rotationDegrees(180));
+            pose.translate(0, 0, -model.tongsOut / 16);
+            tongs(pose, buffers, light, iron);
+            pose.popPose();
+            return;
+        }
         if (gesture == Gesture.CARRY) {
             // Up on the right shoulder, the hand in front holding its knot.
             pose.translate(-0.47f - (Bodies.of(villager).shoulder() - 5) / 16, -0.17f, 0.12f);
@@ -79,13 +98,11 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
         }
         boolean hot = GestureModel.item(villager).is(Items.IRON_INGOT);
         if (gesture == Gesture.PEEL) {
-            // Along the right side, level, and in and out with the arms.
+            // In both hands, before the belly, and in and out with them.
             float t = GestureModel.since(villager) + partialTick, push = GestureModel.push(t);
-            boolean out = t % 40 >= 20;
-            pose.translate(-0.34f, 0.62f, hot ? 0.15f - 0.6f * push : 0.2f - 1.1f * push); // the bakers stand back from the oven
-            pose.mulPose(Axis.ZP.rotationDegrees(180));
+            boolean out = GestureModel.isOut(t);
+            inBothHands(pose, villager, push, hot ? 6 : 8);
             if (hot) {
-                pose.translate(0, 0, -0.35f);
                 tongs(pose, buffers, light, out);
             } else {
                 Props.draw(Props.peel(), pose, buffers, light);
@@ -103,8 +120,7 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
             return;
         }
         if (hot && gesture == Gesture.HOLD) {
-            pose.translate(0, 0.4f, -0.55f);
-            pose.mulPose(Axis.ZP.rotationDegrees(180));
+            inBothHands(pose, villager, 0, 6);
             tongs(pose, buffers, light, true);
             pose.popPose();
             return;
@@ -112,7 +128,7 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
         if (hot && gesture == Gesture.HAMMER) {
             // The other hand keeps the iron on the anvil.
             pose.pushPose();
-            pose.translate(0.2f, 0.36f, -0.55f);
+            pose.translate(3.4f / 16, GestureModel.TOOL_Y / 16, -(Bodies.of(villager).front() + 7) / 16);
             pose.mulPose(Axis.YP.rotationDegrees(14));
             pose.mulPose(Axis.ZP.rotationDegrees(180));
             tongs(pose, buffers, light, true);
@@ -141,7 +157,6 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
                     inHand(villager, GestureModel.item(villager), pose, buffers, light);
                     break;
                 }
-                if (GestureModel.ownHammer(villager)) break;
                 // By the grip, the flat face to where the arm goes.
                 pose.translate(-0.0625f, 0.53f, -0.25f);
                 Props.draw(Props.HAMMER, pose, buffers, light);
@@ -176,6 +191,14 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
             }
         }
         pose.popPose();
+    }
+
+    /** @param back how far behind its middle the near end of it is, in pixels */
+    private static void inBothHands(PoseStack pose, Villager villager, float push, float back) {
+        pose.translate(0, GestureModel.TOOL_Y / 16, GestureModel.toolEnd(Bodies.of(villager), push) / 16);
+        pose.mulPose(Axis.XP.rotation(GestureModel.TOOL_DOWN));
+        pose.translate(0, 0, -back / 16);
+        pose.mulPose(Axis.ZP.rotationDegrees(180));
     }
 
     /** With the iron in them or without; it shines by itself. */

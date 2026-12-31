@@ -44,7 +44,7 @@ public final class GestureModel extends VillagerModel<Villager> {
 
     final ModelPart rightArm;
     final ModelPart leftArm;
-    private final ModelPart folded, head, rightLeg, leftLeg;
+    private final ModelPart folded, head, body, rightLeg, leftLeg;
     /** Whoever has a body of their own never folds the arms: between gestures they are as their model has them. */
     final boolean loose;
     /** What they carry then, or null. */
@@ -65,6 +65,7 @@ public final class GestureModel extends VillagerModel<Villager> {
         leftArm = root.getChild("left_arm");
         folded = root.getChild("arms");
         head = root.getChild("head");
+        body = root.getChild("body");
         // A hair wider than the coat of the thin ones, which came to the very same plane: the two flickered when they bowed (Marc, 28 Dec).
         head.xScale = 1.015f;
         rightLeg = root.getChild("right_leg");
@@ -138,7 +139,10 @@ public final class GestureModel extends VillagerModel<Villager> {
     }
 
     /** Whether he hammers with what he carries: the farrier. */
-    static boolean ownHammer(Villager villager) { return of(villager) == Gesture.HAMMER && CharacterModels.of(villager) == CharacterModels.FARRIER; }
+    static boolean ownHammer(Villager villager) { return CharacterModels.of(villager) == CharacterModels.FARRIER; }
+
+    /** Whether the iron in his tongs, or in a baker's or a smith's, is out of the fire. */
+    static boolean isOut(float t) { return t % 40 >= 20; }
 
     /** Whether he goes about with a bottle to hit somebody with. */
     static boolean armed(Villager villager) {
@@ -176,7 +180,12 @@ public final class GestureModel extends VillagerModel<Villager> {
         if (prop != null) prop.visible = (d == null || ownHammer(villager)) && villager.getMainHandItem().isEmpty()
                 && villager.getOffhandItem().isEmpty() && !villager.isPassenger()
                 && (scarf == null || MUGS.contains(villager.getId())); // not at a game: he had his mug and his dart by turns
-        rightArm.yScale = 1;
+        rightArm.yScale = leftArm.yScale = 1;
+        if (!loose) lean(0);
+        if (ownHammer(villager) && (d == null || atTheForge(d.gesture))) {
+            smith(villager, d, limbSwing, limbSwingAmount, ageInTicks);
+            return;
+        }
         if (scarf != null) {
             rag.visible = wiping(villager, ageInTicks - villager.tickCount);
             scarf.visible = !rag.visible;
@@ -199,6 +208,8 @@ public final class GestureModel extends VillagerModel<Villager> {
         set(rightArm, -step, 0, 0.06f);
         set(leftArm, step, 0, -0.06f);
         float headX = 0, headZ = 0;
+        Bodies b = Bodies.of(villager);
+        boolean hot = d.item.is(net.minecraft.world.item.Items.IRON_INGOT);
         switch (d.gesture) {
             case WAVE -> {
                 set(rightArm, -0.15f, 0, 2.55f + 0.35f * Mth.sin(t * 0.65f));
@@ -242,7 +253,8 @@ public final class GestureModel extends VillagerModel<Villager> {
                 float beat = (t % 16) / 16;
                 float up = beat < 0.7f ? Mth.sin(beat / 0.7f * Mth.HALF_PI) : 1 - (beat - 0.7f) / 0.3f;
                 set(rightArm, -0.75f - 1.5f * up, -0.15f, 0);
-                set(leftArm, d.item.is(net.minecraft.world.item.Items.IRON_INGOT) ? -1.2f : -0.7f, 0.35f, 0); // with the tongs, over the anvil
+                if (hot) hold(leftArm, b, 4.5f, TOOL_Y, -b.front() - 4, in); // the tongs, over the anvil
+                else set(leftArm, -0.7f, 0.35f, 0);
                 headX = 0.25f;
             }
             case PRAY -> {
@@ -341,8 +353,10 @@ public final class GestureModel extends VillagerModel<Villager> {
             }
             case PEEL -> {
                 float push = push(t);
-                set(rightArm, -0.75f - 0.35f * push, 0.05f, 0);
-                set(leftArm, -1.0f - 0.35f * push, 0.75f - 0.25f * push, 0);
+                lean(0.25f * push * in);
+                float end = toolEnd(b, push);
+                hold(rightArm, b, -2, TOOL_Y, end - 1.5f, in);
+                hold(leftArm, b, 2, TOOL_Y + 0.5f, end - 4, in);
                 headX = 0.12f;
             }
             case SCRATCH -> {
@@ -357,16 +371,53 @@ public final class GestureModel extends VillagerModel<Villager> {
                 set(rightArm, -1.05f - 0.13f * Math.abs(Mth.sin(t * Mth.PI / 5)), -0.1f, 0);
                 headX = 0.1f;
             }
+            case SHOE -> set(rightArm, -0.7f, 0, 0); // only the farrier does ({@link #smith})
             case GIVE -> set(rightArm, -1.3f, -0.15f, 0);
             case HOLD, BEAR -> {
-                set(rightArm, -0.95f, -0.3f, 0);
-                set(leftArm, -0.95f, 0.3f, 0);
+                if (hot && d.gesture == Gesture.HOLD) {
+                    float end = toolEnd(b, 0);
+                    hold(rightArm, b, -2, TOOL_Y, end - 1.5f, in);
+                    hold(leftArm, b, 2, TOOL_Y + 0.5f, end - 4, in);
+                } else {
+                    set(rightArm, -0.95f, -0.3f, 0);
+                    set(leftArm, -0.95f, 0.3f, 0);
+                }
             }
         }
         ease(rightArm, in, -1);
         ease(leftArm, in, 1);
         head.xRot += headX * in;
         head.zRot += headZ * in;
+    }
+
+    /** What is held in both hands, the long shovel and the tongs: how high, in pixels from the neck, and how much it slopes down. */
+    static final float TOOL_Y = 8, TOOL_DOWN = 0.17f;
+
+    /** Where the near end of it is, before the belly and never in it: in pixels, and further out as they push. */
+    static float toolEnd(Bodies b, float push) { return -b.front() - 0.5f - 5 * push; }
+
+    /** The hand of a villager's loose arm to this point of the model, in pixels; a long way off, the arm gives a little. */
+    private void hold(ModelPart arm, Bodies b, float x, float y, float z, float in) {
+        // The arm hangs a little out of its shoulder.
+        float out = (arm == leftArm ? 1 : -1) * (b.arm / 2f - 1), yaw = 0, dx = x - arm.x, dy = y - arm.y, dz = z - arm.z, ex = dx, ez = dz;
+        for (int i = 0; i < 3; i++) {
+            ex = dx - out * Mth.cos(yaw);
+            ez = dz + out * Mth.sin(yaw);
+            yaw = (float) Mth.atan2(-ex, -ez);
+        }
+        float far = Mth.sqrt(ex * ex + dy * dy + ez * ez);
+        arm.yScale = Mth.lerp(in, 1, Mth.clamp(far / 8.5f, 0.8f, 1.35f));
+        set(arm, -(float) Math.acos(Mth.clamp(dy / far, -1, 1)), yaw, 0);
+    }
+
+    /** Forward from the hips: the trunk, and with it the head and the loose arms. */
+    private void lean(float much) {
+        float down = 12 * (1 - Mth.cos(much)), forth = -12 * Mth.sin(much);
+        lower(body, down, forth);
+        lower(head, down, forth);
+        lower(rightArm, down, forth);
+        lower(leftArm, down, forth);
+        body.xRot = body.getInitialPose().xRot + much;
     }
 
     /** The beerman's right arm between gestures. */
@@ -380,6 +431,69 @@ public final class GestureModel extends VillagerModel<Villager> {
         if (scarf != null) set(rightArm, restX - step * (restX == 0.06f ? 1 : 0.15f), 0, restZ);
         else set(rightArm, right.xRot - step * (prop != null ? 0.15f : 1), right.yRot, right.zRot);
         set(leftArm, left.xRot + step, left.yRot, left.zRot);
+    }
+
+    // ---------------------------------------------------------------- the farrier
+
+    private static boolean atTheForge(Gesture g) { return g == Gesture.HAMMER || g == Gesture.HOLD || g == Gesture.PEEL || g == Gesture.SHOE; }
+
+    /** How each farrier was in the last picture: he goes from one thing to the next without letting go of the iron. */
+    private static final class Smith {
+        final float[] is = new float[7];
+        float at = Float.NaN;
+    }
+
+    private static final Map<Integer, Smith> SMITHS = new HashMap<>();
+    /** The tongs in his left hand: to the side, down, and how far out, in pixels. For {@link GestureItemLayer}. */
+    float tongsYaw, tongsPitch, tongsOut;
+
+    /**
+     * The hammer in the right hand and the tongs in the left, always. The figures make the hammer and the iron meet: on an
+     * anvil a block before him, and at a hoof when he kneels.
+     */
+    private void smith(Villager villager, Doing d, float limbSwing, float limbSwingAmount, float ageInTicks) {
+        float now = villager.level().getGameTime() + ageInTicks - villager.tickCount, t = d == null ? 0 : Math.max(0, now - d.from);
+        float step = Mth.cos(limbSwing * 0.6662F) * limbSwingAmount * 0.7f;
+        // Right arm, down and in; left arm, down and in; the tongs, in, down and out; and whether he kneels.
+        float right = -0.1f - 0.15f * step, rightIn = 0, left = -0.1f + step, leftIn = 0, yaw = 0, pitch = 0.9f, out = 0, knee = 0;
+        if (d != null) {
+            float beat = (t % 16) / 16, up = beat < 0.7f ? Mth.sin(beat / 0.7f * Mth.HALF_PI) : 1 - (beat - 0.7f) / 0.3f;
+            switch (d.gesture) {
+                case HAMMER -> { right = -0.74f - 1.3f * up; rightIn = -0.49f; left = -1.42f; leftIn = 0.4f; yaw = 0.49f; pitch = 0; }
+                case SHOE -> { right = -0.32f - 0.8f * up; rightIn = -0.49f; left = -0.78f; leftIn = 0.4f; yaw = 0.49f; pitch = 0; out = 2; knee = 1; }
+                case PEEL -> { left = -1.3f; leftIn = 0.35f; yaw = 0.35f; pitch = 0; out = -4 + 10 * push(t); }
+                default -> { left = -1.0f + 0.1f * step; leftIn = 0.1f; yaw = 0.1f; pitch = 0; }
+            }
+        }
+        Smith s = SMITHS.computeIfAbsent(villager.getId(), id -> new Smith());
+        float gone = now - s.at;
+        float slow = gone >= 0 && gone < 20 ? 1 - (float) Math.exp(-gone / 2.5f) : 1, fast = gone >= 0 && gone < 20 ? 1 - (float) Math.exp(-gone / 0.7f) : 1;
+        s.at = now;
+        float[] to = {right, rightIn, left, leftIn, yaw, pitch, knee};
+        for (int i = 0; i < to.length; i++) s.is[i] += (to[i] - s.is[i]) * (i == 0 ? fast : slow);
+        float k = s.is[6], zR = 0.1f * (1 - Mth.clamp(s.is[1] / -0.49f, 0, 1)), zL = -0.12f * (1 - Mth.clamp(s.is[3] / 0.4f, 0, 1));
+        set(rightArm, s.is[0], s.is[1], zR);
+        set(leftArm, s.is[2], s.is[3], zL);
+        tongsYaw = s.is[4];
+        tongsPitch = s.is[5];
+        tongsOut = out;
+        // On one knee, bent over it.
+        lower(rightArm, 6.5f * k, -4.5f * k);
+        lower(leftArm, 6.5f * k, -4.5f * k);
+        lower(head, 6.5f * k, -4.5f * k);
+        lower(body, 5 * k, 0);
+        lower(rightLeg, 5 * k, 0);
+        lower(leftLeg, 5 * k, 0);
+        body.xRot = body.getInitialPose().xRot + 0.38f * k;
+        rightLeg.xRot = Mth.lerp(k, rightLeg.xRot, 1.45f);
+        leftLeg.xRot = Mth.lerp(k, leftLeg.xRot, -1.25f);
+        head.xRot += d == null || d.gesture == Gesture.HOLD ? 0 : 0.25f + 0.15f * k;
+    }
+
+    private static void lower(ModelPart part, float down, float forth) {
+        var rest = part.getInitialPose();
+        part.y = rest.y + down;
+        part.z = rest.z + forth;
     }
 
     /** The windkeepers never fold their arms: they hang, or hold what they carry. */
@@ -410,7 +524,7 @@ public final class GestureModel extends VillagerModel<Villager> {
         Bodies b = Bodies.of(villager);
         var m = new org.joml.Vector3f((float) from.x, (float) from.y, (float) from.z)
                 .rotateY((float) Math.toRadians(Mth.rotLerp(part, villager.yBodyRotO, villager.yBodyRot) - 180)).mul(-1, -1, 1).div(0.9375f * b.size)
-                .add(loose ? -rightArm.x / 16 : b.shoulder() / 16f, 1.501f - (loose ? rightArm.y : 2) / 16f, 0);
+                .add(loose ? -rightArm.x / 16 : b.shoulder() / 16f, 1.501f - rightArm.y / 16f, 0);
         float length = m.length();
         if (length < 0.1f || length > 2) return;
         m.div(length);

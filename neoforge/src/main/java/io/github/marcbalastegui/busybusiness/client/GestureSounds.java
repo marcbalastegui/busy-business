@@ -30,6 +30,8 @@ public final class GestureSounds {
         if (now == last) return;
         last = now;
         GestureModel.each(mc.level, (villager, gesture, t) -> {
+            // He works with his whole body: Minecraft turns it a second later than the head.
+            if (GestureModel.ownHammer(villager)) villager.setYBodyRot(villager.getYHeadRot());
             if (villager.closerThan(mc.player, HEARD)) at(villager, gesture, t);
         });
     }
@@ -39,7 +41,7 @@ public final class GestureSounds {
         RandomSource random = who.getRandom();
         switch (gesture) {
             // The numbers are those of the poses in GestureModel.
-            case HAMMER -> {
+            case HAMMER, SHOE -> {
                 if (t > 0 && t % 16 == 0) play(who, stone(who) ? ModContent.HAMMER_STONE.get() : ModContent.HAMMER_IRON.get(),
                         SoundSource.NEUTRAL, 0.85f + random.nextFloat() * 0.15f, 0.96f + random.nextFloat() * 0.08f);
             }

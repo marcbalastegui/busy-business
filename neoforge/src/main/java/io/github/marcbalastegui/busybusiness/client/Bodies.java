@@ -53,6 +53,12 @@ public enum Bodies {
     /** Where the arms come out, in pixels from the middle. */
     float shoulder() { return width / 2f + 1; }
 
+    /** How far the coat comes out at the belt, in pixels from the middle. */
+    float front() { return depth / 2f + 0.5f + (hasBelly() ? front.length + 0.4f : 0); }
+
+    /** How far forward the folded arms are of those of a villager of Minecraft. */
+    float forth() { return (depth - 6) / 2f + (front.length > 0 ? 1 : 0); }
+
     /** Children are all alike until they grow; and the good pillager is not a villager to look at. */
     static Bodies of(Villager villager) {
         return villager.isBaby() || GuardianRenderers.own(villager) != null ? USUAL

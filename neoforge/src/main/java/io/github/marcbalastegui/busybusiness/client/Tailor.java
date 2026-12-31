@@ -131,13 +131,12 @@ final class Tailor {
         PartDefinition body = root.addOrReplaceChild("body", cubes.get("body"), PartPose.ZERO);
         body.addOrReplaceChild("jacket", cubes.get("jacket"), PartPose.ZERO);
         body.addOrReplaceChild(GEM, cubes.get(GEM), PartPose.ZERO);
-        root.addOrReplaceChild("arms", cubes.get("arms"), PartPose.offsetAndRotation(0, b.hasBelly() ? 2.5f : 3,
-                -1 - (b.depth - 6) / 2f - (b.front.length > 0 ? 1 : 0), -0.75f, 0, 0));
+        root.addOrReplaceChild("arms", cubes.get("arms"), PartPose.offsetAndRotation(0, 3 + b.slope(), -1 - b.forth(), -0.75f, 0, 0)); // from the shoulders, wherever those are
         float hip = Math.max(b.leg / 2f, b.width / 4f);
         root.addOrReplaceChild("right_leg", cubes.get("right_leg"), PartPose.offset(-hip, 12, 0));
         root.addOrReplaceChild("left_leg", cubes.get("left_leg"), PartPose.offset(hip, 12, 0));
-        root.addOrReplaceChild("right_arm", cubes.get("right_arm"), PartPose.offset(-b.shoulder(), 2 + b.slope() / 2f, 0));
-        root.addOrReplaceChild("left_arm", cubes.get("left_arm"), PartPose.offset(b.shoulder(), 2 + b.slope() / 2f, 0));
+        root.addOrReplaceChild("right_arm", cubes.get("right_arm"), PartPose.offset(-b.shoulder(), 2 + b.slope(), 0));
+        root.addOrReplaceChild("left_arm", cubes.get("left_arm"), PartPose.offset(b.shoulder(), 2 + b.slope(), 0));
         return LayerDefinition.create(mesh, SIZE, SIZE);
     }
 

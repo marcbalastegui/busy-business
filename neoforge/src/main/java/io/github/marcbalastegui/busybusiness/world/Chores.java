@@ -277,8 +277,8 @@ final class Chores {
     /** Somewhere to stand next to the first of these things there is, not among the crops if it can be helped; or null. */
     static Place find(ServerLevel level, Set<BlockPos> floor, Chore chore, Predicate<BlockPos> taken) {
         Place p = find(level, floor, chore.places, taken);
-        if (p == null || chore.with != Gesture.PEEL || chore.item == HOT) return p;
-        // A step back from the oven, for the long shovel.
+        if (p == null || chore.with != Gesture.PEEL) return p;
+        // A step back from the oven, for the long shovel and the tongs.
         BlockPos back = p.spot.offset(p.spot.getX() - p.at.getX(), 0, p.spot.getZ() - p.at.getZ());
         return floor.contains(back) && !taken.test(back) ? new Place(back, p.at) : p;
     }

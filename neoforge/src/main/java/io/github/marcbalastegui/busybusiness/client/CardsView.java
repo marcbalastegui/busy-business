@@ -24,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -164,6 +165,11 @@ public final class CardsView {
 
     // ---------------------------------------------------------------- before the player
 
+    /** The chat goes up meanwhile: it was written over the card and the buttons (Marc, 30 Dec). */
+    public static void onChat(CustomizeGuiOverlayEvent.Chat event) {
+        if (mine()) event.setPosY(event.getPosY() - 86);
+    }
+
     public static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (!mine() || mc.level == null || mc.options.hideGui) return;
@@ -188,6 +194,8 @@ public final class CardsView {
                 : Component.translatable("busybusiness.cards.state", now.hand(), CardGame.TUNING.hands(), now.pot());
         line(g, mc.font, state, x, y - 14 + down, GOLD);
         if (now.options() == 0) return;
+        // What the one chosen means: not everybody knows how to play.
+        line(g, mc.font, hint(ask), x, y - 42, 0xFFFFFFFF);
         int count = ask ? 2 : 3, gap = 4, wide = 0;
         Component[] says = new Component[count];
         for (int i = 0; i < count; i++) {
@@ -207,6 +215,15 @@ public final class CardsView {
         int full = count * wide + (count - 1) * gap, rest = Math.round(full * Mth.clamp(t / all, 0, 1));
         g.fill(left, y + 18, left + full, y + 20, EDGE);
         g.fill(left, y + 18, left + rest, y + 20, t < 20 * 8 ? RED : GOLD);
+    }
+
+    private static Component hint(boolean ask) {
+        String key = ask ? chosen == CardGame.PLAY ? "play" : "leave" : switch (CardTable.Move.values()[chosen]) {
+            case RAISE -> "raise";
+            case CALL -> now.owed() == 0 ? "check" : "call";
+            case FOLD -> "fold";
+        };
+        return Component.translatable("busybusiness.cards.hint." + key, now.owed());
     }
 
     private static Component says(int option, boolean ask) {

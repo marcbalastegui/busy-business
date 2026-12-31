@@ -5698,7 +5698,7 @@ public final class ShopGameTests {
             }
             if (n == 2) {
                 helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Farrier.left(level, horse) > 0 && !io.github.marcbalastegui.busybusiness.world.Farrier.isAtWork(v.bell), name + ": he is at " + him.blockPosition() + ", the horse at " + horse.blockPosition());
-                helper.assertTrue(Math.abs(share() - 1.2) < 0.001, "how much faster: " + share());
+                helper.assertTrue(Math.abs(share() - 1.4) < 0.001, "how much faster: " + share());
                 helper.assertTrue(him.blockPosition().equals(spot), "he goes back to the anvil: " + him.blockPosition());
                 helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Farrier.horse(player, bell) == 0 && emeralds() == 20 - io.github.marcbalastegui.busybusiness.world.Farrier.HORSE_PRICE, "not twice");
                 helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Farrier.mules(player, bell) == 0, "with no shop here there are no mules");

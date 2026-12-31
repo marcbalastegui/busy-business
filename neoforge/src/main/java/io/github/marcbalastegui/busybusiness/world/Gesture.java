@@ -18,7 +18,9 @@ public enum Gesture {
     /** Both fists in the dough; and the long shovel, or the tongs, into the oven and out. */
     KNEAD(100), PEEL(80),
     /** What gives them away at cards: a hand to the back of the head, and the fingers on the table. */
-    SCRATCH(40), DRUM(40);
+    SCRATCH(40), DRUM(40),
+    /** The farrier, on one knee at a hoof. */
+    SHOE(64);
 
     /** How long it lasts when nobody says otherwise, in ticks. */
     public final int ticks;
