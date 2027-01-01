@@ -70,7 +70,7 @@ public final class Gestures {
     /** With a sack on the shoulder, as big as what is in it. */
     static void carry(ServerLevel level, Villager mc, int ticks, Sack sack) { play(level, mc, Gesture.CARRY, ticks, Items.AIR, sack); }
 
-    private static void play(ServerLevel level, Villager mc, Gesture gesture, int ticks, Item item, Sack sack) {
+    static void play(ServerLevel level, Villager mc, Gesture gesture, int ticks, Item item, Sack sack) {
         if (!mc.isAlive() || mc.isSleeping() || Mourning.isMerry(gesture) && Mourning.isMourning(mc)) return;
         DOING.put(mc.getUUID(), new Doing(level, gesture, level.getGameTime() + ticks));
         BENCH.remove(mc.getUUID());
@@ -99,7 +99,7 @@ public final class Gestures {
 
     static void hold(ServerLevel level, Villager mc, Sack sack) { hold(level, mc, Gesture.CARRY, Items.AIR, sack); }
 
-    private static void hold(ServerLevel level, Villager mc, Gesture gesture, Item item, Sack sack) {
+    static void hold(ServerLevel level, Villager mc, Gesture gesture, Item item, Sack sack) {
         Doing d = DOING.get(mc.getUUID());
         if (d != null && d.level == level && d.gesture == gesture && d.until - level.getGameTime() > RENEW) return;
         play(level, mc, gesture, 2 * RENEW, item, sack);
@@ -224,7 +224,7 @@ public final class Gestures {
             return;
         }
         if (data.contains(Tavern.BEERMAN)) {
-            if (random.nextInt(15) == 0 && !Barkeep.isServing(BlockPos.of(data.getLong(Tavern.BEERMAN)))
+            if (random.nextInt(15) == 0 && !Barkeep.isServing(BlockPos.of(data.getLong(Tavern.BEERMAN))) && !BeermanHome.isAway(BlockPos.of(data.getLong(Tavern.BEERMAN)))
                     && !TavernGames.isPlaying(BlockPos.of(data.getLong(Tavern.BEERMAN)))) {
                 if (random.nextInt(3) == 0) play(level, mc, Gesture.DRINK);
                 else play(level, mc, Gesture.WIPE); // the bottles are not going to wash themselves

@@ -167,7 +167,7 @@ public final class CardsView {
 
     /** The chat goes up meanwhile: it was written over the card and the buttons (Marc, 30 Dec). */
     public static void onChat(CustomizeGuiOverlayEvent.Chat event) {
-        if (mine()) event.setPosY(event.getPosY() - 86);
+        if (mine()) event.setPosY(event.getPosY() - 100);
     }
 
     public static void render(GuiGraphics g, DeltaTracker delta) {
@@ -189,13 +189,13 @@ public final class CardsView {
         }
         // With nothing to choose they go down, off the cards on the table.
         int down = now.options() == 0 ? 32 : 0;
-        line(g, mc.font, now.line(), x, y - 28 + down, PALE);
         Component state = ask ? Component.translatable("busybusiness.cards.hand", now.hand(), CardGame.TUNING.hands())
                 : Component.translatable("busybusiness.cards.state", now.hand(), CardGame.TUNING.hands(), now.pot());
-        line(g, mc.font, state, x, y - 14 + down, GOLD);
+        int top = above(g, mc.font, state, x, y - 2 + down, GOLD);
+        top = above(g, mc.font, now.line(), x, top, PALE);
         if (now.options() == 0) return;
         // What the one chosen means: not everybody knows how to play.
-        line(g, mc.font, hint(ask), x, y - 42, 0xFFFFFFFF);
+        above(g, mc.font, hint(ask), x, top, 0xFFFFFFFF);
         int count = ask ? 2 : 3, gap = 4, wide = 0;
         Component[] says = new Component[count];
         for (int i = 0; i < count; i++) {
@@ -235,9 +235,15 @@ public final class CardsView {
         };
     }
 
-    private static void line(GuiGraphics g, Font font, Component what, int x, int y, int colour) {
-        int half = font.width(what) / 2 + 4;
-        g.fill(x - half, y - 2, x + half, y + 10, DARK);
-        g.drawCenteredString(font, what, x, y, colour);
+    /** Wider than this it goes on in another line: with a large interface the rules went across the whole screen (Marc, 1 Jan). */
+    private static final int WIDEST = 216; // clear of the card
+
+    /** One thing over another, its last line just over {@code bottom}. How high the next one has to end. */
+    private static int above(GuiGraphics g, Font font, Component what, int x, int bottom, int colour) {
+        var lines = font.split(what, Math.min(WIDEST, g.guiWidth() - 24));
+        int half = lines.stream().mapToInt(font::width).max().orElse(0) / 2 + 4, top = bottom - 10 * lines.size() - 2;
+        g.fill(x - half, top, x + half, bottom, DARK);
+        for (int i = 0; i < lines.size(); i++) g.drawCenteredString(font, lines.get(i), x, top + 2 + 10 * i, colour);
+        return top - 2;
     }
 }

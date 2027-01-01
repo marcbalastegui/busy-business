@@ -121,6 +121,11 @@ public final class SaloonGameTests {
                     if (asked == null || asked.question() == step.last) return;
                     step.last = asked.question();
                     step.hands = Math.max(step.hands, asked.hand());
+                    if (asked.phase() == CardGame.Phase.ASK && asked.hand() > 0) for (UUID id : step.who) { // nothing gives them away now
+                        if (!(level.getEntity(id) instanceof Villager x) || x.getVehicle() == null) continue;
+                        float aside = net.minecraft.util.Mth.wrapDegrees(x.getYHeadRot() - x.getVehicle().getYRot());
+                        helper.assertTrue(Math.abs(aside) < 30, "they look at the table: " + x.getName().getString() + " " + aside);
+                    }
                     CardGame.answer(player, asked.question() - 1, 0); // too late for that one
                     CardGame.answer(player, asked.question(), 7);
                     if (asked.phase() == CardGame.Phase.ASK) CardGame.answer(player, asked.question(), CardGame.PLAY);
@@ -131,6 +136,11 @@ public final class SaloonGameTests {
                 }
                 case 5 -> { // once a night
                     helper.assertTrue(asked == null, "no more today");
+                    long hour = level.getDayTime();
+                    level.setDayTime(Math.floorDiv(hour, 24000L) * 24000L + 15000);
+                    boolean opens = io.github.marcbalastegui.busybusiness.world.Keys.mayOpen(level, player, step.v, step.v.town.tavernDoor());
+                    level.setDayTime(hour);
+                    helper.assertTrue(opens, "the door of the saloon is nobody's house, at night neither");
                     if (now - step.since < 100) return;
                     step.v.village.villagers().forEach(x -> step.v.village.pocket(x.id(), 2000));
                     helper.assertTrue(TavernLife.force(level, step.v), "as if it were another day");

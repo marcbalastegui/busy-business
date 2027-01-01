@@ -76,6 +76,7 @@ public final class Sandstorms {
             clear(level, v);
             return;
         }
+        if (level(s) >= 3 && t >= RISES && t < ENDS) SandGust.tick(level, v);
         if (level(s) < 3 || t < RISES || t >= ENDS || level.getGameTime() / 20 % WHIRL_EVERY != 0 || v.life.occupied()) return;
         List<ServerPlayer> here = level.players().stream().filter(p -> p.blockPosition().closerThan(v.bell, ShopService.radius(v) + 24)).toList();
         if (here.isEmpty() || whirls(level, v).size() >= WHIRLS) return;

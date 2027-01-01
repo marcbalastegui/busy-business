@@ -187,6 +187,7 @@ public final class TavernGames {
         CardGame.clear();
         Barkeep.clear();
         Brawl.clear();
+        BeermanHome.clear();
     }
 
     // ---------------------------------------------------------------- the dice

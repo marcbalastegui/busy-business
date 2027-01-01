@@ -42,6 +42,12 @@ public final class ModContent {
                     .<io.github.marcbalastegui.busybusiness.world.DartEntity>of(
                             io.github.marcbalastegui.busybusiness.world.DartEntity::new, net.minecraft.world.entity.MobCategory.MISC)
                     .sized(0.5f, 0.5f).eyeHeight(0.13f).clientTrackingRange(4).updateInterval(20).noSave().noSummon().build("dart"));
+    /** The lumps of sand of its worst storms. */
+    public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>,
+            net.minecraft.world.entity.EntityType<io.github.marcbalastegui.busybusiness.world.SandGust>> SAND_GUST =
+            ENTITIES.register("sand_gust", () -> net.minecraft.world.entity.EntityType.Builder
+                    .<io.github.marcbalastegui.busybusiness.world.SandGust>of(io.github.marcbalastegui.busybusiness.world.SandGust::new, net.minecraft.world.entity.MobCategory.MISC)
+                    .sized(0.5f, 0.5f).clientTrackingRange(4).updateInterval(20).noSave().noSummon().fireImmune().build("sand_gust"));
     /** The whirlwinds of the desert ({@code world/Sandstorms}). */
     public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>,
             net.minecraft.world.entity.EntityType<io.github.marcbalastegui.busybusiness.world.Whirlwind>> WHIRLWIND =
@@ -84,7 +90,8 @@ public final class ModContent {
             BROOM = sound("villager.broom", 12), CHOIR = sound("temple.choir", 32),
             CALL = sound("villager.call", 40), ANSWER = sound("villager.answer", 40),
             WHISTLE = sound("villager.whistle", 40), MILL = sound("works.mill", 24), FORGING = sound("works.forge", 24),
-            FLOOD_RUNS = sound("storm.flood", 16), SAND_BLOWS = sound("storm.sand", 16), MORTAR = sound("villager.mortar", 16);
+            FLOOD_RUNS = sound("storm.flood", 16), SAND_BLOWS = sound("storm.sand", 16),
+            GUST_FLIES = sound("storm.gust_flies", 24), GUST_HITS = sound("storm.gust_hits", 24), MORTAR = sound("villager.mortar", 16);
 
     /** @param range how far it is heard, in blocks: the same as attenuation_distance in sounds.json */
     private static DeferredHolder<net.minecraft.sounds.SoundEvent, net.minecraft.sounds.SoundEvent> sound(String name, float range) {

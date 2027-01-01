@@ -110,7 +110,7 @@ public final class Brawl {
         ServerLevel level = player.serverLevel();
         ShopWorld.VillageEntry v = ShopWorld.get(level).villages.get(BlockPos.of(him.getPersistentData().getLong(Tavern.BEERMAN)));
         if (v == null || !v.town.hasTavern() || player.isSpectator() || player.gameMode.isCreative() || isOn(v.bell) || isOut(player.getUUID()) || TavernGames.isPlaying(v.bell)
-                || TavernGames.isPlaying(player.getUUID()) || Barkeep.isOut(v.bell)) return;
+                || TavernGames.isPlaying(player.getUUID()) || Barkeep.isOut(v.bell) || BeermanHome.isAway(v.bell)) return;
         if (Barkeep.isServing(v.bell)) Barkeep.recall(level, v, him);
         TavernGames.halt(v.bell);
         TavernGames.begin(v.bell, player);

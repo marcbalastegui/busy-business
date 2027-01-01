@@ -865,6 +865,7 @@ public final class ShopService {
         Barkeep.steer(level, ShopWorld.get(level)); // the beerman, up to serve
         TavernGames.steer(level, ShopWorld.get(level));
         Brawl.steer(level, ShopWorld.get(level)); // the beerman, after whoever hit him
+        BeermanHome.steer(level, ShopWorld.get(level)); // or home to bed, or from a storm
         ArmWrestle.steer(level, ShopWorld.get(level));
         CardGame.steer(level, ShopWorld.get(level)); // the cards of the saloon
         CustomerVisits.steer(level); // every tick: customers keep to their place in the queue
@@ -873,11 +874,13 @@ public final class ShopService {
         Neighbours.steer(level); // keepers stay behind their counters
         Tribe.steer(level); // and the trader of the tribe, at the post
         StaffService.steer(level); // and the assistants behind theirs
+        Sweepers.steer(level, ShopWorld.get(level)); // the morning after a sandstorm, all of them with a broom
         Town.steer(level, ShopWorld.get(level)); // at dusk, the villagers round the fire
         Parade.steer(level, ShopWorld.get(level)); // before it, the minstrels through the village
         Feasts.steer(level, ShopWorld.get(level)); // and on a feast, the dance and the music
         CreepyMan.steer(level, ShopWorld.get(level)); // which the creepy man cannot stand
         Muleteers.steer(level);
+        Fishermen.steer(level);
         Nomads.steer(level, ShopWorld.get(level));
         HorseRace.steer(level, ShopWorld.get(level));
         Rites.steer(level, ShopWorld.get(level)); // a burial, a procession, a sermon
@@ -933,6 +936,7 @@ public final class ShopService {
         Windkeepers.tick(level, world);
         Firefighters.tick(level, world);
         Downpours.tick(level, world);
+        Sweepers.tick(level, world);
         Refuge.tick(level, world);
         OfficeLife.tick(level, world);
         Ambience.tick(level, world);

@@ -56,7 +56,7 @@ public final class Fisheries {
 
     /** What marks the master and the fishermen: which fishery they are of. */
     public static final String KIND = "fishery";
-    private static final String OF = Oddfolk.TAG + "_fishery", MASTER = Oddfolk.TAG + "_master";
+    private static final String OF = Oddfolk.TAG + "_fishery", MASTER = Oddfolk.TAG + "_master", SPOT = Oddfolk.TAG + "_spot";
     public static final Fishery.Tuning TUNING = Fishery.Tuning.defaults();
     private static final int EVERY = 100;
     /** From this near a player sees it, and it is built. */
@@ -515,34 +515,44 @@ public final class Fisheries {
                 x -> x.isAlive() && Oddfolk.is(x, KIND) && e.fishery.id().equals(x.getPersistentData().getString(OF)));
         List<BlockPos> spots = new ArrayList<>(List.of(e.door()));
         List<Direction> looks = new ArrayList<>(List.of(e.sea));
-        List<Boolean> salts = new ArrayList<>(List.of(false));
+        List<Fishermen.Job> jobs = new ArrayList<>(List.of(Fishermen.Job.MASTER));
         Direction right = e.sea.getClockWise(), left = right.getOpposite();
         // Whoever is there, some fish and some salt: with few hands too.
-        int[][] places = e.large() ? new int[][] {{16, 9, 1, 0}, {13, -7, -1, 1}, {3, 6, 1, 0}, {17, -9, 1, 1}, {28, 9, -1, 0}, {20, 9, 1, 2}, {17, -7, 1, 1},
-                {14, 14, -1, 0}, {2, 9, -1, 0}, {13, -9, -1, 1}, {29, 6, 1, 0}, {20, 14, 1, 2}, {16, 17, 1, 0}, {14, 8, -1, 0}}
+        int[][] places = e.large() ? new int[][] {{14, 11, -1, 0}, {13, -7, -1, 1}, {3, 6, 1, 0}, {17, -9, 1, 1}, {28, 9, -1, 0}, {20, 9, 1, 2}, {17, -7, 1, 1},
+                {14, 14, -1, 0}, {2, 9, -1, 0}, {13, -9, -1, 1}, {29, 6, 1, 0}, {20, 14, 1, 2}, {16, 19, 0, 0}, {14, 8, -1, 0}}
                 : new int[][] {{6, 6, 1, 0}, {5, 9, -1, 0}, {6, -5, 1, 1}};
         for (int[] p : places) {
             spots.add(e.at(p[0], p[3] == 2 ? -1 : 0, p[1]));
-            looks.add(p[2] > 0 ? right : left);
-            salts.add(p[3] == 1);
+            looks.add(p[2] == 0 ? e.sea : p[2] > 0 ? right : left);
+            jobs.add(p[3] == 1 ? Fishermen.Job.SALT : p[3] == 2 ? Fishermen.Job.ABOARD : Fishermen.Job.FISH);
         }
         int want = 1 + Math.min(spots.size() - 1, e.fishery.hands());
         for (Villager x : there) {
-            int i = spots.indexOf(x.blockPosition());
-            if (i < 0 || i >= want || there.stream().anyMatch(y -> y != x && y.isAlive() && !y.isRemoved() && y.blockPosition().equals(x.blockPosition()))) x.discard();
+            int i = x.getPersistentData().getInt(SPOT);
+            if (i >= want || there.stream().anyMatch(y -> y != x && !y.isRemoved() && y.getPersistentData().getInt(SPOT) == i)) x.discard();
         }
         for (int i = 0; i < want; i++) {
             BlockPos at = spots.get(i);
-            if (there.stream().anyMatch(x -> !x.isRemoved() && x.blockPosition().equals(at))) continue;
+            int spot = i;
+            // The casks at the back of the salting house, or those by the small one's table.
+            int c = e.large() ? 14 + i % 3 : 6;
+            BlockPos store = e.at(c, 0, e.large() ? -10 : -6), cask = e.at(c, 0, e.large() ? -11 : -7);
+            Villager here = there.stream().filter(x -> !x.isRemoved() && x.getPersistentData().getInt(SPOT) == spot).findFirst().orElse(null);
+            if (here != null) { // from before the game was closed: back to work
+                if (!Fishermen.knows(here)) Fishermen.employ(level, here, e.fishery.id(), jobs.get(i), at, looks.get(i), store, cask);
+                continue;
+            }
             boolean master = i == 0;
             Villager x = Oddfolk.stand(level, null, KIND, master ? Component.translatable("busybusiness.fishery.master", e.fishery.owner())
                     : Component.translatable("busybusiness.fishery.hand"), at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
-            x.setVillagerData(x.getVillagerData().setProfession(VillagerProfession.FISHERMAN).setLevel(master ? 3 : 1)
+            x.setVillagerData(x.getVillagerData().setProfession(VillagerProfession.FISHERMAN).setLevel(master ? 3 : 2)
                     .setType(Neighbours.looks(level.getBiome(at))));
             x.getPersistentData().putString(OF, e.fishery.id());
             x.getPersistentData().putBoolean(MASTER, master);
+            x.getPersistentData().putInt(SPOT, i);
             Oddfolk.turn(x, looks.get(i).toYRot());
-            if (!master) x.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(salts.get(i) ? Items.COD : Items.FISHING_ROD));
+            if (!master && jobs.get(i) != Fishermen.Job.SALT) x.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.FISHING_ROD));
+            Fishermen.employ(level, x, e.fishery.id(), jobs.get(i), at, looks.get(i), store, cask);
         }
     }
 
@@ -580,6 +590,15 @@ public final class Fisheries {
         }
         if (options.isEmpty()) Oddfolk.say(player, who, Component.translatable("busybusiness.fishery.nothing"));
         else Oddfolk.options(player, options);
+    }
+
+    /** What is in a cask, for who opens it: in a fishery, its salt fish. */
+    public static Component inside(ServerLevel level, BlockPos cask) {
+        for (Entry e : ShopWorld.get(level).fisheries.values()) {
+            if (e.origin == null || !cask.closerThan(e.at(e.width() / 2, 0, 0), 32)) continue;
+            return Component.translatable("busybusiness.fishery.cask", name(DefaultCatalog.SALT_FISH), e.fishery.stock(DefaultCatalog.SALT_FISH), e.fishery.owner());
+        }
+        return Component.translatable("busybusiness.cask.not_yours");
     }
 
     static Component name(String good) { return new ItemStack(ShopService.item(good)).getHoverName(); }

@@ -387,5 +387,31 @@
         "attenuation_distance": 16
       }
     ]
+  },
+  "storm.gust_flies": {
+    "subtitle": "subtitles.busybusiness.gust_flies",
+    "sounds": [
+      {
+        "name": "busybusiness:gust_flies",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "storm.gust_hits": {
+    "subtitle": "subtitles.busybusiness.gust_hits",
+    "sounds": [
+      {
+        "name": "busybusiness:gust_hits1",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "busybusiness:gust_hits2",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "busybusiness:gust_hits3",
+        "attenuation_distance": 24
+      }
+    ]
   }
 }

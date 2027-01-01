@@ -44,7 +44,8 @@ public final class CardGame {
     /** The answers when asked for a hand; in a turn, they are those of {@link CardTable.Move}. */
     public static final int PLAY = 0, LEAVE = 1;
 
-    private static final int ANSWERS = 20 * 30, DEALS = 24, THINKS = 50, HESITATES = 14, SHOWS = 100, FOLDED = 56, TELL_AT = 4, SEEN = 32;
+    private static final int ANSWERS = 20 * 30, DEALS = 24, THINKS = 84, HESITATES = 20, SHOWS = 100, FOLDED = 56, TELL_AT = 18, TELLS = 56, SEEN = 32;
+    // They think long enough to turn to who it is, and what gives them away comes after that: it was missed (Marc, 1 Jan).
     /** More than anybody can lose in a hand: for who plays without spending, in creative. */
     private static final int PLENTY = 64;
 
@@ -67,6 +68,8 @@ public final class CardGame {
         int net;
         boolean settled = true;
         Component line = Component.empty();
+        /** What the last one did in this hand. */
+        Component acted;
 
         Game(ServerLevel level, BlockPos bell, Seats seats, UUID player) {
             this.level = level;
@@ -184,7 +187,7 @@ public final class CardGame {
                 else if (answer == LEAVE || now >= g.until) over(g, v, player);
             }
             case DEAL -> {
-                if (now >= g.until) turn(g, player);
+                if (now >= g.until) turn(g, v, player);
             }
             case TURN -> {
                 if (g.table.turn() == CardTable.PLAYER) {
@@ -253,15 +256,18 @@ public final class CardGame {
         take(player, g.table.staked(CardTable.PLAYER));
         phase(g, Phase.DEAL, DEALS);
         g.line = Component.translatable("busybusiness.cards.dealt");
+        g.acted = null;
         for (int i = 0; i < CardTable.SEATS; i++) Ambience.later(g.level, 2 + i * 5, () -> sound(g, SoundEvents.BOOK_PAGE_TURN, 0.6f, 1.5f));
         send(g, false);
     }
 
-    private static void turn(Game g, ServerPlayer player) {
+    private static void turn(Game g, ShopWorld.VillageEntry v, ServerPlayer player) {
         g.table.setStack(CardTable.PLAYER, have(player));
         if (g.table.turn() == CardTable.PLAYER) phase(g, Phase.TURN, ANSWERS);
         else {
             phase(g, Phase.TURN, THINKS + g.random.nextInt(HESITATES));
+            Component who = Component.translatable("busybusiness.cards.thinks", name(v, g.who[g.table.turn()]));
+            g.line = g.acted == null ? who : g.acted.copy().append(". ").append(who);
             if (g.table.tells(g.random)) g.tellAt = g.level.getGameTime() + TELL_AT;
         }
         send(g, false);
@@ -282,20 +288,24 @@ public final class CardGame {
         String did = move == CardTable.Move.FOLD ? "folds" : raises ? "raises" : paid > 0 ? "calls" : "checks";
         g.line = seat == CardTable.PLAYER ? Component.translatable("busybusiness.cards.you_" + did)
                 : Component.translatable("busybusiness.cards." + did, name(v, g.who[seat]));
+        g.acted = g.line;
         if (paid > 0) sound(g, SoundEvents.AMETHYST_BLOCK_PLACE, 0.6f, 1.3f);
         else sound(g, move == CardTable.Move.FOLD ? SoundEvents.BOOK_PAGE_TURN : SoundEvents.WOOD_HIT, 0.5f, 1.1f);
         if (g.table.isOver()) show(g, v, player);
-        else turn(g, player);
+        else turn(g, v, player);
     }
 
     /** What gives them away, if they are bluffing; and now and then if they are not. */
     private static void tell(Game g, int seat) {
         Villager mc = villager(g, seat);
         switch (Tell.of(g.who[seat])) {
-            case DOOR -> GLANCES.put(g.who[seat], g.level.getGameTime() + 34);
-            case SCRATCH -> Gestures.play(g.level, mc, Gesture.SCRATCH);
-            case SIP -> Gestures.play(g.level, mc, Gesture.DRINK, 42);
-            case DRUM -> Gestures.play(g.level, mc, Gesture.DRUM);
+            case DOOR -> {
+                GLANCES.put(g.who[seat], g.level.getGameTime() + TELLS);
+                g.level.playSound(null, mc.blockPosition(), SoundEvents.LADDER_STEP, SoundSource.NEUTRAL, 0.5f, 0.6f); // the chair
+            }
+            case SCRATCH -> Gestures.play(g.level, mc, Gesture.SCRATCH, TELLS);
+            case SIP -> Gestures.play(g.level, mc, Gesture.DRINK, TELLS);
+            case DRUM -> Gestures.play(g.level, mc, Gesture.DRUM, TELLS);
         }
     }
 
@@ -351,7 +361,7 @@ public final class CardGame {
         if (sits(player, g.level, g.seats)) player.stopRiding();
         if (g.table.hand() == 0) return;
         player.sendSystemMessage(g.net == 0 ? Component.translatable("busybusiness.cards.over_even")
-                : Component.translatable(g.net > 0 ? "busybusiness.cards.over_won" : "busybusiness.cards.over_lost", Math.abs(g.net)));
+                : Component.translatable((g.net > 0 ? "busybusiness.cards.over_won" : "busybusiness.cards.over_lost") + (Math.abs(g.net) == 1 ? ".one" : ""), Math.abs(g.net)));
         if (g.net <= 0) return;
         // As with the beerman's challenges: the saloon talks.
         v.life.standing().hearFromAfar(player.getUUID(), 1, false);

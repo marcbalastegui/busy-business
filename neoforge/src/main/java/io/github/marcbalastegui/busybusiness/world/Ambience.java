@@ -181,7 +181,7 @@ public final class Ambience {
         }
         // One of the regulars laughs in sight, with the sound the gesture makes; or the beerman; and another joins in.
         Optional<Villager> one = TavernLife.somebody(level, v.bell)
-                .or(() -> Tavern.beermanOf(level, v).filter(b -> Gestures.of(b).isEmpty() && !TavernGames.isPlaying(v.bell)));
+                .or(() -> Tavern.beermanOf(level, v).filter(b -> Gestures.of(b).isEmpty() && !BeermanHome.isAway(v.bell) && !TavernGames.isPlaying(v.bell)));
         if (one.isEmpty()) return;
         Gestures.play(level, one.get(), Gesture.LAUGH);
         did(Kind.LAUGH);

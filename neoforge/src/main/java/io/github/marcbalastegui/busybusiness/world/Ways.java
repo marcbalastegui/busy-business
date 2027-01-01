@@ -33,6 +33,7 @@ public final class Ways {
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null || !level.isLoaded(v.bell)) continue;
             if (v.market != null) stalls(v, stalls);
+            furniture.addAll(Town.benchTops(level, v)); // they walked over the benches of the fire, and stayed up there (Marc, 1 Jan)
             if (v.town.hasTavern()) furniture(level, v.town.tavernBox(), v.town.barSpot().getY(), furniture);
             if (v.town.grocery != null) furniture(level, Premises.box(v.town.grocery, true), v.town.grocery.origin().getY(), furniture);
             if (v.town.eatery != null) furniture(level, Premises.box(v.town.eatery, false), v.town.eatery.origin().getY(), furniture);

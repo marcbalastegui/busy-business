@@ -234,7 +234,7 @@ public final class Infirmary {
                 Stay s = STAYS.computeIfAbsent(id, k -> new Stay(v.bell, freeBed(v), now));
                 if (s.bed >= 0) lie(level, v, s, mc, now);
             }
-            if (time < OPENS || time >= CLOSES || v.life.occupied() || Downpours.keepsHome(level, v)) continue;
+            if (time < OPENS || time >= CLOSES || v.life.occupied() || Downpours.keepsHome(level, v) || Sweepers.isOn(level, v)) continue;
             for (String trade : Hospital.STAFF) {
                 v.life.hospital().staff(trade).ifPresent(x -> {
                     if (!(level.getEntity(x.id()) instanceof Villager mc) || !mc.isAlive() || mc.isNoAi() || v.moves.containsKey(x.id())) return;

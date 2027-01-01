@@ -129,7 +129,7 @@ public final class Rounds {
 
     /** Whether this villager is about something of their own. */
     public static boolean isBusy(UUID id) {
-        if (Dealer.isOut(id) || Hazards.isFleeing(id) || Downpours.isBusy(id) || Diners.isHere(id)) return true;
+        if (Dealer.isOut(id) || Hazards.isFleeing(id) || Downpours.isBusy(id) || Sweepers.isBusy(id) || Diners.isHere(id)) return true;
         for (Round r : ROUNDS) if (r.who.equals(id) || id.equals(r.other)) return true;
         return false;
     }

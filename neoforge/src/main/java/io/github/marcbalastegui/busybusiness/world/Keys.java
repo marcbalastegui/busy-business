@@ -249,6 +249,7 @@ public final class Keys {
     static boolean isLocked(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, BlockPos door) {
         if (level.getBlockState(door).getBlock() instanceof DoorBlock && level.getBlockState(door).getValue(DoorBlock.OPEN)) return false;
         if (v.town.isCreepy(door)) return !CreepyMan.isGone(level, v);
+        if (v.town.isTavern(door)) return false; // night is when they go there: whoever was in could not get out (Marc, 1 Jan)
         Optional<Villager> owner = ownerOf(level, door);
         if (owner.flatMap(o -> carries(player, o.getUUID())).isPresent()) return false;
         return isNight(level) || !welcome(level, player, v, door, owner);
@@ -298,6 +299,7 @@ public final class Keys {
     public static boolean mayOpen(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, BlockPos door) {
         // The creepy man's is locked night and day (DESIGN.md 6); once he is gone, it is nobody's.
         if (v.town.isCreepy(door)) return CreepyMan.isGone(level, v);
+        if (v.town.isTavern(door)) return true;
         Optional<Villager> owner = ownerOf(level, door);
         Optional<Boolean> key = owner.flatMap(o -> carries(player, o.getUUID()));
         if (isNight(level)) {

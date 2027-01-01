@@ -68,7 +68,7 @@ neoForge {
                 gameDirectory = project.file("run-gametest/part${n}")
                 systemProperty 'neoforge.enabledGameTestNamespaces', mod_id
                 // With -Ptests=..., those same ones in all four: to see whether they ever fail.
-                systemProperty 'busybusiness.tests', (project.findProperty('tests') ?: "${n}/4").toString()
+                systemProperty 'busybusiness.tests', (project.findProperty("tests${n}") ?: project.findProperty('tests') ?: "${n}/4").toString()
             }
         }
         configureEach {

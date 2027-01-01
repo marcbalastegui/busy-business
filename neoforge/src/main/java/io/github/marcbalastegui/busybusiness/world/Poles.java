@@ -218,6 +218,7 @@ public final class Poles {
             }
             return;
         }
+        if (who instanceof Villager mc) Gestures.hold(a.level, mc, Gesture.CLIMB); // until they are on the ground
         // Up there a moment, or down at once; and always down the pole, never through the air.
         if (a.climb.now() == Climb.Now.TOP && now - a.over < UP_THERE) {
             if (now % 5 == 0) a.level.sendParticles(ParticleTypes.HAPPY_VILLAGER, a.grip.getX(), a.grip.getY() + 1.5, a.grip.getZ(), 4, 0.6, 0.6, 0.6, 0);
@@ -240,7 +241,7 @@ public final class Poles {
         if (is != Climb.Now.SLIPPING && is != Climb.Now.FELL) return;
         sound(a.level, BlockPos.containing(a.grip.position()), SoundEvents.SLIME_BLOCK_FALL, 1, 0.8f);
         Feast f = FEASTS.get(a.bell);
-        if (f != null) f.watchers().filter(mc -> RANDOM.nextInt(3) == 0).forEach(mc -> Gestures.play(a.level, mc, Gesture.LAUGH, 30));
+        if (f != null) f.watchers().filter(mc -> Gestures.of(mc).isEmpty() && RANDOM.nextInt(3) == 0).forEach(mc -> Gestures.play(a.level, mc, Gesture.LAUGH, 30));
     }
 
     private static void grease(Ascent a) {

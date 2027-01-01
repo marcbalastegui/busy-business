@@ -192,6 +192,9 @@ public final class Pillagers {
     /** How far from the bell the guards go. */
     private static final int GUARD_ROUND = 12;
     private static final double GUARD_HEALTH = 36;
+    /** Whether this is one of those who hold a village. */
+    static boolean holds(net.minecraft.world.entity.Entity x) { return x.getPersistentData().contains(OCCUPIER); }
+
     /** Four more than before (Marc, 21 Dec: three to five more). */
     public static final int BIG_GUARD = 14, SMALL_GUARD = 10;
 

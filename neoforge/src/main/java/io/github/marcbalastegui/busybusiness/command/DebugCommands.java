@@ -228,6 +228,15 @@ public final class DebugCommands {
                         .then(Commands.literal("debug").executes(ctx -> storm(ctx.getSource(), true)))
                         .then(Commands.literal("rain").executes(ctx -> storm(ctx.getSource(), 0, 1))
                                 .then(Commands.literal("now").executes(ctx -> storm(ctx.getSource(), 0, 0))))
+                        // One lump of sand that goes by, or well aimed.
+                        .then(Commands.literal("gust_by").executes(ctx -> {
+                            io.github.marcbalastegui.busybusiness.world.SandGust.at(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException(), 2.5);
+                            return 1;
+                        }))
+                        .then(Commands.literal("gust").executes(ctx -> {
+                            io.github.marcbalastegui.busybusiness.world.SandGust.at(ctx.getSource().getLevel(), ctx.getSource().getPlayerOrException(), 0);
+                            return 1;
+                        }))
                         // The same thing by its name in the desert.
                         .then(Commands.literal("sand").executes(ctx -> storm(ctx.getSource(), 2, 1))
                                 .then(Commands.literal("now").executes(ctx -> storm(ctx.getSource(), 2, 0)))

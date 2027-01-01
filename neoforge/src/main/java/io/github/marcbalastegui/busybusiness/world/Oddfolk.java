@@ -85,7 +85,7 @@ public final class Oddfolk {
 
     /** They do not come back from the save: what is saved brings them. */
     public static void onEntityJoin(EntityJoinLevelEvent event) {
-        if (event.loadedFromDisk() && event.getEntity().getPersistentData().contains(TAG)) event.setCanceled(true);
+        if (event.loadedFromDisk() && event.getEntity().getPersistentData().contains(TAG) || !event.getLevel().isClientSide() && Caravans.isStray(event.getEntity())) event.setCanceled(true);
     }
 
     public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {

@@ -131,6 +131,15 @@ final class Outfits extends RenderLayer<Villager, VillagerModel<Villager>> {
         return hand.is(Items.GOAT_HORN) ? Tool.HORN : hand.is(Items.LANTERN) ? Tool.LANTERN : hand.is(Items.IRON_SHOVEL) ? Tool.SPADE : null;
     }
 
+    /** Whether what they carry is drawn here, whatever they do: only what takes both hands, or another thing, puts it away. */
+    static boolean keepsTool(Villager villager) {
+        if (of(villager) != Outfit.WINDKEEPER || tool(villager) == null) return false;
+        return switch (GestureModel.of(villager)) {
+            case HAMMER, HOLD, SWEEP, THROW, CARRY, LUTE, WIPE, PEEL, DRINK, TOAST, GIVE -> false;
+            case null, default -> true;
+        };
+    }
+
     @Override
     public void render(PoseStack pose, MultiBufferSource buffers, int light, Villager villager, float limbSwing, float limbSwingAmount,
                        float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
@@ -144,7 +153,7 @@ final class Outfits extends RenderLayer<Villager, VillagerModel<Villager>> {
             if (o.head != null && !ClothesLayer.hasTradeHat(villager)) draw(o.head, model.getHead(), o.more, pose, buffers, light);
             if (!o.body.isEmpty()) draw(Tailor.worn(o.more, b, o.body), body, pose, buffers, light);
         }
-        if (o == Outfit.WINDKEEPER && model instanceof GestureModel arms && arms.rightArm.visible && GestureModel.of(villager) == null) {
+        if (o == Outfit.WINDKEEPER && model instanceof GestureModel arms && arms.rightArm.visible && keepsTool(villager)) {
             Tool tool = tool(villager);
             if (tool != null) draw(tool.part, arms.rightArm, tool.drawing, pose, buffers, tool == Tool.LANTERN ? LightTexture.FULL_BRIGHT : light);
         }

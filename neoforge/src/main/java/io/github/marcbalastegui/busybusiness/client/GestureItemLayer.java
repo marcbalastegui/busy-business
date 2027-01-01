@@ -52,6 +52,7 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
             return;
         }
         if (villager.isInvisible()) return;
+        if (FishingView.draw(villager, model, pose, buffers, light, partialTick)) return;
         pose.pushPose();
         if (GestureModel.ownHammer(villager)) {
             // The tongs, in his left hand whatever it does, by where it holds them; the iron at their end lies under the hammer.
@@ -203,6 +204,7 @@ public final class GestureItemLayer extends CrossedArmsItemLayer<Villager, Villa
                 }
             }
             default -> {
+                if (Outfits.keepsTool(villager)) break; // it has its own drawing
                 ItemStack held = gesture == Gesture.DRINK || gesture == Gesture.TOAST ? new ItemStack(ModContent.BEER.get())
                         : GestureModel.item(villager).isEmpty() ? villager.getMainHandItem() : GestureModel.item(villager);
                 inHand(villager, held, pose, buffers, light);

@@ -36,6 +36,7 @@ public final class ClientSetup {
         event.registerEntityRenderer(EntityType.VILLAGER, GuardianRenderers.Villagers::new);
         event.registerEntityRenderer(ModContent.DART.get(), DartRenderer::new);
         event.registerEntityRenderer(ModContent.WHIRLWIND.get(), WhirlwindRenderer::new);
+        event.registerEntityRenderer(ModContent.SAND_GUST.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
         event.registerEntityRenderer(ModContent.POLE_GRIP.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
     }
 
@@ -66,6 +67,7 @@ public final class ClientSetup {
     /** Grey hair over the villagers' clothes, for the elders; the backpack, on the nomad and the players; and on these, the thief's cloak. */
     public static void addLayers(EntityRenderersEvent.AddLayers event) {
         ArmView.reload();
+        FishingView.reload();
         Tailor.reload();
         SkinTones.reload();
         Neighbours.reload();
@@ -87,5 +89,15 @@ public final class ClientSetup {
                         .bakeLayer(net.minecraft.client.model.geom.ModelLayers.PLAYER_OUTER_ARMOR)));
             }
         }
+    }
+
+    /** The sky of the overworld, as it is, but that the sand in the air dims its light ({@link StormSky#dim}). */
+    public static void skies(net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent event) {
+        event.register(net.minecraft.world.level.dimension.BuiltinDimensionTypes.OVERWORLD_EFFECTS, new net.minecraft.client.renderer.DimensionSpecialEffects.OverworldEffects() {
+            @Override
+            public void adjustLightmapColors(net.minecraft.client.multiplayer.ClientLevel level, float partialTicks, float skyDarken, float flicker, float skyLight, int lamp, int sky, org.joml.Vector3f colours) {
+                StormSky.dim(lamp, colours);
+            }
+        });
     }
 }

@@ -55,7 +55,8 @@ import java.util.UUID;
  * The caravan of the desert (Marc, 28 and 30 Dec): some afternoons a caravaneer waits in the square with three loaded
  * camels. Whoever takes the job walks before them by night to another village, with a star over it to go by, and is paid
  * for the bales that get there. On the way some bandits go for the load. The camels only walk with the player near, so
- * nothing ever walks through land that is not loaded; far away, they wait.
+ * nothing ever walks through land that is not loaded; far away, they wait. Or else he leads ({@link Guide}), for half the
+ * pay, and the player rides the second one (Marc, 1 Jan).
  *
  * <p>Like the odd folk they are not saved: what is saved is {@link Trip}, and they are brought again from it.
  */
@@ -81,6 +82,9 @@ public final class Caravans {
     private static final double THERE = 36, THEREABOUTS = 64, SAME_PLACE = 160;
     /** How far behind each keeps, and a step of the way. */
     private static final double GAP = 5, STEP = 2;
+    /** When he leads: how far one may fall behind before they wait for it, and how long they wait for the fallen bales. */
+    private static final double LAGS = 14;
+    private static final int PICKS_UP = 20 * 30;
     private static final double SPEED = 0.33, SWIM = 0.2;
 
     /** Saved as JSON: plain fields only. By the bell of the village it comes from. */
@@ -88,6 +92,8 @@ public final class Caravans {
         /** Who leads them, or null while nobody has taken the job; and whether they are on the way. */
         public String player;
         public boolean going;
+        /** The caravaneer finds the way, and the player rides the second camel. */
+        public boolean led;
         public String place;
         public int toX, toZ;
         /** The world's day it came, for its nightfall and its dawn. */
@@ -129,6 +135,8 @@ public final class Caravans {
         final List<UUID> bales = new ArrayList<>();
         boolean waits;
         long asked, scolded;
+        /** When the way was last looked for, and when there was a bandit last; only if he leads. */
+        long planned, bandit = Long.MIN_VALUE / 2;
 
         Convoy(ServerLevel level, int camels) {
             this.level = level;
@@ -283,7 +291,11 @@ public final class Caravans {
             x.setVillagerData(x.getVillagerData().setType(VillagerType.DESERT));
             x.getPersistentData().putLong(Oddfolk.TAG + "_bell", bell.asLong());
             c.man = x.getUUID();
-            if (t.going) x.startRiding(first, true);
+            if (t.going) {
+                List<Entity> others = List.copyOf(first.getPassengers());
+                others.forEach(Entity::stopRiding);
+                x.startRiding(first, true);
+            }
             else {
                 BlockPos beside = beside(level, first);
                 x.moveTo(beside.getX() + 0.5, beside.getY(), beside.getZ() + 0.5);
@@ -318,9 +330,27 @@ public final class Caravans {
         x.setYHeadRot(yaw);
         x.equipSaddle(new ItemStack(Items.SADDLE), null);
         show(x, t.load[i]);
+        if (t.led) lead(x);
+        bringing = true;
         level.addFreshEntity(x);
+        bringing = false;
         if (!t.going) x.sitDown();
         return x;
+    }
+
+    private static boolean bringing;
+
+    /** A camel of a caravan that nobody is bringing: saved with the player who rode it, and there are others in its place by now. */
+    static boolean isStray(Entity e) { return !bringing && Oddfolk.is(e, BEAST); }
+
+    /** What it has in the other "hand" tells the client too that the player does not steer it. */
+    private static void lead(Camel x) { x.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.LEAD)); }
+
+    public static boolean isLed(Camel x) { return x.getOffhandItem().is(Items.LEAD); }
+
+    /** Nobody is saved riding one of them. */
+    public static void onLeave(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        if (Oddfolk.is(event.getEntity().getVehicle(), BEAST)) event.getEntity().stopRiding();
     }
 
     /** As many bales as it carries now. */
@@ -360,24 +390,40 @@ public final class Caravans {
             int far = (int) Math.round(Math.hypot(t.toX - bell.getX(), t.toZ - bell.getZ()) / 50) * 50;
             say(player, Component.translatable("busybusiness.caravan.hello", t.place, far));
             say(player, Component.translatable("busybusiness.caravan.pay", Caravan.left(t.load), emeralds(tuning.perBale()), emeralds(tuning.whole())));
+            say(player, Component.translatable("busybusiness.caravan.pay.led"));
             Oddfolk.options(player, List.of(Oddfolk.option(COMMAND + " take " + bell.asLong(), Component.translatable("busybusiness.caravan.take"),
-                    Component.translatable("busybusiness.caravan.take.tip"))));
+                    Component.translatable("busybusiness.caravan.take.tip")), Oddfolk.option(COMMAND + " ride " + bell.asLong(), Component.translatable("busybusiness.caravan.ride"),
+                    Component.translatable("busybusiness.caravan.ride.tip"))));
         } else if (!t.player.equals(player.getUUID().toString())) {
             say(player, Component.translatable("busybusiness.caravan.taken"));
+        } else if (t.led && target instanceof Camel) {
+            if (!mount(player, bell)) say(player, Component.translatable("busybusiness.caravan.yours"));
         } else {
-            say(player, Component.translatable(t.going ? "busybusiness.caravan.on" : "busybusiness.caravan.dusk", t.place));
+            say(player, Component.translatable((t.going ? "busybusiness.caravan.on" : "busybusiness.caravan.dusk") + (t.led ? ".led" : ""), t.place));
         }
+    }
+
+    /** The player gets on the second camel, from whichever they touch. Public for the game tests. */
+    public static boolean mount(ServerPlayer player, BlockPos bell) {
+        Convoy c = CONVOYS.get(bell);
+        Camel x = c == null ? null : camel(c, Math.min(1, c.camels.length - 1));
+        return x != null && !player.isPassenger() && x.getPassengers().isEmpty() && x.distanceTo(player) < TALK && player.startRiding(x, true);
     }
 
     private static int emeralds(long money) { return (int) (money / Money.emeralds(1)); }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal(COMMAND).then(Commands.literal("take").then(Commands.argument("bell", LongArgumentType.longArg())
-                .executes(ctx -> take(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "bell"))))));
+                .executes(ctx -> take(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "bell")))))
+                .then(Commands.literal("ride").then(Commands.argument("bell", LongArgumentType.longArg())
+                .executes(ctx -> take(ctx.getSource().getPlayerOrException(), LongArgumentType.getLong(ctx, "bell"), true)))));
     }
 
     /** The player takes the job. Public for the game tests. */
-    public static int take(ServerPlayer player, long at) {
+    public static int take(ServerPlayer player, long at) { return take(player, at, false); }
+
+    /** @param led it is the caravaneer who leads, and the player rides */
+    public static int take(ServerPlayer player, long at, boolean led) {
         ServerLevel level = player.serverLevel();
         ShopWorld world = ShopWorld.get(level);
         BlockPos bell = BlockPos.of(at);
@@ -390,9 +436,11 @@ public final class Caravans {
             return 0;
         }
         t.player = me;
+        t.led = led;
+        if (led) for (int i = 0; i < c.camels.length; i++) if (camel(c, i) != null) lead(camel(c, i));
         world.setDirty();
         long past = level.getDayTime() - t.day * 24000L;
-        if (past < SETS_OFF) say(player, Component.translatable("busybusiness.caravan.dusk", t.place));
+        if (past < SETS_OFF) say(player, Component.translatable(led ? "busybusiness.caravan.dusk.led" : "busybusiness.caravan.dusk", t.place));
         else setOff(level, world, bell, t, player);
         return 1;
     }
@@ -414,7 +462,7 @@ public final class Caravans {
         for (int i = 0; i < c.camels.length; i++) if (camel(c, i) != null && camel(c, i).isCamelSitting()) camel(c, i).standUp();
         if (man(c) != null) man(c).startRiding(camel(c, 0), true);
         c.scolded = level.getGameTime();
-        say(p, Component.translatable("busybusiness.caravan.sets_off", t.place));
+        say(p, Component.translatable(t.led ? "busybusiness.caravan.sets_off.led" : "busybusiness.caravan.sets_off", t.place));
         level.playSound(null, camel(c, 0).blockPosition(), SoundEvents.CAMEL_STAND, SoundSource.NEUTRAL, 1f, 1f);
         star(p, t);
     }
@@ -451,11 +499,11 @@ public final class Caravans {
         if (c.waits) {
             if (now - c.asked >= 200) {
                 c.asked = now;
-                say(p, Component.translatable("busybusiness.caravan.waits"));
+                say(p, Component.translatable(t.led ? "busybusiness.caravan.waits.led" : "busybusiness.caravan.waits"));
             }
             return;
         }
-        if (left > t.best + tuning.strays() && now - c.scolded >= 300) {
+        if (!t.led && left > t.best + tuning.strays() && now - c.scolded >= 300) {
             c.scolded = now;
             say(p, Component.translatable("busybusiness.caravan.lost." + (1 + level.random.nextInt(3))));
             t.best = left;
@@ -463,21 +511,25 @@ public final class Caravans {
         t.best = Math.min(t.best, left);
         if (t.ambush > 0 && left < t.ambush && level.getDifficulty() != Difficulty.PEACEFUL && ambush(level, c, first)) {
             t.ambush = 0;
-            say(p, Component.translatable("busybusiness.caravan.bandits"));
+            say(p, Component.translatable(t.led ? "busybusiness.caravan.bandits.led" : "busybusiness.caravan.bandits"));
         }
     }
 
     /** They are paid for what is there; at dawn, for half of what is left. */
     private static void finish(ServerLevel level, ShopWorld world, BlockPos bell, Trip t, boolean there) {
         int bales = Caravan.left(t.load);
-        int pay = emeralds(Caravan.pay(bales, there, tuning));
+        int pay = emeralds(Caravan.pay(bales, there, t.led, tuning));
         world.odd.caravans.remove(key(bell));
         world.odd.owed.put(t.player, new Owed(pay, bales, there, t.place));
         world.setDirty();
         payDebts(level, world);
         Convoy c = CONVOYS.remove(bell);
         if (c == null) return;
-        for (int i = 0; i < c.camels.length; i++) if (camel(c, i) != null) camel(c, i).getNavigation().stop();
+        for (int i = 0; i < c.camels.length; i++) {
+            if (camel(c, i) == null) continue;
+            camel(c, i).getNavigation().stop();
+            for (Entity e : List.copyOf(camel(c, i).getPassengers())) if (e instanceof ServerPlayer) e.stopRiding();
+        }
         for (UUID id : c.bales) if (level.getEntity(id) != null) level.getEntity(id).discard();
         c.bales.clear();
         if (!there) {
@@ -540,8 +592,9 @@ public final class Caravans {
             for (int i = 0; i < c.camels.length; i++) if (camel(c, i) != null) quiet(level, camel(c, i));
             if (!t.going) continue;
             ServerPlayer p = leader(level, t);
-            if (p != null) mark(c, p);
-            for (int i = 0; i < c.camels.length; i++) if (camel(c, i) != null) walk(level, c, i, p);
+            if (p != null && t.led) plan(level, c, t);
+            else if (p != null) mark(c, p);
+            for (int i = 0; i < c.camels.length; i++) if (camel(c, i) != null) walk(level, c, i, p, t.led);
             bandits(level, world, c, t);
             if (p != null) pickUp(level, world, c, t, p);
         }
@@ -575,13 +628,33 @@ public final class Caravans {
         c.trail.add(at);
     }
 
-    private static void walk(ServerLevel level, Convoy c, int i, ServerPlayer p) {
+    /** When he leads: the next stretch, before the last one is over. */
+    private static void plan(ServerLevel level, Convoy c, Trip t) {
+        long now = level.getGameTime();
+        if (!c.bandits.isEmpty()) c.bandit = now;
+        Camel first = camel(c, 0);
+        if (first == null || c.trail.size() - 1 - c.next[0] > 6 || now < c.planned) return;
+        c.planned = now + 20;
+        if (c.trail.isEmpty()) c.trail.add(first.position());
+        c.trail.addAll(Guide.ahead(level, c.trail.get(c.trail.size() - 1), t.toX, t.toZ, c.trail));
+    }
+
+    /** When he leads, he stops for the player, for those behind, and for the bandits: until they have gone, and a while for what has fallen. */
+    private static boolean halts(Convoy c, ServerPlayer p, long now) {
+        if (p == null || c.waits || !c.bandits.isEmpty() || !c.bales.isEmpty() && now - c.bandit < PICKS_UP || c.next[0] >= c.trail.size() - 1) return true;
+        for (int i = 1; i < c.camels.length; i++) {
+            if (camel(c, i) != null && camel(c, i - 1) != null && camel(c, i).distanceTo(camel(c, i - 1)) > LAGS) return true;
+        }
+        return false;
+    }
+
+    private static void walk(ServerLevel level, Convoy c, int i, ServerPlayer p, boolean led) {
         Camel x = camel(c, i);
-        Entity ahead = i == 0 ? p : camel(c, i - 1);
+        Entity ahead = i > 0 ? camel(c, i - 1) : led ? null : p;
         long now = level.getGameTime();
         if (x.isInWater() && x.getFluidHeight(FluidTags.WATER) > 0.4) x.getJumpControl().jump();
         double gap = ahead == null ? 0 : x.position().subtract(ahead.position()).horizontalDistance();
-        if (ahead == null || c.waits && i == 0 || gap < GAP || c.trail.isEmpty()) {
+        if (led && i == 0 ? halts(c, p, now) : ahead == null || c.waits && i == 0 || gap < GAP || c.trail.isEmpty()) {
             x.getNavigation().stop();
             c.stuck[i] = 0;
             return;
@@ -799,6 +872,14 @@ public final class Caravans {
 
     /** The player takes the one there is by them. */
     public static void takeAny(ServerPlayer player) { for (BlockPos bell : List.copyOf(CONVOYS.keySet())) take(player, bell.asLong()); }
+
+    /** And rides it: takes the job if nobody has, and gets on. */
+    public static void rideAny(ServerPlayer player) {
+        for (BlockPos bell : List.copyOf(CONVOYS.keySet())) {
+            take(player, bell.asLong(), true);
+            mount(player, bell);
+        }
+    }
 
     /** The bandits of this player's caravan come out at the next step, even if they had already. */
     public static boolean soon(ServerPlayer player) {

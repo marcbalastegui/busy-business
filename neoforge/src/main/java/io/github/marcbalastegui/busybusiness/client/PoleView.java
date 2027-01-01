@@ -26,6 +26,20 @@ public final class PoleView {
     public static float[] limbs(Entity who, float part) {
         Climb.Now now = who.getVehicle() instanceof PoleGrip g ? g.now() : Climb.Now.HOLDING;
         float t = who.tickCount + part;
+        float[] to = limbs(now, t), last = LIMBS.get(who);
+        // From pulling to holding and to slipping in a few ticks: they jumped from one to the other (Marc, 1 Jan).
+        if (last != null && t >= last[4] && t - last[4] < 20) {
+            float k = 1 - (float) Math.exp(-(t - last[4]) * 0.5f);
+            for (int i = 0; i < 4; i++) to[i] = Mth.lerp(k, last[i], to[i]);
+        }
+        LIMBS.put(who, new float[] {to[0], to[1], to[2], to[3], t});
+        return to;
+    }
+
+    /** How those of each climber were, and when. */
+    private static final java.util.Map<Entity, float[]> LIMBS = new java.util.WeakHashMap<>();
+
+    private static float[] limbs(Climb.Now now, float t) {
         return switch (now) {
             // Hand over hand, and the knees behind.
             case PULLING -> {
@@ -37,7 +51,7 @@ public final class PoleView {
                 yield new float[] {-2.0f + s, -1.8f - s, -0.75f, -0.55f};
             }
             case SLIPPING, FELL -> {
-                float s = 0.12f * Mth.sin(t * 1.9f);
+                float s = 0.12f * Mth.sin(t * 1.1f);
                 yield new float[] {-2.8f + s, -2.8f - s, -0.3f - s, -0.3f + s};
             }
             // One hand on it and the other in the air.

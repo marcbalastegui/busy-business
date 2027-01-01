@@ -24,9 +24,10 @@ public final class Caravan {
      * @param furthest   and at most
      * @param everyDays  one in so many days, in each village
      * @param strays     how much further from the place than they have been they get, before the caravaneer complains
+     * @param led        the share of it that is paid if it is the caravaneer who leads, and the player rides (Marc, 1 Jan)
      */
-    public record Tuning(int camels, int each, long perBale, long whole, double late, int nearest, int furthest, int everyDays, double strays) {
-        public static Tuning defaults() { return new Tuning(3, 4, Money.emeralds(1), Money.emeralds(3), 0.5, 300, 1200, 3, 40); }
+    public record Tuning(int camels, int each, long perBale, long whole, double late, int nearest, int furthest, int everyDays, double strays, double led) {
+        public static Tuning defaults() { return new Tuning(3, 4, Money.emeralds(1), Money.emeralds(3), 0.5, 300, 1200, 3, 40, 0.5); }
     }
 
     /** A place it may go to. */
@@ -71,7 +72,9 @@ public final class Caravan {
         return camel;
     }
 
-    /** What the player gets, there or at dawn on the way. */
+    /** What the player gets, there or at dawn on the way; less if they were led. */
+    public static long pay(int bales, boolean there, boolean led, Tuning t) { return led ? (long) Math.floor(pay(bales, there, t) * t.led()) : pay(bales, there, t); }
+
     public static long pay(int bales, boolean there, Tuning t) {
         long all = bales * t.perBale();
         return there ? all + (bales >= t.camels() * t.each() ? t.whole() : 0) : (long) Math.floor(all * t.late());

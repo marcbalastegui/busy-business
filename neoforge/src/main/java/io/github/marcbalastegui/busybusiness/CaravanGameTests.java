@@ -37,6 +37,7 @@ public final class CaravanGameTests {
         final String far;
         int n;
         long at;
+        boolean led;
 
         Road(GameTestHelper helper, int x, int z) {
             this.helper = helper;
@@ -54,7 +55,7 @@ public final class CaravanGameTests {
             far = "far:caravan" + x;
             world.far.put(far, FarVillage.heardOf(far, "Pozoseco", x + 200, z, "desert", 9, 77, 0, BusyBusiness.CATALOG, BusyBusiness.TUNING, LifeTuning.defaults()));
             var t = Caravan.Tuning.defaults();
-            Caravans.tuning = new Caravan.Tuning(t.camels(), t.each(), t.perBale(), t.whole(), t.late(), 150, 250, t.everyDays(), t.strays());
+            Caravans.tuning = new Caravan.Tuning(t.camels(), t.each(), t.perBale(), t.whole(), t.late(), 150, 250, t.everyDays(), t.strays(), t.led());
         }
 
         void force(boolean on) {
@@ -104,7 +105,7 @@ public final class CaravanGameTests {
                 helper.assertTrue(him != null, "and the caravaneer");
                 helper.assertTrue(Caravans.trip(level, bell).orElseThrow().place.equals("Pozoseco"), "to the village heard of");
                 player.setPos(him.getX() + 1, him.getY(), him.getZ() + 1);
-                helper.assertTrue(Caravans.take(player, bell.asLong()) == 1, "the job is taken");
+                helper.assertTrue(Caravans.take(player, bell.asLong(), led) == 1, "the job is taken");
                 helper.assertTrue(Caravans.take(player, bell.asLong()) == 0, "only once");
                 helper.assertTrue(!Caravans.trip(level, bell).orElseThrow().going, "not before nightfall");
                 hour(12700);
@@ -157,6 +158,59 @@ public final class CaravanGameTests {
             helper.assertTrue(Caravans.trip(r.level, r.bell).isEmpty(), "not there yet: " + (r.player.getX() - r.bell.getX()) + ", the first one at "
                     + Caravans.camels(r.bell).stream().map(c -> (int) (c.getX() - r.bell.getX())).toList());
             helper.assertTrue(r.emeralds() == 15, "paid for all of it: " + r.emeralds());
+            r.end();
+        });
+    }
+
+    /** He leads and the player rides the second camel, without steering it: round a wall, they stop for who gets down, and half is paid. */
+    @GameTest(template = "floor", batch = "busybusiness_caravan_led", timeoutTicks = 4000)
+    public static void theCaravaneerLeadsAndThePlayerRides(GameTestHelper helper) {
+        Road r = new Road(helper, 168600, 12600);
+        r.led = true;
+        for (BlockPos p : BlockPos.betweenClosed(r.bell.offset(45, 0, -14), r.bell.offset(45, 3, 14))) r.level.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.SANDSTONE.defaultBlockState());
+        var seen = new Object() { double line, from, aside; };
+        helper.onEachTick(() -> {
+            var c = Caravans.camels(r.bell);
+            if (r.n < 3 || c.size() < 3 || r.level.getGameTime() < r.at + 60) return;
+            seen.line = Math.max(seen.line, Math.max(c.get(0).distanceTo(c.get(1)), c.get(1).distanceTo(c.get(2))));
+            seen.aside = Math.max(seen.aside, Math.abs(c.get(0).getZ() - r.bell.getZ()));
+        });
+        helper.succeedWhen(() -> {
+            r.begin();
+            helper.assertTrue(r.n >= 3, "ready");
+            var camels = Caravans.camels(r.bell);
+            if (r.n == 3) {
+                Caravans.trip(r.level, r.bell).ifPresent(t -> t.ambush = 0);
+                r.player.setPos(camels.get(1).position().add(2, 0, 0));
+                helper.assertTrue(Caravans.mount(r.player, r.bell), "on the second one");
+                helper.assertTrue(r.player.getVehicle() == camels.get(1) && camels.get(1).getControllingPassenger() == null, "and does not steer it");
+                r.next(4);
+            }
+            if (r.n == 4) {
+                helper.assertTrue(camels.get(0).getX() > r.bell.getX() + 55, "past the wall: " + camels.stream().map(c -> c.blockPosition().subtract(r.bell).toShortString()).toList());
+                helper.assertTrue(r.player.getVehicle() == camels.get(1), "still on it");
+                helper.assertTrue(seen.aside > 13, "round it and not through: " + seen.aside);
+                r.player.stopRiding();
+                r.player.setPos(r.player.getX() - 50, r.bell.getY(), r.player.getZ());
+                r.next(5);
+            }
+            if (r.n == 5) {
+                helper.assertTrue(r.level.getGameTime() > r.at + 60, "a moment");
+                seen.from = camels.get(0).getX();
+                r.next(6);
+            }
+            if (r.n == 6) {
+                helper.assertTrue(r.level.getGameTime() > r.at + 60, "a moment");
+                helper.assertTrue(Math.abs(camels.get(0).getX() - seen.from) < 0.5, "they wait for whoever stays behind");
+                r.player.setPos(camels.get(1).position().add(2, 0, 0));
+                helper.assertTrue(Caravans.mount(r.player, r.bell), "and up again");
+                r.next(7);
+            }
+            helper.assertTrue(Caravans.trip(r.level, r.bell).isEmpty(), "not there yet: " + camels.stream().map(c -> c.blockPosition().subtract(r.bell).toShortString()).toList());
+            BusyBusiness.LOGGER.info("Caravan led: in {} ticks, {} from each other at most", r.level.getGameTime() - r.at, seen.line);
+            helper.assertTrue(seen.line < 18, "in a line: " + seen.line);
+            helper.assertTrue(!r.player.isPassenger(), "and gets down");
+            helper.assertTrue(r.emeralds() == 7, "half of it: " + r.emeralds());
             r.end();
         });
     }

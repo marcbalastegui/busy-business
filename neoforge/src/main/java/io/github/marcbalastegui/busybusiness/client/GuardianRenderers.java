@@ -72,9 +72,9 @@ public final class GuardianRenderers {
     /** The same for this one, whose hips are higher or lower with their legs. */
     static double seat(Villager villager) { return SIT_LOWER + PIXEL * Bodies.of(villager).taller; }
 
-    /** The benches by the fire (world/Town) are unseen armor stands; boats and carts stay as in Minecraft. */
+    /** The benches by the fire (world/Town) are unseen armor stands; boats and carts stay as in Minecraft. And on a camel they sit too (Marc, 1 Jan). */
     static boolean onBench(Entity e) {
-        return e.getVehicle() instanceof net.minecraft.world.entity.decoration.ArmorStand seat && seat.isInvisible();
+        return e.getVehicle() instanceof net.minecraft.world.entity.animal.camel.Camel || e.getVehicle() instanceof net.minecraft.world.entity.decoration.ArmorStand seat && seat.isInvisible();
     }
 
     /** The iron golems: the commander and the firefighters are each of another make. */
@@ -164,7 +164,20 @@ public final class GuardianRenderers {
             CharacterModels character = CharacterModels.of(villager);
             model = character != null ? characters.get(character) : models.get(Bodies.of(villager));
             Neighbours.Head was = Neighbours.turn(villager, partialTick);
-            super.render(villager, yaw, partialTick, pose, buffers, light);
+            float round = FishingView.turned(villager, partialTick); // to the sack at a fisherman's side
+            if (round == 0) super.render(villager, yaw, partialTick, pose, buffers, light);
+            else {
+                float body = villager.yBodyRot, bodyO = villager.yBodyRotO, head = villager.yHeadRot, headO = villager.yHeadRotO;
+                villager.yBodyRot += round;
+                villager.yBodyRotO += round;
+                villager.yHeadRot += round;
+                villager.yHeadRotO += round;
+                super.render(villager, yaw, partialTick, pose, buffers, light);
+                villager.yBodyRot = body;
+                villager.yBodyRotO = bodyO;
+                villager.yHeadRot = head;
+                villager.yHeadRotO = headO;
+            }
             if (was != null) was.back(villager);
         }
 
@@ -175,6 +188,11 @@ public final class GuardianRenderers {
             var gesture = GestureModel.of(villager);
             if (gesture == io.github.marcbalastegui.busybusiness.world.Gesture.BEAR) {
                 pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180));
+                return;
+            }
+            if (gesture == io.github.marcbalastegui.busybusiness.world.Gesture.COVER || gesture == io.github.marcbalastegui.busybusiness.world.Gesture.TOW) {
+                // Against the wind, or with somebody's weight behind.
+                pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-11 * net.minecraft.util.Mth.clamp((GestureModel.since(villager) + partialTick) / 8, 0, 1)));
                 return;
             }
             boolean back = gesture == io.github.marcbalastegui.busybusiness.world.Gesture.LIE;

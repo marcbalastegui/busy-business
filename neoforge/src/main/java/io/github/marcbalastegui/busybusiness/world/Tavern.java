@@ -93,8 +93,11 @@ public final class Tavern {
         for (ShopWorld.VillageEntry v : world.villages.values()) {
             if (v.life == null || !v.town.hasTavern() || !Presence.ready(level, v.town.beermanSpot(), 1)) continue;
             if (level.getNearestPlayer(v.bell.getX(), v.bell.getY(), v.bell.getZ(), NEAR, false) == null) continue;
-            if (Presence.only(beermen(level, v), v.town.beermanSpot()).isEmpty()) stand(level, v);
-            beermanOf(level, v).ifPresent(x -> Barkeep.mind(level, v, x));
+            if (Presence.only(beermen(level, v), v.town.beermanSpot()).isEmpty()) BeermanHome.arrive(level, v, stand(level, v));
+            beermanOf(level, v).ifPresent(x -> {
+                BeermanHome.mind(level, v, x);
+                if (!BeermanHome.isAway(v.bell)) Barkeep.mind(level, v, x);
+            });
         }
     }
 
@@ -104,6 +107,7 @@ public final class Tavern {
 
     private static java.util.List<Villager> beermen(ServerLevel level, ShopWorld.VillageEntry v) {
         Villager abroad = Brawl.abroad(level, v);
+        if (abroad == null) abroad = BeermanHome.away(level, v);
         if (abroad != null) return java.util.List.of(abroad);
         return level.getEntitiesOfClass(Villager.class, new AABB(v.town.beermanSpot()).inflate(16),
                 x -> x.isAlive() && x.getPersistentData().contains(BEERMAN));
@@ -146,6 +150,10 @@ public final class Tavern {
                 || player.isSpectator()) return;
         long bell = target.getPersistentData().getLong(BEERMAN);
         if (Brawl.isOn(BlockPos.of(bell))) return; // he is in no mood to talk
+        if (BeermanHome.isAway(BlockPos.of(bell))) {
+            say(player, BeermanHome.says());
+            return;
+        }
         Contest c = CONTESTS.get(player.getUUID());
         if (c != null && c.kind.equals("drink")) {
             drinkMenu(player, bell, c);
@@ -190,7 +198,7 @@ public final class Tavern {
         ShopWorld world = ShopWorld.get(level);
         ShopWorld.VillageEntry v = world.villages.get(BlockPos.of(bell));
         Optional<Villager> him = v == null ? Optional.empty() : beermanOf(level, v);
-        if (him.isEmpty() || him.get().distanceTo(player) > 8 || Barkeep.isOut(v.bell) || Brawl.isOn(v.bell)) return 0;
+        if (him.isEmpty() || him.get().distanceTo(player) > 8 || Barkeep.isOut(v.bell) || BeermanHome.isAway(v.bell) || Brawl.isOn(v.bell)) return 0;
         Random random = new Random(player.getUUID().getLeastSignificantBits() ^ level.getGameTime());
         Contest c = CONTESTS.get(player.getUUID());
         if (java.util.Set.of("arm", "drink", "dice", "darts").contains(what) && (TavernGames.isPlaying(v.bell) || TavernGames.isPlaying(player.getUUID()))) {

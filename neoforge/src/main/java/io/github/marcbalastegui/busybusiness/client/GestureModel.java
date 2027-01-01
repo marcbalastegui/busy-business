@@ -2,6 +2,7 @@ package io.github.marcbalastegui.busybusiness.client;
 
 import io.github.marcbalastegui.busybusiness.BusyBusiness;
 import io.github.marcbalastegui.busybusiness.network.GesturePayload;
+import io.github.marcbalastegui.busybusiness.world.Angling;
 import io.github.marcbalastegui.busybusiness.world.Gesture;
 import net.minecraft.client.model.VillagerModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
@@ -37,8 +38,18 @@ public final class GestureModel extends VillagerModel<Villager> {
     /** The loose arms where the folded ones are: a gesture starts and ends there. */
     private static final float FOLDED_X = -0.95f, FOLDED_Y = 0.6f;
 
-    /** What somebody is doing, in the client's game time. */
-    private record Doing(Gesture gesture, long from, long until, ItemStack item, io.github.marcbalastegui.busybusiness.world.Sack sack) {}
+    /** What somebody is doing, by {@link #clock}; {@code start} is how the arms and the head were if it took the place of something else. */
+    private record Doing(Gesture gesture, long from, long until, ItemStack item, io.github.marcbalastegui.busybusiness.world.Sack sack, float[] start) {}
+
+    /** Ticks of this client. Not the world's time, which the server sets right every second: the arms jerked with it (Marc, 1 Jan). */
+    private static long clock;
+    /** How the arms and the head of each were drawn last. */
+    private static final Map<Integer, float[]> LAST = new HashMap<>();
+
+    public static void onTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.level != null && !mc.isPaused()) clock++;
+    }
 
     private static final Map<Integer, Doing> DOING = new HashMap<>();
 
@@ -94,13 +105,21 @@ public final class GestureModel extends VillagerModel<Villager> {
     public static void show(GesturePayload p) {
         var level = net.minecraft.client.Minecraft.getInstance().level;
         if (level == null) return;
-        long now = level.getGameTime();
-        DOING.values().removeIf(d -> now >= d.until || now < d.from);
+        long now = clock;
+        DOING.values().removeIf(d -> now >= d.until);
+        LAST.keySet().retainAll(DOING.keySet());
         if (p.ticks() > 0 && p.gesture() == Gesture.DRINK) MUGS.add(p.entity());
         if (p.gesture() == Gesture.WIPE || p.gesture() == Gesture.SMASH) MUGS.remove(p.entity());
         Doing before = DOING.get(p.entity());
-        long from = before != null && before.gesture == p.gesture() ? before.from : now;
-        DOING.put(p.entity(), new Doing(p.gesture(), from, now + p.ticks(), new ItemStack(p.item()), p.sack()));
+        if (p.ticks() <= 0) { // they leave it: the arms go back, and do not jump
+            if (before != null) DOING.put(p.entity(), new Doing(before.gesture, before.from, Math.min(before.until, now + (long) EASE), before.item, before.sack, before.start));
+            return;
+        }
+        // The same again goes on, unless the arms were already on their way back.
+        boolean same = before != null && before.gesture == p.gesture() && before.until - now > EASE;
+        float[] last = LAST.get(p.entity());
+        DOING.put(p.entity(), new Doing(p.gesture(), same ? before.from : now, now + p.ticks(), new ItemStack(p.item()), p.sack(),
+                same ? before.start : before == null || last == null ? null : last.clone()));
     }
 
     interface Seen { void at(Villager villager, Gesture gesture, long ticks); }
@@ -108,7 +127,7 @@ public final class GestureModel extends VillagerModel<Villager> {
     /** Everybody who is doing something now, and for how long they have been. */
     static void each(net.minecraft.client.multiplayer.ClientLevel level, Seen seen) {
         DOING.forEach((id, d) -> {
-            if (level.getEntity(id) instanceof Villager v && doing(v) == d) seen.at(v, d.gesture, level.getGameTime() - d.from);
+            if (level.getEntity(id) instanceof Villager v && doing(v) == d) seen.at(v, d.gesture, clock - d.from);
         });
     }
 
@@ -133,14 +152,14 @@ public final class GestureModel extends VillagerModel<Villager> {
     /** For how many ticks they have been at it. */
     static long since(Villager villager) {
         Doing d = doing(villager);
-        return d == null ? 0 : villager.level().getGameTime() - d.from;
+        return d == null ? 0 : clock - d.from;
     }
 
     /** Whether the beerman has the cloth in one hand and the bottle in the other. */
     static boolean wiping(Villager villager, float part) {
         Doing d = doing(villager);
         if (d == null || d.gesture != Gesture.WIPE) return false;
-        float now = villager.level().getGameTime() + part;
+        float now = clock + part;
         return now - d.from >= TAKES && d.until - now >= TAKES;
     }
 
@@ -161,8 +180,7 @@ public final class GestureModel extends VillagerModel<Villager> {
     private static Doing doing(Villager villager) {
         Doing d = DOING.get(villager.getId());
         if (d == null || villager.isSleeping()) return null;
-        long now = villager.level().getGameTime();
-        return now >= d.from && now < d.until ? d : null;
+        return clock < d.until ? d : null;
     }
 
     // ---------------------------------------------------------------- the poses
@@ -206,10 +224,9 @@ public final class GestureModel extends VillagerModel<Villager> {
             else if (loose) rest(limbSwing, limbSwingAmount);
             return;
         }
-        float now = villager.level().getGameTime() + ageInTicks - villager.tickCount;
+        float now = clock + ageInTicks - villager.tickCount;
         float t = Math.max(0, now - d.from);
-        float in = Mth.clamp(Math.min(t, d.until - now) / EASE, 0, 1);
-        in = in * in * (3 - 2 * in);
+        float in = smooth((d.start == null ? Math.min(t, d.until - now) : d.until - now) / EASE);
         // Hanging at the sides, swinging with the steps: whatever a gesture does not move.
         float step = Mth.cos(limbSwing * 0.6662F) * limbSwingAmount * 0.7f;
         set(rightArm, -step, 0, 0.06f);
@@ -219,6 +236,12 @@ public final class GestureModel extends VillagerModel<Villager> {
         boolean hot = d.item.is(net.minecraft.world.item.Items.IRON_INGOT);
         switch (d.gesture) {
             case WAVE -> {
+                if (Outfits.keepsTool(villager)) { // with the other hand, and the lantern stays where it was
+                    keeper(villager, limbSwing, limbSwingAmount, ageInTicks);
+                    set(leftArm, -0.15f, 0, -2.55f - 0.35f * Mth.sin(t * 0.65f));
+                    headZ = -0.1f;
+                    break;
+                }
                 set(rightArm, -0.15f, 0, 2.55f + 0.35f * Mth.sin(t * 0.65f));
                 headZ = 0.1f;
             }
@@ -366,6 +389,15 @@ public final class GestureModel extends VillagerModel<Villager> {
                 hold(leftArm, b, 2, TOOL_Y + 0.5f, end - 4, in);
                 headX = 0.12f;
             }
+            case COVER -> {
+                set(leftArm, -2.05f + 0.06f * Mth.sin(t * 0.5f), 0.62f, 0);
+                set(rightArm, -1.25f + 0.25f * Mth.sin(t * 0.22f), 0.35f * Mth.sin(t * 0.13f), 0);
+                headX = 0.3f;
+            }
+            case TOW -> {
+                set(rightArm, -1.25f + 0.05f * Mth.sin(t * 0.3f), 0, 0);
+                set(leftArm, 1.05f + 0.05f * Mth.sin(t * 0.4f), 0, -0.1f);
+            }
             case SCRATCH -> {
                 // The hand behind the head, up and down, and the head gives way to it.
                 float rub = Mth.sin(t * 0.9f);
@@ -386,6 +418,48 @@ public final class GestureModel extends VillagerModel<Villager> {
                 leftLeg.xRot = c[3];
                 headX = -0.3f;
             }
+            case CAST -> {
+                // Back over the shoulder, and out with the whole arm.
+                float back = smooth(t / Angling.BACK), out = smooth((t - Angling.BACK) / 5), rests = smooth((t - 20) / 12);
+                float up = Mth.lerp(out, Mth.lerp(back, -1.05f, -2.7f), Mth.lerp(rests, -0.75f, -1.05f));
+                set(rightArm, up, -0.2f, 0);
+                set(leftArm, Mth.lerp(out, Mth.lerp(back, -0.9f, -1.7f), -0.9f), 0.5f, 0);
+                lean((-0.12f * back * (1 - out) + 0.16f * out * (1 - rests)) * in);
+                headX = 0.1f;
+            }
+            case FISH -> {
+                float sway = 0.04f * Mth.sin(t * 0.09f);
+                set(rightArm, -1.05f + sway, -0.2f, 0);
+                set(leftArm, -0.9f + sway, 0.5f, 0);
+                headX = 0.18f;
+            }
+            case REEL -> {
+                // It bites: a pull, hand over hand until it is out, and the left one goes for it.
+                boolean fish = !d.item.isEmpty();
+                float strike = smooth((t - Angling.STRIKE) / 5), out = smooth((t - Angling.OUT) / 6), got = smooth((t - Angling.HAND + 4) / 6);
+                float pull = strike * (1 - got), pumps = t > Angling.STRIKE && t < Angling.OUT ? Mth.sin((t - Angling.STRIKE) * 0.55f) : 0;
+                set(rightArm, -1.05f - 0.45f * pull - 0.18f * pumps - 0.35f * out * (1 - got), -0.2f, 0);
+                set(leftArm, -0.9f - 0.35f * pull + 0.22f * pumps - (fish ? 0.45f * out : 0), 0.5f - (fish ? 0.45f * out : 0), 0);
+                lean(-0.14f * pull * in);
+                headX = 0.18f - 0.1f * pull + 0.1f * got;
+                if (!fish) headZ = 0.12f * got * Mth.sin(t * 0.7f); // nothing on it
+            }
+            case STOW -> {
+                float bend = FishingView.bend(t, Angling.PUTS, Angling.STOW);
+                lean(0.5f * bend * in);
+                set(leftArm, -1.25f + 0.45f * bend, 0.1f, 0);
+                set(rightArm, -1.05f, -0.2f, 0);
+                headX = 0.25f + 0.3f * bend;
+            }
+            case EMPTY -> {
+                float over = Math.min(smooth(t / Angling.TIPS), smooth((Angling.EMPTY - t) / (Angling.EMPTY - Angling.EMPTIED)));
+                float shake = t > Angling.FALLS && t < Angling.EMPTIED ? 0.05f * Mth.sin(t * 1.4f) : 0;
+                set(rightArm, Mth.lerp(over, -2.1f, -1.4f) + shake, Mth.lerp(over, 0.12f, -0.3f), 0);
+                set(leftArm, Mth.lerp(over, 0, -1.3f) + shake, 0.3f * over, 0);
+                lean(0.15f * over * in);
+                headX = 0.3f * over;
+                headZ = 0.12f * (1 - over);
+            }
             case SHOE -> set(rightArm, -0.7f, 0, 0); // only the farrier does ({@link #smith})
             case GIVE -> set(rightArm, -1.3f, -0.15f, 0);
             case HOLD, BEAR -> {
@@ -401,8 +475,24 @@ public final class GestureModel extends VillagerModel<Villager> {
         }
         ease(rightArm, in, -1);
         ease(leftArm, in, 1);
-        head.xRot += headX * in;
-        head.zRot += headZ * in;
+        headX *= in;
+        headZ *= in;
+        if (d.start != null && t < EASE) { // from one thing to another, by the shortest way
+            float k = smooth(t / EASE);
+            float[] s = d.start;
+            set(rightArm, Mth.lerp(k, s[0], rightArm.xRot), Mth.lerp(k, s[1], rightArm.yRot), Mth.lerp(k, s[2], rightArm.zRot));
+            set(leftArm, Mth.lerp(k, s[3], leftArm.xRot), Mth.lerp(k, s[4], leftArm.yRot), Mth.lerp(k, s[5], leftArm.zRot));
+            headX = Mth.lerp(k, s[6], headX);
+            headZ = Mth.lerp(k, s[7], headZ);
+        }
+        head.xRot += headX;
+        head.zRot += headZ;
+        LAST.put(villager.getId(), new float[] {rightArm.xRot, rightArm.yRot, rightArm.zRot, leftArm.xRot, leftArm.yRot, leftArm.zRot, headX, headZ});
+    }
+
+    private static float smooth(float k) {
+        k = Mth.clamp(k, 0, 1);
+        return k * k * (3 - 2 * k);
     }
 
     /** What is held in both hands, the long shovel and the tongs: how high, in pixels from the neck, and how much it slopes down. */
@@ -485,7 +575,7 @@ public final class GestureModel extends VillagerModel<Villager> {
      * anvil a block before him, and at a hoof when he kneels.
      */
     private void smith(Villager villager, Doing d, float limbSwing, float limbSwingAmount, float ageInTicks) {
-        float now = villager.level().getGameTime() + ageInTicks - villager.tickCount, t = d == null ? 0 : Math.max(0, now - d.from);
+        float now = clock + ageInTicks - villager.tickCount, t = d == null ? 0 : Math.max(0, now - d.from);
         float step = Mth.cos(limbSwing * 0.6662F) * limbSwingAmount * 0.7f;
         // Right arm, down and in; left arm, down and in; the tongs, in, down and out; and whether he kneels.
         float right = -0.1f - 0.15f * step, rightIn = 0, left = -0.1f + step, leftIn = 0, yaw = 0, pitch = 0.9f, out = 0, knee = 0;

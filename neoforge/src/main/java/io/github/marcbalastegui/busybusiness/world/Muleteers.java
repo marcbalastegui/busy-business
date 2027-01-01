@@ -115,7 +115,7 @@ public final class Muleteers {
     }
 
     /** Where he comes into sight: a place with a way to the square, as near the side of the sea and as far off as there is. */
-    private static BlockPos start(ServerLevel level, BlockPos bell, Vec3 way, int road, BlockPos stop) {
+    static BlockPos start(ServerLevel level, BlockPos bell, Vec3 way, int road, BlockPos stop) {
         Villager walker = EntityType.VILLAGER.create(level); // never put in the world: only to look for the way
         walker.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(80);
         walker.getNavigation().setMaxVisitedNodesMultiplier(4);
@@ -133,7 +133,7 @@ public final class Muleteers {
     }
 
     /** Somewhere to stand this far from the bell, on the way to the sea; if not there, to one side. */
-    private static BlockPos ground(ServerLevel level, BlockPos bell, Vec3 way, int far) {
+    static BlockPos ground(ServerLevel level, BlockPos bell, Vec3 way, int far) {
         for (int turn = 0; turn < 12; turn++) {
             Vec3 w = way.yRot((float) ((turn + 1) / 2 * (turn % 2 == 0 ? 0.3 : -0.3)));
             BlockPos at = BlockPos.containing(bell.getX() + 0.5 + w.x * far, bell.getY(), bell.getZ() + 0.5 + w.z * far);
@@ -155,7 +155,18 @@ public final class Muleteers {
         for (Trip t : TRIPS.values()) {
             if (!(level.getEntity(t.man) instanceof Villager man)) continue;
             Mule mule = level.getEntity(t.mule) instanceof Mule m ? m : null;
-            if (t.away == null && (t.coming ? time >= INDOORS || time < COMES : time >= LEAVES)) {
+            // In a storm he shelters like everybody else (Marc, 1 Jan: brought to the church, he went back out to the square).
+            boolean bad = !t.robbed && t.away == null && Downpours.isBad(level, ShopWorld.get(level).villages.get(BlockPos.of(man.getPersistentData().getLong(TO))));
+            if (bad) {
+                man.setNoAi(false);
+                still(level, man);
+                if (Downpours.homeOf(man.getUUID()) instanceof BlockPos home) {
+                    shelter(level, man, home, now);
+                    follow(man, mule, t, now);
+                    continue;
+                }
+            }
+            if (!bad && t.away == null && (t.coming ? time >= INDOORS || time < COMES : time >= LEAVES)) {
                 if (t.coming) {
                     // The night, at the inn.
                     gone(level, man, mule);
@@ -170,7 +181,7 @@ public final class Muleteers {
             BlockPos to = t.away != null ? t.away : t.stop;
             boolean there = t.away == null && man.blockPosition().closerThan(to, 2);
             if (there) {
-                if (!man.isNoAi()) {
+                if (!bad && !man.isNoAi()) {
                     man.getNavigation().stop();
                     man.setNoAi(true);
                 }
@@ -196,17 +207,39 @@ public final class Muleteers {
                 if (!t.robbed && mule != null && mule.distanceTo(man) > 7) man.getNavigation().stop();
                 else if (now % 20 == 0 || man.getNavigation().isDone() && now % 5 == 0) walk(man, to, t.robbed ? RUN : PACE);
             }
-            if (mule != null && now % 5 == 0) {
-                if (mule.distanceTo(man) > 3) mule.getNavigation().moveTo(man, t.robbed ? 2.2 : 1.5);
-                else mule.getNavigation().stop();
-            }
+            follow(man, mule, t, now);
         }
+    }
+
+    private static void follow(Villager man, Mule mule, Trip t, long now) {
+        if (mule == null || now % 5 != 0) return;
+        if (mule.distanceTo(man) > 3) mule.getNavigation().moveTo(man, t.robbed ? 2.2 : 1.5);
+        else mule.getNavigation().stop();
+    }
+
+    /** The storm says where to ({@link Downpours}), but his legs are moved from here: he has no will of his own. */
+    private static void shelter(ServerLevel level, Villager man, BlockPos home, long now) {
+        UUID id = man.getUUID();
+        if (Windkeepers.isHeld(id) || Refuge.isCarried(man) || Downpours.isDown(level, id)) return;
+        boolean under = !level.canSeeSky(man.blockPosition().above());
+        if (under && home.closerToCenterThan(man.position(), 3)) {
+            man.getNavigation().stop();
+            if (now % 20 == 0) Oddfolk.watch(level, man, 8);
+            return;
+        }
+        Villager ahead = Windkeepers.leader(level, man);
+        if (ahead != null) {
+            if (man.distanceTo(ahead) < 2) man.getNavigation().stop();
+            else if (now % 5 == 0) walk(man, ahead.blockPosition(), RUN);
+        } else if (Sandstorms.isLost(level, id)) {
+            if (now % 24 == 0) walk(man, man.blockPosition().offset(level.random.nextInt(9) - 4, 0, level.random.nextInt(9) - 4), RUN);
+        } else if (now % 20 == 0 || man.getNavigation().isDone() && now % 5 == 0) walk(man, home, under ? PACE : RUN);
     }
 
     private static void walk(Mob who, BlockPos to, double pace) { who.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, pace); }
 
     @SuppressWarnings("unchecked")
-    private static void still(ServerLevel level, Villager man) {
+    static void still(ServerLevel level, Villager man) {
         var brain = (net.minecraft.world.entity.ai.Brain<Villager>) (net.minecraft.world.entity.ai.Brain<?>) man.getBrain();
         brain.stopAll(level, man);
         brain.removeAllBehaviors();

@@ -21,14 +21,10 @@ public final class GestureSounds {
 
     /** Further than this from the player nothing is played: it would not be heard. */
     private static final double HEARD = 24;
-    private static long last;
 
     public static void tick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.isPaused()) return;
-        long now = mc.level.getGameTime();
-        if (now == last) return;
-        last = now;
         GestureModel.each(mc.level, (villager, gesture, t) -> {
             // He works with his whole body: Minecraft turns it a second later than the head.
             if (GestureModel.ownHammer(villager)) villager.setYBodyRot(villager.getYHeadRot());
@@ -39,6 +35,7 @@ public final class GestureSounds {
     /** @param t ticks since the gesture began */
     private static void at(Villager who, Gesture gesture, long t) {
         RandomSource random = who.getRandom();
+        FishingView.tick(who, gesture, t);
         switch (gesture) {
             // The numbers are those of the poses in GestureModel.
             case HAMMER, SHOE -> {
@@ -67,6 +64,9 @@ public final class GestureSounds {
             }
             case WIPE -> {
                 if (t > 12 && t % 11 == 4) play(who, SoundEvents.WOOL_HIT, SoundSource.NEUTRAL, 0.15f, 1.5f + random.nextFloat() * 0.2f);
+            }
+            case SCRATCH -> {
+                if (t % 7 == 3) play(who, SoundEvents.WOOL_HIT, SoundSource.NEUTRAL, 0.25f, 1.8f + random.nextFloat() * 0.2f);
             }
             case DRUM -> {
                 if (t % 5 == 0) play(who, SoundEvents.WOOD_HIT, SoundSource.NEUTRAL, 0.25f, 1.7f + random.nextFloat() * 0.2f);

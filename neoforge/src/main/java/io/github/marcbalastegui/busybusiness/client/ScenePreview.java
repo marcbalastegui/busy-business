@@ -30,6 +30,9 @@ import java.util.stream.StreamSupport;
  * "shot name", "hit" and "use" (the nearest villager), "view first|back|front", "jump", "click left|right", "hold" and "let" (forward|back|sprint|jump), "gui on|off", "chat", "lids percent" (as when drunk), "pose who GESTURE item", "scroll by" (at the cards), "look yaw pitch", "say words", "sounds" (how many are playing; those of the mod are in the log), "climb on|off" (the greasy pole, with the key, as somebody who knows how) and "quit".
  */
 public final class ScenePreview {
+    private static String films = "";
+    private static int frame, frames;
+
     private ScenePreview() {}
 
     private static boolean made;
@@ -45,6 +48,16 @@ public final class ScenePreview {
             mc.getSoundManager().addListener((sound, what, range) -> {
                 if (sound.getLocation().getNamespace().equals(BusyBusiness.MOD_ID)) BusyBusiness.LOGGER.info("Heard: {} {}", sound.getLocation(), sound.getSound().getLocation());
             });
+            // "world name" as the first line: that one of saves, instead of a new one.
+            try {
+                List<String> steps = Files.readAllLines(mc.gameDirectory.toPath().resolve("steps.txt"));
+                if (!steps.isEmpty() && steps.get(0).startsWith("world ")) {
+                    mc.createWorldOpenFlows().openWorld(steps.get(0).substring(6).strip(), () -> BusyBusiness.LOGGER.error("The world does not open"));
+                    return;
+                }
+            } catch (IOException e) {
+                BusyBusiness.LOGGER.error("The steps could not be read", e);
+            }
             mc.createWorldOpenFlows().createFreshLevel("scene-" + System.currentTimeMillis(),
                     new LevelSettings("Scene", GameType.CREATIVE, false, Difficulty.EASY, true, new GameRules(), WorldDataConfiguration.DEFAULT),
                     new WorldOptions(Long.parseLong(System.getProperty("busybusiness.scene")), true, false),
@@ -53,6 +66,9 @@ public final class ScenePreview {
         if (climbs && mc.player != null && mc.player.getVehicle() instanceof io.github.marcbalastegui.busybusiness.world.PoleGrip g) {
             rests = rests ? g.grip() < Math.min(0.75f, g.mostGrip() - 0.01f) : g.grip() < 0.2f;
             net.minecraft.client.KeyMapping.set(mc.options.keyUp.getKey(), !rests && !g.isWarned());
+        }
+        if (mc.level != null && frame < frames) {
+            Screenshot.grab(mc.gameDirectory, String.format("%s_%03d.png", films, frame++), mc.getMainRenderTarget(), m -> {});
         }
         if (mc.player == null || mc.level == null || mc.gameMode == null || waits-- > 0) return;
         waits = 0;
@@ -78,6 +94,12 @@ public final class ScenePreview {
         switch (w[0]) {
             case "wait" -> waits = Integer.parseInt(w[1]);
             case "shot" -> Screenshot.grab(mc.gameDirectory, w[1] + ".png", mc.getMainRenderTarget(), m -> {});
+            case "film" -> { // name and how many ticks: a picture of each
+                String[] p = w[1].split(" ");
+                films = p[0];
+                frames = Integer.parseInt(p[1]);
+                frame = 0;
+            }
             case "hit", "use" -> StreamSupport.stream(mc.level.entitiesForRendering().spliterator(), false)
                     .filter(e -> e instanceof Villager).min(Comparator.comparingDouble((Entity e) -> e.distanceToSqr(mc.player))).ifPresent(e -> {
                         if (w[0].equals("hit")) mc.gameMode.attack(mc.player, e);
@@ -118,9 +140,9 @@ public final class ScenePreview {
             case "chat" -> mc.setScreen(new net.minecraft.client.gui.screens.ChatScreen(""));
             case "say" -> mc.player.connection.sendChat(w[1]);
             case "close" -> mc.setScreen(null);
-            case "take" -> { // the job of the caravan there is: its bell is in the first camel, which only the server knows
+            case "take" -> { // or "take ride"; the job of the caravan there is: its bell is in the first camel, which only the server knows
                 var server = mc.getSingleplayerServer();
-                server.execute(() -> server.getPlayerList().getPlayers().forEach(io.github.marcbalastegui.busybusiness.world.Caravans::takeAny));
+                server.execute(() -> server.getPlayerList().getPlayers().forEach(w.length > 1 ? io.github.marcbalastegui.busybusiness.world.Caravans::rideAny : io.github.marcbalastegui.busybusiness.world.Caravans::takeAny));
             }
             case "sounds" -> {
                 BusyBusiness.LOGGER.info("{}", mc.getSoundManager().getDebugString());

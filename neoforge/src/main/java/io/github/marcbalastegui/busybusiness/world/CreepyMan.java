@@ -79,7 +79,7 @@ public final class CreepyMan {
     /** Asleep, he wakes up if somebody who does not go on tiptoe is this near. */
     private static final double HEARS = 5;
     /** Ticks he takes to come down to the cellar or up from it, to go back home, and for who is let go to be out of sight. */
-    private static final int STAIRS = 40, HOME = 1200, FLIGHT = 300, STUCK = 200;
+    private static final int STAIRS = 40, HOME = 1200, FLIGHT = 300, STUCK = 200, THRESHOLD = 160;
 
     /** Days with few assaults for each pillager let go. A proposal. */
     public static final int GRATEFUL_DAYS = 10;
@@ -103,6 +103,11 @@ public final class CreepyMan {
         final Map<UUID, Long> outOfReach = new HashMap<>();
         /** The doors he has opened and has still to shut behind him. */
         final Set<BlockPos> doors = new HashSet<>();
+        /** On his own threshold, and for how many ticks: on his way out, or back to his window. */
+        boolean leaving, entering;
+        int threshold;
+        /** How many times in a row he could not get at somebody. */
+        int lost;
     }
 
     /** Those inside his house now, so that going in is told once; and him, by bell; and those who run. Not saved. */
@@ -330,16 +335,24 @@ public final class CreepyMan {
 
     // ---------------------------------------------------------------- the two axes
 
-    /** Pillagers are at the village: a raid, or a band. */
+    /** Those about in the village, wherever they come from: a band, a patrol that passes, or one put there by hand (Marc, 1 Jan). Not who is somebody else's: captives, bandits, those who hold the village. */
+    private static List<net.minecraft.world.entity.monster.AbstractIllager> about(ServerLevel level, ShopWorld.VillageEntry v) {
+        int r = ShopService.radius(v) + 8;
+        return level.getEntitiesOfClass(net.minecraft.world.entity.monster.AbstractIllager.class, new net.minecraft.world.phys.AABB(v.bell).inflate(r, 24, r),
+                x -> x.isAlive() && !x.getPersistentData().contains(Oddfolk.TAG) && !Pillagers.holds(x));
+    }
+
+    /** Pillagers are at the village: a raid, a band, or any other. */
     private static boolean danger(ServerLevel level, ShopWorld.VillageEntry v) {
         Raid raid = level.getRaidAt(v.bell);
-        return raid != null && raid.isStarted() && !raid.isOver() && !raid.isStopped() || !Assaults.band(level, v).isEmpty();
+        return raid != null && raid.isStarted() && !raid.isOver() && !raid.isStopped() || !Assaults.band(level, v).isEmpty() || !about(level, v).isEmpty();
     }
 
     private static Optional<LivingEntity> nearest(ServerLevel level, ShopWorld.VillageEntry v, Villager him, Fury f) {
         List<LivingEntity> all = new ArrayList<>(Assaults.band(level, v));
         Raid raid = level.getRaidAt(v.bell);
         if (raid != null) all.addAll(raid.getAllRaiders());
+        all.addAll(about(level, v));
         return all.stream().filter(x -> x.isAlive() && x.level() == level && f.outOfReach.getOrDefault(x.getUUID(), 0L) < level.getGameTime())
                 .min(java.util.Comparator.comparingDouble(x -> x.distanceToSqr(him)));
     }
@@ -351,6 +364,7 @@ public final class CreepyMan {
         him.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE));
         him.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.IRON_AXE));
         him.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(96); // how far he finds his way
+        him.getNavigation().setMaxVisitedNodesMultiplier(4);
         him.setDropChance(EquipmentSlot.MAINHAND, 0);
         him.setDropChance(EquipmentSlot.OFFHAND, 0);
         level.playSound(null, him.blockPosition(), SoundEvents.VILLAGER_HURT, SoundSource.HOSTILE, 2.5f, 0.5f);
@@ -377,40 +391,85 @@ public final class CreepyMan {
         f.out = true;
         f.foe = null;
         f.calm = 0;
+        f.leaving = true;
+        f.entering = false;
+        f.threshold = 0;
         arm(level, him);
-        him.setPos(out.getX() + 0.5, out.getY(), out.getZ() + 0.5);
-        level.playSound(null, out, SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 2f, 0.6f);
         for (ServerPlayer near : level.players()) {
             if (near.blockPosition().closerThan(out, SEEN)) near.displayClientMessage(Component.translatable("busybusiness.creepy.out"), true);
         }
     }
 
     private static void goHome(ServerLevel level, ShopWorld.VillageEntry v, Villager him, Fury f) {
-        f.out = false;
+        f.out = f.leaving = f.entering = false;
         f.foe = null;
         him.getNavigation().stop();
         for (BlockPos door : f.doors) shut(level, him, door);
         f.doors.clear();
         him.setAggressive(false);
         him.setNoAi(true);
-        him.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-        him.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+        sheathe(him);
         him.setHealth(HEALTH);
         BlockPos window = v.town.creepy.spot("window", 5, 0, 1);
         him.setPos(window.getX() + 0.5, window.getY(), window.getZ() + 0.5);
     }
 
+    /** The axes, out of sight: he carries them only for somebody (Marc, 1 Jan). */
+    private static void sheathe(Villager him) {
+        him.setAggressive(false);
+        him.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        him.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+    }
+
+    private static void comeIn(Villager him, Fury f) {
+        sheathe(him);
+        f.out = f.entering = true;
+        f.leaving = false;
+        f.threshold = 0;
+        him.getNavigation().stop();
+    }
+
+    /**
+     * Through his own door, on foot: he opens it, goes through and shuts it (Marc, 1 Jan: he was seen to vanish from one side and be
+     * on the other). Whether he is there; if he takes too long, he is put there.
+     */
+    private static boolean walked(ServerLevel level, Villager him, Fury f, Town.Place p, BlockPos to) {
+        if (him.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(to)) < 1) return true;
+        if (++f.threshold > THRESHOLD) {
+            him.setPos(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+            return true;
+        }
+        BlockPos door = p.spot("door", 2, 0, 0);
+        BlockState state = level.getBlockState(door);
+        if (state.getBlock() instanceof DoorBlock d && f.doors.add(door) && !state.getValue(DoorBlock.OPEN)) d.setOpen(him, level, state, door, true);
+        if (f.threshold % 10 == 1) him.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 0, RUN);
+        return false;
+    }
+
     private static void rage(ServerLevel level, ShopWorld.VillageEntry v, Villager him, Fury f) {
         still(level, him);
-        doors(level, him, f);
         Town.Place p = v.town.creepy;
+        if (f.leaving || f.entering) {
+            BlockPos window = p.spot("window", 5, 0, 1), door = p.spot("out", 2, 0, -2), out = CustomerVisits.standable(level, door);
+            if (f.entering && danger(level, v)) { // more of them
+                f.entering = false;
+                f.leaving = true;
+                f.threshold = 0;
+                arm(level, him);
+            }
+            if (!walked(level, him, f, p, f.entering ? window : out == null ? door : out)) return;
+            f.leaving = false;
+            if (f.entering) goHome(level, v, him, f);
+            return;
+        }
+        doors(level, him, f);
         if (f.foe != null) {
             ServerPlayer foe = level.getServer().getPlayerList().getPlayer(f.foe);
             boolean here = foe != null && foe.level() == level && foe.isAlive() && Crimes.counts(foe)
                     && (f.out ? foe.distanceTo(him) < 24 : box(p).isInside(foe.blockPosition()));
             if (!here) {
                 f.foe = null;
-                if (!f.out) goHome(level, v, him, f);
+                if (!f.out) comeIn(him, f);
                 return;
             }
             if (!f.out && Math.abs(foe.getY() - him.getY()) > 2.5) {
@@ -428,6 +487,7 @@ public final class CreepyMan {
         Optional<LivingEntity> prey = nearest(level, v, him, f);
         if (prey.isPresent()) {
             f.calm = 0;
+            if (him.getMainHandItem().isEmpty()) arm(level, him);
             LivingEntity x = prey.get();
             double d = x.distanceTo(him);
             if (!x.getUUID().equals(f.prey) || d < f.least - 1 || d < REACH) {
@@ -435,17 +495,31 @@ public final class CreepyMan {
                 f.least = d;
                 f.since = level.getGameTime();
             } else if (level.getGameTime() - f.since > STUCK) {
-                f.outOfReach.put(f.prey, level.getGameTime() + STUCK); // up on a roof, say: another one
                 f.prey = null;
+                if (++f.lost > 1) {
+                    // Twice, and from the square too: nobody gets away from him.
+                    f.lost = 0;
+                    beside(level, him, x);
+                    return;
+                }
+                f.outOfReach.put(x.getUUID(), level.getGameTime() + STUCK); // up on a roof, say: another one
                 return;
             }
             strike(level, him, f, x);
             return;
         }
         him.setAggressive(false);
-        if (danger(level, v)) return; // more of them are on their way
+        if (danger(level, v)) {
+            // More of them are on their way, or he does not get at the one there is: to the square, and not where he was left (Marc, 1 Jan:
+            // on a pew of the temple, looking at a pillager through the window).
+            if (level.getGameTime() % 20 == 0 && !him.blockPosition().closerThan(v.bell, 5)) {
+                him.getNavigation().moveTo(v.bell.getX() + 0.5, v.bell.getY(), v.bell.getZ() + 0.5, 2, RUN);
+            }
+            return;
+        }
+        if (f.calm == 0) sheathe(him);
         BlockPos door = p.spot("out", 2, 0, -2);
-        if (++f.calm > HOME || him.blockPosition().closerThan(door, 3)) goHome(level, v, him, f);
+        if (++f.calm > HOME || him.blockPosition().closerThan(door, 3)) comeIn(him, f);
         else if (f.calm % 20 == 1) him.getNavigation().moveTo(door.getX() + 0.5, door.getY(), door.getZ() + 0.5, RUN);
     }
 
@@ -473,6 +547,19 @@ public final class CreepyMan {
         if (state.getBlock() instanceof DoorBlock door && state.getValue(DoorBlock.OPEN)) door.setOpen(him, level, state, at, false);
     }
 
+    /** Next to somebody he cannot walk to. */
+    private static void beside(ServerLevel level, Villager him, LivingEntity at) {
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos p = CustomerVisits.standable(level, at.blockPosition().relative(d));
+            if (p == null || !level.getFluidState(p).isEmpty()) continue;
+            level.sendParticles(ParticleTypes.LARGE_SMOKE, him.getX(), him.getY() + 1, him.getZ(), 20, 0.3, 0.6, 0.3, 0.01);
+            him.getNavigation().stop();
+            him.setPos(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+            level.sendParticles(ParticleTypes.LARGE_SMOKE, him.getX(), him.getY() + 1, him.getZ(), 20, 0.3, 0.6, 0.3, 0.01);
+            return;
+        }
+    }
+
     private static void strike(ServerLevel level, Villager him, Fury f, LivingEntity at) {
         him.getLookControl().setLookAt(at, 60, 60);
         boolean near = him.distanceTo(at) < REACH && him.hasLineOfSight(at);
@@ -483,6 +570,7 @@ public final class CreepyMan {
             return;
         }
         him.getNavigation().stop();
+        f.lost = 0;
         if (now < f.nextBlow) return;
         f.nextBlow = now + EVERY;
         at.hurt(level.damageSources().mobAttack(him), BLOW);

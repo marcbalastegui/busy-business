@@ -65,8 +65,8 @@ public final class StormSky {
     /** The same of the sand in the air; and whether the game has been told that the sky is covered. */
     private static float dust, dustBefore;
     private static boolean covered;
-    /** With each level of a sandstorm: from where on nothing is seen, the colour of the air, and how many streaks fly by. */
-    private static final float[] SEES_SAND = {0, 88, 36, 23};
+    /** With each level of a sandstorm: from where on nothing is seen, how much is left of the light of day (Marc, 1 Jan: to see less, and a lantern more), the colour of the air, and how many streaks fly by. */
+    private static final float[] SEES_SAND = {0, 64, 26, 14}, DIMS = {1, 0.8f, 0.48f, 0.26f};
     private static final int[] AIR = {0xE2C896, 0xE2C896, 0xD0924A, 0x96542A}, GRAIN = {0xE2BE78, 0xE2BE78, 0xE2BE78, 0xD6A05C}, STREAKS = {0, 700, 1500, 2800};
     /** Half the side of the box of air round the player where they are drawn. */
     private static final int STREAKS_NEAR = 14;
@@ -108,6 +108,7 @@ public final class StormSky {
         RUNS.tick(mc);
         BLOWS.tick(mc);
         sand(mc);
+        push(mc);
         Surge.client = now.waves();
         if (now.waves() == 0) water = List.of();
         else if (mc.player.tickCount % LOOK_EVERY == 0) look(mc.level, mc.player.blockPosition());
@@ -124,6 +125,41 @@ public final class StormSky {
             mc.level.playLocalSound(eye.x, eye.y + 4, eye.z, SoundEvents.ELYTRA_FLYING, SoundSource.WEATHER, (out ? 0.16f : 0.06f) * now.rain(), 0.75f - 0.1f * now.rain() + random.nextFloat() * 0.1f, false);
         }
         waves(mc, random);
+    }
+
+    /** What is left of the day in a sandstorm: all of it without one. */
+    private static float dims() {
+        int n = Mth.clamp(Mth.ceil(dust), 1, 3);
+        return Mth.lerp(Mth.clamp(dust - (n - 1), 0, 1), DIMS[n - 1], DIMS[n]);
+    }
+
+    /** The light of the sky is dimmed by the sand, and not that of a lamp: {@code lamp} goes from 0 to 15. */
+    static void dim(int lamp, org.joml.Vector3f colours) {
+        if (dust > 0.02f) colours.mul(Mth.lerp((float) Math.pow(lamp / 15.0, 1.4), dims(), 1));
+    }
+
+    /** With each level, how hard the wind pushes whoever is out in it; how much is left of it in the lee of something, and for who crouches. */
+    private static final double[] PUSHES = {0, 0.006, 0.017, 0.032};
+    private static final double LEE = 0.15, CROUCHED = 0.25, IN_THE_AIR = 0.3;
+
+    /** It pushes the player along, in gusts (Marc, 1 Jan): not under a roof, and hardly behind a wall or a windbreak. */
+    private static void push(Minecraft mc) {
+        var me = mc.player;
+        if (dust < 0.2f || mc.screen != null || me.isSpectator() || me.getAbilities().flying || me.isPassenger() || me.isSleeping() || me.isInWater() || me.onClimbable()
+                || !mc.level.canSeeSky(me.blockPosition().above())) return;
+        int n = Mth.clamp(Mth.ceil(dust), 1, 3);
+        double time = mc.level.getGameTime(), gust = 0.75 + 0.35 * Math.sin(time * 0.045) + 0.3 * Math.sin(time * 0.13 + 1.7);
+        double much = Mth.lerp(dust - (n - 1), PUSHES[n - 1], PUSHES[n]) * Math.max(0.15, gust);
+        for (int i = 1; i <= 3; i++) {
+            BlockPos p = BlockPos.containing(me.getX() - Surge.WIND_X * i, me.getY() + 1, me.getZ() - Surge.WIND_Z * i);
+            if (!mc.level.getBlockState(p).getCollisionShape(mc.level, p).isEmpty()) {
+                much *= LEE;
+                break;
+            }
+        }
+        if (me.isCrouching()) much *= CROUCHED;
+        if (!me.onGround()) much *= IN_THE_AIR;
+        me.setDeltaMovement(me.getDeltaMovement().add(Surge.WIND_X * much, 0, Surge.WIND_Z * much));
     }
 
     /** The wind of a sandstorm, and no sun to be seen through it. */
@@ -296,14 +332,17 @@ public final class StormSky {
     /** Streaks along the wind, each always on the same line, through a box of air that goes with the player. */
     private static void drawSand(Camera camera, float part) {
         Minecraft mc = Minecraft.getInstance();
-        float much = Mth.lerp(part, dustBefore, dust), light = 0.35f + 0.65f * mc.level.getSkyDarken(part);
+        float much = Mth.lerp(part, dustBefore, dust), light = (0.35f + 0.65f * mc.level.getSkyDarken(part)) * (0.4f + 0.6f * dims());
         int worse = Mth.clamp(Mth.ceil(much), 1, 3), side = 2 * STREAKS_NEAR;
         Vec3 eye = camera.getPosition();
         double time = mc.level.getGameTime() % 24000 + (double) part;
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        int grain = GRAIN[worse], colour = 0;
-        for (int shift = 16; shift >= 0; shift -= 8) colour = colour << 8 | (int) ((grain >> shift & 255) * light);
+        int grain = GRAIN[worse], colour = 0, lighter = 0;
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            colour = colour << 8 | (int) ((grain >> shift & 255) * light);
+            lighter = lighter << 8 | (int) Math.min(255, (grain >> shift & 255) * light * 1.25f);
+        }
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         int n = (int) (STREAKS[worse] * Math.min(1, much - worse + 1.4f));
         for (int i = 0; i < n; i++) {
@@ -328,6 +367,7 @@ public final class StormSky {
             b.addVertex(px + up.x, py + up.y, pz + up.z).setColor(colour | alpha << 24);
             b.addVertex(px - up.x, py - up.y, pz - up.z).setColor(colour | alpha << 24);
         }
+        SandGusts.draw(b, mc.level, eye, part, lighter);
         draw(b);
     }
 
@@ -408,7 +448,7 @@ public final class StormSky {
             return;
         }
         if (dust > 0.02f && event.getCamera().getFluidInCamera() == FogType.NONE) {
-            float sand = Mth.lerp((float) event.getPartialTick(), dustBefore, dust), light = 0.06f + 0.94f * day((ClientLevel) event.getCamera().getEntity().level(), (float) event.getPartialTick());
+            float sand = Mth.lerp((float) event.getPartialTick(), dustBefore, dust), light = (0.06f + 0.94f * day((ClientLevel) event.getCamera().getEntity().level(), (float) event.getPartialTick())) * (0.25f + 0.75f * dims());
             int n = Mth.clamp(Mth.ceil(sand), 1, 3), from = AIR[n - 1], to = AIR[n];
             float in = sand - (n - 1), all = Math.min(1, sand);
             event.setRed(Mth.lerp(all, event.getRed(), Mth.lerp(in, from >> 16 & 255, to >> 16 & 255) / 255f * light));

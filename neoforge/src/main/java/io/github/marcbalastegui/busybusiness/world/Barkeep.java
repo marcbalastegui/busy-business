@@ -108,7 +108,7 @@ public final class Barkeep {
 
     /** Once a second while the tavern is open. @param inside who is in their place, and where */
     static void tick(ServerLevel level, ShopWorld.VillageEntry v, Map<UUID, TavernLife.Place> inside) {
-        if (JOBS.containsKey(v.bell) || TavernGames.isBusy(v.bell) || OUT.contains(v.bell)) return;
+        if (JOBS.containsKey(v.bell) || TavernGames.isBusy(v.bell) || OUT.contains(v.bell) || BeermanHome.isAway(v.bell)) return;
         Villager him = Tavern.beermanOf(level, v).orElse(null);
         if (him == null || !isAtTheBar(v, him)) return;
         long now = level.getGameTime();

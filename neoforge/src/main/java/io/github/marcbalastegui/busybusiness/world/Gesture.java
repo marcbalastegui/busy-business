@@ -22,7 +22,15 @@ public enum Gesture {
     /** The farrier, on one knee at a hoof. */
     SHOE(64),
     /** Up a pole, hand over hand. */
-    CLIMB(60);
+    CLIMB(60),
+    /** The rod out over the water. */
+    FISH(100),
+    /** The rest of a fisherman's work: throws the line, pulls in what bit, puts it in the sack by him, and empties that in a cask. */
+    CAST(Angling.CAST), REEL(Angling.REEL), STOW(Angling.STOW), EMPTY(Angling.EMPTY),
+    /** Out in a storm: an arm over the eyes and the other before them, feeling the way. */
+    COVER(40),
+    /** Pulling somebody along by the hand, the lantern in the other. */
+    TOW(40);
 
     /** How long it lasts when nobody says otherwise, in ticks. */
     public final int ticks;

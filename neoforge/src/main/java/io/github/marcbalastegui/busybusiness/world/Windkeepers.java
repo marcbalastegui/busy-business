@@ -139,6 +139,27 @@ public final class Windkeepers {
     /** Whether somebody goes home behind a windkeeper now. For the tests. */
     public static boolean isLed(UUID id) { return LED.containsKey(id); }
 
+    /** Those who could not follow (Marc, 1 Jan: one was stuck in a hole), and the windkeeper who has them by the hand. */
+    private static final Map<UUID, UUID> HELD = new HashMap<>();
+
+    public static boolean isHeld(UUID id) { return HELD.containsKey(id); }
+
+    /** Ticks without coming on until they are gone back for, and then grabbed from a little further; from how near; how close behind they are pulled, and how fast. */
+    private static final int LAGS = 30, LAGS_LONG = 140;
+    private static final double GRASP = 2.6, GRASP_FAR = 5, AT_HAND = 1.1, PULLS = 0.3, HURRIES = 0.75;
+
+    /** When somebody was last seen out in each village, and for how long after that they still ask (Marc, 1 Jan: they went on asking for ever). */
+    private static final Map<BlockPos, Long> LAST_OUT = new HashMap<>();
+    private static final int ASKS = 20 * 30;
+
+    static boolean asks(ServerLevel level, ShopWorld.VillageEntry v) {
+        if (v == null) return false;
+        long now = level.getGameTime();
+        if (!Downpours.outFor(level, v, 0).isEmpty()) LAST_OUT.put(v.bell, now);
+        Long last = LAST_OUT.get(v.bell);
+        return last != null && now >= last && now - last < ASKS;
+    }
+
     /** Lost, or running home for too long and still in the open. */
     private static List<Villager> strays(ServerLevel level, ShopWorld.VillageEntry v) {
         List<Villager> out = new ArrayList<>(Sandstorms.lost(level, v));
@@ -269,6 +290,9 @@ public final class Windkeepers {
         return s;
     }
 
+    /** Where there is sand, as last looked at. */
+    static List<BlockPos> sand(ServerLevel level, ShopWorld.VillageEntry v) { return seen(level, v).sand; }
+
     /** What hangs together with this, no farther than a man can reach along it. */
     private static Set<BlockPos> together(BlockPos from, Predicate<BlockPos> is) {
         Set<BlockPos> out = new HashSet<>(Set.of(from));
@@ -354,7 +378,59 @@ public final class Windkeepers {
         }
 
         /** Whoever was behind goes on alone. */
-        private void letGo() { LED.values().removeIf(id -> id.equals(me.getUUID())); }
+        private void letGo() {
+            LED.values().removeIf(id -> id.equals(me.getUUID()));
+            if (!HELD.values().removeIf(id -> id.equals(me.getUUID()))) return;
+            trail.clear();
+            if (me.level() instanceof ServerLevel level) Gestures.stop(level, me);
+        }
+
+        /** Where the one behind was when they last came on, and for how long they have not; and where this one has walked since taking their hand. */
+        private Vec3 was = Vec3.ZERO;
+        private int lags;
+        private final java.util.ArrayDeque<Vec3> trail = new java.util.ArrayDeque<>();
+
+        /** Whether whoever is behind cannot come: then back for them, and by the hand. */
+        private boolean fetch(ServerLevel level, Villager who) {
+            if (HELD.containsKey(who.getUUID())) return false;
+            double far = me.distanceTo(who);
+            if (far < 2 && Math.abs(me.getY() - who.getY()) < 0.6 || who.position().distanceTo(was) > 0.8) {
+                was = who.position();
+                lags = 0;
+                return false;
+            }
+            if (++lags < LAGS) return false;
+            if (far > (lags < LAGS_LONG ? GRASP : GRASP_FAR)) {
+                if (ticks % 10 == 0) walk(who.blockPosition(), 1, RUN);
+                return true;
+            }
+            HELD.put(who.getUUID(), me.getUUID());
+            trail.clear();
+            trail.add(me.position());
+            lags = 0;
+            atDoor = false;
+            me.getNavigation().stop();
+            Gestures.stop(level, who);
+            Labels.show(level, me.position().add(0, me.getBbHeight() + 0.5, 0), Component.translatable("busybusiness.windkeeper.hand." + level.random.nextInt(2)));
+            Ambience.say(level, me, 1.3f);
+            return true;
+        }
+
+        /** They come behind by where this one has walked, so that they get through wherever this one does; out of a hole first of all. */
+        private void pull(ServerLevel level, Villager who) {
+            if (trail.isEmpty() || trail.peekLast().distanceTo(me.position()) > 0.3) trail.addLast(me.position());
+            Gestures.hold(level, me, Gesture.TOW, Items.LANTERN);
+            Gestures.hold(level, who, Gesture.COVER);
+            who.fallDistance = 0;
+            who.setDeltaMovement(Vec3.ZERO);
+            Vec3 left = me.position().subtract(who.position());
+            Oddfolk.turn(who, (float) Math.toDegrees(Math.atan2(left.z, left.x)) - 90);
+            if (left.length() < AT_HAND) return;
+            while (trail.size() > 1 && trail.peekFirst().distanceTo(who.position()) < 0.15) trail.pollFirst();
+            Vec3 on = trail.peekFirst().subtract(who.position());
+            if (on.y > 0.15) on = new Vec3(0, on.y, 0);
+            who.setPos(who.position().add(on.length() <= PULLS ? on : on.normalize().scale(PULLS)));
+        }
 
         private void take(Job next) {
             if (next == null || next.kind != Kind.HOME) letGo();
@@ -363,6 +439,7 @@ public final class Windkeepers {
             nearest = Double.MAX_VALUE;
             stuck = work = led = waits = 0;
             atDoor = false;
+            lags = 0;
             Item item = next == null ? Items.AIR : next.kind.item;
             if (!me.getMainHandItem().is(item)) {
                 me.setItemInHand(InteractionHand.MAIN_HAND, item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item));
@@ -403,10 +480,16 @@ public final class Windkeepers {
                     ticks = 0;
                     return;
                 }
-                me.getLookControl().setLookAt(who, 20, 20);
+                boolean held = HELD.containsKey(job.who);
+                if (held) pull(level, who);
+                else {
+                    me.getLookControl().setLookAt(who, 20, 20);
+                    if (fetch(level, who)) return;
+                }
                 // By the street door: as the crow flies they ended up at the back of the house.
                 BlockPos door = Doorways.first(level, me, home);
-                atDoor |= (door == null ? home : door).closerToCenterThan(me.position(), AT_THE_DOOR);
+                // Whoever had to be pulled is taken right in.
+                atDoor |= !held && (door == null ? home : door).closerToCenterThan(me.position(), AT_THE_DOOR);
                 if (atDoor) { // and in they go
                     LED.remove(job.who);
                     me.getNavigation().stop();
@@ -419,8 +502,8 @@ public final class Windkeepers {
                 LED.put(job.who, me.getUUID());
                 if (me.distanceTo(who) > BEHIND) {
                     // It goes back for whoever does not come.
-                    if (ticks % 20 == 0) walk(who.blockPosition(), 2, WALK);
-                } else if (ticks % 20 == 0 || me.getNavigation().isDone() && ticks % 5 == 0) walk(door == null ? home : door, 1, WALK);
+                    if (ticks % 20 == 0) walk(who.blockPosition(), 2, RUN);
+                } else if (ticks % 20 == 0 || me.getNavigation().isDone() && ticks % 5 == 0) walk(door == null ? home : door, 1, HURRIES);
                 return;
             }
             Vec3 to = Vec3.atBottomCenterOf(at);
@@ -454,7 +537,7 @@ public final class Windkeepers {
                     return;
                 }
             }
-            if (ticks % 20 == 2 || me.getNavigation().isDone() && ticks % 5 == 0) walk(job.kind == Kind.SLEEP && Doorways.first(level, me, at) instanceof BlockPos door ? door : at, 1, job.kind.ordinal() <= Kind.STAKE.ordinal() ? RUN : job.kind == Kind.ROUND || job.kind == Kind.EVENING ? STROLL : WALK);
+            if (ticks % 20 == 2 || me.getNavigation().isDone() && ticks % 5 == 0) walk(job.kind == Kind.SLEEP && Doorways.first(level, me, at) instanceof BlockPos door ? door : at, 1, job.kind.ordinal() <= Kind.STAKE.ordinal() ? RUN : job.kind == Kind.ROUND || job.kind == Kind.EVENING ? STROLL : Downpours.keepsHome(level, v) ? HURRIES : WALK);
         }
 
         /** To the nearest bit of street. */
@@ -583,6 +666,12 @@ public final class Windkeepers {
                     me.getLookControl().setLookAt(by, 30, 30);
                     Gestures.play(level, me, Gesture.WAVE);
                     if (level.random.nextInt(3) == 0) Ambience.say(level, me, 0.8f);
+                }
+                case PATROL -> { // for whoever hears it, while there may be somebody
+                    if (!asks(level, village())) return;
+                    Gestures.play(level, me, Gesture.WAVE);
+                    Ambience.say(level, me, 1.4f);
+                    Labels.show(level, me.position().add(0, me.getBbHeight() + 0.5, 0), Component.translatable("busybusiness.windkeeper.calls." + level.random.nextInt(3)));
                 }
                 default -> { }
             }

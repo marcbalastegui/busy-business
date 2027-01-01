@@ -8,13 +8,15 @@
     "GolemArmsMixin",
     "JigsawPlacerMixin",
     "LakeMixin",
+    "LedCamelMixin",
     "NoiseHeightMixin",
     "StandFirmMixin",
     "StructureMixin",
     "TemplatePoolAccess",
     "VillagerLadderMixin", "VillagerPathMixin",
     "VillagerReachMixin",
-    "VillagerStepsMixin"
+    "VillagerStepsMixin",
+    "VinesMixin"
   ],
   "client": [
     "ChannelAccessor",

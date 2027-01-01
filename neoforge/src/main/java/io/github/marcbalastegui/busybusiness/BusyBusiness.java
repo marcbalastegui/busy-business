@@ -45,6 +45,8 @@ public final class BusyBusiness {
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.MagnifierView::onRenderLevel);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.GuidingStar::onRenderLevel);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.StormSky::onTick);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.CarriedLight::onTick);
+            modEventBus.addListener(io.github.marcbalastegui.busybusiness.client.ClientSetup::skies);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.StormSky::onRenderLevel);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.StormSky::fog);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.StormSky::colour);
@@ -64,6 +66,7 @@ public final class BusyBusiness {
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.CardsView::onChat);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.CardsView::onScroll);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.CardsView::onTick);
+            NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.GestureModel::onTick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.CardsView::onRenderLevel);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.DartsTurn::onClick);
             NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.client.DartsTurn::onTick);
@@ -226,6 +229,7 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Farrier::onEntityJoin);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> io.github.marcbalastegui.busybusiness.world.Farrier.clear());
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> io.github.marcbalastegui.busybusiness.world.Caravans.clear());
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Caravans::onLeave);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, io.github.marcbalastegui.busybusiness.world.Oddfolk::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Gibberish::onUseBlock);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Gibberish::onWakeUp);

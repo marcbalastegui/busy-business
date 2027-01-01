@@ -123,12 +123,26 @@ public final class Assaults {
         Random random = new Random(v.bell.asLong() ^ level.getGameTime());
         int dx = from == 1 ? 1 : from == 3 ? -1 : 0, dz = from == 0 ? -1 : from == 2 ? 1 : 0;
         int n = 3 + random.nextInt(3);
+        // On the ground, and with a way to the square: one that turned up on the roof of the temple stayed there, and the golems and
+        // the creepy man under it (Marc, 1 Jan).
+        var way = new net.minecraft.world.phys.Vec3(dx, 0, dz);
+        BlockPos square = Muleteers.ground(level, v.bell, way, 6), road = square == null ? null : Muleteers.start(level, v.bell, way, DISTANCE, square);
         for (int i = 0; i < n; i++) {
             PatrollingMonster p = (i == 4 ? EntityType.VINDICATOR : EntityType.PILLAGER).create(level);
             if (p == null) continue;
             BlockPos at = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                     v.bell.offset(dx * DISTANCE + (dz != 0 ? i * 2 - n : random.nextInt(3)),
                             0, dz * DISTANCE + (dx != 0 ? i * 2 - n : random.nextInt(3))));
+            if (road != null && !road.equals(square)) {
+                BlockPos by = road;
+                for (int tries = 0; tries < 8; tries++) {
+                    BlockPos q = CustomerVisits.standable(level, road.offset(random.nextInt(7) - 3, 0, random.nextInt(7) - 3));
+                    if (q == null || !level.getFluidState(q).isEmpty() || !level.canSeeSky(q)) continue;
+                    by = q;
+                    break;
+                }
+                at = by;
+            }
             p.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, random.nextFloat() * 360, 0);
             p.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(p.getType() == EntityType.VINDICATOR ? Items.IRON_AXE : Items.CROSSBOW));
             if (i == 0) {

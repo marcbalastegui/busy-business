@@ -394,8 +394,14 @@ public final class Elbows {
     }
 
     private static void getDown(ServerLevel level, Villager mc) {
-        if (mc.isNoAi() || !isOnBench(level, mc) && !Ways.isFurniture(level, mc.blockPosition())) return;
+        if (mc.isNoAi() || mc.isPassenger() || mc.isSleeping() || !isOnBench(level, mc) && !Ways.isFurniture(level, mc.blockPosition())) return;
         BlockPos floor = floorBeside(level, BlockPos.containing(mc.getX(), mc.getY() - 0.1, mc.getZ()), mc.position());
+        // Off a bench, a table or a bar there is no work block to stand by: to the floor nearest to it.
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            if (floor != null) break;
+            BlockPos p = CustomerVisits.standable(level, mc.blockPosition().below().relative(d));
+            if (p != null && p.getY() < mc.getY() - 0.4 && !Ways.isFurniture(level, p)) floor = p;
+        }
         if (floor == null) return;
         mc.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(floor, 0.5f, 0));
     }

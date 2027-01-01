@@ -96,6 +96,11 @@ public final class Downpours {
     private static final int CLIMBS = 2;
     private static final double MOST_OF_IT = 0.55;
     private static final int SHELTERED = 20 * 120;
+    /** How fast they run for their lives; every how many ticks one of them falls or cries out, more or less, and how long they are down. */
+    private static final float RUNS = 1f;
+    private static final int FALLS = 260, CRIES = 130, DOWN = 32;
+    /** Who has fallen, and until when. */
+    private static final Map<UUID, Long> FELL = new HashMap<>();
 
     private record Street(int level, int date, int height) {}
     private record Shelter(ServerLevel level, BlockPos bell, BlockPos home, long until, long since) {}
@@ -191,12 +196,18 @@ public final class Downpours {
     public static boolean keepsHome(ServerLevel level, ShopWorld.VillageEntry v) {
         if (v == null || v.village.weather() == Storms.Weather.FAIR || !comes(level, v)) return false;
         return about(level, ShopWorld.get(level), date(level)).filter(s -> s.level() >= SHUT_FROM).map(s -> since(level, s))
-                .filter(t -> t >= HOME_FROM && t < HOME_UNTIL).isPresent();
+                .filter(t -> t >= HOME_FROM && t < (Sandstorms.is(v) ? Sandstorms.ENDS : HOME_UNTIL)).isPresent(); // the water takes its time to go; the sand stays, and they come out to sweep it
     }
+
+    /** Whether nobody should be out in it now: in the sand, as soon as it blows. */
+    static boolean isBad(ServerLevel level, ShopWorld.VillageEntry v) { return keepsHome(level, v) || v != null && Sandstorms.is(v) && Sandstorms.blows(level, v) >= SHUT_FROM; }
+
+    /** Whether they have fallen and are still on the ground. */
+    static boolean isDown(ServerLevel level, UUID id) { return FELL.get(id) instanceof Long until && level.getGameTime() < until; }
 
     /** Whether they shut already: the storm is on, or it is the eve of a bad one and getting late. */
     static boolean shuts(ServerLevel level, ShopWorld.VillageEntry v) {
-        return keepsHome(level, v) || v.village.weather() == Storms.Weather.WARNED && Math.floorMod(level.getDayTime(), 24000L) >= EVE_SHUTS
+        return keepsHome(level, v) || Sweepers.isOn(level, v) || v.village.weather() == Storms.Weather.WARNED && Math.floorMod(level.getDayTime(), 24000L) >= EVE_SHUTS
                 && about(level, ShopWorld.get(level), date(level)).filter(s -> s.level() >= SHUT_FROM).isPresent();
     }
 
@@ -370,7 +381,7 @@ public final class Downpours {
      * storm: it rains so often in Minecraft that the streets would be empty every other day.
      */
     private static void umbrellas(ServerLevel level, ShopWorld world, ShopWorld.VillageEntry v) {
-        boolean sand = Sandstorms.is(v), pours = sand ? Sandstorms.blows(level, v) > 0 : pours(level, world), shut = keepsHome(level, v);
+        boolean sand = Sandstorms.is(v), pours = sand ? Sandstorms.blows(level, v) > 0 : pours(level, world), shut = isBad(level, v); // the sand leaves no time
         long time = Math.floorMod(level.getDayTime(), 24000L), now = level.getGameTime();
         Set<Villager> near = new HashSet<>();
         for (ServerPlayer p : level.players()) {
@@ -454,12 +465,50 @@ public final class Downpours {
         if (way.lengthSqr() > 0.01) mc.setDeltaMovement(mc.getDeltaMovement().add(way.normalize().scale(0.03)));
     }
 
+    /**
+     * Out in the worst of it nobody walks as if nothing were the matter (Marc, 1 Jan): an arm over the eyes, they cry out, and in the
+     * sand they fall, and get up again. Whether they are on the ground now.
+     */
+    private static boolean despair(ServerLevel level, ShopWorld.VillageEntry v, Villager mc, long now) {
+        UUID id = mc.getUUID();
+        Long down = FELL.get(id);
+        if (!level.canSeeSky(mc.blockPosition().above()) || mc.isInWater()) {
+            if (down != null) FELL.remove(id);
+            if (Gestures.of(mc).filter(g -> g == Gesture.COVER || g == Gesture.SLUMP).isPresent()) Gestures.stop(level, mc);
+            return false;
+        }
+        boolean sand = Sandstorms.is(v), lost = Sandstorms.isLost(level, id);
+        if (down != null && now < down && down - now <= DOWN) {
+            CustomerVisits.stay(mc);
+            return true;
+        }
+        if (down != null) {
+            FELL.remove(id);
+            Gestures.stop(level, mc);
+        }
+        boolean runs = mc.getDeltaMovement().horizontalDistanceSqr() > 0.002;
+        if (sand && runs && mc.onGround() && !Windkeepers.isLed(id) && level.random.nextInt(FALLS) == 0) {
+            FELL.put(id, now + DOWN);
+            CustomerVisits.stay(mc);
+            Gestures.play(level, mc, Gesture.SLUMP, DOWN);
+            level.playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_HURT, SoundSource.NEUTRAL, 0.9f, 0.9f);
+            return true;
+        }
+        if (sand || !mc.getMainHandItem().is(ModContent.UMBRELLA.get())) Gestures.hold(level, mc, Gesture.COVER);
+        if (level.random.nextInt(CRIES) == 0) {
+            Labels.show(level, mc.position().add(0, mc.getBbHeight() + 0.5, 0), lost ? Component.translatable("busybusiness.sand.lost." + level.random.nextInt(3))
+                    : Component.translatable("busybusiness." + of(v) + ".run." + level.random.nextInt(3)));
+            level.playSound(null, mc.blockPosition(), SoundEvents.VILLAGER_HURT, SoundSource.NEUTRAL, 1f, 1.1f + level.random.nextFloat() * 0.3f);
+        }
+        return false;
+    }
+
     /** Faster than on any other day. */
     private static void run(Villager mc, BlockPos to) {
         mc.getBrain().eraseMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
         var now = mc.getBrain().getMemory(MemoryModuleType.WALK_TARGET);
         if (now.isPresent() && now.get().getTarget().currentBlockPosition().equals(to)) return;
-        mc.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new net.minecraft.world.entity.ai.memory.WalkTarget(to, 0.8f, 1));
+        mc.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new net.minecraft.world.entity.ai.memory.WalkTarget(to, RUNS, 1));
     }
 
     /** Somewhere to stand in the open near here, in the street; or null. */
@@ -493,10 +542,15 @@ public final class Downpours {
                     CustomerVisits.stay(mc);
                     return false;
                 }
+                if (Windkeepers.isHeld(mc.getUUID())) {
+                    CustomerVisits.stay(mc);
+                    return false;
+                }
                 swim(mc);
+                if (s.until == Long.MAX_VALUE && despair(level, v, mc, now)) return false;
                 if (Sandstorms.isLost(level, mc.getUUID())) {
                     // Round in circles, looking everywhere.
-                    if (now % 50 == 0 && outdoors(level, v, mc.blockPosition().offset(level.random.nextInt(9) - 4, 0, level.random.nextInt(9) - 4)) instanceof BlockPos some) Rounds.walk(mc, some, 1);
+                    if ((now + mc.getId()) % 24 == 0 && outdoors(level, v, mc.blockPosition().offset(level.random.nextInt(9) - 4, 0, level.random.nextInt(9) - 4)) instanceof BlockPos some) run(mc, some);
                     return false;
                 }
                 Villager ahead = Windkeepers.leader(level, mc);

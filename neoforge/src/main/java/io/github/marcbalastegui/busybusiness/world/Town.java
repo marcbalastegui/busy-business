@@ -117,6 +117,8 @@ public final class Town {
         static final int TAVERN_FURNITURE = 3;
         /** The last day the cards were played in the saloon ({@link CardGame}): once a night. */
         int cardsDay = -1;
+        /** The bed the beerman has in a house of the village ({@link BeermanHome}), or null. */
+        BlockPos beermanBed;
         /** How many of the dead have been buried, and have their stone; the rest wait for the priest ({@link Rites}). -1: not known yet. */
         int buried = -1;
         /** Whether its buildings have been given the doors they lacked (those put up before 18 Dec). */
@@ -187,6 +189,7 @@ public final class Town {
             t.putBoolean("benchesLaid", benches);
             t.putInt("tavernFurnished", tavernFurnished);
             t.putInt("cardsDay", cardsDay);
+            if (beermanBed != null) t.putLong("beermanBed", beermanBed.asLong());
             t.putBoolean("doors", doors);
             t.putInt("buried", buried);
             if (!broken.isEmpty()) t.put("broken", Wreckage.save(broken));
@@ -219,6 +222,7 @@ public final class Town {
             benches = t.getBoolean("benchesLaid");
             tavernFurnished = t.getInt("tavernFurnished");
             if (t.contains("cardsDay")) cardsDay = t.getInt("cardsDay");
+            if (t.contains("beermanBed")) beermanBed = BlockPos.of(t.getLong("beermanBed"));
             doors = t.getBoolean("doors");
             if (t.contains("buried")) buried = t.getInt("buried");
             Wreckage.load(t.getList("broken", 10), broken);
@@ -352,7 +356,7 @@ public final class Town {
         public BlockPos priestSpot() { return temple.spot("priest", TEMPLE_W / 2, 0, TEMPLE_D - 3); }
 
         /** Where they stand to pray: behind each pew, the rows nearest to the altar first. */
-        List<BlockPos> pews() {
+        public List<BlockPos> pews() {
             List<BlockPos> out = new ArrayList<>();
             if (temple.design() != null) {
                 for (int[] p : temple.design().pews()) out.add(temple.at(p[0], p[1], p[2]));
@@ -1717,6 +1721,20 @@ public final class Town {
 
     private static boolean hasBench(ServerLevel level, BlockPos fire) { return spots(level, fire).stream().anyMatch(s -> s.log != null); }
 
+    /** Just over the benches of this village's fire: nowhere to stand. */
+    static List<BlockPos> benchTops(ServerLevel level, ShopWorld.VillageEntry v) {
+        List<BlockPos> out = new ArrayList<>();
+        BlockPos fire = v.town.fire;
+        if (fire == null || !level.isLoaded(fire)) return out;
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            for (int along = -1; along <= 1; along++) {
+                BlockPos log = fire.relative(side, BENCH_RING).relative(side.getClockWise(), along);
+                if (level.getBlockState(log).is(BlockTags.LOGS)) out.add(log.above());
+            }
+        }
+        return out;
+    }
+
     /** Whether this log is one of the benches of a village's fire. */
     private static boolean isBench(ServerLevel level, BlockPos pos) { return fireOf(level, pos).isPresent(); }
 
@@ -1815,6 +1833,12 @@ public final class Town {
             return false;
         }
         who.setYBodyRot(yaw);
+        if (who instanceof Villager mc) {
+            // The body took the way they had come, and the head cannot turn far from it: it was askew all evening (Marc, 1 Jan).
+            mc.setYRot(yaw);
+            mc.setYHeadRot(yaw);
+            mc.getNavigation().stop();
+        }
         return true;
     }
 

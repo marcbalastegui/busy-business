@@ -17,6 +17,9 @@ class CaravanTest {
         assertEquals(Money.emeralds(11), Caravan.pay(11, true, T));
         assertEquals(0, Caravan.pay(0, true, T));
         assertEquals(Money.emeralds(6), Caravan.pay(12, false, T));
+        assertEquals(Money.emeralds(15), Caravan.pay(12, true, false, T));
+        assertEquals(Money.emeralds(15) / 2, Caravan.pay(12, true, true, T), "half if they are led");
+        assertEquals(Money.emeralds(3), Caravan.pay(12, false, true, T));
     }
 
     @Test

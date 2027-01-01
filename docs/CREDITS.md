@@ -13,3 +13,5 @@ Every other sound of the mod is put together from Minecraft's own in `sounds.jso
 | `mortar.ogg` | Perstle and Mortar 02.wav | totalcult | https://freesound.org/s/388700/ | CC0 | Repeated four times at slightly different speeds, mono |
 | `flood.ogg` | Rushing River Loop | ThanksForTheInspiration | https://freesound.org/s/523022/ | CC0 | Joined end to end to loop |
 | `sandstorm.ogg` | Sandstorm Looping | gbayles | https://freesound.org/s/632771/ | CC0 | 19 seconds, joined end to end to loop |
+| `gust_flies.ogg` | Deep Whoosh #6 | Kinoton | https://freesound.org/s/558826/ | CC0 | Cut, mono |
+| `gust_hits1..3.ogg` | Falling In Dirt | FocusBay | https://freesound.org/s/210867/ | CC0 | Cut, three versions, mono |
