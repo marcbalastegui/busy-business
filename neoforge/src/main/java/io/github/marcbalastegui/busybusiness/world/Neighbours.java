@@ -317,12 +317,13 @@ public final class Neighbours {
     private static void elders(ServerLevel level, ShopWorld.VillageEntry v) {
         List<ServerPlayer> near = level.players().stream().filter(p -> p.blockPosition().closerThan(v.bell, ELDERS_SEEN)).toList();
         if (near.isEmpty()) return;
-        List<Integer> ids = new ArrayList<>(), teens = new ArrayList<>();
+        List<Integer> ids = new ArrayList<>(), teens = new ArrayList<>(), all = new ArrayList<>();
         for (Person p : v.life.people()) {
+            if (level.getEntity(p.id()) instanceof Villager mc) all.add(mc.getId());
             if (v.life.isTeen(p) && level.getEntity(p.id()) instanceof Villager mc) teens.add(mc.getId());
             if (v.life.isElder(p) && level.getEntity(p.id()) instanceof Villager mc) ids.add(mc.getId());
         }
-        var payload = new io.github.marcbalastegui.busybusiness.network.EldersPayload(v.bell.asLong(), ids, teens);
+        var payload = new io.github.marcbalastegui.busybusiness.network.EldersPayload(v.bell.asLong(), ids, teens, v.life.culture(), all);
         for (ServerPlayer p : near) {
             // Only to a real player whose game has the mod: a test player has no such channel.
             if (p.connection != null && p.connection.hasChannel(payload.type())) {

@@ -22,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
@@ -100,6 +101,8 @@ public final class CreepyMan {
         double least;
         long since;
         final Map<UUID, Long> outOfReach = new HashMap<>();
+        /** The doors he has opened and has still to shut behind him. */
+        final Set<BlockPos> doors = new HashSet<>();
     }
 
     /** Those inside his house now, so that going in is told once; and him, by bell; and those who run. Not saved. */
@@ -386,6 +389,8 @@ public final class CreepyMan {
         f.out = false;
         f.foe = null;
         him.getNavigation().stop();
+        for (BlockPos door : f.doors) shut(level, him, door);
+        f.doors.clear();
         him.setAggressive(false);
         him.setNoAi(true);
         him.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
@@ -397,6 +402,7 @@ public final class CreepyMan {
 
     private static void rage(ServerLevel level, ShopWorld.VillageEntry v, Villager him, Fury f) {
         still(level, him);
+        doors(level, him, f);
         Town.Place p = v.town.creepy;
         if (f.foe != null) {
             ServerPlayer foe = level.getServer().getPlayerList().getPlayer(f.foe);
@@ -441,6 +447,30 @@ public final class CreepyMan {
         BlockPos door = p.spot("out", 2, 0, -2);
         if (++f.calm > HOME || him.blockPosition().closerThan(door, 3)) goHome(level, v, him, f);
         else if (f.calm % 20 == 1) him.getNavigation().moveTo(door.getX() + 0.5, door.getY(), door.getZ() + 0.5, RUN);
+    }
+
+    /** Opening doors is a thing of the villager's mind he has not got while in a rage: he opens those on his way, and shuts them behind him. */
+    private static void doors(ServerLevel level, Villager him, Fury f) {
+        f.doors.removeIf(door -> {
+            boolean past = !door.closerToCenterThan(him.position(), 2.5);
+            if (past) shut(level, him, door);
+            return past;
+        });
+        var path = him.getNavigation().getPath();
+        if (path == null || path.isDone()) return;
+        for (int i = Math.max(0, path.getNextNodeIndex() - 1); i <= path.getNextNodeIndex() && i < path.getNodeCount(); i++) {
+            BlockPos at = path.getNodePos(i);
+            BlockState state = level.getBlockState(at);
+            if (!(state.getBlock() instanceof DoorBlock door) || !door.type().canOpenByHand() || state.getValue(DoorBlock.OPEN)
+                    || !at.closerToCenterThan(him.position(), 2)) continue;
+            door.setOpen(him, level, state, at, true);
+            f.doors.add(at);
+        }
+    }
+
+    private static void shut(ServerLevel level, Villager him, BlockPos at) {
+        BlockState state = level.getBlockState(at);
+        if (state.getBlock() instanceof DoorBlock door && state.getValue(DoorBlock.OPEN)) door.setOpen(him, level, state, at, false);
     }
 
     private static void strike(ServerLevel level, Villager him, Fury f, LivingEntity at) {

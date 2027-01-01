@@ -3209,7 +3209,7 @@ public final class ShopGameTests {
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() + 3.5);
         ShopWorld world = ShopWorld.get(level);
-        var step = new Object() { int n; List<net.minecraft.world.entity.monster.AbstractIllager> band; java.util.UUID him; };
+        var step = new Object() { int n; List<net.minecraft.world.entity.monster.AbstractIllager> band; java.util.UUID him; boolean opened; };
         helper.succeedWhen(() -> {
             var v = world.villages().get(bell);
             if (v == null) io.github.marcbalastegui.busybusiness.world.Analyst.follow(player, people.get(0).getUUID());
@@ -3230,7 +3230,18 @@ public final class ShopGameTests {
                 there.get(0).hurt(level.damageSources().generic(), 5);
                 helper.assertTrue(there.get(0).getHealth() == there.get(0).getMaxHealth(), "nothing hurts him in there but a player");
                 step.band = io.github.marcbalastegui.busybusiness.world.Assaults.start(level, v, 1);
-                step.band.forEach(g -> g.moveTo(bell.getX() + 6.5, bell.getY(), bell.getZ() + 6.5));
+                // In a house with its door shut: he has to open it, axes and all (Marc, 31 Dec).
+                for (int x = 4; x <= 8; x++) for (int z = 4; z <= 8; z++) for (int y = 0; y <= 3; y++) {
+                    boolean wall = x == 4 || x == 8 || z == 4 || z == 8 || y == 3;
+                    level.setBlockAndUpdate(bell.offset(x, y, z), (wall ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState());
+                }
+                var door = Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.SOUTH);
+                level.setBlock(bell.offset(6, 0, 4), door, 18);
+                level.setBlock(bell.offset(6, 1, 4), door.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 18);
+                step.band.forEach(g -> {
+                    g.setNoAi(true);
+                    g.moveTo(bell.getX() + 6.5, bell.getY(), bell.getZ() + 7.5);
+                });
                 step.n = 2;
             }
             if (step.n == 2) {
@@ -3241,6 +3252,7 @@ public final class ShopGameTests {
                 helper.assertTrue(step.n == 3, "he comes out: " + him);
             }
             if (step.n == 3) {
+                if (level.getBlockState(bell.offset(6, 0, 4)).getValue(net.minecraft.world.level.block.DoorBlock.OPEN)) step.opened = true;
                 helper.assertTrue(him != null && him.isAlive(), "he fell");
                 him.setHealth(him.getMaxHealth()); // what is tried here is not who wins
                 helper.assertTrue(step.band.stream().noneMatch(g -> g.isAlive()), "he kills them all: "
@@ -3250,6 +3262,8 @@ public final class ShopGameTests {
             }
             if (step.n == 4) {
                 helper.assertTrue(him.blockPosition().equals(window) && him.getMainHandItem().isEmpty() && him.isNoAi(), "and he goes home: " + him.blockPosition());
+                helper.assertTrue(step.opened, "he opens the door himself, and is not pushed through it");
+                helper.assertTrue(!level.getBlockState(bell.offset(6, 0, 4)).getValue(net.minecraft.world.level.block.DoorBlock.OPEN), "and shuts the door behind him");
                 io.github.marcbalastegui.busybusiness.world.Crimes.automatic = true;
                 BlockPos in = io.github.marcbalastegui.busybusiness.world.CreepyMan.spot(v, 2, 0, 3);
                 player.teleportTo(in.getX() + 0.5, in.getY(), in.getZ() + 0.5);

@@ -23,7 +23,8 @@ public final class ElderLayer extends RenderLayer<Villager, VillagerModel<Villag
     private static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath(BusyBusiness.MOD_ID, "textures/entity/villager/elder_overlay.png");
     /** The elders of each village the server told about, by bell. */
-    private static final Map<Long, Set<Integer>> ELDERS = new HashMap<>(), TEENS = new HashMap<>();
+    private static final Map<Long, Set<Integer>> ELDERS = new HashMap<>(), TEENS = new HashMap<>(), EVERYBODY = new HashMap<>();
+    private static final Map<Long, String> CULTURES = new HashMap<>();
 
     public ElderLayer(RenderLayerParent<Villager, VillagerModel<Villager>> parent) {
         super(parent);
@@ -34,6 +35,19 @@ public final class ElderLayer extends RenderLayer<Villager, VillagerModel<Villag
         else ELDERS.put(p.bell(), new HashSet<>(p.ids()));
         if (p.teens().isEmpty()) TEENS.remove(p.bell());
         else TEENS.put(p.bell(), new HashSet<>(p.teens()));
+        EVERYBODY.put(p.bell(), new HashSet<>(p.all()));
+        CULTURES.put(p.bell(), p.culture());
+    }
+
+    /** Another world has other ids. */
+    public static void forget() {
+        for (Map<Long, ?> m : java.util.List.of(ELDERS, TEENS, EVERYBODY, CULTURES)) m.clear();
+    }
+
+    /** The kind of village they are of, or "" if the server has not said. */
+    static String culture(int entityId) {
+        for (var e : EVERYBODY.entrySet()) if (e.getValue().contains(entityId)) return CULTURES.getOrDefault(e.getKey(), "");
+        return "";
     }
 
     static boolean isTeen(int entityId) { return TEENS.values().stream().anyMatch(ids -> ids.contains(entityId)); }

@@ -134,6 +134,8 @@ public final class Auctions {
 
     private enum Stage { GATHER, SHOW, BID, REST }
 
+    private record Later(long when, UUID who, java.util.function.Consumer<Villager> what) {}
+
     private static final class Session {
         final ServerLevel level;
         final ShopWorld.VillageEntry v;
@@ -159,7 +161,9 @@ public final class Auctions {
         ItemEntity shown;
         /** Whom everybody looks at for a moment. */
         UUID looked;
-        long lookUntil;
+        long lookFrom, lookUntil;
+        /** What each will do in a moment: nobody does it at the same time as the rest (Marc, 31 Dec). */
+        final List<Later> later = new ArrayList<>();
 
         Session(ServerLevel level, ShopWorld.VillageEntry v, Town.Place at, Saved saved, boolean forced) {
             this.level = level;
@@ -358,6 +362,7 @@ public final class Auctions {
                 continue;
             }
             if (s.stage != Stage.GATHER) attend(s);
+            doLater(s);
             switch (s.stage) {
                 case GATHER -> gather(s);
                 case SHOW -> show(s);
@@ -421,15 +426,64 @@ public final class Auctions {
         return false;
     }
 
-    /** They look at the stage, or at whoever has just bid or makes a scene. */
+    /**
+     * Each at their own pace (Marc, 31 Dec: they all turned at once, and then stood still). Most turn to whoever has just
+     * bid, some at once and some late, and one or another does not care; the rest of the time their eyes wander.
+     */
     private static void look(Session s, Villager mc) {
-        Entity whom = s.looked != null && s.level.getGameTime() < s.lookUntil && !s.looked.equals(mc.getUUID()) ? s.level.getEntity(s.looked) : null;
-        Vec3 to = whom != null ? whom.getEyePosition() : Vec3.atCenterOf(stage(s.at)).add(0, 1, 0);
-        mc.getLookControl().setLookAt(to.x, to.y, to.z, 20, 40);
+        long now = s.level.getGameTime();
+        int own = mc.getUUID().hashCode() * 0x9E3779B9 >>> 8;
+        int each = 45 + own % 60; // how long they look at one thing
+        long turn = (now + own % 997) / each;
+        int now1 = new java.util.Random(own * 31L + turn).nextInt(1000), about = new java.util.Random(own * 17L + s.lookFrom).nextInt(1000);
+        Vec3 eyes = mc.getEyePosition(), to = null;
+        float speed = 4 + now1 % 7;
+        if (s.looked != null && !s.looked.equals(mc.getUUID()) && about % 5 != 0
+                && now >= s.lookFrom + 3 + about % 22 && now < s.lookUntil + 5 + about % 35) {
+            Entity whom = s.level.getEntity(s.looked);
+            if (whom != null) {
+                to = whom.getEyePosition();
+                speed = 6 + about % 11;
+            }
+        }
+        if (to == null) {
+            Vec3 ahead = Vec3.atLowerCornerOf(ahead(s.at).getNormal()), aside = new Vec3(-ahead.z, 0, ahead.x);
+            if (now1 < 420) to = Vec3.atCenterOf(stage(s.at)).add(0, 1, 0);
+            else if (now1 < 620 && s.shown != null && s.shown.isAlive()) to = s.shown.position();
+            else if (now1 < 780) to = eyes.add(ahead.scale(1.5)).add(aside.scale(now1 % 2 == 0 ? 2 : -2)); // to the neighbour
+            else if (now1 < 880) to = eyes.add(ahead.scale(2)).add(0, -1.6, 0); // their lap
+            else to = eyes.add(ahead.scale(4)).add(aside.scale(now1 % 5 - 2)).add(0, now1 % 3 - 0.5, 0);
+        }
+        mc.getLookControl().setLookAt(to.x, to.y, to.z, speed, speed);
+        // Now and then a hand moves too.
+        if ((now + own) % each == 0 && RANDOM.nextInt(7) == 0 && s.stage != Stage.GATHER) {
+            Gesture g = switch (RANDOM.nextInt(4)) { case 0 -> Gesture.SCRATCH; case 1 -> Gesture.SHRUG; default -> Gesture.TALK; };
+            Gestures.play(s.level, mc, g, 25 + RANDOM.nextInt(30));
+        }
+    }
+
+    /** So many of each hundred of those seated do this, each when it comes to them. */
+    private static void some(Session s, int ofHundred, int within, java.util.function.Consumer<Villager> what) {
+        for (UUID id : s.people) if (RANDOM.nextInt(100) < ofHundred) s.later.add(new Later(s.level.getGameTime() + 2 + RANDOM.nextInt(within), id, what));
+    }
+
+    private static void doLater(Session s) {
+        long now = s.level.getGameTime();
+        List<Later> due = s.later.stream().filter(x -> x.when <= now).toList();
+        s.later.removeAll(due);
+        for (Later x : due) if (s.level.getEntity(x.who) instanceof Villager mc && mc.isAlive()) x.what.accept(mc);
+    }
+
+    /** Somebody has it: some laugh, some talk about it, some shrug and some do nothing. */
+    private static void react(Session s, Villager mc) {
+        Gesture g = switch (RANDOM.nextInt(6)) { case 0, 1 -> Gesture.LAUGH; case 2, 3 -> Gesture.TALK; case 4 -> Gesture.POINT; default -> Gesture.SHRUG; };
+        Gestures.play(s.level, mc, g, 20 + RANDOM.nextInt(30));
+        if (g == Gesture.LAUGH) s.level.playSound(null, mc, SoundEvents.VILLAGER_CELEBRATE, SoundSource.NEUTRAL, 0.5f, 0.85f + RANDOM.nextFloat() * 0.35f);
     }
 
     private static void lookAt(Session s, UUID whom, int ticks) {
         s.looked = whom;
+        s.lookFrom = s.level.getGameTime();
         s.lookUntil = s.level.getGameTime() + ticks;
     }
 
@@ -497,7 +551,7 @@ public final class Auctions {
             s.next = now + THINK + RANDOM.nextInt(THINK_MORE);
             Entity body = Bidding.SCAMMER.equals(who.get()) ? s.level.getEntity(idOf(s.v, SCAMMER)) : s.level.getEntity(s.lords.getOrDefault(who.get(), who.get()));
             if (body instanceof Villager mc) {
-                Gestures.play(s.level, mc, Gesture.WAVE, 24);
+                Gestures.play(s.level, mc, Gesture.WAVE, 16 + RANDOM.nextInt(18));
                 Ambience.say(s.level, mc, 0.9f);
                 lookAt(s, mc.getUUID(), 24);
             }
@@ -622,8 +676,7 @@ public final class Auctions {
             if (seller != null && !lot.copy()) keep(s, seller, s.stack);
         } else {
             says(s, Component.translatable("busybusiness.auction.sold", name(s.level, s.stack), price, whoIs(s, o.buyer())));
-            sound(s, SoundEvents.VILLAGER_CELEBRATE, 1, 1);
-            for (UUID id : s.people) if (s.level.getEntity(id) instanceof Villager mc && RANDOM.nextInt(3) == 0) Gestures.play(s.level, mc, Gesture.LAUGH, 30);
+            some(s, 55, 50, mc -> react(s, mc));
             if (buyer != null && !lord) {
                 pay(buyer, price);
                 keep(s, o.buyer(), s.stack);
@@ -636,7 +689,6 @@ public final class Auctions {
         }
         if (cheat != null && hisPart > 0) owes(s, cheat, hisPart);
         exits(s);
-        s.looked = null;
         ShopWorld.get(s.level).setDirty();
         next(s, Stage.REST);
     }
@@ -652,12 +704,11 @@ public final class Auctions {
         }
         says(s, Component.translatable("busybusiness.auction.caught." + (s.lot.copy() ? "copy" : "trick"), playerName(s.level, cheat)));
         sound(s, SoundEvents.VILLAGER_NO, 2, 0.8f);
-        for (UUID id : s.people) {
-            if (s.level.getEntity(id) instanceof Villager mc) {
-                mc.setUnhappyCounter(40);
-                s.level.broadcastEntityEvent(mc, (byte) 13);
-            }
-        }
+        some(s, 85, 40, mc -> {
+            mc.setUnhappyCounter(40);
+            s.level.broadcastEntityEvent(mc, (byte) 13);
+            if (RANDOM.nextInt(3) == 0) Gestures.play(s.level, mc, Gesture.POINT, 25 + RANDOM.nextInt(25));
+        });
         lookAt(s, cheat, REST);
         s.v.life.standing().deed(ShopService.today(s.v), cheat, s.people, fame);
         if (s.level.getPlayerByUUID(cheat) instanceof ServerPlayer p) p.sendSystemMessage(Component.translatable("busybusiness.auction.out", tuning.banned()));

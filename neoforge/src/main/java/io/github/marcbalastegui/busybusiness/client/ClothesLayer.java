@@ -47,7 +47,9 @@ final class ClothesLayer extends VillagerProfessionLayer<Villager, VillagerModel
         }
         if (villager.isInvisible()) return;
         VillagerData data = villager.getVillagerData();
-        VillagerProfession trade = pillager ? VillagerProfession.NONE : data.getProfession();
+        // These two are nitwits only so as not to take a trade: no green coat over their own.
+        boolean plain = pillager || outfit == Outfits.Outfit.AUCTIONEER || outfit == Outfits.Outfit.SCAMMER;
+        VillagerProfession trade = plain ? VillagerProfession.NONE : data.getProfession();
         Hat ofType = getHatData(typeHats, "type", BuiltInRegistries.VILLAGER_TYPE, data.getType());
         Hat ofTrade = getHatData(tradeHats, "profession", BuiltInRegistries.VILLAGER_PROFESSION, trade);
         HATS.put(trade, ofTrade != Hat.NONE);
