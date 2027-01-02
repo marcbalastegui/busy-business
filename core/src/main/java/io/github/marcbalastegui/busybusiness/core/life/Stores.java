@@ -110,6 +110,10 @@ public final class Stores {
     private static final double FISH = 0.25, FRESH_DAYS = 1.5, SALT_DAYS = 6, COOK_FISH = 1 / 3.0;
     /** Share of the usual food from far away that still comes. */
     double farShare = 1;
+    /** Nobody works the land here: every meal is bought outside, and there is money for it. */
+    boolean allBought;
+    /** Then, meals a day for each grown-up, with the children's and something to spare. */
+    private static final double MEALS_BOUGHT = 1.8;
     /** Meals made here today that nobody bought, and what the neighbours' food cost today. */
     double foodLeft;
     long nearCents;
@@ -217,8 +221,8 @@ public final class Stores {
         waiting = byCarrier && producers != null && !producers.companies().isEmpty();
         owed.clear();
         List<Source> sources = sources(harvest, works);
-        foodFromOutside = (tuning.foodImport() + village.villagers().size() * tuning.foodImportPerHead()) * roads
-                * stockFactor * farShare;
+        foodFromOutside = allBought ? village.villagers().size() * MEALS_BOUGHT * roads * stockFactor
+                : (tuning.foodImport() + village.villagers().size() * tuning.foodImportPerHead()) * roads * stockFactor * farShare;
         nearToday = nearFood * roads;
         // On market day the cart comes too: more on offer.
         boolean cart = day % tuning.importEvery() == 0 || stockFactor > 1;
@@ -288,6 +292,9 @@ public final class Stores {
         return 1.0 / Math.max(1, open);
     }
 
+    /** What a meal from outside costs, over its value: in a rich village it comes from its people's own estates, as any goods do. */
+    private double foodFactor() { return allBought ? tuning.importFactor() : tuning.foodImportFactor(); }
+
     private void buyFood(LocalStore s, List<Source> sources) {
         double aDay = dailyUse().getOrDefault(Village.FOOD, 0.0) * share(s) * FISH;
         buyFish(s, DefaultCatalog.FRESH_FISH, aDay * FRESH_DAYS);
@@ -304,13 +311,13 @@ public final class Stores {
         // The neighbours' carts first: nearer, and that money stays in the region.
         int near = (int) Math.floor(Math.min(missing, nearToday));
         if (near > 0) {
-            int got = buyOutside(s, Village.FOOD, near, tuning.foodImportFactor());
+            int got = buyOutside(s, Village.FOOD, near, foodFactor());
             nearToday -= got;
             missing -= got;
-            nearCents += got * Math.max(1, Math.round(catalog.good(Village.FOOD).baseValue() * tuning.foodImportFactor()));
+            nearCents += got * Math.max(1, Math.round(catalog.good(Village.FOOD).baseValue() * foodFactor()));
         }
         int outside = (int) Math.floor(Math.min(missing, foodFromOutside));
-        foodFromOutside -= buyOutside(s, Village.FOOD, outside, tuning.foodImportFactor());
+        foodFromOutside -= buyOutside(s, Village.FOOD, outside, foodFactor());
     }
 
     /** From the muleteer, if he is here: up to so many in store. */
@@ -444,7 +451,7 @@ public final class Stores {
         }
         // With the stores nearly empty, from the carts: there is always something on the fire.
         double little = diners() / 2.0 - mealsIn(s);
-        if (little > 0) buyOutside(s, Village.FOOD, (int) Math.ceil(little), tuning.foodImportFactor());
+        if (little > 0) buyOutside(s, Village.FOOD, (int) Math.ceil(little), foodFactor());
         for (Good f : catalog.foods()) {
             if (s.shop.stockOf(f.id()) == 0) s.shop.removePrice(f.id());
             else s.shop.setPrice(f.id(), Math.max(1, Math.round(Math.max(s.costs.getOrDefault(f.id(), 0L), village.fairPrice(f.id())) * COOKED)));

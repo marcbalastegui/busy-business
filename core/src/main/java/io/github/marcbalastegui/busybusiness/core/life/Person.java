@@ -25,6 +25,11 @@ public final class Person {
     boolean ill;
     /** Days in bed at home until a wound is healed (a fire, a flood, an assault); 0 if there is none. */
     int wounded;
+    /** What they have learnt, and the lessons they have on the way to the next level ({@link Education}). */
+    Education.Level studies = Education.Level.NONE;
+    int lessons;
+    /** What they have put aside for an estate, in cents: apart from their purse. */
+    long savings;
 
     Person(UUID id, String given, String surname, UUID parentA, UUID parentB, int childDays) {
         this.id = id;
@@ -49,6 +54,8 @@ public final class Person {
     public boolean isWounded() { return wounded > 0; }
     /** Days of rest at home it still needs. */
     public int woundDays() { return wounded; }
+    public Education.Level studies() { return studies; }
+    public long savings() { return savings; }
     public int age() { return age; }
     /** Their last days: their hair goes grey. */
     public boolean isElder(int greyDays) { return !isChild() && lifespan - age <= greyDays; }

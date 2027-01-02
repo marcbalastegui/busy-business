@@ -3408,6 +3408,26 @@ public final class ShopGameTests {
                 int paid = had - player.getInventory().countItem(Items.EMERALD);
                 helper.assertTrue(player.getInventory().countItem(Items.COD) == 16 && step.e.fishery.stock(fresh) == stock - 16, "the fish changes hands");
                 helper.assertTrue(paid > 0 && paid < 16 * 0.4, "cheaper than in the shops: " + paid);
+                // Stealing (Marc, 1 Jan): behind everybody's back it costs nothing; before their eyes it is a crime, and he sells no more.
+                String salt = io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog.SALT_FISH;
+                int salted = step.e.fishery.stock(salt), rich = player.getInventory().countItem(Items.EMERALD);
+                BlockPos hidden = step.e.at(15, 0, -11), other = step.e.at(14, 0, -11);
+                io.github.marcbalastegui.busybusiness.world.Crimes.automatic = true;
+                there.forEach(x -> x.moveTo(x.getX(), x.getY() + 60, x.getZ()));
+                player.setPos(step.e.at(15, 0, -10).getX() + 0.5, bell.getY(), step.e.at(15, 0, -10).getZ() + 0.5);
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Fisheries.steal(player, hidden) == 4, "an armful");
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Fisheries.steal(player, hidden) == 0, "not before the lid is down");
+                helper.assertTrue(player.getInventory().countItem(ModContent.SALT_COD.get()) == 4 && step.e.fishery.stock(salt) == salted - 4, "out of what they have");
+                helper.assertTrue(player.getInventory().countItem(Items.EMERALD) == rich && !world.crimes.containsKey(player.getUUID()), "nobody saw it");
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Fisheries.buy(player, step.e.fishery.id(), fresh, 16) == 1, "and he still sells");
+                rich = player.getInventory().countItem(Items.EMERALD);
+                there.get(0).moveTo(player.getX() + 1.5, player.getY(), player.getZ());
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Fisheries.steal(player, other) == 4, "another");
+                io.github.marcbalastegui.busybusiness.world.Crimes.automatic = false;
+                helper.assertTrue(player.getInventory().countItem(Items.EMERALD) < rich || world.crimes.containsKey(player.getUUID()), "seen: fined, or wanted");
+                helper.assertTrue(io.github.marcbalastegui.busybusiness.world.Fisheries.buy(player, step.e.fishery.id(), fresh, 16) == 0, "nothing for thieves");
+                there.forEach(net.minecraft.world.entity.Entity::discard);
+                player.getInventory().add(new ItemStack(Items.EMERALD, 64));
                 player.setPos(bell.getX() + 0.5, bell.getY(), bell.getZ() - 1.5);
                 world.region.join(String.valueOf(bell.asLong()), "Puerto", bell.getX(), bell.getZ(), v.life); // the tests have the region off
                 world.region.sendFish(String.valueOf(bell.asLong()), new io.github.marcbalastegui.busybusiness.core.region.Region.FishLoad(

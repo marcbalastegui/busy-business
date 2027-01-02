@@ -24,6 +24,8 @@ public final class Chronicle {
         HOMELESS, HOUSED, RETURNED,
         STORE_OPENED, STORE_BROKE, STORE_INHERITED, STORE_FOR_SALE, STORE_SOLD, STORE_GONE,
         HARD_TIMES, HARD_TIMES_OVER,
+        /** A neighbour with savings buys an estate ({@code extra}: its name). */
+        BOUGHT_LAND,
         /** Somebody moved to another village ({@code other}), or came from one. */
         MOVED_OUT, MOVED_IN,
         /** A pillager raid: repelled ({@code other}: who fought for the village), or lost. */

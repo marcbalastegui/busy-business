@@ -89,6 +89,10 @@ public final class Simulator {
             CompanionScenario.print();
             return;
         }
+        if (args.length > 0 && args[0].equals("school")) {
+            EducationScenario.print(args.length > 1 ? args[1] : null);
+            return;
+        }
         if (args.length > 0 && args[0].equals("pole")) {
             PoleScenario.print();
             return;

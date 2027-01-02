@@ -166,6 +166,13 @@ public final class Fishery {
         return true;
     }
 
+    /** Salted fish out of the casks without paying (Marc, 1 Jan): as many as there are, up to these. Returns how many. */
+    public int steal(int units) {
+        int taken = Math.max(0, Math.min(units, stock(DefaultCatalog.SALT_FISH)));
+        salted -= taken;
+        return taken;
+    }
+
     public State snapshot() {
         return new State(id, name, owner, size.name(), x, z, hands, fresh, salted, till, badDays, goodDays, nextTrip, date);
     }

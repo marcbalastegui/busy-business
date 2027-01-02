@@ -41,6 +41,9 @@ final class Fishermen {
         Step step;
         /** When what they are at ends, and since when they walk. */
         long until, since;
+        /** Until when they have left it all for a thief, and who it is. */
+        long startled;
+        UUID thief;
         /** What is in the sack, and what makes it full; and whether there is a fish on the hook. */
         int caught, full;
         boolean fish;
@@ -106,9 +109,34 @@ final class Fishermen {
         for (var e : List.copyOf(AT.entrySet())) {
             Villager x = (Villager) level.getEntity(e.getKey());
             if (x == null) continue;
+            if (isStartled(level, x, e.getValue())) continue;
             if (e.getValue().job == Job.MASTER) master(level, x, e.getValue());
             else work(level, x, e.getValue());
         }
+    }
+
+    /** They have seen somebody steal: they turn to them and point, for a moment. */
+    static void startle(ServerLevel level, Villager x, Entity thief) {
+        Work w = AT.get(x.getUUID());
+        if (w == null || w.isAway() || w.step == Step.GO) return; // on the way they only shout
+        w.startled = level.getGameTime() + Gesture.POINT.ticks;
+        w.thief = thief.getUUID();
+        Gestures.play(level, x, Gesture.POINT);
+    }
+
+    private static boolean isStartled(ServerLevel level, Villager x, Work w) {
+        if (w.startled == 0) return false;
+        long now = level.getGameTime();
+        if (now < w.startled) {
+            Entity thief = level.getEntity(w.thief);
+            if (thief != null) Oddfolk.turn(x, towards(x, thief));
+            return true;
+        }
+        w.startled = 0;
+        if (w.job == Job.MASTER) return false;
+        Oddfolk.turn(x, w.look.toYRot());
+        begin(level, x, w, w.job == Job.SALT ? Step.SALT : Step.CAST);
+        return false;
     }
 
     // ---------------------------------------------------------------- those who work

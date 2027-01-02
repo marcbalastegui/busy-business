@@ -364,6 +364,18 @@ class RegionTest {
     }
 
     @Test
+    void whatIsStolenFromTheCasksIsNotThereAndNobodyPaysForIt() {
+        Fishery f = fishery(Fishery.Size.SMALL, 300);
+        int had = f.stock(SALT);
+        long till = f.till();
+        assertEquals(4, f.steal(4));
+        assertEquals(had - 4, f.stock(SALT));
+        assertEquals(had - 4, f.steal(1000));
+        assertEquals(0, f.steal(4));
+        assertEquals(till, f.till());
+    }
+
+    @Test
     void thePlayerBuysAtTheFisheryCheaperThanTheShopsAndMayRobTheMuleteer() {
         int a = town(12, 0, 2);
         Fishery f = fishery(Fishery.Size.LARGE, 300);

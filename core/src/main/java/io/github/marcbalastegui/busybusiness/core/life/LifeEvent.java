@@ -16,6 +16,8 @@ public record LifeEvent(int day, Kind kind, UUID who, String name, UUID other, U
         /** Somebody who lived alone lost everything and sleeps rough; and a vagrant who has a home again. */
         HOMELESS, HOUSED,
         STORE_OPENED, STORE_BROKE, STORE_INHERITED, STORE_FOR_SALE, STORE_SOLD, STORE_GONE,
+        /** They have learnt all that is taught at the school, or at the library; and with it, they have a better trade. */
+        GRADUATED, BETTER_TRADE,
         /**
          * The whole village is leaving today (DESIGN.md 6, "Entre aldeas"): the LEFT that follow go together, in a
          * column. {@code name} is the cause.

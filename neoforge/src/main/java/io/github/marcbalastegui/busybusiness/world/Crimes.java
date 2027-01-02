@@ -267,7 +267,12 @@ public final class Crimes {
 
     /** Somebody caught the player at it, whoever else saw it (the beerman and his dice). */
     static Justice.Verdict caught(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, Crime crime) {
-        return follow(level, player, v, crime, 0, witnesses(level, player, v), golemsThatSaw(level, player), true, false);
+        return caught(level, player, v, crime, 0);
+    }
+
+    /** @param stolen what it was worth */
+    static Justice.Verdict caught(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, Crime crime, long stolen) {
+        return follow(level, player, v, crime, stolen, witnesses(level, player, v), golemsThatSaw(level, player), true, false);
     }
 
     private static Justice.Verdict follow(ServerLevel level, ServerPlayer player, ShopWorld.VillageEntry v, Crime crime,
@@ -348,7 +353,7 @@ public final class Crimes {
                 level.playSound(null, at, SoundEvents.NOTE_BLOCK_FLUTE.value(), SoundSource.NEUTRAL, 1.2f, 1.9f)));
     }
 
-    private static double sight(ServerLevel level, ServerPlayer player) {
+    static double sight(ServerLevel level, ServerPlayer player) {
         var t = BusyBusiness.CRIME;
         double sight = level.getMaxLocalRawBrightness(player.blockPosition()) < 8 ? t.sightDark() : t.sightDay();
         return Keys.isNight(level) && Contraband.wearsCloak(player) ? sight / 2 : sight;

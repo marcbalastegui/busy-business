@@ -62,7 +62,15 @@ public final class Estate {
     public record State(String id, String name, String owner, String kind, int x, int z, int hands, double stock,
                         long till, int badDays, boolean forSale, UUID playerOwner, long earned, int date,
                         List<Contract> contracts, java.util.Map<UUID, Long> refunds, Boolean exclusive,
-                        List<UUID> introduced) {}
+                        List<UUID> introduced, UUID neighbour, UUID heir, Integer forSaleSince) {
+        /** As it was before the neighbours could own one. */
+        public State(String id, String name, String owner, String kind, int x, int z, int hands, double stock, long till, int badDays,
+                     boolean forSale, UUID playerOwner, long earned, int date, List<Contract> contracts, java.util.Map<UUID, Long> refunds,
+                     Boolean exclusive, List<UUID> introduced) {
+            this(id, name, owner, kind, x, z, hands, stock, till, badDays, forSale, playerOwner, earned, date, contracts, refunds,
+                    exclusive, introduced, null, null, null);
+        }
+    }
 
     private final Tuning tuning;
     private final String id;
@@ -77,6 +85,9 @@ public final class Estate {
     private int badDays;
     private boolean forSale;
     private UUID playerOwner;
+    /** The neighbour of a village who owns it ({@link Landowners}), and who it would go to. */
+    private UUID neighbour, heir;
+    private int forSaleSince;
     private long earned;
     private int date;
     private final List<Contract> contracts = new ArrayList<>();
@@ -107,6 +118,9 @@ public final class Estate {
         this.date = s.date();
         if (s.contracts() != null) contracts.addAll(s.contracts());
         if (s.refunds() != null) refunds.putAll(s.refunds());
+        this.neighbour = s.neighbour();
+        this.heir = s.heir();
+        this.forSaleSince = s.forSaleSince() == null ? s.date() : s.forSaleSince();
         this.exclusive = Boolean.TRUE.equals(s.exclusive());
         if (s.introduced() != null) introduced.addAll(s.introduced());
     }
@@ -144,7 +158,39 @@ public final class Estate {
     public long till() { return till; }
     public boolean forSale() { return forSale; }
     public Optional<UUID> playerOwner() { return Optional.ofNullable(playerOwner); }
-    /** What the player who owns it has to collect. */
+    public Optional<UUID> neighbour() { return Optional.ofNullable(neighbour); }
+    Optional<UUID> heir() { return Optional.ofNullable(heir); }
+    void setHeir(UUID heir) { this.heir = heir; }
+    /** The date it was put up for sale. */
+    public int forSaleSince() { return forSaleSince; }
+    int reach() { return tuning.reach(); }
+    /** A neighbour who has put half a life's savings into it holds on this many times longer without it paying. */
+    private static final int PATIENCE = 4;
+
+    /** A neighbour has it from now on. */
+    void inherit(UUID who, String name) {
+        neighbour = who;
+        owner = name;
+        heir = null;
+        forSale = false;
+        badDays = 0;
+    }
+
+    /** A neighbour buys it: what is needed to start with goes into the till. */
+    void boughtBy(UUID who, String name) {
+        inherit(who, name);
+        till = Math.max(till, 14 * hands * tuning.wage());
+    }
+
+    /** Nobody is left to run it, or it does not pay: it is for sale. */
+    void putForSale() {
+        neighbour = null;
+        heir = null;
+        forSale = true;
+        forSaleSince = date;
+    }
+
+    /** What its owner, a player or a neighbour, has to collect. */
     public long earned() { return earned; }
     public int date() { return date; }
     public List<Contract> contracts() { return List.copyOf(contracts); }
@@ -200,12 +246,12 @@ public final class Estate {
             contracts.removeIf(c -> c.weeksLeft() <= 0);
             // The owner's part: what is left after keeping enough for two weeks of wages.
             long keep = 14 * wages;
-            if (playerOwner != null && till > keep) {
+            if ((playerOwner != null || neighbour != null) && till > keep) {
                 earned += till - keep;
                 till = keep;
             }
-            if (playerOwner == null && !forSale && (badDays >= tuning.badDays() || random.nextDouble() < tuning.saleChance())) {
-                forSale = true;
+            if (playerOwner == null && !forSale && (badDays >= (neighbour == null ? 1 : PATIENCE) * tuning.badDays() || random.nextDouble() < tuning.saleChance() && neighbour == null)) {
+                putForSale();
             }
             cart(region, good);
         }
@@ -278,7 +324,7 @@ public final class Estate {
 
     public State snapshot() {
         return new State(id, name, owner, kind.name(), x, z, hands, stock, till, badDays, forSale, playerOwner, earned,
-                date, List.copyOf(contracts), java.util.Map.copyOf(refunds), exclusive, List.copyOf(introduced));
+                date, List.copyOf(contracts), java.util.Map.copyOf(refunds), exclusive, List.copyOf(introduced), neighbour, heir, forSaleSince);
     }
 
     public static Estate restore(Tuning tuning, State s) { return new Estate(tuning, s); }

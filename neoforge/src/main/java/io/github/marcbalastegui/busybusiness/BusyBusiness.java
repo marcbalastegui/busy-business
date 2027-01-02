@@ -160,6 +160,7 @@ public final class BusyBusiness {
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Assaults::onDeath);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.CreepyMan::onHurt);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Muleteers::onHurt);
+        NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Fisheries::onUseBlock);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.CreepyMan::onDeath);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.CreepyMan::onTarget);
         NeoForge.EVENT_BUS.addListener(io.github.marcbalastegui.busybusiness.world.Temple::onEntityJoin);

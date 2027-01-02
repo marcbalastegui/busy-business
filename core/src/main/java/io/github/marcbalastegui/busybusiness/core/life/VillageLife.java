@@ -1,6 +1,7 @@
 package io.github.marcbalastegui.busybusiness.core.life;
 
 import io.github.marcbalastegui.busybusiness.core.econ.Catalog;
+import io.github.marcbalastegui.busybusiness.core.econ.DefaultCatalog;
 import io.github.marcbalastegui.busybusiness.core.econ.Need;
 import io.github.marcbalastegui.busybusiness.core.producer.Producers;
 import io.github.marcbalastegui.busybusiness.core.save.LifeState;
@@ -49,6 +50,8 @@ public final class VillageLife {
     private final Government government;
     /** The town's hospital, which may not be there yet (Marc, 27 Dec). */
     private final Hospital hospital;
+    /** Its school and its library, which may not be there yet (Marc, 31 Dec). */
+    private final Education education;
     private final Map<UUID, Person> people = new LinkedHashMap<>();
     private final List<LifeEvent> events = new ArrayList<>();
     private boolean started;
@@ -117,6 +120,7 @@ public final class VillageLife {
         government.setLeaveStore(this::leaveStore);
         government.onLawsChanged(this::applyLaws);
         this.hospital = new Hospital(village, catalog, standing, people);
+        this.education = new Education(village, catalog, standing, people, this::isFree, this::isElder);
         government.setElections(!isTribe());
         setCanKeep(id -> true);
         justice.onCaught(government::caught);
@@ -476,6 +480,78 @@ public final class VillageLife {
     public io.github.marcbalastegui.busybusiness.core.crime.Justice justice() { return justice; }
     public Government government() { return government; }
     public Hospital hospital() { return hospital; }
+    public Education education() { return education; }
+
+    /** Who can go to another trade: nobody's employee, no teenager, and with no store nor office. */
+    private boolean isFree(Person p) {
+        return !isTeen(p) && !steady.test(p.id()) && canKeep.test(p.id()) && stores.of(p.id()).isEmpty()
+                && village.villager(p.id()).filter(v -> v.employer() == null).isPresent();
+    }
+
+    // ---------------------------------------------------------------- rich villages (Marc, 2 Jan)
+
+    private boolean gentry;
+
+    /** A rich village: most of its people own things and live off them, and nobody has a humble trade. Its food is bought outside. */
+    public void setGentry(boolean gentry) {
+        this.gentry = gentry;
+        stores.allBought = gentry;
+    }
+
+    public boolean isGentry() { return gentry; }
+
+    /** Whether somebody of a rich village can have this trade: one of letters, or an office. */
+    public static boolean suitsGentry(String trade) {
+        return Education.asks(trade) == Education.Level.LIBRARY || trade.startsWith("busybusiness:");
+    }
+
+    /** Grown-ups of a rich village for each one in service: butlers, cooks and gardeners (Marc, 2 Jan). */
+    private static final int PER_SERVANT = 5;
+
+    private long howMany(String trade) { return village.villagers().stream().filter(v -> v.profession().id().equals(trade)).count(); }
+
+    /** The humble trades are left: one sees to each of those of letters that are missing, a few serve, and the rest live off their rents. */
+    private void liveOffRents() {
+        for (Villager v : List.copyOf(village.villagers())) {
+            if (v.employer() != null || suitsGentry(v.profession().id())) continue;
+            String trade = List.of(Education.LIBRARIAN, "minecraft:cleric").stream().filter(t -> howMany(t) == 0).findFirst().orElse(null);
+            if (trade == null && DefaultCatalog.SERVANTS.stream().mapToLong(this::howMany).sum() * PER_SERVANT < village.villagers().size()) {
+                village.changeTrade(v.id(), DefaultCatalog.SERVANTS.stream().min(Comparator.comparingLong(this::howMany)).orElseThrow());
+                continue;
+            }
+            village.changeTrade(v.id(), trade == null ? DefaultCatalog.PROPRIETOR : trade);
+            people.get(v.id()).studies = Education.Level.LIBRARY; // brought up with tutors at home
+        }
+    }
+
+    // ---------------------------------------------------------------- land (Marc, 31 Dec; region.Landowners)
+
+    /** Theirs and their partner's. */
+    private long savingsAtHome(Person p) { return p.savings + (p.partner == null || !people.containsKey(p.partner) ? 0 : people.get(p.partner).savings); }
+
+    /** Whoever has saved the most, if it is enough for an estate at this price and they have none yet. */
+    public Optional<UUID> landBuyer(long price, Predicate<UUID> hasOne) {
+        return people.values().stream().filter(p -> !p.isChild() && !hasOne.test(p.id()) && !isElder(p) && p.savings > 0 && savingsAtHome(p) >= price)
+                .max(Comparator.comparingLong(this::savingsAtHome)).map(Person::id);
+    }
+
+    /** They pay for it, with their partner's savings too if it takes them. Returns their name. */
+    public String buyLand(UUID id, long price, String estate) {
+        Person p = people.get(id);
+        long own = Math.min(p.savings, price);
+        p.savings -= own;
+        if (own < price) people.get(p.partner).savings -= price - own;
+        chronicle.write(calendarDay(today), Chronicle.Kind.BOUGHT_LAND, id, p.name(), "", estate);
+        return p.name();
+    }
+
+    /** What their estate has earned. */
+    public void landPays(UUID id, long cents) {
+        if (cents > 0) village.payVillager(id, cents, io.github.marcbalastegui.busybusiness.core.village.Diary.Kind.DELIVERY);
+    }
+
+    /** Who would be left what this one has. */
+    public Optional<UUID> heir(UUID id) { return person(id).flatMap(this::heirOf).map(Person::id); }
 
     /**
      * Somebody was hurt: they work less until they have rested so many days, or fewer in the hospital, where they are taken
@@ -815,6 +891,8 @@ public final class VillageLife {
         lastMorning = day;
         today = day;
         meetEverybody(day, random);
+        if (gentry) liveOffRents();
+        education.morning();
         if (isTribe()) eatTogether();
         if (!started) {
             chronicle.write(calendarDay(day), Chronicle.Kind.FOUNDED, null, "", "", "");
@@ -878,8 +956,11 @@ public final class VillageLife {
             }
         }
         hospital.evening(day);
+        if (peopleChange && !isTribe()) {
+            for (Education.Step s : education.evening(!occupied && !isHoliday(day), !gentry, random)) note(day, s.kind(), s.who(), null, null);
+        }
         if (playerNear && peopleChange) growOld(day);
-        if (peopleChange) fields(day);
+        if (peopleChange && !gentry) fields(day);
         auctions(day, random);
         stores.fillGap(day, canKeep, random)
                 .ifPresent(s -> note(day, LifeEvent.Kind.STORE_OPENED, people.get(s.keeper), null, s.id()));
@@ -895,7 +976,7 @@ public final class VillageLife {
     private void note(int day, LifeEvent.Kind kind, Person who, UUID other, UUID store) {
         events.add(new LifeEvent(day, kind, who == null ? null : who.id(), who == null ? "" : who.name(), other, store));
         Chronicle.Kind line = switch (kind) {
-            case FELL_ILL, TOOK_TO_THE_FIELDS, EXODUS -> null; // too everyday, or written apart
+            case FELL_ILL, TOOK_TO_THE_FIELDS, GRADUATED, BETTER_TRADE, EXODUS -> null; // too everyday, or written apart
             default -> Chronicle.Kind.valueOf(kind.name());
         };
         String otherName = other == null || !people.containsKey(other) ? "" : people.get(other).name();
@@ -1039,6 +1120,7 @@ public final class VillageLife {
             p.age = random.nextInt(Math.max(1, p.lifespan - tuning.greyDays()));
             // One in three of those without a trade is a teenager.
             if (v.profession().id().equals(Village.JOBLESS) && Math.floorMod(p.id().hashCode(), 3) == 0) p.age %= TEEN_DAYS;
+            p.studies = Education.asks(v.profession().id());
             people.put(p.id(), p);
         }
         for (Person p : List.copyOf(people.values())) {
@@ -1198,6 +1280,7 @@ public final class VillageLife {
     private void depart(int day, Person p, Person heir) {
         Optional<LocalStore> store = stores.of(p.id());
         if (heir != null && village.villager(p.id()).isPresent()) village.give(p.id(), heir.id(), Long.MAX_VALUE);
+        if (heir != null) heir.savings += p.savings;
         if (p.partner != null && people.containsKey(p.partner)) people.get(p.partner).partner = null;
         people.remove(p.id());
         village.removeVillager(p.id());
@@ -1323,7 +1406,7 @@ public final class VillageLife {
 
     static LifeState.PersonState stateOf(Person p) {
         return new LifeState.PersonState(p.id(), p.given(), p.surname(), p.parentA, p.parentB, p.partner, p.childDays,
-                p.age, p.lifespan, p.hunger, p.calmDays, p.ill, p.wounded);
+                p.age, p.lifespan, p.hunger, p.calmDays, p.ill, p.wounded, p.studies.name(), p.lessons, p.savings);
     }
 
     static Person fromState(LifeState.PersonState p) {
@@ -1335,6 +1418,9 @@ public final class VillageLife {
         x.calmDays = p.calmDays();
         x.ill = p.ill();
         if (p.wounded() != null) x.wounded = p.wounded();
+        if (p.studies() != null) x.studies = Education.Level.valueOf(p.studies());
+        if (p.lessons() != null) x.lessons = p.lessons();
+        if (p.savings() != null) x.savings = p.savings();
         return x;
     }
 
@@ -1348,7 +1434,7 @@ public final class VillageLife {
                 justice.snapshot(), government.snapshot(), fearUntil, occupied, assaultDay, assaultFrom,
                 size == null ? null : size.name(),
                 spouses.entrySet().stream().collect(java.util.stream.Collectors.toMap(e -> e.getKey().toString(),
-                        e -> e.getValue().toString(), (a, b) -> a, LinkedHashMap::new)), vagrants.all(), traditionIds, hospital.snapshot());
+                        e -> e.getValue().toString(), (a, b) -> a, LinkedHashMap::new)), vagrants.all(), traditionIds, hospital.snapshot(), education.snapshot());
     }
 
     /** Puts back what was saved, on a village just restored (its villagers remember who they work for). */
@@ -1358,6 +1444,7 @@ public final class VillageLife {
         emptyFields = s.emptyFields();
         for (var p : s.people()) {
             Person x = fromState(p);
+            if (p.studies() == null) village.villager(p.id()).ifPresent(v -> x.studies = Education.asks(v.profession().id()));
             people.put(x.id(), x);
         }
         for (var t : s.stores()) {
@@ -1385,6 +1472,7 @@ public final class VillageLife {
         if (s.vagrants() != null) vagrants.restore(s.vagrants());
         traditionIds = s.traditions();
         hospital.restore(s.hospital());
+        education.restore(s.education());
         applyLaws();
         if (s.graves() != null) graves.addAll(s.graves());
         chronicle.restore(s.chronicle());

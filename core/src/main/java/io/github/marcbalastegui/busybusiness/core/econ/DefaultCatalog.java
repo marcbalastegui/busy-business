@@ -11,6 +11,8 @@ import java.util.List;
 public final class DefaultCatalog {
     private DefaultCatalog() {}
 
+    public static final String PROPRIETOR = "busybusiness:proprietor";
+    public static final List<String> SERVANTS = List.of("busybusiness:butler", "busybusiness:cook", "busybusiness:gardener");
     public static final String FOOD = "food";
     public static final String TOOLS = "tools";
     public static final String MATERIALS = "materials";
@@ -95,7 +97,7 @@ public final class DefaultCatalog {
         c.addProfession(new Profession("minecraft:shepherd", Money.emeralds(1.0), List.of(
                 eat,
                 new Need("minecraft:shears", 0.04, 25, 60))));
-        c.addProfession(new Profession("minecraft:librarian", Money.emeralds(1.5), List.of(
+        c.addProfession(new Profession("minecraft:librarian", Money.emeralds(2.0), List.of(
                 eat,
                 new Need("minecraft:paper", 2.0, 5, 60),
                 new Need("minecraft:ink_sac", 0.5, 6, 55))));
@@ -103,11 +105,11 @@ public final class DefaultCatalog {
         c.addProfession(new Profession("minecraft:butcher", Money.emeralds(1.2), List.of(
                 eat,
                 new Need("minecraft:coal", 2.0, 4, 60))));
-        c.addProfession(new Profession("minecraft:cartographer", Money.emeralds(1.5), List.of(
+        c.addProfession(new Profession("minecraft:cartographer", Money.emeralds(2.0), List.of(
                 eat,
                 new Need("minecraft:paper", 3.0, 5, 60),
                 new Need("minecraft:ink_sac", 0.5, 6, 55))));
-        c.addProfession(new Profession("minecraft:cleric", Money.emeralds(1.5), List.of(
+        c.addProfession(new Profession("minecraft:cleric", Money.emeralds(2.0), List.of(
                 eat,
                 new Need("minecraft:paper", 1.0, 5, 55),
                 new Need("minecraft:glass_bottle", 1.0, 5, 60))));
@@ -148,6 +150,13 @@ public final class DefaultCatalog {
         for (String healer : new String[]{"doctor", "nurse", "apothecary"}) {
             c.addProfession(new Profession("busybusiness:" + healer, Money.emeralds(0.6), List.of(eat)));
         }
+
+        // Who lives in a rich village off what they own (Marc, 2 Jan): rents, and no trade.
+        c.addProfession(new Profession(PROPRIETOR, Money.emeralds(3), List.of(eat)));
+        // And those who serve them: few, and with their keep.
+        for (String servant : SERVANTS) c.addProfession(new Profession(servant, Money.emeralds(1), List.of(eat)));
+        // The teacher, the same.
+        c.addProfession(new Profession("busybusiness:teacher", Money.emeralds(0.6), List.of(eat)));
 
         // What they treat themselves to when a shop has it (a proposal). Feathers and dyes echo vanilla trading:
         // arrows, quills and wool. Cocoa and melon, everybody.

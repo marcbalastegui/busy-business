@@ -69,6 +69,8 @@ public final class Fisheries {
         /** Where the shore begins at its left end, on its floor, and which way the sea is; null until it is built. */
         public BlockPos origin;
         public Direction sea;
+        /** Who was seen stealing, and until what date the master sells them nothing. */
+        final Map<String, Integer> thieves = new HashMap<>();
 
         public Entry(Fishery fishery, BlockPos origin, Direction sea) {
             this.fishery = fishery;
@@ -576,6 +578,10 @@ public final class Fisheries {
         Fishery f = e.fishery;
         Oddfolk.say(player, who, Component.translatable("busybusiness.fishery.hello", f.name(), f.hands(),
                 f.stock(DefaultCatalog.FRESH_FISH), f.stock(DefaultCatalog.SALT_FISH)));
+        if (isThief(e, player)) {
+            Oddfolk.say(player, who, Component.translatable("busybusiness.fishery.not_to_thieves"));
+            return;
+        }
         if (!licensed(world, player.getUUID())) {
             Oddfolk.say(player, who, Component.translatable("busybusiness.fishery.no_licence"));
             return;
@@ -594,12 +600,79 @@ public final class Fisheries {
 
     /** What is in a cask, for who opens it: in a fishery, its salt fish. */
     public static Component inside(ServerLevel level, BlockPos cask) {
-        for (Entry e : ShopWorld.get(level).fisheries.values()) {
-            if (e.origin == null || !cask.closerThan(e.at(e.width() / 2, 0, 0), 32)) continue;
-            return Component.translatable("busybusiness.fishery.cask", name(DefaultCatalog.SALT_FISH), e.fishery.stock(DefaultCatalog.SALT_FISH), e.fishery.owner());
-        }
-        return Component.translatable("busybusiness.cask.not_yours");
+        return of(level, cask).<Component>map(e -> Component.translatable("busybusiness.fishery.cask", name(DefaultCatalog.SALT_FISH), e.fishery.stock(DefaultCatalog.SALT_FISH), e.fishery.owner()))
+                .orElseGet(() -> Component.translatable("busybusiness.cask.not_yours"));
     }
+
+    private static Optional<Entry> of(ServerLevel level, BlockPos cask) {
+        return ShopWorld.get(level).fisheries.values().stream().filter(e -> e.origin != null && cask.closerThan(e.at(e.width() / 2, 0, 0), 32)).findFirst();
+    }
+
+    // ---------------------------------------------------------------- stealing (Marc, 1 Jan); the how and the figures are a proposal
+
+    /** What is taken at once, for how many days the master remembers, and for how long what is taken is still the same theft, in ticks. */
+    public static final int ARMFUL = 4, REMEMBERS = 7;
+    private static final int SAME = 600;
+    /** Closer than this they notice, wherever they look. */
+    private static final double HEARD = 2.5;
+    private static final Map<UUID, Long> SEEN_AT = new HashMap<>();
+
+    /** Crouching, whatever is in the hand: an armful out of the cask. Standing it is only looked into. */
+    public static void onUseBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        if (!event.getEntity().isSecondaryUseActive() || !event.getLevel().getBlockState(event.getPos()).is(ModContent.CASK.get())) return;
+        // On the player's side too: or they would eat, or put down, what they hold.
+        event.setCanceled(true);
+        event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+        if (!(event.getEntity() instanceof ServerPlayer player) || event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND) return;
+        if (of(player.serverLevel(), event.getPos()).isPresent()) steal(player, event.getPos());
+        else player.displayClientMessage(inside(player.serverLevel(), event.getPos()), true);
+    }
+
+    /** How many fish they get: none while the lid is still up from the last time. */
+    public static int steal(ServerPlayer player, BlockPos cask) {
+        ServerLevel level = player.serverLevel();
+        Entry e = of(level, cask).orElse(null);
+        BlockState s = level.getBlockState(cask);
+        if (e == null || player.isSpectator() || !s.is(ModContent.CASK.get()) || s.getValue(io.github.marcbalastegui.busybusiness.block.CaskBlock.OPEN)) return 0;
+        io.github.marcbalastegui.busybusiness.block.CaskBlock.open(level, cask);
+        int taken = e.fishery.steal(ARMFUL);
+        if (taken == 0) {
+            player.displayClientMessage(Component.translatable("busybusiness.fishery.cask_empty"), true);
+            return 0;
+        }
+        ItemStack fish = new ItemStack(ShopService.item(DefaultCatalog.SALT_FISH), taken);
+        player.displayClientMessage(Component.translatable("busybusiness.fishery.stolen", taken, fish.getHoverName(), e.fishery.stock(DefaultCatalog.SALT_FISH)), true);
+        if (!player.getInventory().add(fish)) player.drop(fish, false);
+        ShopWorld world = ShopWorld.get(level);
+        world.setDirty();
+        if (!Crimes.counts(player)) return taken;
+        List<Villager> saw = whoSees(level, player, e);
+        if (saw.isEmpty()) return taken;
+        e.thieves.put(player.getStringUUID(), e.fishery.date() + REMEMBERS);
+        long now = level.getGameTime(), last = SEEN_AT.getOrDefault(player.getUUID(), Long.MIN_VALUE);
+        if (last <= now && last > now - SAME) return taken;
+        SEEN_AT.put(player.getUUID(), now);
+        Oddfolk.say(player, saw.get(0).getDisplayName(), Component.translatable("busybusiness.fishery.thief." + level.random.nextInt(2)));
+        level.playSound(null, saw.get(0).blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 1.2f, 1f);
+        saw.forEach(x -> Fishermen.startle(level, x, player));
+        world.villages.values().stream().filter(x -> x.life != null).min(java.util.Comparator.comparingDouble(x -> x.bell.distSqr(player.blockPosition())))
+                .ifPresent(v -> Crimes.caught(level, player, v, io.github.marcbalastegui.busybusiness.core.crime.Crime.THEFT,
+                        taken * BusyBusiness.CATALOG.good(DefaultCatalog.SALT_FISH).baseValue()));
+        Crimes.seen(level, player, saw.stream().map(net.minecraft.world.entity.Entity::getUUID).toList(), List.of());
+        return taken;
+    }
+
+    /** Those of the fishery who have them before their eyes, as far as anybody sees; who works with his back turned does not. */
+    private static List<Villager> whoSees(ServerLevel level, ServerPlayer player, Entry e) {
+        double sight = Crimes.sight(level, player);
+        return level.getEntitiesOfClass(Villager.class, player.getBoundingBox().inflate(sight), x -> {
+            if (!Oddfolk.is(x, KIND) || !e.fishery.id().equals(x.getPersistentData().getString(OF)) || x.distanceTo(player) > sight || !x.hasLineOfSight(player)) return false;
+            var to = player.position().subtract(x.position()).multiply(1, 0, 1);
+            return to.length() < HEARD || net.minecraft.world.phys.Vec3.directionFromRotation(0, x.getYHeadRot()).dot(to) > 0;
+        });
+    }
+
+    private static boolean isThief(Entry e, ServerPlayer player) { return e.thieves.getOrDefault(player.getStringUUID(), Integer.MIN_VALUE) > e.fishery.date(); }
 
     static Component name(String good) { return new ItemStack(ShopService.item(good)).getHoverName(); }
 
@@ -622,7 +695,7 @@ public final class Fisheries {
         ShopWorld world = ShopWorld.get(level);
         Entry e = world.fisheries.get(id);
         if (e == null || e.origin == null || !player.blockPosition().closerThan(e.origin, 40) || units != FEW && units != MANY
-                || !licensed(world, player.getUUID()) || e.fishery.stock(good) < units) return 0;
+                || isThief(e, player) || !licensed(world, player.getUUID()) || e.fishery.stock(good) < units) return 0;
         int price = emeralds(e.fishery.price(BusyBusiness.CATALOG, good, units));
         ShopWorld.VillageEntry near = world.villages.values().stream().filter(x -> x.life != null)
                 .min(java.util.Comparator.comparingDouble(x -> x.bell.distSqr(player.blockPosition()))).orElse(null);
@@ -639,12 +712,14 @@ public final class Fisheries {
 
     // ---------------------------------------------------------------- saving
 
-    public record Saved(Fishery.State fishery, Long origin, String sea) {}
+    public record Saved(Fishery.State fishery, Long origin, String sea, Map<String, Integer> thieves) {}
 
-    static Saved save(Entry e) { return new Saved(e.fishery.snapshot(), e.origin == null ? null : e.origin.asLong(), e.sea == null ? null : e.sea.getName()); }
+    static Saved save(Entry e) { return new Saved(e.fishery.snapshot(), e.origin == null ? null : e.origin.asLong(), e.sea == null ? null : e.sea.getName(), Map.copyOf(e.thieves)); }
 
     static Entry load(Saved s) {
-        return new Entry(Fishery.restore(TUNING, s.fishery()), s.origin() == null ? null : BlockPos.of(s.origin()), Direction.byName(s.sea()));
+        Entry e = new Entry(Fishery.restore(TUNING, s.fishery()), s.origin() == null ? null : BlockPos.of(s.origin()), Direction.byName(s.sea()));
+        if (s.thieves() != null) e.thieves.putAll(s.thieves());
+        return e;
     }
 
     static Optional<Entry> byId(ShopWorld world, String id) { return Optional.ofNullable(world.fisheries.get(id)); }
